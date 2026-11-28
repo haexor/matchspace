@@ -37,6 +37,12 @@ class BallEventsTest(unittest.TestCase):
         self.assertEqual(out["events"][0]["player"], "own-2")
         self.assertEqual((out["ballFlights"][0]["fromFrame"], out["ballFlights"][0]["toFrame"]), (50, 75))
 
+    def test_a_referee_beside_the_ball_is_not_the_thrower(self):
+        self.write(2.0)
+        entities = [{"id": "referee-1", "kind": "player", "team": "referee"}, {"id": "own-9", "kind": "player", "team": "own"}, self.entities[2]]
+        self.xy[:, 1] = [11.5, -27.0]      # the player stands a little farther from the ball than the referee
+        self.assertEqual(scene_output.ball_events(self.det, self.xy, entities, 2, fps=25)["events"][0]["player"], "own-9")
+
     def test_contacts_inside_a_held_run_are_dropped_but_the_release_stays(self):
         Path(f"{self.det}.outlook.json").write_text(json.dumps({
             "events": [], "flights": [], "note": "n",

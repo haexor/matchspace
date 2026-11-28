@@ -56,7 +56,8 @@ def load(scene_dir) -> Scene:
 
 def players_of(scene: Scene, team: str | None = None, other: bool = False) -> list:
     """Indizes der Spieler; mit team nur diese Mannschaft, mit other=True nur die anderen Mannschaften (Spieler, nicht Schiedsrichter)."""
-    return [i for i, k in enumerate(scene.kind) if k == "player" and (team is None or ((scene.team[i] == team) != other))]
+    return [i for i, k in enumerate(scene.kind)
+            if k == "player" and scene.team[i] != "referee" and (team is None or ((scene.team[i] == team) != other))]
 
 
 def offside_positions(scene: Scene, frame: int, passer: int, attack: int) -> dict | None:

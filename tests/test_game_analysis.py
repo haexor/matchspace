@@ -52,6 +52,12 @@ class OffsideTest(unittest.TestCase):
         o = ga.offside_positions(s, 0, 0, +1)
         self.assertFalse(next(p for p in o["players"] if p["id"] == "own-2")["offside"])
 
+    def test_a_referee_is_no_defender(self):
+        s = scene({"own-1": (10, 0), "own-2": (36, 5), "opponent-1": (20, 0), "opponent-2": (44, -3), "referee-1": (38, 0), "ball": (10, 0)})
+        o = ga.offside_positions(s, 0, 0, +1)              # second-last opponent at x=20; the referee at 38 would put the line there
+        self.assertTrue(next(p for p in o["players"] if p["id"] == "own-2")["offside"])
+        self.assertEqual(o["defenders"], 2)
+
     def test_fewer_than_two_defenders_gives_no_verdict(self):
         s = scene({"own-1": (10, 0), "own-2": (36, 5), "opponent-1": (20, 0), "ball": (10, 0)})
         self.assertIsNone(ga.offside_positions(s, 0, 0, +1))

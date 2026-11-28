@@ -147,10 +147,9 @@ def analyse(scene_dir):
     for c in meta.get("ballContacts", []):
         if c.get("player"):
             touches[c["player"]] = touches.get(c["player"], 0) + 1
-    ids = [(i, e["id"]) for i, e in enumerate(meta["entities"]) if e["kind"] == "player"]
+    ids = [(i, e["id"]) for i, e in enumerate(meta["entities"]) if e["kind"] == "player" and e.get("team") != "referee"]
     stats = {pid: stats_of(xy[:, i], meta["fps"], touches.get(pid, 0)) for i, pid in ids}
     minute = {pid: per_minute(s) for pid, s in stats.items()}
-    peers = [m for m in minute.values() if m]
     result = {}
     for pid, s in stats.items():
         others = [m for q, m in minute.items() if m and q != pid]

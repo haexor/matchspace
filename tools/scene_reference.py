@@ -63,7 +63,7 @@ def render(video, out, lens, box, frames, width):
         if not ok:
             break
         half = image.shape[0] // 2
-        images.append((image[:half], image[half:])[lens][y0:y0 + h, x0:x0 + w])
+        images.append((image[:half], image[half:])[lens][y0:y0 + h, x0:x0 + w].copy())   # a view would keep every whole frame in memory
     if not images:
         raise SystemExit(f"keine Bilder in {video}")
     ratio = VIDEO_FPS / 25
