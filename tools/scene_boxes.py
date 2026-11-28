@@ -14,7 +14,6 @@ from scipy.optimize import linear_sum_assignment
 
 sys.path.insert(0, str(Path(__file__).parent))
 import veo_camera  # noqa: E402
-import veo_tracks  # noqa: E402
 from own_scene import OWN_GAP, drop_same_place, own_identities, with_numbers  # noqa: E402
 from scene_util import running_median  # noqa: E402
 
@@ -123,6 +122,7 @@ def ground_points(run) -> list:
 
 def veo_observations(run, ground) -> Observed:
     """Mit Veo: Boxen verketten, Einzelzuordnungen am Boden als Stimmen sammeln, je Folge und Zeitfenster die Mehrheit nehmen."""
+    import veo_tracks   # only here, in the mode with Veo
     frames, tracks, align, n = run.frames, run.tracks, run.align, run.n
     chain = [link_tracklets(frames, lens) for lens in LENSES]
     votes, where, direct = [{}, {}], [], 0

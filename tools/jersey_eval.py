@@ -158,7 +158,10 @@ def coverage(spots: Sequence[ref.Spot], answers: Sequence[ref.Answer], persons: 
     by_id = {s.id: s for s in spots}
     controls = [s for s in spots if "control" in s.kinds]
     answered = [s for s in controls if s.id in latest]
-    errors = sum(1 for s in answered if ref.mapping_of(s, latest[s.id]).get(s.after[0].letter) != s.before[0].letter)
+    # a control the user could not judge says nothing about missed errors: it counts neither as an error nor in the estimate
+    verdicts = [ref.mapping_of(s, latest[s.id]).get(s.after[0].letter) for s in answered]
+    judged = sum(1 for v in verdicts if v != "unclear")
+    errors = sum(1 for s, v in zip(answered, verdicts) if v not in (s.before[0].letter, "unclear"))
     repeats = [a for a in answers if a.repeat and a.spot in latest]
     agree = sum(1 for a in repeats if ref.mapping_of(by_id[a.spot], a) == ref.mapping_of(by_id[a.spot], latest[a.spot])
                 and a.numbers == latest[a.spot].numbers)
@@ -168,7 +171,7 @@ def coverage(spots: Sequence[ref.Spot], answers: Sequence[ref.Answer], persons: 
             "auto": auto, "byHand": len(latest) - auto,
             "orphaned": sum(1 for a in answers if a.spot not in ids),
             "control": {"spots": len(controls), "answered": len(answered), "errorsFound": errors,
-                        "missedRateEstimate": round(errors / len(answered), 3) if answered else None},
+                        "missedRateEstimate": round(errors / judged, 3) if judged else None},
             "repeat": {"spots": len(repeats), "agree": agree}}
 
 
@@ -211,6 +214,9 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--lesezeit", type=float)
     args = ap.parse_args(argv)
     report_path = jersey_reader.check_private_dir(args.bericht) if args.bericht else None
+    for needed, made_by in ((Path(f"{args.det}.identity.json"), "tools/veo_scene.py"), (Path(f"{args.det}.reference.json"), "tools/review_spots.py")):
+        if not needed.exists():
+            sys.exit(f"{needed} fehlt; erst {made_by} laufen lassen.")
     identity = json.loads(Path(f"{args.det}.identity.json").read_text())
     data = json.loads(Path(f"{args.det}.reference.json").read_text())
     spots, answers, _ = ref.from_json(data)

@@ -75,7 +75,8 @@ class ServerTest(unittest.TestCase):
     def test_bad_answer_is_refused(self):
         for body in ({"spot": "s1", "choice": "maybe"}, {"spot": "nope", "choice": "proposed"},
                      {"spot": "s1", "choice": "mapped", "mapping": {"A": "Z"}},
-                     {"spot": "s1", "choice": "proposed", "numbers": {"A": 100}}):
+                     {"spot": "s1", "choice": "proposed", "numbers": {"A": 100}},
+                     {"spot": "s1", "choice": "proposed", "repeat": "false"}):
             with self.assertRaises(urllib.error.HTTPError) as e:
                 self.post(body)
             self.assertEqual(e.exception.code, 400)
@@ -86,6 +87,37 @@ class ServerTest(unittest.TestCase):
             with self.assertRaises(urllib.error.HTTPError) as e:
                 self.get(path)
             self.assertEqual(e.exception.code, 404)
+
+    def test_a_request_under_a_foreign_host_name_gets_nothing(self):
+        for path in ("/spots", "/video", "/"):
+            with self.subTest(path=path), self.assertRaises(urllib.error.HTTPError) as e:
+                self.get(path, {"Host": "evil.example"})
+            self.assertEqual(e.exception.code, 403)
+        req = urllib.request.Request(self.base + "/answer", json.dumps({"spot": "s1", "choice": "unclear"}).encode(),
+                                     {"Content-Type": "application/json", "Host": "evil.example"})
+        with self.assertRaises(urllib.error.HTTPError) as e:
+            urllib.request.urlopen(req)
+        self.assertEqual(e.exception.code, 403)
+        self.assertEqual(ref.from_json(json.loads(self.ref_path.read_text()))[1], [])
+
+    def test_the_page_opened_as_localhost_can_answer(self):
+        port = self.server.server_port
+        req = urllib.request.Request(self.base + "/answer", json.dumps({"spot": "s1", "choice": "unclear"}).encode(),
+                                     {"Content-Type": "application/json", "Host": f"localhost:{port}", "Origin": f"http://localhost:{port}"})
+        self.assertTrue(json.loads(urllib.request.urlopen(req).read())["ok"])
+
+    def test_a_foreign_origin_cannot_answer(self):
+        req = urllib.request.Request(self.base + "/answer", json.dumps({"spot": "s1", "choice": "unclear"}).encode(),
+                                     {"Content-Type": "application/json", "Origin": "http://evil.example"})
+        with self.assertRaises(urllib.error.HTTPError) as e:
+            urllib.request.urlopen(req)
+        self.assertEqual(e.exception.code, 403)
+
+    def test_a_scene_without_spots_file_stops_with_a_message(self):
+        self.ref_path.unlink()
+        with self.assertRaises(SystemExit) as e:
+            rv.Review(Path(self.tmp.name) / "scene.mp4", Path(self.tmp.name) / "scene.det.json")
+        self.assertIn("review_spots.py", str(e.exception))
 
 
 if __name__ == "__main__":

@@ -40,6 +40,7 @@ const isNumber = (s) => s.kinds.some((k) => k === 'number' || k === 'number-unsu
 async function load() {
   data = await (await fetch('/spots')).json();
   $('scene').textContent = data.scene;
+  if (!data.spots.length) { $('message').textContent = 'Keine strittigen Stellen in dieser Szene.'; return; }
   const asked = parseInt(new URLSearchParams(location.search).get('stelle'), 10);   // ?stelle=6 öffnet Stelle 6
   const first = data.spots.findIndex((s) => !data.answers[s.id]);
   show(asked >= 1 && asked <= data.spots.length ? asked - 1 : first >= 0 ? first : 0);
@@ -174,8 +175,14 @@ function saveNumber(s) {
 async function send(choice, mapping = {}, numbers = {}) {
   const s = spot();
   const body = { spot: s.id, choice, mapping, numbers, repeat: $('repeat').checked };
-  const r = await fetch('/answer', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-  const res = await r.json();
+  let res;
+  try {
+    const r = await fetch('/answer', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    res = await r.json();
+  } catch (err) {   // server stopped or the answer could not be written: say so instead of moving on as if it were saved
+    $('message').textContent = `Antwort nicht gespeichert: ${err.message}`;
+    return;
+  }
   if (!res.ok) { $('message').textContent = res.error; return; }
   if (!body.repeat) data.answers[s.id] = { ...body, choice };
   data.open = res.open;

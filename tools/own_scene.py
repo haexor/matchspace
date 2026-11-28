@@ -93,6 +93,8 @@ def attach_ball(ball_xy: np.ndarray, feet: np.ndarray, fps: float, active: np.nd
             shift[t] = float(np.clip(along, -MAX_RADIAL, MAX_RADIAL)) * radial + side
     kernel = np.hanning(7)[1:-1]
     kernel /= kernel.sum()
+    if len(shift) < len(kernel):   # np.convolve(..., "same") would return more samples than the scene has
+        return ball_xy + shift
     shift = np.column_stack([np.convolve(shift[:, a], kernel, "same") for a in range(2)])   # nicht von Bild zu Bild springen
     return ball_xy + shift
 
