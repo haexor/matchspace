@@ -119,7 +119,7 @@ contains no images and no names.
   - **Keys**:
     - `Enter`: as proposed;
     - `V`: swapped;
-    - assign per letter, `A` other person, `U` unclear;
+    - assign per letter, `N` other person (the task first named `A`), `U` unclear;
     - digits: number;
     - `←`/`→` browse, space bar pause.
   - **Feedback**: Show warnings from the answer; progress "open n"; after reloading continue at the next open spot.

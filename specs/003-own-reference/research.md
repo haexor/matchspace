@@ -88,7 +88,7 @@ The basis is the state after feature 002 (scenes 705 and 722 of the home match o
     atomically into the reference file.
   - **Page**: plays the clip of each spot in an endless loop (lens cropped and enlarged), draws the boxes of the
     people involved with letters (A, B, …) before and after. Answer by key: `Enter` as proposed, `V` swapped,
-    `A`/`U` other person or unclear per track, digits for the number; `←`/`→` to browse.
+    `N`/`U` other person or unclear per track (first planned as `A`), digits for the number; `←`/`→` to browse.
   - **Video**: The scene videos are H.264, 2048 × 2048, 29.97 frames/s. Chromium and Firefox play that natively.
 - **Rationale**: No new dependency (Ponytail guideline). Images stay on the computer, and the page loads nothing
   from the network. Answers do not have to be exported by hand.

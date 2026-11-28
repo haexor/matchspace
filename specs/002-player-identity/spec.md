@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-23
 
-**Status**: Draft
+**Status**: Implemented. SC-001 and SC-004 are missed, SC-002 in scene 705; swaps within a team without legible numbers are not detected (FR-011 only in part), see [research.md](research.md) R3 and R9.
 
 **Input**: User description: "Player identity across the whole scene without Veo: merge track pieces of the same person, even if their back was never legible. Today a real player breaks up over a 25-second scene into about 2.2 identities on average (a figure disappears and reappears as a new player). Merge based on appearance from the video (shirt, shorts, socks, skin and hair colour, body height), running path (where could the player get to during the gap) and existing reliable shirt numbers as anchors; team membership stays. Better to keep apart than to turn two different players into one. Merged players collect the back readings of all their pieces so that more players get their number. All local, no images sent out, Veo only for cross-checking. In the viewer a figure stays the same across gaps."
 

@@ -29,7 +29,7 @@ bit-identical**: this is a pure refactoring, not a feature.
 
 ## Requirements and success criteria
 
-- **FR-001**: No hand-maintained source file is over 500 lines. *Achieved: largest file is 454 lines.*
+- **FR-001**: No hand-maintained source file is over 500 lines. *Achieved: largest file is 454 lines.* *As of 2026-11-28 no longer met: `tools/veo_looks.py` (791 lines), `tools/looks_from_photo.py` (735) and `tools/ball_motion.py` (555) have grown past 500 lines with later features, without a documented reason or plan.*
 - **FR-002**: The scene computation produces `tracks.bin`, `poses/`, `meta.json` and the 2D joint points
   bit-identically in both modes (without and with Veo). *Achieved, also after the split of `pose_limits.py`.*
 - **FR-003**: The synthetic poses (`synth_poses.py`) stay bit-identical. *Achieved.*

@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-23
 
-**Status**: Draft
+**Status**: Implemented. The reference itself is incomplete (T013 is open: 27 and 73 spots undecided), so SC-001 to SC-004 are not measured yet, see [research.md](research.md) R15 and R16. Clear spots are answered automatically (`tools/auto_answer.py`, R14), which this specification does not describe.
 
 **Input**: User description (amended after feedback: only disputed or unclear spots, such as occlusions, are to be
 reworked by hand): "Own reference instead of Veo: measurements (identity per player, wrongly assigned time, identity

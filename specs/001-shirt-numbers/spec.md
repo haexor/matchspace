@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-22
 
-**Status**: Draft
+**Status**: Implemented. SC-001 (80 % of the visible numbers) and SC-003 (1.3 identities per player) are missed, see the results in [research.md](research.md) and [tasks.md](tasks.md). The measuring tool of this feature was replaced by feature 003.
 
 **Input**: User description: "Determine shirt numbers and player identity ourselves from the video stream, without Veo data. For every player track of the own team, read the shirt number from the video frames, using our own digit recogniser that runs locally (no external services, no images of the youth players leave the machine). Merge tracks with the same team and the same number into one player, so that a player keeps one identity across the scene. In the viewer, the numbers that were read appear on the shirt and in the player selection. Goal: the method later works with our own cameras, which supply no Veo data; Veo numbers serve at most to cross-check the hit rate."
 

@@ -39,8 +39,8 @@ automatically detected contacts as suggestions to confirm or reject and to corre
 - [x] T019 [US3] `tests/test_ball_events.py`: contacts, passes, shots on synthetic paths with known contacts.
 - [x] T020 [US3] `tools/ball_events.py`: events with time, player (`assign`) and confidence; body part follows with the joint points at the contact (T030). `tools/ball_motion.py` ties together physics, camera and contacts.
 - [x] T021 [US3] `tools/ball_eval.py`: time error, found and invented contacts, player and body part, height error (SC-003, SC-004).
-- [ ] T022 [US3] `tools/ball_motion.py`: ball path from physics between the events, flag "inferred"; dribbling with distance between touches.
-- [ ] T023 [US3] Connection in `scene_output.py` and `own_scene.py` (ball path with height and flag; `attach_ball` only without detected contacts); viewer colours inferred sections and shows the height.
+- [x] T022 [US3] `tools/ball_motion.py`: ball path from physics between the events, flag "inferred"; dribbling with distance between touches.
+- [ ] T023 [US3] Connection in `scene_output.py` and `own_scene.py` (ball path with height and flag; `attach_ball` only without detected contacts); viewer colours inferred sections and shows the height. *State 2026-11-28: the ball path with height is connected (`scene_positions.py`, `scene_output.py`); the flag "inferred" is computed and stored in `.ball3d.npz` but reaches neither `meta.json` nor the viewer.*
 - [ ] T024 [US3] Measurement on the marked scenes, report with the values reached and honest limits.
 
 ## Phase 5: US4 - Textures from the closest frames (P4)
