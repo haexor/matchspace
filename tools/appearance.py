@@ -20,7 +20,8 @@ from pathlib import Path
 
 import cv2
 import numpy as np
-import video_io  # noqa: E402
+
+import video_io
 
 REPO = Path(__file__).resolve().parent.parent
 os.environ.setdefault("HF_HOME", str(REPO / "models" / "hf"))   # Modell nur lokal, nicht eingecheckt
