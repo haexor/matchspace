@@ -99,7 +99,7 @@ def shirt_shape(mask):
         return None
     count, labels = cv2.connectedComponents(outer.astype(np.uint8))
     oy, ox = np.nonzero(outer)
-    if count > 2:      # nur der Ärmel: das Stück mit dem äußersten Punkt (der Rumpf kann unten weiter nach links ausladen als sein Mittel)
+    if count > 2:      # only the sleeve: the piece with the outermost point (the torso can reach further left at the bottom than its mean)
         keep = labels == labels[oy[ox.argmin()], ox.min()]
         oy, ox = np.nonzero(keep)
     edge = np.nonzero(mask[:, max(0, int(left * w) - 3)])[0]
@@ -108,9 +108,9 @@ def shirt_shape(mask):
     seam = _run_around(edge, np.median(edge))
     pts = np.stack([ox, oy], axis=1).astype(float)
     start = np.array([left * w, (seam[0] + seam[1]) / 2])
-    # Bündchen: Der Ärmel liegt auf dem Blatt schräg (Größenordnung 30° unter der Waagrechten), sein Bündchen ist die kürzere der zwei Kanten am äußersten Eckpunkt des Ärmelumrisses.
-    # Die Ärmelachse steht senkrecht darauf (vom Ansatz zum Fußpunkt auf der Bündchenkante); eine Achse nach dem äußersten Punkt oder der Hauptachse der Fläche stünde zu flach oder zu steil,
-    # und das Bündchen träfe die Abbildung nur als Splitter.
+    # Cuff: the sleeve lies at a slant on the sheet (in the order of 30° below the horizontal), its cuff is the shorter of the two edges at the outermost corner of the sleeve outline.
+    # The sleeve axis is perpendicular to it (from the root to the foot of the perpendicular on the cuff edge); an axis to the outermost point or along the principal axis of the area would be too flat or too steep,
+    # and the mapping would hit the cuff only as a sliver.
     shape = np.zeros((h, w), np.uint8)
     shape[oy, ox] = 255
     contours = cv2.findContours(shape, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)[0]

@@ -1,24 +1,24 @@
 #!/usr/bin/env python3
-"""Schließt Lücken in den Bahnen einer fertigen Szene: Nichts darf verschwinden und wieder auftauchen.
+"""Closes gaps in the paths of a finished scene: nothing may vanish and reappear.
 
-Die eigene Ball- und Spielersuche verliert Figuren zeitweise (verdeckt, am Rand der Linse, Spur zerfallen). Im Viewer wäre das ein Verschwinden mit
-plötzlichem Wiederauftauchen. Hier wird jede Szene (Viewer-Format, `tracks.bin` + `poses/`) nachträglich geschlossen, in dieser Reihenfolge:
+Our own ball and player search loses figures from time to time (occluded, at the edge of the lens, track broken up). In the viewer that would be a disappearance with
+a sudden reappearance. Here every scene (viewer format, `tracks.bin` + `poses/`) is closed after the fact, in this order:
 
- 1. Bruchstücke derselben Person verbinden (gleiche Mannschaft): Zwei Spuren, die sich zeitlich ergänzen (die eine setzt ein, wo die andere abbricht,
-    auch mitten in deren Lücke) und am Übergang nahe beieinander liegen, sind eine Person. Zwei Spuren, die sich kurz überlappen und dabei am selben Ort stehen
-    (doppelt erkannt, Übergabe der Erkennung), ebenso; in der Überlappung wird von der einen Spur zur anderen übergeblendet (kein Sprung). Die Spur mit weniger Bildern wird in die andere übernommen und aus der Szene genommen (alles fehlt).
- 2. Spuren, die nur einen kleinen Teil der Szene bestehen (unter MIN_SHARE), sind Rauschen: aus der Szene genommen, nicht ausgefüllt.
- 3. Lücken innerhalb einer Spur: glatte Verbindung (Hermite-Kurve mit den Geschwindigkeiten an den Rändern; bei unplausiblem Tempo gerade).
- 4. Lücken am Anfang oder Ende: die Bewegung läuft mit der Geschwindigkeit des ersten bzw. letzten erkannten Bildes aus (Abklingzeit TAU) und endet im Stand.
-    Der Ball klingt schneller ab (Rollen); seine Höhe wird zwischen den Rändern verbunden bzw. am Rand gehalten.
- 5. Haltung der ausgefüllten Bilder: natürliche Bewegung entlang der geschlossenen Bahn (tools/pose_fit.py, wie tools/synth_poses.py), an den Rändern zu den echten
-    Haltungen übergeblendet (BLEND Bilder).
+ 1. Join fragments of the same person (same team): two tracks that complement each other in time (one starts where the other breaks off,
+    even in the middle of its gap) and lie close together at the transition are one person. Two tracks that overlap briefly and stand at the same place while doing so
+    (detected twice, detection handed over) likewise; in the overlap one track is blended into the other (no jump). The track with fewer frames is absorbed into the other and removed from the scene (all of it is gone).
+ 2. Tracks that survive only a small part of the scene (below MIN_SHARE) are noise: removed from the scene, not filled.
+ 3. Gaps inside a track: smooth connection (Hermite curve with the velocities at the edges; straight if the speed is implausible).
+ 4. Gaps at the start or end: the motion runs out at the velocity of the first or last detected frame (decay time TAU) and ends at a standstill.
+    The ball decays faster (rolling); its height is connected between the edges or held at the edge.
+ 5. Pose of the filled frames: natural motion along the closed path (tools/pose_fit.py, as in tools/synth_poses.py), blended at the edges into the real
+    poses (BLEND frames).
 
-Jede ausgefüllte Strecke steht in meta.json unter `filled` (Kennung -> [[von, bis], ...] in Bildern, bis einschließlich): Das ist eine Annahme, keine Messung.
+Every filled stretch is listed in meta.json under `filled` (id -> [[from, to], ...] in frames, inclusive): this is an assumption, not a measurement.
 
-Aufruf:
+Usage:
     .venv/bin/python tools/scene_fill.py SZENENORDNER [--ausgabe ORDNER]
-Ohne --ausgabe wird die Szene an Ort und Stelle überschrieben; die ursprünglichen Dateien bleiben einmalig als `tracks.bin.vor-fill` und `poses.vor-fill/` erhalten.
+Without --ausgabe the scene is overwritten in place; the original files are kept once as `tracks.bin.vor-fill` and `poses.vor-fill/`.
 """
 import argparse
 import json
@@ -30,27 +30,27 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
 
-MIN_SHARE = 0.2         # Anteil der Bilder, den eine Spur mindestens bestehen muss (sonst Rauschen)
-JOIN_REACH = 1.5        # m: so nah muss der Übergang zwischen zwei Bruchstücken liegen, dazu JOIN_SPEED mal Lückenzeit
+MIN_SHARE = 0.2         # share of the frames a track must survive at least (otherwise noise)
+JOIN_REACH = 1.5        # m: the transition between two fragments must be this close, plus JOIN_SPEED times the gap time
 JOIN_SPEED = 6.0        # m/s
-JOIN_GAP = 3.0          # s: so lang darf die Lücke zwischen zwei Bruchstücken höchstens sein
-DUPLICATE_DIST = 2.0    # m: so nah liegen zwei Spuren in ihrer Überlappung im Mittel, wenn es dieselbe Person ist (doppelt erkannt, Übergabe von einer Box zur nächsten)
-DUPLICATE_SHARE = 0.4   # Anteil der kürzeren Spur, den die Überlappung höchstens haben darf
-MAX_SPEED = 9.0         # m/s: schneller läuft niemand; Hermite-Verbindungen darüber werden gerade
-TAU_PLAYER = 1.5        # s: Abklingzeit der Geschwindigkeit am Rand (Spieler)
-TAU_BALL = 0.5          # s: dasselbe für den Ball
-VEL_FRAMES = 5          # Bilder zur Schätzung der Randgeschwindigkeit
-BLEND = 6               # Bilder, über die ausgefüllte Haltungen an echte angeglichen werden
+JOIN_GAP = 3.0          # s: the gap between two fragments may be at most this long
+DUPLICATE_DIST = 2.0    # m: two tracks lie this close on average in their overlap if it is the same person (detected twice, handover from one box to the next)
+DUPLICATE_SHARE = 0.4   # share of the shorter track that the overlap may be at most
+MAX_SPEED = 9.0         # m/s: nobody runs faster; Hermite connections above this are made straight
+TAU_PLAYER = 1.5        # s: decay time of the velocity at the edge (players)
+TAU_BALL = 0.5          # s: the same for the ball
+VEL_FRAMES = 5          # frames used to estimate the edge velocity
+BLEND = 6               # frames over which filled poses are matched to real ones
 
 
 def runs(mask):
-    """Zusammenhängende True-Abschnitte als [(von, bis)] (bis einschließlich)."""
+    """Contiguous True sections as [(from, to)] (inclusive)."""
     edges = np.flatnonzero(np.diff(np.concatenate([[0], mask.astype(int), [0]])))
     return [(int(a), int(b) - 1) for a, b in zip(edges[::2], edges[1::2])]
 
 
 def edge_velocity(xy, first, step, fps):
-    """Geschwindigkeit (m/s) am Rand einer Spur: aus VEL_FRAMES gültigen Bildern ab `first` in Richtung `step` (+1 vorwärts, -1 rückwärts)."""
+    """Velocity (m/s) at the edge of a track: from VEL_FRAMES valid frames starting at `first` in direction `step` (+1 forwards, -1 backwards)."""
     idx = [first + step * k for k in range(VEL_FRAMES) if 0 <= first + step * k < len(xy) and not np.isnan(xy[first + step * k, 0])]
     if len(idx) < 2:
         return np.zeros(xy.shape[1])
@@ -59,7 +59,7 @@ def edge_velocity(xy, first, step, fps):
 
 
 def fill_xy(xy, fps, tau):
-    """Lücken einer Bahn (T, D) schließen (NaN-Bilder); Rückgabe (gefüllt, Maske der ausgefüllten Bilder). Ohne gültiges Bild: unverändert."""
+    """Close the gaps of a path (T, D) (NaN frames); returns (filled, mask of the filled frames). Without a valid frame: unchanged."""
     out = xy.copy()
     good = ~np.isnan(xy[:, 0])
     if not good.any():
@@ -68,21 +68,21 @@ def fill_xy(xy, fps, tau):
     first, last = int(np.flatnonzero(good)[0]), int(np.flatnonzero(good)[-1])
     for a, b in runs(~good):
         n = b - a + 1
-        if a == 0:                      # Anfang: rückwärts auslaufen
+        if a == 0:                      # start: run out backwards
             v = edge_velocity(xy, first, +1, fps)
             t = (first - np.arange(a, b + 1)) / fps
             out[a:b + 1] = xy[first] - v * tau * (1 - np.exp(-t / tau))[:, None]
-        elif b == T - 1:                # Ende: vorwärts auslaufen
+        elif b == T - 1:                # end: run out forwards
             v = edge_velocity(xy, last, -1, fps)
             t = (np.arange(a, b + 1) - last) / fps
             out[a:b + 1] = xy[last] + v * tau * (1 - np.exp(-t / tau))[:, None]
-        else:                           # innen: Hermite zwischen den Rändern
+        else:                           # inside: Hermite between the edges
             p0, p1 = xy[a - 1], xy[b + 1]
             span = (n + 1) / fps
             v0, v1 = edge_velocity(xy, a - 1, -1, fps), edge_velocity(xy, b + 1, +1, fps)
             direct = np.linalg.norm(p1 - p0) / span
             if direct > MAX_SPEED or np.linalg.norm(v0) > MAX_SPEED or np.linalg.norm(v1) > MAX_SPEED:
-                v0 = v1 = (p1 - p0) / span          # unplausible Ränder: gerade Verbindung
+                v0 = v1 = (p1 - p0) / span          # implausible edges: straight connection
             s = (np.arange(1, n + 1) / (n + 1))[:, None]
             h00, h10, h01, h11 = 2 * s ** 3 - 3 * s ** 2 + 1, s ** 3 - 2 * s ** 2 + s, -2 * s ** 3 + 3 * s ** 2, s ** 3 - s ** 2
             out[a:b + 1] = h00 * p0 + h10 * span * v0 + h01 * p1 + h11 * span * v1
@@ -90,7 +90,7 @@ def fill_xy(xy, fps, tau):
 
 
 def merge_fragments(pos, teams, fps):
-    """Bruchstücke derselben Person verbinden. pos: (T, P, 2) mit NaN. Verändert pos; Rückgabe: Liste (Ziel, Quelle) der Verbindungen und Quelle -> Ziel-Bilder."""
+    """Join fragments of the same person. pos: (T, P, 2) with NaN. Modifies pos; returns: list (target, source) of the joins and source -> target frames."""
     present = ~np.isnan(pos[:, :, 0])
     P = pos.shape[1]
     merges = []
@@ -101,7 +101,7 @@ def merge_fragments(pos, teams, fps):
                 if i == j or teams[i] != teams[j] or not present[:, i].any() or not present[:, j].any():
                     continue
                 if present[:, i].sum() < present[:, j].sum() or (present[:, i].sum() == present[:, j].sum() and i > j):
-                    continue          # i ist das Ziel (die längere Spur), j das Bruchstück
+                    continue          # i is the target (the longer track), j the fragment
                 both = present[:, i] & present[:, j]
                 overlap = int(both.sum())
                 fj = np.flatnonzero(present[:, j])
@@ -112,14 +112,14 @@ def merge_fragments(pos, teams, fps):
                     else:
                         continue
                 else:
-                    # j setzt nach dem Ende von i oder in einer Lücke von i ein (oder davor): die Übergänge zu den Nachbarbildern von i prüfen
+                    # j starts after the end of i or in a gap of i (or before it): check the transitions to the neighbouring frames of i
                     tested, score = 0, 0.0
                     for edge, step in ((fj[0], -1), (fj[-1], +1)):
                         k = edge + step
                         while 0 <= k < len(pos) and not present[k, i]:
                             k += step
                         if not (0 <= k < len(pos)) or abs(k - edge) / fps > JOIN_GAP:
-                            continue          # an dieser Seite hat i keinen Nachbarn in der Nähe der Zeit
+                            continue          # on this side i has no neighbour close in time
                         gap = abs(k - edge) / fps
                         dist = float(np.linalg.norm(pos[edge, j] - pos[k, i]))
                         if dist > JOIN_REACH + JOIN_SPEED * gap:
@@ -136,17 +136,17 @@ def merge_fragments(pos, teams, fps):
         _, i, j = best
         both = present[:, i] & present[:, j]
         blend = np.zeros(len(pos))
-        for a, b in runs(both):          # Überlappung: von i zu j überblenden, an der Seite, an der j weiterläuft, ganz auf j
-            lead_in = a == 0 or not present[a - 1, j]            # j beginnt in dieser Überlappung: von i (0) zu j (1)
+        for a, b in runs(both):          # overlap: blend from i to j, fully onto j on the side where j continues
+            lead_in = a == 0 or not present[a - 1, j]            # j begins in this overlap: from i (0) to j (1)
             ramp = np.linspace(0, 1, b - a + 3)[1:-1] if lead_in else np.linspace(1, 0, b - a + 3)[1:-1]
             blend[a:b + 1] = ramp
         pos[both, i] = (1 - blend[both, None]) * pos[both, i] + blend[both, None] * pos[both, j]
         take = present[:, j] & ~present[:, i]
         frag = pos[:, j].copy()
-        for a, b in runs(take):            # Versatz an den Übergängen zu i (bis JOIN_GAP Sekunden entfernt) über das Stück ausgleichen: kein Ruck beim Wechsel der Spur
+        for a, b in runs(take):            # spread the offset at the transitions to i (up to JOIN_GAP seconds away) over the piece: no jolt when the track changes
             left, right = a - 1, b + 1
             while left >= 0 and not present[left, i] and not present[left, j]:
-                left -= 1                      # Lücke zwischen den Spuren überspringen (höchstens JOIN_GAP Sekunden)
+                left -= 1                      # skip the gap between the tracks (at most JOIN_GAP seconds)
             while right < len(pos) and not present[right, i] and not present[right, j]:
                 right += 1
             left = left if left >= 0 and present[left, i] and (a - left) / fps <= JOIN_GAP else None
@@ -173,7 +173,7 @@ def merge_fragments(pos, teams, fps):
 
 
 def fill_scene(scene, out=None, backup=True):
-    """Szene schließen. scene: Szenenordner (Viewer-Format); out: Zielordner (Standard: an Ort und Stelle, mit Sicherung, außer backup=False). Rückgabe: Bericht (dict)."""
+    """Close a scene. scene: scene folder (viewer format); out: target folder (default: in place, with backup unless backup=False). Returns: report (dict)."""
     scene = Path(scene)
     out = Path(out) if out else scene
     meta = json.loads((scene / "meta.json").read_text())
@@ -193,11 +193,11 @@ def fill_scene(scene, out=None, backup=True):
         slots = players
         parts = [np.fromfile(scene / poses["path"].format(chunk=f"{k:03d}"), "<i2").reshape(block, len(slots), len(poses["skeleton"]["joints"]), 3) for k in range(poses["chunks"])]
         pose_raw = np.concatenate(parts)[:frames].copy()
-        pose_ok = (pose_raw != poses["missing"]).all(axis=(2, 3))            # (T, P): echte Haltung vorhanden
+        pose_ok = (pose_raw != poses["missing"]).all(axis=(2, 3))            # (T, P): real pose present
     else:
         pose_ok = None
 
-    # 1. Bruchstücke verbinden
+    # 1. Join fragments
     pxy = xyz[:, players, :2].copy()
     teams = [entities[i]["team"] for i in players]
     for i, j, take, both, blend in merge_fragments(pxy, teams, fps):
@@ -217,7 +217,7 @@ def fill_scene(scene, out=None, backup=True):
             import pose_limits
             sc = poses["scale"]
             own_ok = pose_ok[:, i] & ~take
-            if own_ok.any() and take.any():       # übernommene Haltungen mit den Knochenlängen dieser Figur neu aufbauen (die andere Spur kann eine etwas andere Größe haben)
+            if own_ok.any() and take.any():       # rebuild the absorbed poses with this figure's bone lengths (the other track may have a slightly different size)
                 ji = pose_raw[own_ok, i].astype(float) * sc
                 lengths_i = {name: float(np.nanmedian(np.linalg.norm(ji[:, pose_limits.I[name]] - ji[:, pose_limits.I[pose_limits.PARENT[name]]], axis=1))) for name in pose_limits.ORDER}
                 moved = pose_raw[take, j].astype(float) * sc
@@ -229,7 +229,7 @@ def fill_scene(scene, out=None, backup=True):
             pose_ok[take, i] = pose_ok[take, j]
             pose_raw[:, j] = poses["missing"]
             pose_ok[:, j] = False
-    # 2. Rauschen entfernen
+    # 2. Remove noise
     for k, i in enumerate(players):
         have = ~np.isnan(pxy[:, k, 0])
         if have.any() and have.mean() < MIN_SHARE:
@@ -242,7 +242,7 @@ def fill_scene(scene, out=None, backup=True):
     for k, i in enumerate(players):
         xyz[np.isnan(pxy[:, k, 0]), i] = np.nan
 
-    # 3./4. Lücken der Bahnen
+    # 3./4. Gaps in the paths
     filled = {}
     for i in players:
         xy, mask = fill_xy(xyz[:, i, :2], fps, TAU_PLAYER)
@@ -255,12 +255,12 @@ def fill_scene(scene, out=None, backup=True):
         if gaps.any():
             z = xyz[:, ball, 2].copy()
             xy, mask = fill_xy(xyz[:, ball, :2], fps, TAU_BALL)
-            zz, _ = fill_xy(np.where(np.isnan(z), np.nan, z)[:, None], fps, 1e-3)       # Höhe: zwischen den Rändern verbunden, am Rand gehalten
+            zz, _ = fill_xy(np.where(np.isnan(z), np.nan, z)[:, None], fps, 1e-3)       # height: connected between the edges, held at the edge
             xyz[:, ball, :2] = xy
             xyz[mask, ball, 2] = np.maximum(zz[mask, 0], 0.0)
             filled[ball] = mask
 
-    # 5. Haltungen für Bilder, die keine echte Haltung haben (Lücke in der Bahn oder in den Haltungen)
+    # 5. Poses for frames that have no real pose (gap in the path or in the poses)
     if pose_raw is not None:
         import foot_planting
         import pose_fit
@@ -278,7 +278,7 @@ def fill_scene(scene, out=None, backup=True):
             height = float(np.clip(np.median(head) + 0.12, 1.4, 1.9))
             lengths = pose_limits.bone_lengths(height)
             body = dict(lengths)
-            if real.sum() >= 5:                 # Knochenlängen dieser Figur aus ihren echten Haltungen (Median)
+            if real.sum() >= 5:                 # bone lengths of this figure from its real poses (median)
                 rj = pose_raw[real, k].astype(float) * scale_p
                 for name in pose_limits.ORDER:
                     body[name] = float(np.median(np.linalg.norm(rj[:, pose_limits.I[name]] - rj[:, pose_limits.I[pose_limits.PARENT[name]]], axis=1)))
@@ -289,7 +289,7 @@ def fill_scene(scene, out=None, backup=True):
             d = pose_limits.limit_directions(d)
             joints, *_ = foot_planting.plant_feet(pose_limits.build(d, lengths), pos, fps, lengths)
             joints = pose_limits.build(pose_limits.limit_directions(pose_limits.directions_of(joints)), lengths)
-            weight = np.zeros(frames)           # 1 = synthetische Haltung, 0 = echte; an den Rändern zu den echten Bildern übergeblendet
+            weight = np.zeros(frames)           # 1 = synthetic pose, 0 = real; blended into the real frames at the edges
             weight[need] = 1.0
             for a, b in runs(need):
                 for s_ in range(1, BLEND + 1):
@@ -299,7 +299,7 @@ def fill_scene(scene, out=None, backup=True):
                     if b + s_ < frames and real[b + s_]:
                         weight[b + s_] = max(weight[b + s_], w)
             use = weight > 0
-            # Überblenden in Knochenrichtungen (nicht in Gelenkpositionen: das verkürzte Knochen) und mit den Knochenlängen der echten Haltungen neu aufbauen
+            # blend in bone directions (not in joint positions: that would shorten bones) and rebuild with the bone lengths of the real poses
             real_joints = pose_raw[use, k].astype(float) * scale_p
             d_real = pose_limits.directions_of(np.where(pose_ok[use, k, None, None], real_joints, joints[use]))
             d_synth = pose_limits.directions_of(joints[use])
@@ -309,7 +309,7 @@ def fill_scene(scene, out=None, backup=True):
             pose_raw[use, k] = np.clip(np.round(built / scale_p), -32767, 32767).astype(np.int16)
             pose_ok[need, k] = True
 
-    # schreiben
+    # write
     out.mkdir(parents=True, exist_ok=True)
     if out == scene and backup:
         backup_file = scene / (meta["tracks"]["file"] + ".vor-fill")
@@ -331,7 +331,7 @@ def fill_scene(scene, out=None, backup=True):
         for k in range(poses["chunks"]):
             padded[k * block:(k + 1) * block].astype("<i2").tofile(out / poses["path"].format(chunk=f"{k:03d}"))
     meta["filled"] = {entities[i]["id"]: [[a, b] for a, b in runs(mask)] for i, mask in filled.items()}
-    meta["filledNote"] = "Ausgefüllte Strecken sind Annahmen (Interpolation der Bahn, natürliche Bewegung), keine Messung (tools/scene_fill.py)."
+    meta["filledNote"] = "Filled stretches are assumptions (interpolation of the path, natural motion), not a measurement (tools/scene_fill.py)."
     (out / "meta.json").write_text(json.dumps(meta, indent=2, ensure_ascii=False) + "\n")
     report["filled"] = {entities[i]["id"]: [[a, b] for a, b in runs(mask)] for i, mask in filled.items()}
     return report
@@ -344,11 +344,11 @@ def main():
     a = ap.parse_args()
     report = fill_scene(a.szene, a.ausgabe)
     for target, source, n in report["merged"]:
-        print(f"verbunden: {target} <- {source} ({n} Bilder)")
+        print(f"joined: {target} <- {source} ({n} frames)")
     for who, n in report["dropped"]:
-        print(f"entfernt (zu kurz, {n} Bilder): {who}")
+        print(f"removed (too short, {n} frames): {who}")
     for who, spans in report["filled"].items():
-        print(f"ausgefüllt: {who}: {', '.join(f'{x}-{y}' for x, y in spans)}")
+        print(f"filled: {who}: {', '.join(f'{x}-{y}' for x, y in spans)}")
 
 
 if __name__ == "__main__":
