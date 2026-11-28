@@ -40,6 +40,7 @@ from scene_boxes import observe, smooth_boxes  # noqa: E402
 import body_contact  # noqa: E402
 from scene_context import load_run  # noqa: E402
 from scene_keypoints import fill_gaps, floor_poses, gather_joints  # noqa: E402
+import scene_fill  # noqa: E402
 from scene_output import write_scene  # noqa: E402
 from scene_poses import fit_poses  # noqa: E402
 from scene_positions import load_game, measure_positions  # noqa: E402
@@ -60,6 +61,8 @@ def main(veo_dir, camera_path, align_path, video, start, det_path, base_dir, out
     if touched:
         print(f"Mindestabstand {body_contact.MIN_DISTANCE} m zwischen Spielern: in {touched} Bildern auseinandergeschoben (höchstens {biggest:.2f} m)", flush=True)
     write_scene(run, game, result)
+    closed = scene_fill.fill_scene(out_dir, backup=False)      # nichts darf verschwinden und wieder auftauchen (tools/scene_fill.py)
+    print(f"Lücken geschlossen (tools/scene_fill.py): {len(closed['merged'])} Spuren verbunden, {len(closed['dropped'])} zu kurze entfernt, {len(closed['filled'])} Figuren ausgefüllt", flush=True)
 
 
 if __name__ == "__main__":
