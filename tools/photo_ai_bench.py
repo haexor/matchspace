@@ -253,13 +253,13 @@ def paid_image(folder, case_id, model_info, prompt, url, extra_urls=(), aspect="
     return paid
 
 
-def cmd_modelle(a):
+def cmd_models(a):
     for m in sorted(image_models(), key=lambda m: m["id"]):
         p = m.get("pricing", {})
         print(f"{m['id']:48s} image output {p.get('image') or '-':>8}  token output {p.get('completion') or '-'}")
 
 
-def cmd_vorbereiten(a):
+def cmd_prepare(a):
     folder = Path(a.ordner)
     (folder / "eingabe").mkdir(parents=True, exist_ok=True)
     teams_path = folder / "teams.json"
@@ -294,7 +294,7 @@ def cmd_vorbereiten(a):
     print(f"-> {len(cases)} cases in {folder / 'cases.json'}")
 
 
-def cmd_lauf(a):
+def cmd_run(a):
     folder = Path(a.ordner)
     cases = json.loads((folder / "cases.json").read_text())
     if a.faelle:
@@ -363,7 +363,7 @@ Answer with JSON only, no other text, with these keys:
  "note": short German sentence on the main flaw."""
 
 
-def cmd_urteil(a):
+def cmd_judge(a):
     folder = Path(a.ordner)
     cases = {c["id"]: c for c in json.loads((folder / "cases.json").read_text())}
     teams = json.loads((folder / "teams.json").read_text())
@@ -433,7 +433,7 @@ weights(); rank(); cases(); sync();
 </script></body></html>"""
 
 
-def cmd_kosten(a):
+def cmd_costs(a):
     folder = Path(a.ordner)
     path = folder / "kosten.jsonl"
     if not path.exists():
@@ -457,7 +457,7 @@ def cmd_kosten(a):
     print(f"\nImages total ${images:.4f}, judgements ${judge_total:.4f}, total ${images + judge_total:.4f}")
 
 
-def cmd_bericht(a):
+def cmd_report(a):
     folder = Path(a.ordner)
     cases = json.loads((folder / "cases.json").read_text())
     results = json.loads((folder / "results.json").read_text()) if (folder / "results.json").exists() else {}
@@ -491,4 +491,4 @@ if __name__ == "__main__":
     p = sub.add_parser("bericht")
     p.add_argument("ordner")
     a = ap.parse_args()
-    {"modelle": cmd_modelle, "vorbereiten": cmd_vorbereiten, "lauf": cmd_lauf, "urteil": cmd_urteil, "kosten": cmd_kosten, "bericht": cmd_bericht}[a.cmd](a)
+    {"modelle": cmd_models, "vorbereiten": cmd_prepare, "lauf": cmd_run, "urteil": cmd_judge, "kosten": cmd_costs, "bericht": cmd_report}[a.cmd](a)
