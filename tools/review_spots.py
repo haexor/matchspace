@@ -26,6 +26,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
 import reference as ref  # noqa: E402
+from detection_ground import load_scene  # noqa: E402
 
 OCCLUDE = 0.3        # share of the smaller box from which an overlap counts as occlusion
 GAP_S = 0.5          # s: shorter pauses in an occlusion belong to it
@@ -236,30 +237,9 @@ def update(path: Path, scene: str, identity: Mapping, spots: list[ref.Spot], see
         answers += auto({a.spot for a in answers if not a.repeat})
     # answers whose spot was not found again stay in the file: they are the user's work, and the report counts them as orphaned
     data = ref.to_json(scene, identity.get("stamp", ""), spots, answers + orphaned, seed)
-    tmp = Path(f"{path}.tmp")
-    tmp.write_text(json.dumps(data, ensure_ascii=False) + "\n")
-    tmp.replace(path)
+    ref.save(path, data)
     decided = {a.spot for a in answers if not a.repeat}
     return sum(1 for s in spots if s.id not in decided), orphaned
-
-
-def load_scene(det_path: str, camera_path: str, identity: Mapping):
-    """Boxes and ground positions (middle of the box's bottom edge) of all detections in the assignment."""
-    import veo_camera
-    det = json.loads(Path(det_path).read_text())
-    cam = veo_camera.load(camera_path)
-    boxes, ground = {}, {}
-    for p in identity["players"].values():
-        for f, lens, box in p["detections"]:
-            boxes[(f, lens, box)] = det["frames"][f][veo_camera.LENSES[lens]][box][:4]
-    keys = list(boxes)
-    for li, lens in enumerate(veo_camera.LENSES):
-        mine = [k for k in keys if k[1] == li]
-        if mine:
-            b = np.array([boxes[k] for k in mine], float)
-            g, _ = veo_camera.to_ground(cam, lens, np.column_stack([(b[:, 0] + b[:, 2]) / 2, b[:, 3]]))
-            ground.update({k: tuple(v) for k, v in zip(mine, g)})
-    return det, cam, boxes, ground
 
 
 def number_frames(det_path: str, identity: Mapping) -> tuple[dict, dict]:
@@ -342,21 +322,7 @@ def veo_changes(identity: Mapping, ground: Mapping, det: Mapping, veo_dir: str, 
     truth = [at(float(start) + fr["t"]) for fr in det["frames"]]
     positions = {name: {d[0]: np.asarray(ground[tuple(d)]) for d in p["detections"]} for name, p in identity["players"].items()}
     matched = track_players.match_reference(positions, truth)
-    fps = identity["fps"]
-    out = []
-    for name, frames in matched.items():
-        runs: list[list] = []
-        for f in sorted(frames):
-            r = frames[f]
-            if r is None:
-                continue
-            if runs and runs[-1][0] == r:
-                runs[-1][2] = f
-            else:
-                runs.append([r, f, f])
-        stable = [r for r in runs if r[2] - r[1] >= fps]
-        out += [(b[1], name) for a, b in zip(stable, stable[1:]) if a[0] != b[0]]
-    return out
+    return [(f, name) for f, name, _, _ in jersey_eval.changes(matched, identity["fps"])]
 
 
 if __name__ == "__main__":

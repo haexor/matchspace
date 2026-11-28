@@ -24,6 +24,9 @@ from pathlib import Path
 
 import numpy as np
 
+sys.path.insert(0, str(Path(__file__).parent))
+import track_file  # noqa: E402
+
 GOAL_WIDTH = 7.32
 BLOCK_M = 0.4          # m: half-width that an opponent (body plus ball) takes from the shooting lane
 ABS_TOL = 0.5          # m: distances to the offside line below this count as close
@@ -47,11 +50,7 @@ class Scene:
 def load(scene_dir) -> Scene:
     d = Path(scene_dir)
     meta = json.loads((d / "meta.json").read_text())
-    t = meta["tracks"]
-    raw = np.fromfile(d / t["file"], dtype="<i2").reshape(meta["frames"], len(meta["entities"]), 3)
-    xy = raw[:, :, :2].astype(float) * t["scale"]
-    xy[raw[:, :, 0] == t["missing"]] = np.nan
-    return Scene(meta, xy)
+    return Scene(meta, track_file.read_tracks(d, meta)[:, :, :2])
 
 
 def players_of(scene: Scene, team: str | None = None, other: bool = False) -> list:

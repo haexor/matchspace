@@ -23,7 +23,6 @@ BASE_MATCH and START_S only for comparison with Veo's ball track.
 """
 import json
 import sys
-from array import array
 from pathlib import Path
 
 import cv2
@@ -32,8 +31,10 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).parent))
 import ball_gapfill  # noqa: E402
 import ball_look  # noqa: E402
+import track_file  # noqa: E402
 import veo_camera  # noqa: E402
 import video_io  # noqa: E402
+from scene_util import segments  # noqa: E402
 
 LENSES = ("left", "right")
 BALL_CLASS = 32
@@ -119,15 +120,9 @@ def crop_detector():
     return run
 
 
-def drop_static(cands, fps):
-    """Removes candidates that lie at almost the same pixel over STATIC_S. Returns: the rest and the number of fixed spots."""
-    kept, _, count = split_static(cands, fps)
-    return kept, count
-
-
 def split_static(cands, fps):
-    """Like drop_static, but also returns the removed candidates (per frame, same shape): they may be a resting
-    match ball, which only counts if it connects to the moving track (rest_fill)."""
+    """Removes candidates that lie at almost the same pixel over STATIC_S. Returns: the rest, the removed candidates (per frame, same shape)
+    and the number of fixed spots. The removed ones may be a resting match ball, which only counts if it connects to the moving track (rest_fill)."""
     span = int(STATIC_S * fps)
     keyed = {}
     for f, cs in enumerate(cands):
@@ -179,7 +174,7 @@ def rest_fill(pos, pix, dropped, cam, fps):
             continue
         p = p[0]
         frames = hits[:, 0].astype(int)
-        for a, b in _gaps(seen):   # gaps [a, b) without a ball find
+        for a, b in list(segments(~seen, 1)):   # gaps [a, b) without a ball find
             inside = frames[(frames >= a) & (frames < b)]
             if len(inside) < REST_HITS:
                 continue
@@ -202,20 +197,6 @@ def rest_fill(pos, pix, dropped, cam, fps):
                 seen[i] = True
             filled += len(todo)
     return filled
-
-
-def _gaps(seen):
-    """Runs without a find: list of (start, end) with end not included."""
-    out, start = [], None
-    for i, s in enumerate(seen):
-        if not s and start is None:
-            start = i
-        elif s and start is not None:
-            out.append((start, i))
-            start = None
-    if start is not None:
-        out.append((start, len(seen)))
-    return out
 
 
 def _reach(frames, edge, fps):
@@ -341,17 +322,11 @@ def main(video, det_path, camera_path, base_dir=None, start=None):
 def compare_veo(pos, fps, base_dir, start):
     base_dir = Path(base_dir)
     base = json.loads((base_dir / "meta.json").read_text())
-    E = len(base["entities"])
     ball = next(i for i, e in enumerate(base["entities"]) if e["kind"] == "ball")
     period = next(p for p in base["periods"] if p["videoStartS"] <= start <= p["videoStartS"] + (p["endFrame"] - p["startFrame"]) / base["fps"])
     first = period["startFrame"] + round((start - period["videoStartS"]) * base["fps"])
     total = int(len(pos) / fps * base["fps"]) + 2
-    data = array("h")
-    with open(base_dir / base["tracks"]["file"], "rb") as f:
-        f.seek(first * E * 3 * 2)
-        data.fromfile(f, total * E * 3)
-    veo = np.array(data, float).reshape(-1, E, 3)[:, ball, :2]
-    veo = np.where(veo == base["tracks"]["missing"], np.nan, veo * base["tracks"]["scale"])
+    veo = track_file.read_tracks(base_dir, base, first, total)[:, ball, :2]
     t = np.arange(len(veo)) / base["fps"]
     ok = ~np.isnan(veo[:, 0])
     ref = np.column_stack([np.interp(np.arange(len(pos)) / fps, t[ok], veo[ok, a]) for a in range(2)])

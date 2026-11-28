@@ -30,11 +30,6 @@ class SplitStaticTest(unittest.TestCase):
         self.assertTrue(all(not k for k in kept))
         self.assertEqual(sum(len(d) for d in dropped), 15)
 
-    def test_drop_static_keeps_old_contract(self):
-        kept, count = vb.drop_static(hits(range(0, 150, 10)), FPS)
-        self.assertEqual(count, 1)
-        self.assertTrue(all(not k for k in kept))
-
     def test_short_presence_is_not_static(self):
         kept, _, count = vb.split_static(hits(range(0, 30, 5)), FPS)   # 1 s
         self.assertEqual(count, 0)

@@ -1,6 +1,6 @@
 """Own reference of a scene: persons from the analysis's assignment and the answers at disputed spots.
 
-Pure logic with no file, video or network access (specs/003-own-reference/data-model.md, research.md R2):
+Pure logic with no video or network access and, except for `save`, no file access (specs/003-own-reference/data-model.md, research.md R2):
   - Each disputed spot cuts its participants into segments (before, after). Spots about the number do not
     cut.
   - An answer links segments: the segment after the spot belongs to the person of a segment before it, is
@@ -10,9 +10,11 @@ Pure logic with no file, video or network access (specs/003-own-reference/data-m
   - Answers are attached to the frame, lens and box of their participants and are found again through them after a new
     analysis.
 """
+import json
 from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass, field
+from pathlib import Path
 
 NO_CUT = ("number", "number-unsure")   # spots only about the number: no cut
 REFIND_IOU = 0.5                       # overlap of the anchor boxes when finding again
@@ -248,3 +250,11 @@ def from_json(data: Mapping) -> tuple[list[Spot], list[Answer], int]:
         spots.append(Spot(**d))
     answers = [Answer(**a) for a in data["answers"]]
     return spots, answers, int(data.get("seed", 0))
+
+
+def save(path: Path | str, data: Mapping) -> None:
+    """Writes the reference file (the result of to_json) atomically: a temporary file next to it, then renamed over it."""
+    path = Path(path)
+    tmp = Path(f"{path}.tmp")
+    tmp.write_text(json.dumps(data, ensure_ascii=False) + "\n")
+    tmp.replace(path)

@@ -18,12 +18,12 @@ Usage:
 """
 import json
 import sys
-from array import array
 from pathlib import Path
 
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
+import track_file  # noqa: E402
 import veo_camera  # noqa: E402
 from scene_boxes import LENSES  # noqa: E402
 
@@ -57,12 +57,7 @@ def read_base(base_dir) -> tuple:
     """Ball (T, 2), players (T, N, 2) in metres from the base match, plus fps and the halves."""
     base_dir = Path(base_dir)
     meta = json.loads((base_dir / "meta.json").read_text())
-    E, T = len(meta["entities"]), meta["frames"]
-    raw = array("h")
-    with open(base_dir / meta["tracks"]["file"], "rb") as f:
-        raw.fromfile(f, T * E * 3)
-    x = np.array(raw, float).reshape(T, E, 3)
-    x = np.where(x == meta["tracks"]["missing"], np.nan, x * meta["tracks"]["scale"])[:, :, :2]
+    x = track_file.read_tracks(base_dir, meta)[:, :, :2]
     ball = next(i for i, e in enumerate(meta["entities"]) if e["kind"] == "ball")
     players = [i for i, e in enumerate(meta["entities"]) if e["kind"] == "player" and e.get("team") != "referee"]
     return x[:, ball], x[:, players], meta["fps"], meta["periods"]

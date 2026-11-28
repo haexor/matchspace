@@ -36,6 +36,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).parent))
 import pose_selfcontact  # noqa: E402
 import scene_util  # noqa: E402
+import track_file  # noqa: E402
 
 DEG = np.pi / 180
 MAX_SPEED, MAX_ACCEL, MAX_STEP = 9.0, 9.0, 0.5
@@ -106,9 +107,8 @@ def load(folder, start=None, end=None):
     fps, frames, entities = meta["fps"], meta["frames"], meta["entities"]
     a = 0 if start is None else int(float(start) * fps)
     b = frames if end is None else min(frames, int(float(end) * fps))
-    tracks = np.memmap(folder / meta["tracks"]["file"], "<i2", "r").reshape(frames, len(entities), 3)[a:b]
-    present = tracks[:, :, 0] != meta["tracks"]["missing"]
-    pos = np.where(present[..., None], tracks * meta["tracks"]["scale"], np.nan)
+    pos = track_file.read_tracks(folder, meta, a, max(b - a, 0))
+    present = ~np.isnan(pos[:, :, 0])
     poses = meta.get("poses")
     joints = None
     if poses:

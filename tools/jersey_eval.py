@@ -17,7 +17,6 @@ Usage:
 import argparse
 import json
 import sys
-from array import array
 from collections import Counter
 from collections.abc import Mapping, Sequence
 from pathlib import Path
@@ -27,6 +26,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).parent))
 import jersey_reader  # noqa: E402
 import reference as ref  # noqa: E402
+import track_file  # noqa: E402
 
 TEAMS = ("own", "opponent")
 NEAR_SWITCH_S = 1.0   # s: switches according to the reference and according to Veo that lie this close together are the same one
@@ -67,24 +67,19 @@ def switches(matched: Mapping[str, Mapping[int, tuple | None]], fps: float) -> i
     count = 0
     for frames in matched.values():
         runs: list[list] = []
-        for ref in _references(frames):
-            if runs and runs[-1][0] == ref:
+        for person in _references(frames):
+            if runs and runs[-1][0] == person:
                 runs[-1][1] += 1
             else:
-                runs.append([ref, 1])
-        stable = [ref for ref, n in runs if n >= fps]
+                runs.append([person, 1])
+        stable = [person for person, n in runs if n >= fps]
         count += sum(1 for a, b in zip(stable, stable[1:]) if a != b)
     return count
 
 
 def load_scene(scene_dir: Path) -> tuple[dict, np.ndarray]:
     meta = json.loads((scene_dir / "meta.json").read_text())
-    tr = meta["tracks"]
-    data = array("h")
-    with open(scene_dir / tr["file"], "rb") as f:
-        data.frombytes(f.read())
-    xy = np.array(data, float).reshape(meta["frames"], len(meta["entities"]), 3)[:, :, :2]
-    return meta, np.where(xy == tr["missing"], np.nan, xy * tr["scale"])
+    return meta, track_file.read_tracks(scene_dir, meta)[:, :, :2]
 
 
 def reference(veo_dir: str, align_path: str):
@@ -175,7 +170,7 @@ def coverage(spots: Sequence[ref.Spot], answers: Sequence[ref.Answer], persons: 
             "repeat": {"spots": len(repeats), "agree": agree}}
 
 
-def _changes(matched: Mapping[str, Mapping[int, object]], fps: float) -> list[tuple[int, str, object, object]]:
+def changes(matched: Mapping[str, Mapping[int, object]], fps: float) -> list[tuple[int, str, object, object]]:
     """Person switches ≥ 1 s per player: (frame, player, before, after)."""
     out = []
     for name, frames in matched.items():
@@ -195,7 +190,7 @@ def _changes(matched: Mapping[str, Mapping[int, object]], fps: float) -> list[tu
 
 def disagreements(own: Mapping, veo: Mapping, fps: float) -> list[dict]:
     """Switches that only the reference or only Veo sees (frame, player)."""
-    a, b = _changes(own, fps), _changes(veo, fps)
+    a, b = changes(own, fps), changes(veo, fps)
     out = []
     for mine, other, who in ((a, b, "reference"), (b, a, "veo")):
         for f, name, before, after in mine:
@@ -232,9 +227,9 @@ def main(argv: list[str] | None = None) -> None:
               "duplicateFrames": duplicate_frames(present, numbers, {n: identity["players"][n]["team"] for n in present}),
               "readSeconds": args.read_seconds}
     if args.veo:
-        import review_spots
+        import detection_ground
         import track_players
-        det, _, _, ground = review_spots.load_scene(args.detections, args.camera, identity)
+        det, _, _, ground = detection_ground.load_scene(args.detections, args.camera, identity)
         at = reference(args.veo[0], args.veo[1])
         truth = [at(float(args.veo[2]) + fr["t"]) for fr in det["frames"]]
         positions = {n: {d[0]: np.asarray(ground[tuple(d)]) for d in identity["players"][n]["detections"]} for n in present}

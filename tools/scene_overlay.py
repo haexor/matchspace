@@ -17,6 +17,7 @@ import cv2
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
+import track_file  # noqa: E402
 import veo_camera  # noqa: E402
 from synth_poses import BONES, JOINTS, NAMES  # noqa: E402
 import video_io  # noqa: E402
@@ -28,10 +29,7 @@ VIDEO_FPS = 30000 / 1001
 def load_scene(scene_dir):
     scene_dir = Path(scene_dir)
     meta = json.loads((scene_dir / "meta.json").read_text())
-    E, T = len(meta["entities"]), meta["frames"]
-    tracks = np.fromfile(scene_dir / meta["tracks"]["file"], "<i2").reshape(T, E, 3).astype(float)
-    tracks = np.where(tracks == meta["tracks"]["missing"], np.nan, tracks * meta["tracks"]["scale"])
-    return meta, tracks
+    return meta, track_file.read_tracks(scene_dir, meta)
 
 
 def pose_at(scene_dir, meta, frame, slot, n_slots):
