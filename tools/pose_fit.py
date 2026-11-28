@@ -27,6 +27,7 @@ import torch
 sys.path.insert(0, str(Path(__file__).parent))
 import motion_clips  # noqa: E402
 import pose_limits  # noqa: E402
+import scene_util  # noqa: E402
 import veo_camera  # noqa: E402
 from synth_poses import NAMES  # noqa: E402
 
@@ -124,6 +125,37 @@ def _turn(d, angle):
     return np.stack([d[..., 0] * c - d[..., 1] * s, d[..., 0] * s + d[..., 1] * c, d[..., 2]], axis=-1)
 
 
+def phase_path(cost, steps, present):
+    """Best sequence of phase indices (T,) for the observation costs (T, PHASES): from frame to frame the phase should advance by the cadence
+    (steps, in indices per frame). Each run of present frames is solved on its own and traced back from its own best end."""
+    T = len(cost)
+    offsets = np.arange(PHASES)[None, :] - np.arange(PHASES)[:, None]     # [von, nach]
+    total_cost = cost[0].copy() if present[0] else np.zeros(PHASES)
+    back = np.zeros((T, PHASES), int)
+    ends = {}                                                             # last frame of a run -> its best phase
+    for t in range(1, T):
+        if not present[t] or not present[t - 1]:
+            if present[t - 1]:
+                ends[t - 1] = int(total_cost.argmin())
+            total_cost = cost[t].copy() if present[t] else np.zeros(PHASES)
+            continue
+        delta = (offsets - steps[t] + PHASES / 2) % PHASES - PHASES / 2
+        trans = (delta / (0.35 * abs(steps[t]) + 0.25)) ** 2
+        through = total_cost[:, None] + trans
+        back[t] = through.argmin(axis=0)
+        total_cost = through.min(axis=0) + cost[t]
+    if present[T - 1]:
+        ends[T - 1] = int(total_cost.argmin())
+    path = np.zeros(T, int)
+    k = 0
+    for t in range(T - 1, -1, -1):
+        k = ends.get(t, k)
+        path[t] = k
+        if t and present[t] and present[t - 1]:
+            k = back[t, k]
+    return path
+
+
 def natural_motion(positions, ball, fps, lengths, xy=None, weight=None, A=None, start_phase=0.0):
     """Natürliche Bewegung entlang der Bahn eines Spielers als Knochenrichtungen (T, 20, 3); NaN ohne Position.
 
@@ -156,13 +188,13 @@ def natural_motion(positions, ball, fps, lengths, xy=None, weight=None, A=None, 
         # von der Seite gesehen ist links/rechts im Bild Zufall.
         half = int(fps)
         kernel = np.ones(2 * half + 1)
-        total = np.convolve(trust, kernel, "same")
-        backwards = (total > 0.4 * len(kernel)) & (np.convolve(evidence, kernel, "same") / np.maximum(total, 1e-9) < -0.4)
+        total = scene_util.convolve_same(trust, kernel)
+        backwards = (total > 0.4 * len(kernel)) & (scene_util.convolve_same(evidence, kernel) / np.maximum(total, 1e-9) < -0.4)
         for a, b in pose_limits.runs(backwards):
             if b - a < fps:
                 backwards[a:b] = False
     # Drehung zwischen vorwärts und rückwärts über knapp eine halbe Sekunde, nicht in einem Bild
-    turn = np.convolve(backwards.astype(float), np.hanning(max(3, int(0.45 * fps) | 1)) / np.hanning(max(3, int(0.45 * fps) | 1)).sum(), "same")
+    turn = scene_util.convolve_same(backwards.astype(float), np.hanning(max(3, int(0.45 * fps) | 1)) / np.hanning(max(3, int(0.45 * fps) | 1)).sum())
     facing = heading + math.pi * turn
     advance = 2 * math.pi * clips.cadence(speed) / fps * np.where(backwards, -1.0, 1.0) * (speed > motion_clips.STANDING)
 
@@ -187,26 +219,7 @@ def natural_motion(positions, ball, fps, lengths, xy=None, weight=None, A=None, 
         err_swapped = np.linalg.norm(rel_pred - rel_obs[:, None][:, :, swap], axis=3) / scale[:, None, None]
         cost = np.minimum(cost, (np.minimum(err_swapped, 0.35) ** 2 * w[:, None][:, :, swap]).sum(axis=2) * 40 + 0.02)
         # beste Folge von Phasen: jeder Schritt soll der Schrittfrequenz folgen
-        steps = advance * PHASES / (2 * math.pi)
-        offsets = np.arange(PHASES)[None, :] - np.arange(PHASES)[:, None]     # [von, nach]
-        total_cost = np.zeros(PHASES)
-        back = np.zeros((T, PHASES), int)
-        for t in range(1, T):
-            if not present[t] or not present[t - 1]:
-                total_cost = cost[t].copy() if present[t] else np.zeros(PHASES)
-                continue
-            delta = (offsets - steps[t] + PHASES / 2) % PHASES - PHASES / 2
-            trans = (delta / (0.35 * abs(steps[t]) + 0.25)) ** 2
-            through = total_cost[:, None] + trans
-            back[t] = through.argmin(axis=0)
-            total_cost = through.min(axis=0) + cost[t]
-        k = int(total_cost.argmin())
-        for t in range(T - 1, -1, -1):
-            phase[t] = grid[k]
-            if t and present[t] and present[t - 1]:
-                k = back[t, k]
-            elif t:
-                k = 0
+        phase = grid[phase_path(cost, advance * PHASES / (2 * math.pi), present)]
         # Die Stützstellen sind grob: Phase entlang der Zeit entrollen und glätten
         for a, b in pose_limits.runs(present, 2):
             un = np.unwrap(phase[a:b])

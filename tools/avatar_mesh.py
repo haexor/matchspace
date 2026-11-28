@@ -16,7 +16,8 @@ def matrix(elements):
 
 class AvatarMesh:
     def __init__(self, path, segments, tile):
-        data = pickle.load(open(path, "rb"))
+        with open(path, "rb") as f:
+            data = pickle.load(f)
         st = data["static"]
         self.frames = data["frames"]
         self.rest = st["position"].reshape(-1, 3).astype(float)

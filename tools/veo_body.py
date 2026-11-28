@@ -19,6 +19,7 @@ Ausgabe (npz), eine Zeile je Person und Bild:
     kp2d (n, 70, 2)  Pixel der Linse                 cam_t (n, 3)  Verschiebung des Modells in den Ausschnitt   focal (n,)  Brennweite in Pixeln
 """
 import argparse
+import os
 import sys
 import time
 from pathlib import Path
@@ -55,6 +56,13 @@ def player_boxes(cam, tracks, f, players):
     return out
 
 
+def save(out_path, meta, rows):
+    """Writes the readings so far; to a second file first, so a run that is stopped while writing leaves the last complete file."""
+    tmp = f"{out_path}.tmp.npz"
+    np.savez_compressed(tmp, ids=np.array([e["id"] for e in meta["entities"]]), **{k: np.array(v) for k, v in rows.items()})
+    os.replace(tmp, out_path)
+
+
 def main(scene, camera, video, out_path, code, first, last, min_height):
     sys.path.insert(0, str(code))
     from sam_3d_body import SAM3DBodyEstimator, load_sam_3d_body_hf
@@ -64,6 +72,8 @@ def main(scene, camera, video, out_path, code, first, last, min_height):
     model, cfg = load_sam_3d_body_hf(REPO)
     est = SAM3DBodyEstimator(model, cfg)
     cap = cv2.VideoCapture(str(video))
+    if not cap.isOpened():
+        sys.exit(f"Video nicht lesbar: {video}")
     ratio = VIDEO_FPS / 25
     last = meta["frames"] if last is None else min(last, meta["frames"])
     rows = {k: [] for k in ("player", "frame", "lens", "box", "kp3d", "kp2d", "cam_t", "focal")}
@@ -72,6 +82,7 @@ def main(scene, camera, video, out_path, code, first, last, min_height):
         cap.set(cv2.CAP_PROP_POS_FRAMES, int(round(f * ratio)))
         ok, image = cap.read()
         if not ok:
+            print(f"Videobild für Szenenbild {f} nicht lesbar: Die Bilder {f} bis {last - 1} bleiben ohne Körperlesung.", flush=True)
             break
         half = image.shape[0] // 2
         todo = [b for b in player_boxes(cam, tracks, f, players) if b[3] >= min_height]
@@ -81,13 +92,17 @@ def main(scene, camera, video, out_path, code, first, last, min_height):
                 continue
             lens = cv2.cvtColor(image[li * half:(li + 1) * half], cv2.COLOR_BGR2RGB)
             res = est.process_one_image(lens, bboxes=np.array([b[2] for b in mine], np.float32))
+            if len(res) != len(mine):   # else zip() below would give readings to the wrong players
+                sys.exit(f"Bild {f}: {len(res)} Körper für {len(mine)} Boxen")
             for (e, _, box, _), r in zip(mine, res):
                 for key, value in (("player", e), ("frame", f), ("lens", li), ("box", box), ("kp3d", r["pred_keypoints_3d"]),
                                    ("kp2d", r["pred_keypoints_2d"]), ("cam_t", r["pred_cam_t"]), ("focal", float(r["focal_length"]))):
                     rows[key].append(value)
         if (f + 1) % 10 == 0 or f == last - 1:
             print(f"{f + 1}/{last} Bilder, {len(rows['player'])} Personen, {time.time() - began:.0f} s", flush=True)
-            np.savez_compressed(out_path, ids=np.array([e["id"] for e in meta["entities"]]), **{k: np.array(v) for k, v in rows.items()})
+            save(out_path, meta, rows)
+    cap.release()
+    save(out_path, meta, rows)   # also the frames read since the last tenth one when the video ended early
     print(f"-> {out_path}")
 
 

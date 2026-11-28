@@ -43,6 +43,8 @@ def torso_chroma(video: str, body: dict) -> np.ndarray:
     n = len(body["player"])
     out = np.full((n, 2), np.nan)
     cap = cv2.VideoCapture(str(video))
+    if not cap.isOpened():   # else every colour stays NaN and the colour check is silently off
+        raise FileNotFoundError(f"Video nicht lesbar: {video}")
     ratio = VIDEO_FPS / 25
     for f in np.unique(body["frame"]):
         cap.set(cv2.CAP_PROP_POS_FRAMES, int(round(f * ratio)))
