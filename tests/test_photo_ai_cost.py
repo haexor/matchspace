@@ -1,12 +1,9 @@
-"""Paid image calls (tools/photo_ai_bench.py, photo_ai.py, kit_sheet.py): what is booked, when the cost limit stops a run, what a dry run sends."""
+"""Paid image calls of the tools (photo_ai.py, kit_sheet.py): what the price list says, when the cost limit stops a run, what a dry run sends."""
 import argparse
-import base64
 import io
 import json
-import os
 import tempfile
 import unittest
-import urllib.error
 from contextlib import redirect_stdout
 from pathlib import Path
 from unittest import mock
@@ -15,109 +12,10 @@ import cv2
 import numpy as np
 
 from tests import helpers  # noqa: F401  (makes tools/ importable)
+import image_api as api
 import kit_sheet
 import photo_ai
-import photo_ai_bench as bench
-
-MODEL = {"id": "lab/painter", "architecture": {"output_modalities": ["image"]}, "pricing": {"image": "0.04"}}
-PNG = cv2.imencode(".png", np.full((8, 6, 3), 200, np.uint8))[1].tobytes()
-PNG_URL = "data:image/png;base64," + base64.b64encode(PNG).decode()
-
-
-def answer(url=PNG_URL, cost=0.02):
-    """An answer of /chat/completions with one image (url None: only text)."""
-    message = {"content": "sorry"} if url is None else {"images": [{"image_url": {"url": url}}]}
-    return {"choices": [{"message": message}], "usage": {"cost": cost}}
-
-
-def ledger_of(folder):
-    path = Path(folder) / "costs.jsonl"
-    return [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
-
-
-class GenerateImageTest(unittest.TestCase):
-    def test_an_answer_with_an_image_gives_its_bytes(self):
-        with mock.patch.object(bench, "request", return_value=answer()):
-            raw, resp = bench.generate_image(MODEL, "p", PNG_URL)
-        self.assertEqual(raw, PNG)
-        self.assertEqual(resp["usage"]["cost"], 0.02)
-
-    def test_an_answer_without_an_image_keeps_the_answer_for_its_cost(self):
-        with mock.patch.object(bench, "request", return_value=answer(None)):
-            with self.assertRaises(bench.NoImage) as caught:
-                bench.generate_image(MODEL, "p", PNG_URL)
-        self.assertEqual(caught.exception.response["usage"]["cost"], 0.02)
-
-    def test_bytes_that_are_no_image_are_not_a_result(self):
-        page = "data:image/png;base64," + base64.b64encode(b"<html>error</html>").decode()
-        with mock.patch.object(bench, "request", return_value=answer(page)):
-            with self.assertRaises(bench.NoImage):
-                bench.generate_image(MODEL, "p", PNG_URL)
-
-    def test_only_data_and_https_urls_are_followed(self):
-        for url in ("file:///etc/hostname", "http://example.invalid/a.png"):
-            with self.subTest(url=url), mock.patch.object(bench.urllib.request, "urlopen") as opened:
-                with self.assertRaises(ValueError):
-                    bench.image_bytes(url)
-                opened.assert_not_called()
-
-
-class PaidImageTest(unittest.TestCase):
-    def setUp(self):
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.folder = Path(tmp.name)
-
-    def paid(self, **request):
-        with mock.patch.object(bench, "request", **request):
-            return bench.paid_image(self.folder, "x-back", MODEL, "p", PNG_URL, estimate=0.05)
-
-    def test_an_image_is_booked_with_the_reported_cost(self):
-        paid = self.paid(return_value=answer())
-        self.assertEqual((paid.raw, paid.cost, paid.source), (PNG, 0.02, "openrouter"))
-        self.assertEqual([(e["cost"], e["ok"]) for e in ledger_of(self.folder)], [(0.02, True)])
-
-    def test_an_answer_without_an_image_is_booked_and_not_tried_again(self):
-        paid = self.paid(return_value=answer(None))
-        self.assertIsNone(paid.raw)
-        self.assertEqual(paid.cost, 0.02)
-        self.assertFalse(paid.retry)
-        self.assertEqual([(e["cost"], e["ok"]) for e in ledger_of(self.folder)], [(0.02, False)])
-
-    def test_no_answer_in_time_is_booked_with_the_estimate(self):
-        paid = self.paid(side_effect=TimeoutError("timed out"))
-        self.assertEqual((paid.cost, paid.source, paid.retry), (0.05, "estimated", False))
-        self.assertEqual(len(ledger_of(self.folder)), 1)
-
-    def test_a_refusal_costs_nothing_and_is_final(self):
-        refusal = urllib.error.HTTPError("u", 403, "forbidden", {}, io.BytesIO(b"moderation"))
-        paid = self.paid(side_effect=refusal)
-        self.assertEqual((paid.cost, paid.retry), (0.0, False))
-        self.assertEqual(ledger_of(self.folder), [])
-
-    def test_a_connection_error_costs_nothing_and_may_be_tried_again(self):
-        paid = self.paid(side_effect=urllib.error.URLError("no route"))
-        self.assertEqual((paid.cost, paid.retry), (0.0, True))
-        self.assertEqual(ledger_of(self.folder), [])
-
-
-class KeyTest(unittest.TestCase):
-    def sent_headers(self, call):
-        seen = []
-
-        def opened(req, timeout=None):
-            seen.append({k.lower(): v for k, v in req.header_items()})
-            return io.BytesIO(b'{"data": []}')
-
-        with mock.patch.dict(os.environ, {"OPENROUTER_API_KEY": "secret"}), mock.patch.object(bench.urllib.request, "urlopen", opened):
-            call()
-        return seen[0]
-
-    def test_the_model_list_is_read_without_the_key(self):
-        self.assertNotIn("authorization", self.sent_headers(bench.image_models))
-
-    def test_a_paid_call_carries_the_key(self):
-        self.assertEqual(self.sent_headers(lambda: bench.request("/chat/completions", {}))["authorization"], "Bearer secret")
+from tests.test_image_api import MODEL, answer, ledger_of
 
 
 class PriceTest(unittest.TestCase):
@@ -160,7 +58,7 @@ class RunLimitTest(unittest.TestCase):
 
         args = argparse.Namespace(candidates=str(self.root / "cand"), teams=str(self.root / "teams.json"), output=str(self.root / "out"), views="back",
                                   players=None, model="lab/painter", fallback="lab/second", max_cost=limit, dry_run=False)
-        with mock.patch.object(bench, "request", request), mock.patch.object(photo_ai, "BENCH_LEDGER", self.root / "none.jsonl"), \
+        with mock.patch.object(api, "request", request), mock.patch.object(photo_ai, "BENCH_LEDGER", self.root / "none.jsonl"), \
                 mock.patch.object(photo_ai.time, "sleep"), redirect_stdout(io.StringIO()):
             photo_ai.cmd_run(args)
 
@@ -183,7 +81,7 @@ class KitSheetLimitTest(unittest.TestCase):
             (root / "teams.json").write_text(json.dumps({"own": {"shirt": "red", "shorts": "black", "socks": "red"}}))
             args = argparse.Namespace(team="own", ai_dir=str(root / "ai"), teams=str(root / "teams.json"), reference=["own-6"], output=str(root / "kit"),
                                       model="lab/painter", max_cost=0.03, redo=False, dry_run=False, scene=None)
-            with mock.patch.object(bench, "image_models", return_value=[MODEL]), mock.patch.object(bench, "generate_image") as called:
+            with mock.patch.object(api, "image_models", return_value=[MODEL]), mock.patch.object(api, "generate_image") as called:
                 with self.assertRaises(SystemExit):
                     kit_sheet.main(args)
             called.assert_not_called()

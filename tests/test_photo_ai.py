@@ -1,4 +1,5 @@
 """Image AI integration (tools/photo_ai.py, photo_ai_bench.py), team detection (team_detect.py) and mapping of the photos onto the avatar (looks_from_photo.py)."""
+import argparse
 import io
 import json
 import tempfile
@@ -110,13 +111,20 @@ class PlanTest(unittest.TestCase):
             self.assertIn("Image 3 shows the same player from behind", side["prompt"])
             self.assertIn("toward the left edge", side["prompt"])
 
-
-class CostTest(unittest.TestCase):
-    def test_cost_prefers_openrouter_figure(self):
-        self.assertEqual(bench.cost_of({"cost": 0.012}, {}), (0.012, "openrouter"))
-        cost, source = bench.cost_of({"prompt_tokens": 1000, "completion_tokens": 10}, {"prompt": "0.000001", "completion": "0.00001"})
-        self.assertEqual(source, "estimated")
-        self.assertAlmostEqual(cost, 0.0011)
+    def test_plan_returns_new_jobs_and_views_without_a_crop_and_prints_the_price(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            d = self.make(Path(tmp) / "cand")
+            (Path(tmp) / "teams.json").write_text(json.dumps({"own": TEAM}))
+            ledger = Path(tmp) / "costs.jsonl"
+            ledger.write_text("\n".join(json.dumps({"kind": "image", "model": "m/x", "source": "openrouter", "cost": c}) for c in (0.04, 0.06)))
+            args = argparse.Namespace(candidates=str(d), teams=str(Path(tmp) / "teams.json"), output=None, views="back,front", players=None, model="m/x", fallback="")
+            out = io.StringIO()
+            with mock.patch.object(photo_ai, "BENCH_LEDGER", ledger), redirect_stdout(out):
+                new, gen = photo_ai.cmd_plan(args)
+            self.assertEqual(([j["case"]["id"] for j in new], gen), (["own-6-back"], 1))     # the front is generated from the back
+            self.assertIn("Price m/x: avg 0.050, 0.040–0.060 USD per image", out.getvalue())
+            self.assertIn("New: avg 0.12 USD", out.getvalue())     # (1 new + 1 generated) * 0.05 * 1.25
+            self.assertIn("Without a crop: 1 views are generated", out.getvalue())
 
 
 class TeamDetectTest(unittest.TestCase):
@@ -219,9 +227,6 @@ class PhotoMappingTest(unittest.TestCase):
         self.assertIs(same, new)                          # already in the new layout: nothing changes
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 
 class AllPlayersTest(unittest.TestCase):
     """looks_from_photo.all_players with main replaced: which failures skip a player."""
@@ -243,3 +248,7 @@ class AllPlayersTest(unittest.TestCase):
     def test_any_other_error_stops_the_run(self):
         with self.assertRaises(ValueError):
             self.run_all([ValueError("bug"), None])
+
+
+if __name__ == "__main__":
+    unittest.main()
