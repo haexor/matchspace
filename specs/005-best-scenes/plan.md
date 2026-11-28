@@ -7,8 +7,9 @@ preview of what would be possible with several video streams. Not the whole matc
 
 - Language and environment as before: Python in `.venv` (numpy, scipy, opencv, torch, ultralytics, transformers), viewer in
   three.js without a build step, local review tools. Tests with pytest in separate files under `tests/`.
-- Data: raw video and everything derived from it only locally (`data/raw/`, `data/work/`, `web/data/`), none of it in the
-  repository (movement and image data of minors).
+- Data: raw video and everything derived from it stays local (`data/raw/`, `data/work/`, `web/data/`), none of it in the
+  repository (movement and image data of minors). Player crops and the views generated from them are the exception: the
+  image AI of feature 011 sends them to an external service by design (FR-021).
 - Constitution: own worktree (`../matchspace.worktrees/005-beste-szenen`), files under 500 lines, tests separate,
   conventional commits without references to tools, check the knowledge graph before new functions.
 

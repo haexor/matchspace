@@ -31,8 +31,9 @@ in a running pose, then at a player without a video texture, a goalkeeper and a 
 
 **Acceptance Scenarios**:
 
-1. **Given** a scene with a sheet per team, **When** the viewer loads, **Then** every figure of such a team wears
-   shirt, shorts and socks shells textured from the sheet, and boots in the colour read for him.
+1. **Given** a scene with a sheet per team, **When** the viewer loads, **Then** every outfield figure of such a team
+   wears shirt, shorts and socks shells textured from the sheet, and boots in the colour read for him (goalkeepers and
+   referees as in scenario 4).
 2. **Given** a figure without a video texture, **When** it is created, **Then** it still wears the shells.
 3. **Given** a player whose shirt number was read from the video, **When** his shell is built, **Then** the number is
    printed on the back of his own copy of the sheet (light on dark fabric, dark on light fabric); a track carrying
@@ -108,6 +109,7 @@ the player's video texture and leaves unreadable things empty.
 - **FR-003**: The system MUST find the six pieces as connected regions against the background (colour distance above
   18 from the median of the top-left corner, area above 800 pixels, no closing because the sleeves of the two shirts
   lie close together) and order them by row (shirt, shorts, socks) and left/right. Any other count MUST be an error.
+  *Only the count is checked; the shape of the pieces is not verified beyond the row order.*
 - **FR-004**: A generation with the same prompt, model and input views MUST NOT call the AI and MUST cost nothing
   (16-character digest stored beside the sheet); a force option overrides.
 - **FR-005**: Before a paid call the system MUST refuse a model whose listed image price exceeds the cost limit.
@@ -200,8 +202,9 @@ the player's video texture and leaves unreadable things empty.
   the hem and without a transition socks/boot; both teams with one sheet each" (visual check, no numeric measure).
 - **SC-004**: Experiment 35: the opponent's sleeve in the T-pose shows "a closed white band all round instead of a
   sliver"; before, the measured sleeve axis was about 8 degrees where the sheet has 30 to 40 degrees (visual check).
-- **SC-005**: The sheet is faithful: sleeve and torso of the home shirt differ by at most 1 level per channel
-  (229/15/31 against 230/14/30, experiment 34); the visible tone difference was shadow under the arm.
+- **SC-005**: The sheet is faithful in the measured colours: sleeve and torso of the home shirt differ by at most 1
+  level per channel (229/15/31 against 230/14/30, experiment 34); the visible tone difference was shadow under the arm.
+  Beyond that the sheet is only visually checked (SC-003).
 - **SC-006**: Detection accuracy of base layer and gloves over a match, the frame-time cost of up to six extra skinned
   meshes per figure and the rate of unusable AI sheets were *not measured*.
 

@@ -30,7 +30,8 @@ no spare ball, marker cone, hand or boot mistaken for the ball. Everything else 
 1. **Given** a spare ball or cone seen at the same pixel over more than 2 s, **When** candidates are filtered,
    **Then** that spot is excluded; a hit with a white share below 0.06 is dropped as well.
 2. **Given** frames with no find next to a frame with one, **When** a local search runs in a crop around the
-   expected spot, **Then** the gap is filled and those frames carry their own origin.
+   expected spot, **Then** the gap is filled where a candidate lies within the search radius and those frames carry
+   their own origin; frames without a candidate stay empty.
 
 ### User Story 2 - A path with height that obeys physics (Priority: P1)
 
@@ -78,7 +79,8 @@ and "was the shooting lane free?" on a finished scene.
 1. **Given** a flight that ended in the air at a contact, **When** the outlook runs, **Then** landing place and, if
    the goal line is crossed, goal, high or wide are reported as a calculation.
 2. **Given** a pass or shot with a known attacking direction, **When** the scene is analysed, **Then** the offside
-   line, teammates' margins and the free share of the goal are given; without a direction it stops.
+   line, teammates' margins and the free share of the goal are given; without a direction it stops. The free share is
+   assessed only for shots within 30 m of the goal, and with fewer than two opponents there is no offside verdict.
 
 ### User Story 5 - See the ball, and be told when a scene cannot be trusted (Priority: P3)
 
@@ -162,7 +164,10 @@ The viewer user wants to see where the ball came from and is going, and no scene
 - **FR-018**: The viewer MUST refuse a scene whose quality block is not ok: player at the ball under `NEAR_PX` = 80 px
   (median over frames with a player within 3 m of the ball), or any pair of consecutive output frames in which the
   ball's ground position moves faster than `BALL_JUMP_MS` = 25 m/s (1.0 m per frame at 25 fps, zero tolerance); a URL
-  parameter overrides it. A scene without a quality block loads.
+  parameter overrides it. A scene without a quality block loads. *Partly met: the zero tolerance holds for the measured
+  frames only. The block is written in `tools/scene_output.py` (`write_scene`) before `tools/scene_fill.py` closes the
+  gaps, and the straight connection of a gap (`MAX_SPEED` 9.0 m/s) can exceed 25 m/s over one or two frames; the gate in
+  `web/track.js` then passes a scene that no longer keeps the limit.*
 
 **Against feature 005**: *Met*: FR-009 (bounce caveat), FR-010 (uncertainty caveat), FR-005, FR-021. *Partly met*:
 FR-011, FR-013 (the ball is pulled to the toe only within 3 frames of a contact; not measured), FR-015 (no real
@@ -192,7 +197,8 @@ FR-014 and FR-022 (inferred marking).
   *Not measured.* No reference exists (005 T015, T024 open); only synthetic data is tested. The contact limits are
   initial values for youth football (comment in `tools/ball_events.py`).
 - **SC-004**: No unseen section labelled as measured (005 SC-005): *Not met*; the flag stays in the path file.
-- **SC-005**: The 176 unit tests of the eleven test files named in the map below pass (run on 2026-11-28).
+- **SC-005**: The unit tests of the twelve test files named in the map below pass (176 tests, run on 2026-11-28; a
+  static count of the test methods gives 182, not re-run since).
 
 ## Implementation map
 
@@ -224,6 +230,10 @@ Wired in by `tools/scene_positions.py` (bridges the path), `tools/scene_output.p
   are not derived from each other and no test relates them; a jump the path stage allows can trip the gate if it falls
   within one or two output frames (how often was never measured). Elsewhere: 35 m/s in search and physics, 22 m/s for
   gaps, 15 m/s for raw detections.
+- **Gate before the gap filling.** `tools/scene_output.py` writes `quality` in `write_scene`;
+  `tools/scene_fill.fill_scene` runs afterwards (`tools/veo_scene.py`). The straight connection of a gap (`MAX_SPEED`
+  9.0 m/s in `fill_xy`) can put more than 1.0 m between two output frames after the check, and the gate in
+  `web/track.js` loads the scene although it no longer keeps the 25 m/s limit. No test covers the order.
 - **Degrees of freedom of the height uncertainty.** In `tools/ball_physics.py` each observation adds three rows, but
   after projecting off the ray they have rank 2. The residual variance is divided by 3n − 6, not 2n − 6, which
   underestimates sigma (and `z_sigma`) by about 25 % at 8 observations and 18 % for long pieces; `MAX_Z_SIGMA` =

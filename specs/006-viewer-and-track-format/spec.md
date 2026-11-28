@@ -82,7 +82,8 @@ scene (video-derived poses, ball height, events, quality) end up in one folder f
 1. **Given** a folder without poses, **When** the synthetic pose tool runs, **Then** chunks and a `poses` entry flagged
    synthetic are added and the viewer calls the pose a placeholder.
 2. **Given** a computed scene, **When** the scene writer finishes, **Then** tracks, pose chunks, `meta.json` and the
-   pitch images exist; without pitch images the viewer shows a drawn standard pitch.
+   pitch images exist; the pitch images are copied only where the base match has them, and without them the viewer
+   shows a drawn standard pitch.
 
 ### Edge Cases
 
@@ -191,7 +192,9 @@ scene (video-derived poses, ball height, events, quality) end up in one folder f
   measured once then, not repeated).
 - **SC-002**: A scene with the player at the ball under 80 px, or a ball faster than 25 m/s in any frame, is not shown
   by default; `tools/scene_quality.py` quotes "the throw scene is at about 85, the best near scene above 110" px
-  (`tests/test_scene_quality.py`).
+  (`tests/test_scene_quality.py`). *Partly met: the speed limit covers the measured frames only. The quality block is
+  written in `tools/scene_output.py` (`write_scene`), before `tools/scene_fill.py` closes the gaps, so a speed violation
+  created by the gap filling is not seen by the gate.*
 - **SC-003**: Synthetic poses of a whole match take about 490 MB ([README](../../README.md)). Video sync (0.12 s),
   aerial-image and backdrop accuracy, load time, frame rate, memory, and "every producer's output opens without
   console errors": *Not measured.*

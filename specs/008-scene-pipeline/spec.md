@@ -72,7 +72,8 @@ in 49 % of the frames, players vanishing).
    one track and the shorter one is removed from the scene.
 2. **Given** a gap inside a track, **When** closed, **Then** the path is a smooth connection and the frames are listed
    under `filled`; a gap at start or end runs out with decaying speed to a standstill.
-3. **Given** a track present in under 20 % of the frames, **When** closed, **Then** it is removed (noise, not filled).
+3. **Given** a player track present in under 20 % of the frames, **When** closed, **Then** it is removed (noise, not
+   filled); the ball is not affected, it is filled in every frame (FR-023).
 
 ### User Story 4 - Players on the ground and players the detector misses (Priority: P2)
 
@@ -124,7 +125,8 @@ the frames where the box was very low or wider than tall.
   `WIDE_GATE` 4.0 m from the vendor position.
 - **FR-006**: Without third-party data, assignment MUST come from the own tracking and self-read numbers (`tools/own_scene.py`):
   tracks with under 2 boxes on the pitch are dropped, gaps up to `OWN_GAP` 1.0 s are joined straight for the track's
-  position, two tracks in the same place are one person.
+  position, two tracks of one team closer than `OWN_SAME` 0.6 m in a frame are one person: in that frame the merely
+  bridged track yields, if both are measured the shorter one.
 - **FR-007**: Per lens, a box further from the running median centre (21 frames) than 0.6 median box heights (31 frames)
   MUST be dropped; box height itself is no outlier criterion (a falling player becomes low within a few frames).
 - **FR-008**: Body height MUST be the 60th percentile of box height times `BOX_TO_BODY` 0.93 (estimated, not measured),
@@ -231,7 +233,8 @@ the frames where the box was very low or wider than tall.
   no figure with a gap and the ball in every frame; motion check 0.97 % of player frames conspicuous, before 0.77 %
   (Experiment 36).
 - **SC-003**: Motion check of finished scenes: 0.5 % and 0.9 % of player frames with a violation (almost only balance at the
-  scene start), whole match 1.2 % (README). Vendor positions lie 0.2 m on average from our foot points (README).
+  scene start), whole match 1.2 % (README). Vendor positions lie 0.2 m on average from our foot points (README). The
+  motion check runs before the gap closing (`tools/scene_fill.fill_scene`), so the filled stretches are not covered.
 - **SC-004**: Every present figure has a skeleton in every present frame by design; the share read from the video is
   reported in `poses.estimatedShare`. *No threshold was ever set and no test checks it.*
 

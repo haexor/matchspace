@@ -118,12 +118,16 @@ fake figure. **Independent Test**: build a scene and read the printed foot slip 
 - **FR-008**: `veo_body.py` MUST run in its own virtual environment (`.venv-sam` under `models/sam-3d-body`, set
   up as in the README), read each player at least 50 px tall on a box from the player's path (1.6 m above the
   foot point, 1.05 high, 1.1 wide) and store 70 MHR points in 3D and 2D with box, camera shift and focal length.
+  *Partly met: the body model is skipped for players lying on the ground (`tools/scene_poses.py`); their pose comes
+  from the ground-pose sequence.*
 - **FR-009**: The per-player build (seven factors) MUST be the median over frames with boxes of 60 px or more,
   relative to the median of players with 15 or more frames, pulled towards the template with weight
   n / (n + 40), clamped to 0.85-1.2 for widths and 0.93-1.07 for lengths; body height stays the measured one.
 - **FR-010**: Each reading MUST go to exactly one path and each path gets at most one reading per frame and lens
   (Hungarian assignment on hip distance in box heights, gate 0.35, plus shirt-colour penalty, rejected above
   0.12). Hips closer than 0.15 box heights are one person: the worse fit is dropped, its path counts as occluded.
+  *Partly met: exactly one path holds only for accepted readings; a reading rejected by the gate or by the
+  double-person rule stays unassigned.*
 - **FR-011**: Crop axes MUST be rotated into the world through the true viewing rays (8 px step). The ground point
   MAY be corrected from feet on the grass (below 0.12 m) by at most 1.0 m, smoothed over 5 frames, only between
   the first and last frame seen.

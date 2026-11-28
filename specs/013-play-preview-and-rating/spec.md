@@ -34,7 +34,7 @@ speed, stamina and the player's values.
 2. **Given** the figure stands still, **When** W is held, **Then** it accelerates away from the viewer (movement is
    relative to the camera heading) up to jog speed, and up to sprint speed while Shift is also held.
 3. **Given** Shift is held, **When** stamina reaches about 2 %, **Then** the figure falls back to jog speed; the bar
-   turns amber below 25 %. Space jumps once per key press; E kicks a ball within 1.1 m along the viewing direction.
+   turns amber below 25 %. Space jumps once per key press; E kicks a ball within 1.1 m along the heading.
 4. **Given** the figure runs with the ball ahead, **Then** the ball is carried in front of the foot, closer for a high
    dribbling value than for a low one.
 5. **Given** another player is chosen, **Then** the old figure is removed, the new one is built with its own kit and
@@ -58,8 +58,9 @@ measured values, a fast player's figure is faster; where it holds none, every fi
 ### User Story 3 - Measure match values and a rating per player (Priority: P2)
 
 An analyst runs the rating tool on a scene or match and gets, per player, distance, top speed, sprints, greatest
-acceleration and ball contacts, plus (with enough data) profile values and a match rating from 1 to 10 where 6 is
-the average of the match's players. Everything comes from measured paths and ball contacts, nothing is typed in.
+acceleration and ball contacts, plus (with enough data) profile values and a match rating from 1 to 10 where 6 is the
+base value of a player at the mean of his comparison players (FR-022). Everything comes from measured paths and ball
+contacts, nothing is typed in.
 
 **Why this priority**: It supplies real numbers for the profile, but is only meaningful for whole matches.
 
@@ -140,7 +141,9 @@ that needs time and comparison players (project rule: what cannot be read stays 
 ### Functional Requirements: values and profile (shared)
 
 - **FR-014**: A profile MUST hold the nine values pace, acceleration, agility, jumping, stamina, dribbling, tackling,
-  shooting, passing (0 to 99), default 70 for every key not stored.
+  shooting, passing (0 to 99), default 70 for every key not stored. The range is not enforced on load: `ratingsOf`
+  passes stored values through unchanged, `physicsOf` clamps the conversion to 0 to 99 (`lerp`), and the display shows
+  the stored value.
 - **FR-015**: The conversion to physics MUST be continuous and monotonic: sprint speed 4.6 to 8.8 m/s, jump height
   0.3 to 0.9 m, acceleration 4.0 to 9.5 m/s², braking 7 to 13 m/s², turn rate 6 to 15 rad/s, sprint duration 5 to
   22 s, full recovery 14 down to 6 s, shot speed 11 to 26 m/s, ball control 0.35 to 0.95.

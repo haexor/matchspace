@@ -51,8 +51,9 @@ found, and named tracks go to the identity stages of 002. A player hidden for a 
 1. **Given** a person in the overlap of both lenses, **When** detections become ground points, **Then** he counts once.
 2. **Given** a player hidden for under 1 s, **When** tracking runs, **Then** the track continues; after more than 1 s it
    ends, and a later piece may be stitched on (FR-011). A path faster than 12 m/s is interrupted, not flown across.
-3. **Given** a track of unknown colour on the pitch for at least 5 s, **Then** it is a goalkeeper of the team whose outfield
-   players stand on average closer to his goal; a track of known colour outside the lines is dropped.
+3. **Given** a track of unknown colour at least 1.5 m inside the lines for at least 5 s, **Then** it is a goalkeeper of
+   the team whose outfield players stand on average closer to his goal; a track of known colour outside the lines is
+   dropped.
 
 ### User Story 3 - Prove independence from third-party data; measure position accuracy (Priority: P2)
 
@@ -157,7 +158,8 @@ computed ground position is from the truth.
   image and backdrop on re-run. A scene's clock comes from the last kick-off before it; earlier than the first is refused.
 - **FR-018**: The check run MUST abort when the tool opens, lists or scans a file or folder under `data/raw/veo/` or another
   forbidden folder (unless allowed) and MUST refuse forbidden paths given as arguments up front; folders that merely have
-  "veo" in their name are not blocked.
+  "veo" in their name are not blocked. *Partly met: the guarantee covers the accesses the hook sees (Python `open`,
+  `os.listdir`, `os.scandir`); files opened in native code (e.g. OpenCV reading a video) are not recognisable.*
 - **FR-019**: A line spot MUST need the lower ankle (keypoint confidence at least 0.5) within `NEAR_PX` 1.5 px of a standard
   line projected at `ANKLE_HEIGHT` 0.07 m, moved at most `STILL_PX` 2 px against the frames before and after, the line at
   least `BRIGHT` 12 brighter than its surroundings in the background image, and at most `PER_SECOND` 3 spots per player and

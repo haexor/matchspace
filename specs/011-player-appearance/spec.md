@@ -121,8 +121,8 @@ and clothing; the owner compares image models in a report with automatic judgeme
   is excluded.
 - **FR-013**: Back lettering MUST be read by a language model that reads only visible letters and be adopted
   only with confidence at least `MIN_CONFIDENCE` 0.7 and no `?`; otherwise the back stays plain.
-- **FR-014**: A dry run MUST send nothing, and the team step MUST not call a model in it. *Met (the plan step
-  may fetch the public model list).*
+- **FR-014**: A dry run MUST send no crops, no images, no API key and no paid model request, and the team step MUST
+  not call a model in it; fetching the public model list is allowed. *Met.*
 - **FR-015**: Network traffic MUST go only to the image-AI service (OpenRouter). *Met.* A generation call
   sends the crop, up to two earlier generated views of the player and the prompt; the comparison's judge and
   the lettering reader send crops and generated images to a language model.
@@ -149,7 +149,8 @@ and clothing; the owner compares image models in a report with automatic judgeme
 - **FR-022**: The viewer MUST read the tile by part, polar angle and axis position from a per-point attribute
   computed once from the rest pose and fall back to team colours.
 - **FR-023**: A shirt number MUST be printed only for an entity that has one and is no placeholder, and not
-  twice when the texture keeps its print; never invented.
+  twice when the texture keeps its print; never invented. *Partly met: for ids from 1000 the model printed numbers
+  despite the prompt (known gap 5); the results are never read back.*
 - **FR-024**: Clothing is worn as shells by default (kit group); the per-player texture then supplies face,
   skin and hair colour; body texture and back patch show only with shells off.
 - **FR-025**: Hair is one of two styles picked by a hash of the id, coloured from the top of the head close to
