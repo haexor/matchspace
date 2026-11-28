@@ -42,8 +42,12 @@ def price_stats(model, known=None):
     costs = []
     if BENCH_LEDGER.exists():
         for line in BENCH_LEDGER.read_text().splitlines():
-            e = json.loads(line)
-            if e.get("kind") == "bild" and e.get("model") == model:
+            try:
+                e = json.loads(line)
+            except ValueError:   # a line cut off by an interrupted run
+                continue
+            # only calls that gave an image and whose cost the service reported: failed and unknown ones would pull the average down
+            if e.get("kind") == "bild" and e.get("model") == model and e.get("ok", True) and e.get("source") == "openrouter":
                 costs.append(e["cost"])
     if costs:
         return sum(costs) / len(costs), min(costs), max(costs)
@@ -179,18 +183,20 @@ def cmd_plan(a, jobs_=None):
     if not stats:   # kein Vergleichslauf vorhanden: Preisliste von OpenRouter (frei abrufbar)
         try:
             stats = price_stats(a.modell, {m["id"]: m for m in bench.image_models()})
-        except Exception:   # noqa: BLE001
+        except (OSError, ValueError, LookupError) as err:   # no connection or an unexpected answer: the plan still stands, only without a price
+            print(f"Preisliste nicht abrufbar: {err}")
             stats = None
     print(f"{len(players)} Spieler mit Ausschnitt, {len(todo)} Ansichten ({', '.join(views)}), davon schon vorhanden {len(todo) - len(new)}, neu {len(new)}.")
     for t, v in sorted({(j['case']['team'], j['case']['view']) for j in todo}):
         print(f"  {t:9s} {v:7s} {sum(1 for j in todo if j['case']['team'] == t and j['case']['view'] == v)} Bilder")
+    gen, mirror = fill_estimate(a.kandidaten, views, set(a.spieler or []), folder)
     if stats:
         avg, lo, hi = stats
-        print(f"Preis {a.modell}: Ø {avg:.3f}, {lo:.3f}–{hi:.3f} USD je Bild (aus dem Vergleich). Neu: Ø {len(new) * avg * SPREAD:.2f} USD (mit {int((SPREAD - 1) * 100)} % Aufschlag für Wiederholungen), "
-              f"Obergrenze {max(len(new) * hi, len(new) * avg * SPREAD):.2f} USD.")
+        paid = len(new) + gen   # views generated from the player's other views cost the same as views from a crop
+        print(f"Preis {a.modell}: Ø {avg:.3f}, {lo:.3f}–{hi:.3f} USD je Bild (aus dem Vergleich). Neu: Ø {paid * avg * SPREAD:.2f} USD (mit {int((SPREAD - 1) * 100)} % Aufschlag für Wiederholungen), "
+              f"Obergrenze {max(paid * hi, paid * avg * SPREAD):.2f} USD.")
     else:
         print(f"Kein Preis für {a.modell} bekannt (python tools/photo_ai_bench.py modelle).")
-    gen, mirror = fill_estimate(a.kandidaten, views, set(a.spieler or []), folder)
     if gen or mirror:
         print(f"Ohne Ausschnitt: {gen} Ansichten werden aus den anderen Ansichten desselben Spielers erzeugt, {mirror} Seiten gespiegelt (kostenlos).")
     cmd_plan.extra = gen
@@ -221,6 +227,7 @@ def cmd_lauf(a):
     if missing:
         sys.exit(f"Unbekannt bei OpenRouter: {missing}")
     spent = 0.0
+    estimates = {m: (price_stats(m, known) or (0.0, 0.0, 0.0))[2] for m in models}   # charged against the limit when a call's outcome stays unknown
 
     def run(batch):
         nonlocal spent
@@ -231,31 +238,29 @@ def cmd_lauf(a):
                 break
             inputs = ([job["src"]] if job["src"] else []) + list(job["refs"])
             url = bench.data_url(inputs[0], bench.INPUT_HEIGHT)
+            refs = [bench.data_url(r, bench.INPUT_HEIGHT) for r in inputs[1:]]
             result = None
             for model in models:
-                began = time.time()
                 for attempt in range(2):
-                    try:
-                        raw, resp = bench.generate_image(known[model], job["prompt"], url, [bench.data_url(r, bench.INPUT_HEIGHT) for r in inputs[1:]])
-                        cost, source = bench.cost_of(resp.get("usage"), known[model].get("pricing"))
-                        spent += cost
+                    if spent >= a.max_kosten:   # the limit holds before every single call, also the second try and the second model
+                        break
+                    paid = bench.paid_image(folder, case["id"], known[model], job["prompt"], url, refs, estimate=estimates[model])
+                    spent += paid.cost
+                    if paid.raw is not None:
                         out = folder / player / f"{view}.png"
                         out.parent.mkdir(parents=True, exist_ok=True)
-                        out.write_bytes(raw)
-                        bench.ledger(folder, kind="bild", case=case["id"], model=model, cost=cost, source=source, seconds=round(time.time() - began, 1))
-                        result = {"ok": True, "model": model, "cost": cost, "digest": job["digest"], "input": str(inputs[0]), "from_crop": bool(job["src"]), "team": case["team"], "number": case["number"]}
+                        out.write_bytes(paid.raw)
+                        result = {"ok": True, "model": model, "cost": paid.cost, "digest": job["digest"], "input": str(inputs[0]), "from_crop": bool(job["src"]), "team": case["team"], "number": case["number"]}
                         break
-                    except bench.ApiError as err:
-                        result = {"ok": False, "error": str(err)[:300]}
-                        if err.code in (400, 401, 402, 403, 404):   # Ablehnung/Konto: Wiederholung am selben Modell nützt nichts
-                            break
-                        time.sleep(5)
-                    except Exception as err:   # noqa: BLE001
-                        result = {"ok": False, "error": str(err)[:300]}
-                        time.sleep(5)
-                if result and result["ok"]:
+                    result = {"ok": False, "error": paid.error}
+                    if not paid.retry:
+                        break
+                    time.sleep(5)
+                if result["ok"]:
                     break
                 print(f"{case['id']}: {model} fehlgeschlagen ({result['error'][:100]})", flush=True)
+                if spent >= a.max_kosten:
+                    break
             index.setdefault(player, {})[view] = result
             index_path.write_text(json.dumps(index, indent=1, ensure_ascii=False))
             if result["ok"]:
