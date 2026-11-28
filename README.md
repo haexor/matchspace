@@ -16,7 +16,7 @@ stick skeleton or simple figure), `&zoom=0.5` (camera distance when following), 
 `&tilt=0.5` (direction and height of the follow camera), `&view=top`, `&ui=0` (without controls, for
 videos), `&labels=0` (without number tags and rings).
 
-The body model is located at `web/models/player/player.glb` (source and licence in `LIZENZ.txt` next to it); if it is missing, the viewer shows stick skeletons.
+The body model is located at `web/models/player/player.glb` (source and licence in `LICENSE.txt` next to it); if it is missing, the viewer shows stick skeletons.
 It supplies only the shape. The appearance comes from the video: If a match has a `looks.png` (see
 `veo_looks.py` below), each figure wears the colours its player has in the video (shirt, shorts, socks,
 boots, skin, hair). Without it, the kit is one colour per body region; the default is the
@@ -72,42 +72,42 @@ python3 tools/convert_veo.py $V/export.json web/data/veo-2026-11-01 $W/veo_align
 .venv/bin/python tools/veo_backdrop.py $W/camera.json $W/background.png web/data/veo-2026-11-01   # after veo_ground.py
 # 5. Evaluate a short scene densely: detect all frames (veo_detect.py + veo_colors.py on the scene video),
 #    joint points per person on the pitch (about 2 minutes per 25 seconds of video), then positions and pose
-.venv/bin/python tools/veo_keypoints.py $W/scene_705.mp4 $W/scene_705.det.json --kamera $W/camera.json
-.venv/bin/python tools/veo_scene.py $V $W/camera.json $W/veo_align.json $W/scene_705.mp4 705 $W/scene_705.det.json web/data/veo-2026-11-01 web/data/veo-szene-705
+.venv/bin/python tools/veo_keypoints.py $W/scene_705.mp4 $W/scene_705.det.json --camera $W/camera.json
+.venv/bin/python tools/veo_scene.py $V $W/camera.json $W/veo_align.json $W/scene_705.mp4 705 $W/scene_705.det.json web/data/veo-2026-11-01 web/data/veo-scene-705
 #    first search for the ball in the video ourselves (about 3 minutes; without Veo, the last two arguments only for comparison)
 #    .venv/bin/python tools/veo_ball.py $W/scene_705.mp4 $W/scene_705.det.json $W/camera.json web/data/veo-2026-11-01 705
-#    without Veo (own player tracking, shirt numbers read by ourselves): VEO_ORDNER and VEO_ALIGN.json as "-",
-#    optionally --kader KADER.json ({"own": [1, 7, 15], "opponent": []}, numbers only)
-#    .venv/bin/python tools/veo_scene.py - $W/camera.json - $W/scene_705.mp4 705 $W/scene_705.det.json web/data/veo-2026-11-01 web/data/veo-szene-705-eigen
+#    without Veo (own player tracking, shirt numbers read by ourselves): VEO_DIR and VEO_ALIGN.json as "-",
+#    optionally --squad SQUAD.json ({"own": [1, 7, 15], "opponent": []}, numbers only)
+#    .venv/bin/python tools/veo_scene.py - $W/camera.json - $W/scene_705.mp4 705 $W/scene_705.det.json web/data/veo-2026-11-01 web/data/veo-scene-705-own
 #    first train the number reader once (about 12 minutes, GPU) and retrain it on its confident readings:
-#    .venv/bin/python tools/jersey_reader.py train --negatives $W/scene_705.det.json $W/scene_722.det.json --out models/jersey-digits-synth.pt
+#    .venv/bin/python tools/jersey_reader.py train --negatives $W/scene_705.det.json $W/scene_722.det.json --output models/jersey-digits-synth.pt
 #    .venv/bin/python tools/jersey_reader.py train --init models/jersey-digits-synth.pt --samples 150000 --epochs 4 \
 #        --negatives $W/scene_705.det.json $W/scene_722.det.json --pseudo $W/scene_705.det.json --camera $W/camera.json
-#    entirely without Veo: own match folder from spiel.json (kick-off per half in the video, teams; no names)
-#    .venv/bin/python tools/own_match.py $W/spiel.json $W/camera.json web/data/spiel-2026-11-01   # then veo_ground/veo_backdrop into it
-#    .venv/bin/python tools/no_veo_check.py --verbiete web/data/veo-2026-11-01 tools/veo_scene.py - $W/camera.json - $W/scene_705.mp4 705 \
-#        $W/scene_705.det.json web/data/spiel-2026-11-01 web/data/veo-szene-705-eigen
+#    entirely without Veo: own match folder from match.json (kick-off per half in the video, teams; no names)
+#    .venv/bin/python tools/own_match.py $W/match.json $W/camera.json web/data/match-2026-11-01   # then veo_ground/veo_backdrop into it
+#    .venv/bin/python tools/no_veo_check.py --forbid web/data/veo-2026-11-01 tools/veo_scene.py - $W/camera.json - $W/scene_705.mp4 705 \
+#        $W/scene_705.det.json web/data/match-2026-11-01 web/data/veo-scene-705-own
 #    only for checking: decide disputed spots yourself, then measure against the own reference (Veo only with --veo)
 #    .venv/bin/python tools/review_spots.py $W/scene_705.det.json $W/camera.json
 #    .venv/bin/python tools/review_server.py $W/scene_705.mp4 $W/scene_705.det.json   # browser: http://127.0.0.1:8766/
 #    .venv/bin/python tools/jersey_eval.py $W/scene_705.det.json $W/camera.json [--veo $V $W/veo_align.json 705]
-#    .venv/bin/python tools/line_check.py $W/scene_705.mp4 $W/scene_705.det.json $W/camera.json web/data/veo-szene-705-eigen
+#    .venv/bin/python tools/line_check.py $W/scene_705.mp4 $W/scene_705.det.json $W/camera.json web/data/veo-scene-705-own
 # 6. Appearance per player from the video (about 4 minutes per scene); repeat after every new pose
-.venv/bin/python tools/veo_looks.py $W/scene_705.mp4 $W/scene_705.det.json $W/camera.json $W/background.png web/data/veo-szene-705
-# then http://localhost:8765/?match=veo-2026-11-01 or ?match=veo-szene-705
+.venv/bin/python tools/veo_looks.py $W/scene_705.mp4 $W/scene_705.det.json $W/camera.json $W/background.png web/data/veo-scene-705
+# then http://localhost:8765/?match=veo-2026-11-01 or ?match=veo-scene-705
 # 7. Pose from the body model instead of from the template (about 8 s per frame with 16 people, GPU; setup see below).
 #    Runs on a finished scene (paths of the players) and is read afterwards when the scene is rebuilt:
-#    models/sam-3d-body/.venv-sam/bin/python tools/veo_body.py web/data/veo-szene-705-eigen $W/camera.json $W/scene_705.mp4 \
+#    models/sam-3d-body/.venv-sam/bin/python tools/veo_body.py web/data/veo-scene-705-own $W/camera.json $W/scene_705.mp4 \
 #        $W/scene_705.det.json.body.npz --code models/sam-3d-body
-#    .venv/bin/python tools/veo_scene.py - $W/camera.json - $W/scene_705.mp4 705 $W/scene_705.det.json web/data/veo-2026-11-01 web/data/veo-szene-705-eigen
+#    .venv/bin/python tools/veo_scene.py - $W/camera.json - $W/scene_705.mp4 705 $W/scene_705.det.json web/data/veo-2026-11-01 web/data/veo-scene-705-own
 # 8. Prepare the video texture (number patch removed, boot colour, four times larger) and put the original under the scene:
-#    .venv/bin/python tools/looks_clean.py web/data/veo-szene-705-eigen
-#    .venv/bin/python tools/scene_reference.py web/data/veo-szene-705-eigen $W/camera.json $W/scene_705.mp4
+#    .venv/bin/python tools/looks_clean.py web/data/veo-scene-705-own
+#    .venv/bin/python tools/scene_reference.py web/data/veo-scene-705-own $W/camera.json $W/scene_705.mp4
 # 9. Sharp back and front views per player with an image AI (OpenRouter, paid; key OPENROUTER_API_KEY in .env, see .env.example).
-#    --trocken only selects the crops and states the costs; without --trocken it generates (cache, cost limit --max-kosten).
+#    --dry-run only selects the crops and states the costs; without --dry-run it generates (cache, cost limit --max-cost).
 #    Mesh: tools/avatar_bake.py (once, viewer with ?bake=1). Result: new scene, single view http://localhost:8765/spieler.html?match=NAME&player=own-6
-#    .venv/bin/python tools/looks_ki.py $W/scene_705.mp4 $W/scene_705.det.json $W/camera.json $W/background.png web/data/veo-szene-705-eigen \
-#        data/work/mesh.pkl --arbeit data/work/ki-705 --ausgabe web/data/veo-szene-705-ki [--trocken]
+#    .venv/bin/python tools/looks_ai.py $W/scene_705.mp4 $W/scene_705.det.json $W/camera.json $W/background.png web/data/veo-scene-705-own \
+#        data/work/mesh.pkl --work-dir data/work/ai-705 --output web/data/veo-scene-705-ai [--dry-run]
 ```
 
 **Setting up the body model (once).** SAM 3D Body (Meta, SAM License; weights `facebook/sam-3d-body-dinov3` on Hugging Face, unlocked
@@ -123,7 +123,7 @@ players, pulled towards the template when there are few frames and clamped (widt
 The result is stored per player as `build` in `meta.json`. Measured, it scatters only by about ±5 % in the close scene; the thickness of trunk and
 limbs (build) is not seen by the model.
 
-**Viewer frame without a window.** `tools/viewer_shot.py SZENE BILD.png --zeit 3.2 --spieler own-6 --modus follow` starts the viewer in a
+**Viewer frame without a window.** `tools/viewer_shot.py SCENE OUTPUT.png --time 3.2 --player own-6 --mode follow` starts the viewer in a
 Chromium via Playwright (with WebGL) and saves an image, for checking pose, texture and contact. In the Nix devShell, browser and
 software graphics (Mesa) come from the atom `com.github.haexmas.atoms.nix-playwright`; the Playwright client has to match the version of the browsers
 (`pip install playwright==1.64.1` with the pinned nixpkgs, `nix eval nixpkgs#playwright-driver.version`). Without the devShell, Playwright takes
@@ -158,7 +158,7 @@ its own browser (`playwright install chromium`) and the graphics of the machine.
   swaps players), it is interrupted instead of letting the figure fly across the pitch. Otherwise it is
   smoothed just enough that nobody runs faster than 8.7 m/s or accelerates with more than 8 m/s². In the match of 2026-11-01,
   Veo's path previously reached up to 166 m/s.
-- `check_motion.py SPIELORDNER` counts frames with impossible movements (speed, acceleration, jumps,
+- `check_motion.py MATCH_DIR` counts frames with impossible movements (speed, acceleration, jumps,
   bone lengths, joint limits, turn rate, floating, balance, arm in trunk) and names the worst spots with
   player and second. `veo_scene.py` calls it at the end. Current state: scenes 0.5 % and 0.9 % of the player frames
   with at least one violation (almost only balance at the start of the scene), whole match 1.2 %.
@@ -184,7 +184,7 @@ its own browser (`playwright install chromium`) and the graphics of the machine.
 - `pose_selfcontact.py`: arms and hands not through the own trunk. The trunk is an elliptic cylinder around the
   pelvis–neck line (dimensions from the avatar mesh); elbow and wrist are rotated outwards where needed, the
   bone lengths stay. Previously, in the close scene, in 9.9 % of the player frames an arm reached more than 3 cm into the trunk
-  (rule "Arm im Rumpf" (arm in trunk) in `check_motion.py`), afterwards in none.
+  (rule "Arm in trunk" in `check_motion.py`), afterwards in none.
 - Balance: How far a player leans towards the camera or away from it, a camera cannot see.
   This lean is chosen so that he does not fall over: centre of mass above the standing feet, shifted by
   what acceleration and cornering require (`pose_limits.balance_depth`). The distance to the camera
@@ -197,7 +197,7 @@ its own browser (`playwright install chromium`) and the graphics of the machine.
   impossible poses) but composed from fixed, possible poses (`ground_motion.py`): bent forward,
   on hands and knees, face down, on the side, sitting, kneeling. Which one applies is determined by the measured
   height of the body; the fall goes in the direction of running. This is a plausible representation, not a measurement of the
-  individual joints. Example: foul in `web/data/veo-szene-722` from second 9.
+  individual joints. Example: foul in `web/data/veo-scene-722` from second 9.
 - Getting up: The lying phase ends as soon as the measured body height has sitting height for a few frames; then
   it goes up via sitting with hands propped, sitting, crouching and bending forward, at most as fast
   as a human gets upright.
@@ -232,7 +232,7 @@ its own browser (`playwright install chromium`) and the graphics of the machine.
     machine.
   - **Assignment**: Per track, the readings vote. A number is given only for a clear reading repeated over at least five
     time windows and one second with 70 % agreement; otherwise the player stays unknown
-    (viewer: `?`, in the selection `Wir ? (S4)`).
+    (viewer: `?`, in the selection `Own ? (T4)`).
   - **Unique**: Per team, a number never belongs to two players at the same time; pieces with the same number
     become one player if the switch is physically feasible.
   - **Measured against Veo**:
@@ -286,7 +286,7 @@ its own browser (`playwright install chromium`) and the graphics of the machine.
     place the players about 1 m too close to the camera, because the box extends 4–5 pixels below the foot.
   - **Far touchline**: 1 pixel there corresponds to about 0.5 m in depth.
 - Dependence on Veo: In operation without Veo, no Veo file is read any more (`no_veo_check.py` proves this).
-  - **Match folder**: Match periods, clock and teams come from `spiel.json` (`own_match.py`).
+  - **Match folder**: Match periods, clock and teams come from `match.json` (`own_match.py`).
   - **Calibration**: It starts from a grid of possible camera positions and needs only hand-picked points.
   - **Remains**: The lens data of the camera (`camera_alignment.json`) are properties of the camera and remain
     an input. Own cameras need their own lens calibration.
@@ -299,13 +299,13 @@ its own browser (`playwright install chromium`) and the graphics of the machine.
   of 128 × 128 texels per player) and `looks` in `meta.json`. Coarse, because the players in the video are only 50 to 120
   pixels tall: faces and shirt numbers cannot be recognised in the texture (the viewer prints the number that was read on top),
   the light of the match day is in the colours.
-- Image AI views (`looks_ki.py`, sequence see step 9 above; report with attempts and an image comparison of the models in
+- Image AI views (`looks_ai.py`, sequence see step 9 above; report with attempts and an image comparison of the models in
   `docs/texture-alignment/README.md`): `photo_candidates.py` chooses the best video frames per player (back, chest, sides),
   `team_detect.py` detects team colours and long sleeves itself (the back lettering only if it is confidently legible, otherwise the back stays plain),
   `photo_ai.py` has an image AI (default GPT Image 2.5 via OpenRouter, Meta Muse as a fallback; comparison in `photo_ai_bench.py`) generate a straight view from crop,
   colours and number (the front view gets the back view as a reference), `looks_from_photo.py` lays the views over the joint points
   onto trunk, head, legs and arms of the avatar. `kit_sheet.py` has a sheet drawn per team with shirt (front, back, without number), shorts and socks individually on a neutral background (about 0.04 to 0.08 USD per sheet), `kit_player.py` reads per player base layer and boot colour from the video texture; `web/garments.js` uses these to put on own clothing shells by default (`?kit=0` shows the old body texture). The face is a plausible substitute, not a likeness. The images go to a third-party service (youth players): decide deliberately.
-- Controlling a player (preview): `web/spielen.html?match=SZENE&player=own-6`, W A S D, Shift, Space, E. Values per player in `web/profile.js`, rating from the paths with `tools/player_rating.py`; see `docs/play/README.md`.
+- Controlling a player (preview): `web/spielen.html?match=SCENE&player=own-6`, W A S D, Shift, Space, E. Values per player in `web/profile.js`, rating from the paths with `tools/player_rating.py`; see `docs/play/README.md`.
 - Intermediate results are stored next to the detections: `*.det.json.keypoints.npz` (joint points per box),
   `*.det.json.virtual.npz` (search for players without a box) and `*.det.json.players.npz` (joint points,
   body height and lying per player, for `veo_looks.py`). They stay local with the raw data.
@@ -318,8 +318,8 @@ its own browser (`playwright install chromium`) and the graphics of the machine.
   grass). The identification of the teams (red, green, yellow for referees) is fixed
   for the detection; the appearance of the figures comes from the video.
 - Computing time per 25 seconds of video (RTX A2000): joint points about 2 minutes, `veo_scene.py` about 80 seconds,
-  plus the person detection. `veo_keypoints.py` with `--kamera` computes only people on the pitch (up to 2 m
-  beside it) and uses the small ViTPose model. With `--modell models/vitpose-plus-huge` it takes about
+  plus the person detection. `veo_keypoints.py` with `--camera` computes only people on the pitch (up to 2 m
+  beside it) and uses the small ViTPose model. With `--model models/vitpose-plus-huge` it takes about
   five times longer; the points of both models lie on average 0.5 pixels apart, the finished poses
   on average 2 cm (every tenth joint more than 10 cm). `veo_scene.py` is built for short scenes; a whole
   half would have to be computed in sections and assembled, which does not exist yet.
@@ -330,7 +330,7 @@ its own browser (`playwright install chromium`) and the graphics of the machine.
   95/94/1 and 92/88/5; SAHI + YOLO11m 93/94/1 and 90/91/2, but seven times slower; RF-DETR with tiles 95/94/3 and 92/89/3
   (Apache-2.0, but clearly more tracks per player); RF-DETR on the whole lens and the x sizes are not better.
   Ball: YOLO26m finds it more often (71 % and 47 % instead of 64 % and 33 %), but with more outliers; filling gaps of the YOLO11m track
-  with YOLO26m (`ball-verbinden`) gives the coverage of YOLO26m with fewer outliers. SAHI brings nothing for the ball, RF-DETR
+  with YOLO26m (`ball-merge`) gives the coverage of YOLO26m with fewer outliers. SAHI brings nothing for the ball, RF-DETR
   many false hits. Two scenes with 18 players each: differences of one to two points are noise, and the ranking
   applies only to the panorama; measure again with the individual cameras.
 - Check licences before passing anything on: Ultralytics YOLO (people and ball, `veo_detect.py`, `veo_ball.py`)

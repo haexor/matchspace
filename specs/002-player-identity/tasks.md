@@ -150,7 +150,7 @@ time does not rise above the state from T003.
   - **Contacts**: `contacts(pieces, fps)`.
   - **Check**: `swap_evidence(contact, pieces, looks, readings)` with the evidence that met the
     criterion in T011.
-  - **Splitting**: `split(pieces, contacts) -> pieces` creates pieces `{Spur}/{k}`.
+  - **Splitting**: `split(pieces, contacts) -> pieces` creates pieces `{track}/{k}`.
   - **Readings**: The back readings are split along with the pieces.
 - [X] T014 [US2] `tools/own_scene.py`: flow split → link → numbers. The console reports contacts,
   splits and links.

@@ -1,14 +1,14 @@
 # Contract: Match Description and Own Match Folder
 
-## `spiel.json` (input, local under `data/work/<aufnahme>/`)
+## `match.json` (input, local under `data/work/<recording>/`)
 
 ```json
 {
   "name": "U15, 2026-11-01",
   "teams": {
-    "own": {"name": "Wir", "color": "#d7263d"},
-    "opponent": {"name": "Gegner", "color": "#1f9d55"},
-    "referee": {"name": "Schiedsrichter", "color": "#f2c200"}
+    "own": {"name": "Own", "color": "#d7263d"},
+    "opponent": {"name": "Opponent", "color": "#1f9d55"},
+    "referee": {"name": "Referee", "color": "#f2c200"}
   },
   "periods": [
     {"id": 1, "videoStartS": 126, "clockStartS": 0},
@@ -30,7 +30,7 @@
   - **Movement data**: none (`frames: 0`, no `entities` except the ball). `tracks` only describes the format of the
     scenes; there is no `tracks.bin` in the match folder.
   - **Pitch**: dimensions from `camera.json`.
-  - **Source**: `source.name` from `spiel.json`.
+  - **Source**: `source.name` from `match.json`.
 - `periods` additionally receives `videoStartS`, as in the Veo base match.
 - `veo_ground.py` and `veo_backdrop.py` add `pitch.texture` and `pitch.backdrop` as before.
 - The viewer does not load this folder as a match. It is only the basis for scenes.

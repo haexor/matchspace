@@ -5,7 +5,7 @@ The images (`*.png`) are stored locally under `data/work/doku-bilder/textur-ausr
 
 ## Starting point
 
-The views texture (`veo_looks.py --ansichten 4 --maske`) takes the back print from a single video frame.
+The views texture (`veo_looks.py --views 4 --mask`) takes the back print from a single video frame.
 In the viewer, however, the number is narrow, stretched in length and washed out ("6" looks like "8").
 
 *Image (local, not checked in): `00-viewer-vorher-nachher-ansichten.png` – viewer before/after*
@@ -22,7 +22,7 @@ Measured (white pixels of the print, position in the model): spread of the angle
 Important for putting this into perspective: The tile has 64 texels around the torso, i.e. 5.6° per texel. 16° is about 3 texels, the number is about 8 texels wide.
 That is a fifth of the number's width, not as wide as the number. (My first estimate was too large there.)
 
-## Experiment 2: Track the torso rotation per frame (`--drehung`)
+## Experiment 2: Track the torso rotation per frame (`--rotation`)
 
 Per frame and player, search a rotation of ±40° at which the torso fits the mean best; two rounds. Off by default.
 
@@ -68,7 +68,7 @@ Finding in the code: The viewer (`web/avatar-look.js`) reads the texture by the 
 `veo_looks.py surface()` wrote it by the **ellipse parameter**. With the narrow torso (0.14 m wide, 0.095 m deep), features end up
 in the viewer about 30 % closer to the middle of the back than where they sit on the player (e.g. 10° ellipse parameter = 2.4 cm, in the viewer 1.7 cm).
 Fixed: `surface()` now uses the polar angle (radius ρ(φ) = 1/√((cos φ/rz)² + (sin φ/rx)²)).
-The scenes were recomputed with the fix (`veo-szene-nah-polar-ansichten`, `veo-szene-nah-polar-mittel`).
+The scenes were recomputed with the fix (`veo-scene-close-polar-views`, `veo-scene-close-polar-mean`).
 
 Left old, right with polar angle (views texture): The number is slightly wider, but stretched further in length. So the error is not fixed.
 
@@ -82,7 +82,7 @@ For the mean with the cleanly printed viewer number (default route, left old, ri
 ## Experiment 6: Checkerboard on the avatar
 
 Instead of the video texture, a checkerboard (cells of 8 × 8 texels, middle of the back black, front blue, green line every 16 rows) was put into the atlas and viewed in the viewer
-(`veo-szene-nah-gitter`).
+(`veo-scene-close-grid`).
 
 *Image (local, not checked in): `05-viewer-schachbrett-auf-avatar.png` – checkerboard on the avatar*
 
@@ -99,7 +99,7 @@ Together this gives a vertical stretching of the print in the viewer by about 1.
 I answered the question of whether the capture model deviates from the viewer mesh in such a way that it no longer exists:
 - `tools/avatar_bake.py` reads from the running viewer (hook `?bake=1` in `web/main.js`) the mesh in the rest pose and, per frame, the bone matrices of all figures (250 frames, 20 figures, about 100 s).
 - `tools/avatar_mesh.py` computes for each texel of the tile the triangle of the mesh (from the viewer's texture coordinates) and from it, per frame, world point and normal with the viewer's skin weights.
-- `veo_looks.py --netz PKL` lays the video frames onto exactly these points. Where the mesh has no surface (below the hip, above the shoulders), the old model remains.
+- `veo_looks.py --mesh PKL` lays the video frames onto exactly these points. Where the mesh has no surface (below the hip, above the shoulders), the old model remains.
 - Check: Hip (t=0) and shoulder (t=1) of the mesh lie within 2 cm of the joint points of the data; the spine is 0.389 m in the mesh, 0.414 m in the data.
 - Row spacing in the mesh 1.1 cm, column spacing at the back 1.4 cm (ratio 0.8; a print 15 texels wide and 18 rows tall is thus about 1 : 1 wide to tall).
 
@@ -123,9 +123,9 @@ Side effect: Without the filter, foreign colours tint the head (green player wit
 
 *Image (local, not checked in): `11-viewer-kopf-ohne-filter-vs-kopf-gefiltert.png` – head without filter vs. head filtered*
 
-## Experiment 9: Only one frame for the back (`--tiefe 1`)
+## Experiment 9: Only one frame for the back (`--depth 1`)
 
-Up to two further frames were allowed to fill gaps of the best frame (`--tiefe 3`). With `--tiefe 1`, the back comes only from the best frame. The result in the viewer is the same:
+Up to two further frames were allowed to fill gaps of the best frame (`--depth 3`). With `--depth 1`, the back comes only from the best frame. The result in the viewer is the same:
 The number already comes from a single frame at depth 3. So the blur is not due to blending, but to the source frame.
 
 *Image (local, not checked in): `13-viewer-tiefe3-vs-tiefe1.png` – depth 3 vs. depth 1*
@@ -164,9 +164,9 @@ Goal: automatically pick suitable photos out of the video per player, have an im
 
 ## Experiment 12: Image AI comparison via OpenRouter (6 cases × 6 models)
 
-`tools/photo_ai_bench.py` (key from `.env`), results under `data/work/ki-bench/` (not in the repo, children's images), images per case: `ki-vergleich-*.png` in this folder.
+`tools/photo_ai_bench.py` (key from `.env`), results under `data/work/ai-bench/` (not in the repo, children's images), images per case: `ki-vergleich-*.png` in this folder.
 Prompt from facts (view, number, shirt colours, lettering per team), with a note to ignore the pose and rotation of the crop and to stand exactly facing away/towards/sideways.
-Judgement: Claude Sonnet 5.5 as judge (judges very leniently, hardly any differences in photo and errors). Costs: from OpenRouter (`kosten.jsonl`).
+Judgement: Claude Sonnet 5.5 as judge (judges very leniently, hardly any differences in photo and errors). Costs: from OpenRouter (`costs.jsonl`).
 
 | Model | USD/image | Number/lettering correct (of 6) | Remark |
 |---|---|---|---|
@@ -186,13 +186,13 @@ Important: With small crops (own-5: 80 px tall, opponent-7 front view: 108 px), 
 - **Still blurry:** A "6" is only a white block with dark spots. The player is 85 to 140 px tall, the number in the video about 8 × 12 px. More sharpness is only possible via several frames, and these are, because of the torso position, ±3 texels apart laterally and ±5 texels vertically (experiments 1 to 4).
 - **Pragmatic solution:** Lettering and fabric from the video, number printed as clean type by the viewer (number is known). For that, `looks_clean.py` only has to cover the number field and not the whole back.
 - **Not solved:** Forearm blotches (arm pose); torso position per frame (twisting, not rigid).
-- **Usable as a tool:** `avatar_bake.py` and `avatar_mesh.py` are now there and can later also be used for arms and legs (`--netz`), same texture coordinates as in the viewer.
+- **Usable as a tool:** `avatar_bake.py` and `avatar_mesh.py` are now there and can later also be used for arms and legs (`--mesh`), same texture coordinates as in the viewer.
 
 ## Note on checking
 
 Port 8765 is currently occupied by another session (`matchspace.worktrees/main-view/web`, without my changes to `web/avatar.js`/`web/looks.js`).
 There the viewer additionally shows the printed number for views scenes. For this report a separate server is running: `cd web && python3 -m http.server 8777`,
-comparison page: `http://localhost:8777/data/vergleich.html?a=SZENE&b=SZENE`.
+comparison page: `http://localhost:8777/data/vergleich.html?a=SCENE&b=SCENE`.
 
 ## Experiment 13: Image AI connection (`tools/photo_ai.py`)
 
@@ -210,13 +210,13 @@ Open: The face remains a plausible substitute from a 40 px face, no likeness. Fo
 
 Instead of lettering/shirt masks (which only worked for green shirts), the pose (`yolo11x-pose`: shoulders, hips, knees, ankles; plus crown from the person mask) lays the avatar mesh into the photo: vertically piecewise linear, the width per level from the distance of the left/right joints. The AI views stand upright, the joints are found with confidence 1.0. Torso, head, thighs and lower legs read their colour in the photo (only within the person mask); the blend angle chooses back or front view per texel (soft up to 75°, at the sides the video texture remains). Arms remain from the video (the avatar's rest pose is a T-pose).
 Stumbling blocks: The person mask breaks off at the shorts at `imgsz=1280` (legs were missing, weight 0), at 640 it is complete; team colour must not go into the code (the old version only worked for green).
-Call for all players of an AI folder: `looks_from_photo.py SZENE NETZ.pkl --ki data/work/ki-ansichten --ausgabe web/data/veo-szene-nah-ki`.
-Result: `ki-viewer-vergleich.png` (rows: video texture / AI texture; players opponent-7 and own-1006 at six rotation angles): back lettering, number, hair and face sharp, collar and legs without video blur. In the viewer: `spieler.html?match=veo-szene-nah-ki&player=own-5`.
+Call for all players of an AI folder: `looks_from_photo.py SCENE MESH.pkl --ai-dir data/work/ai-views --output web/data/veo-scene-close-ai`.
+Result: `ki-viewer-vergleich.png` (rows: video texture / AI texture; players opponent-7 and own-1006 at six rotation angles): back lettering, number, hair and face sharp, collar and legs without video blur. In the viewer: `spieler.html?match=veo-scene-close-ai&player=own-5`.
 Limits: Arms (forearm blotches) unchanged; feet/boots from the video; seam between torso/legs possibly visible; numbers of players without a squad number are AI readings.
 
-## Experiment 15: One command per scene (`tools/looks_ki.py`)
+## Experiment 15: One command per scene (`tools/looks_ai.py`)
 
-`looks_ki.py VIDEO DET KAMERA HINTERGRUND SZENE NETZ.pkl TEAMS.json --arbeit ORDNER --ausgabe AUSGABESZENE [--trocken]` ties the three steps together: choose crops (`photo_candidates`), image AI (`photo_ai`, with cache and cost limit), views onto the avatars (`looks_from_photo --ki`). `--trocken` only chooses the crops and states the number of images and cost (here: 17 images, mean 0.56 USD, upper limit 0.92 USD), without an AI call. Checked: A run from the cache produces the same `looks.png` as the individual steps (byte-identical), cost 0.
+`looks_ai.py VIDEO DETECTIONS CAMERA BACKGROUND SCENE MESH.pkl TEAMS.json --work-dir WORK_DIR --output OUTPUT_SCENE [--dry-run]` ties the three steps together: choose crops (`photo_candidates`), image AI (`photo_ai`, with cache and cost limit), views onto the avatars (`looks_from_photo --ai-dir`). `--dry-run` only chooses the crops and states the number of images and cost (here: 17 images, mean 0.56 USD, upper limit 0.92 USD), without an AI call. Checked: A run from the cache produces the same `looks.png` as the individual steps (byte-identical), cost 0.
 
 ## Experiment 16: Detect team data yourself (`tools/team_detect.py`, `tools/team_text.py`)
 
@@ -227,9 +227,9 @@ Veo's export only supplies age group and colours (`ownColor`, `opponentColor`), 
 The test lettering ("SV Eilendorf", "SV Beispiel") was freely invented and did not match the real print ("SV E…").
 
 Prompt correction: With an unknown number and no lettering, the prompt now says "Rücken völlig glatt, nichts drucken" (back completely plain, print nothing); before, the model printed a number (8, 0, 9) despite "no number" and for opponent-1001 even "SC Leipzig". Result: `ki-ruecken-ohne-text.png`.
-`looks_ki.py` no longer needs a `teams.json` (ARBEIT/teams.json is detected and can be corrected there).
+`looks_ai.py` no longer needs a `teams.json` (WORK_DIR/teams.json is detected and can be corrected there).
 
-## Experiment 17: Back lettering from more frames of the same camera (`team_text.py --szene` several times)
+## Experiment 17: Back lettering from more frames of the same camera (`team_text.py --scene` several times)
 
 Question: Does the lettering become legible if more observations from the same camera are combined? All existing scenes (close scene, panorama 705 and 722), per team 67–79 rectified back areas from 13–14 players, aligned together (shift, ECC) and averaged. Result (`team-text-alle-szenen.png`): no.
 - The mean is blurrier than the best single frames (pose and perspective differ per frame, a pure shift is not enough for alignment).
@@ -270,7 +270,7 @@ Now (`looks_from_photo.py`):
 - Arms from one photo (otherwise jaggies, because the sleeve length in the photos deviates slightly); the torso covered by the hanging arms is filled from the median of the photo texels of the same rows, the neck via the edge fix (nearest body point without grass colour).
 And the photos themselves (`photo_ai.py`, `photo_candidates.py`):
 - Views without a video crop are generated by GPT Image from the finished views of the same player (back/front, one side); the second side is the mirrored first (free).
-- Lower thresholds for the crops (`--min-hoehe 36 --min-frontal 0.7`): 18 of 19 players of the close scene get four AI views (before 11 with sometimes only one view). Cost of this pass 1.18 USD (of which 0.42 USD from regenerating the sides after their reference images had been added).
+- Lower thresholds for the crops (`--min-height 36 --min-frontal 0.7`): 18 of 19 players of the close scene get four AI views (before 11 with sometimes only one view). Cost of this pass 1.18 USD (of which 0.42 USD from regenerating the sides after their reference images had been added).
 - Result: Head, arms, legs and feet 100 %, torso 92 to 95 % from the photos (the rest covered by the arm, filled from the photo texels). Only players with no crop at all (1 of 19) and soles/top of the head do not come from photos.
 Open: Faces of players with a very small crop are invented (plausible, no likeness); on the opponent a greenish remainder stays at the neck; knee (skin between shorts and socks) looks blotchy in places; the hem has small dark spots.
 
@@ -292,7 +292,7 @@ The jaggies at elbow, knee and neck (experiment 22, "open") did not come from th
 Now (`splitSeams`):
 - At joints (upper arm/lower arm, thigh/lower leg) the boundary is a plane perpendicular to the axis of the upper part. Triangles that cut it are split at the plane (new points per side, position and normal interpolated, skin weights from the nearer point). The boundary is a smooth ring.
 - At the other part boundaries (torso/thigh, neck/head) a triangle belongs to the part of the majority of its points; the foreign points get copies with the coordinates of this part.
-- The mesh then has more points; `tools/avatar_bake.py` reads it unchanged (re-bake: `avatar_bake.py SZENE OUT.pkl --von 0 --bis 1`, for player photos one frame is enough).
+- The mesh then has more points; `tools/avatar_bake.py` reads it unchanged (re-bake: `avatar_bake.py SCENE OUTPUT.pkl --from 0 --to 1`, for player photos one frame is enough).
 Larger head: The face occupied only about 32 pixels of the head tile. The head area now lies in the free lower right corner of the tile (`veo_looks.SEGMENTS`, 256 × 256 instead of 128 × 128 pixels at tile 512), the face gets about 64 pixels. Scenes in the old layout are converted by `looks_from_photo.migrate_layout` during transfer (head area copied scaled up, meta adjusted); the viewer reads the rectangles from the meta.
 Remains: Penetrations where parts really pierce each other (lower arm behind the torso at the hip).
 
@@ -337,7 +337,7 @@ Feedback: Neck and nape looked creepy, without a flowing transition. Three cause
 2. **Colour** (`looks_from_photo.model_neck`): Only the tube of the neck (ellipse around the neck axis, from 1.505 m) has the player's skin colour; the shoulder edge all around remains shirt, the collar runs as a ring around the neck (before: skin over the whole shoulder edge, like a funnel). The photo-read pink at nape and shoulder also drops out.
 3. **Jagged line at the nape** (seam between head and torso tile): At the edge of the mesh surface, the viewer reads texels next to it (filter, triangle seams); there the colour of the fill stood as a dark stripe. `spread_into_gaps` pulls the skin colour 17 texels beyond the edge of the mesh surface (head and neck).
 In addition: The hairstyle is cut off straight at the nape at 1.675 m (`HAIR_BOTTOM`; before jaggies of the hair strands).
-Important: The shape of the mesh has changed; the mesh for the transfer must be re-baked (`tools/avatar_bake.py SZENE AUSGABE.pkl --von 0 --bis 1`), otherwise photos and mesh lie slightly off at the neck.
+Important: The shape of the mesh has changed; the mesh for the transfer must be re-baked (`tools/avatar_bake.py SCENE OUTPUT.pkl --from 0 --to 1`), otherwise photos and mesh lie slightly off at the neck.
 Addendum (step at the neckline): A V-shaped ridge (jump) ran across the neck. The cause was not the neck, but the shirt: In the mesh it adds 1.6 cm (`dress`, `PAD.shirt`), and abruptly from the neckline on (V-shaped, `fields` in `web/avatar.js`); the skin in front stayed flat, the shirt points stood 1.6 cm higher. Now the padding tapers off via `PAD_RAMP` (3 cm) towards the edge, at the neckline, at the sleeves and at the hem. The skin at the neck (`model_neck`) ends at exactly the same neckline as the shirt in the viewer (`NECKLINE`), instead of at a height of its own: The collar ring lies where the geometry ends. Mesh re-baked (shape changed).
 
 ## Experiment 29: Back area with a sharp number as a separate image
@@ -359,8 +359,8 @@ With the results from experiment 29 (sharp back number), shirt and shorts are cl
 
 Feedback: The shirt does not look good, spongy, shirt not separated from the shorts, the socks merge into the boots. Wish: The image AI first draws a proper image of the clothing, and the figure wears it in the T-pose as a part of its own. The kit is the same per team; it differs only by size, shirt number (and back lettering) and what a player additionally wears.
 Implementation:
-1. `tools/kit_sheet.py MANNSCHAFT ...` (default model like `photo_ai.py`, about 0.04 to 0.08 USD per team): from the four views of a player of the team, a sheet with six pieces on a light background: shirt front/back (without number), shorts front/back, socks left/right. `--szene web/data/SZENE` stores the sheet (with edges continued outwards, `extend_edges`), the rectangles of the pieces (`boxes_of`: six connected regions against the background, otherwise error) and the shape of the shirt (`shirt_shape`: torso edges, sleeve base and cuff from the silhouette) in the scene (`looks.kit.teams` in `meta.json`).
-2. `tools/kit_player.py SZENE --quelle VIDEOSZENE`: What a player additionally wears, read from his texture: dark base layer with long sleeves (lower arm not skin-coloured and dark), boot colour; gloves only with an option (in the video tile the hand is a few pixels in size, the detection unreliable). The video tile is read, not that of the AI views (which shows what the model makes of the team information: the same sleeves for everyone, invented boots). The skin colour (`looks.skin`) is written by `looks_from_photo.py`. Result `looks.kit.players.SPIELER` with `baseLayer`, `gloves`, `boots`.
+1. `tools/kit_sheet.py TEAM ...` (default model like `photo_ai.py`, about 0.04 to 0.08 USD per team): from the four views of a player of the team, a sheet with six pieces on a light background: shirt front/back (without number), shorts front/back, socks left/right. `--scene web/data/SCENE` stores the sheet (with edges continued outwards, `extend_edges`), the rectangles of the pieces (`boxes_of`: six connected regions against the background, otherwise error) and the shape of the shirt (`shirt_shape`: torso edges, sleeve base and cuff from the silhouette) in the scene (`looks.kit.teams` in `meta.json`).
+2. `tools/kit_player.py SCENE_DIR --source SCENEVIDEO`: What a player additionally wears, read from his texture: dark base layer with long sleeves (lower arm not skin-coloured and dark), boot colour; gloves only with an option (in the video tile the hand is a few pixels in size, the detection unreliable). The video tile is read, not that of the AI views (which shows what the model makes of the team information: the same sleeves for everyone, invented boots). The skin colour (`looks.skin`) is written by `looks_from_photo.py`. Result `looks.kit.players.SPIELER` with `baseLayer`, `gloves`, `boots`.
 3. `web/garments.js`: Each piece is a mesh on the body's skeleton: the body's triangles are cut cleanly (`clip`) at the zero line of the clothing field (shirt, shorts, socks, boot from `fields` in `web/avatar.js`), lifted by 0.6 to 1.8 cm along the normal. Shirt, shorts and socks get the texture of the team sheet via the position in the rest pose (front/back by the normal; sleeves along their axis by the measured shirt shape); base layer, gloves and boots are single-coloured.
 4. `web/looks.js` (`kitFor`): per player a canvas from the team sheet with his shirt number (light on dark, dark on light fabric, measured from the middle of the back). The back lettering is in the sheet if the team has one (`backText`); the video does not provide names per player.
 5. Viewer: `spieler.html?...&kit=1` (switch "Kit aus KI-Blatt" (kit from AI sheet)), together with `&tpose=1` and `&layer=skin|cloth`. The body stays unpadded under the shells.
@@ -386,7 +386,7 @@ Feedback: The kit exists once per team, so a player without a video texture does
 Now:
 - **Default** (`web/avatar.js`): Clothing as shells is always on, `?kit=0` shows the old body texture.
 - **Every figure** (`outfitOf` in `web/looks.js`): Kit sheet of the team, with shirt number only if it has been read from the video (never invented). Goalkeeper, referee and teams without a sheet wear single-coloured shells (team colour, same shape and hem shadow, `kit.flat` in `web/garments.js`). Video textures now only supply face and skin.
-- **One sheet per team for all scenes of a match**: `tools/kit_sheet.py MANNSCHAFT ... --szene web/data/SZENE` copies the sheet including measurements into every scene (without new image generation); scenes without `looks` (4928) get the entry newly created.
+- **One sheet per team for all scenes of a match**: `tools/kit_sheet.py TEAM ... --scene web/data/SCENE` copies the sheet including measurements into every scene (without new image generation); scenes without `looks` (4928) get the entry newly created.
 Open: The goalkeeper wears a different colour than his team; without a sheet per goalkeeper he stays in the team colour. Default skin and hair for figures without a photo are those of the model.
 
 ## Experiment 34: Smooth edges at hem, socks and boot, skin stripes under the hem
@@ -403,12 +403,12 @@ Open: isolated small light points at the shorts hem.
 ## Experiment 35: Sleeve axis in the kit sheet perpendicular to the cuff
 
 The sleeve hem was blurred, the cuff only a sliver. Cause: `shirt_shape` took the outermost 6 % of the sheet width as the cuff centre. But the sleeve lies at a slant in the sheet (30 to 40° below the horizontal), the outermost columns only hit the corner of the cuff, and the axis from the sleeve root to the cuff was far too flat (about 8°). The mapping of the shell therefore ran at a slant across the cuff and partly sampled the ground outside the sleeve.
-Now: sleeve area = connected part left of the torso edge; cuff edge = the shorter of the two edges at the outermost corner of the simplified outline; axis = perpendicular from the sleeve root onto this edge (cuff centre = foot of the perpendicular); `sleeveW` = width perpendicular to the axis. The shell (web/garments.js) stayed unchanged. Checked in T-pose on the opponent (green, white cuff): a closed white band all round instead of a sliver. When recomputing the scenes: `kit_sheet.py MANNSCHAFT x x --referenz x --ausgabe data/work/kit --szene web/data/SZENE` (without an AI call).
+Now: sleeve area = connected part left of the torso edge; cuff edge = the shorter of the two edges at the outermost corner of the simplified outline; axis = perpendicular from the sleeve root onto this edge (cuff centre = foot of the perpendicular); `sleeveW` = width perpendicular to the axis. The shell (web/garments.js) stayed unchanged. Checked in T-pose on the opponent (green, white cuff): a closed white band all round instead of a sliver. When recomputing the scenes: `kit_sheet.py TEAM x x --reference x --output data/work/kit --scene web/data/SCENE` (without an AI call).
 Open: At the sleeve root (armpit) a sawtooth edge remains between the light torso and the dark raglan sleeve, because the mapping switches per triangle between torso and sleeve (idea: compute both mappings per corner and blend them in the fragment shader).
 
 ## Experiment 36: Nothing may vanish (`tools/scene_fill.py`)
 
-Reason: In `veo-szene-nah2-foto` the ball vanished at times (detected in only 49 % of the frames; gaps 0 to 2.3 s and 7.7 to 9.9 s) and single players appeared and vanished (`own-1001`, `opponent-1001`). That is an exclusion criterion: figures and ball must never suddenly vanish and reappear; where a track is missing, it is interpolated and marked as an assumption.
+Reason: In `veo-scene-close2-photo` the ball vanished at times (detected in only 49 % of the frames; gaps 0 to 2.3 s and 7.7 to 9.9 s) and single players appeared and vanished (`own-1001`, `opponent-1001`). That is an exclusion criterion: figures and ball must never suddenly vanish and reappear; where a track is missing, it is interpolated and marked as an assumption.
 `scene_fill.py` closes a finished scene (it also runs at the end of `veo_scene.py`): join fragments of the same person (e.g. `own-1011` filled exactly the gap of `own-1001`; `own-1012` started where `own-1002` ended, with a hand-over in the overlap), remove noise tracks (under 20 % of the scene), close gaps inside a track with a Hermite curve, let the start and the end run out with a decaying speed, create poses for filled frames from the path and blend them to the real poses in bone directions (blending the joint positions shortened foot bones by up to 76 %). `meta.json` gets `filled` (figure -> frame ranges).
-Result (`nah2-foto`): before 8 figures with gaps, afterwards no figure with a gap and the ball in every frame; motion check 0.97 % of the player frames conspicuous (before 0.77 %). The data was overwritten in place, the old files are kept as `tracks.bin.vor-fill` and `poses.vor-fill/`.
+Result (`close2-photo`): before 8 figures with gaps, afterwards no figure with a gap and the ball in every frame; motion check 0.97 % of the player frames conspicuous (before 0.77 %). The data was overwritten in place, the old files are kept as `tracks.bin.pre-fill` and `poses.pre-fill/`.
 Open: The ball in filled stretches is only a smooth assumption (Hermite or rolling out), no physics; players who were not seen for a very long time (`opponent-1013` in `wurf`, 5.6 s) stand at their first detected position meanwhile.

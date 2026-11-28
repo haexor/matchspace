@@ -1,6 +1,6 @@
 # Controlling a player (preview)
 
-`web/spielen.html?match=SZENE&player=own-6` shows a player in his outfit on the pitch of the scene and lets him run on his own. The T-pose with all layers (body, clothing) is in `web/spieler.html?...&tpose=1` (the link "Steuern" (Control) leads here, "T-Haltung ansehen" (View T-pose) leads back).
+`web/spielen.html?match=SCENE&player=own-6` shows a player in his outfit on the pitch of the scene and lets him run on his own. The T-pose with all layers (body, clothing) is in `web/spieler.html?...&tpose=1` (the link "Steuern" (Control) leads here, "T-Haltung ansehen" (View T-pose) leads back).
 
 ## Controls
 
@@ -23,7 +23,7 @@ The ball rolls, slows down and is carried in front of the foot while running; ho
 
 ## Match rating
 
-`tools/player_rating.py SZENE [--schreiben]` measures per player from the paths: distance run, top speed (98th percentile of the smoothed speed), sprints, greatest acceleration, ball contacts (`ballContacts`). From these:
+`tools/player_rating.py SCENE [--write]` measures per player from the paths: distance run, top speed (98th percentile of the smoothed speed), sprints, greatest acceleration, ball contacts (`ballContacts`). From these:
 
 - **Profile values**, as far as measurable: pace (top speed, same scale as `physicsOf`), acceleration, stamina (distance run per minute compared to the others). Dribbling, tackling, shooting and passing cannot be measured yet and stay at the default; they are not guessed.
 - **Match rating 1 to 10**: the weighted mean of the distances from the average of all players of the match (in standard deviations) over distance run per minute, top speed, sprints and ball contacts; 6 is average. It therefore says how a player played compared to the rest.

@@ -38,11 +38,11 @@ The stages correspond to the stories of the spec; each can be delivered on its o
    players within 3 m of the ball (duel, dribbling), changes of pace. Windows that overlap are merged.
 2. **Fetch video sections**: only the best candidates, about 45 seconds each, with `ffmpeg -ss … -c copy` directly from the
    provider's panorama (the address comes from the read-only access via vereinsfunk; cookie and token are never
-   stored or output, see the project notes). The sections are stored under `data/raw/veo/DATUM/scenes/`.
+   stored or output, see the project notes). The sections are stored under `data/raw/veo/DATE/scenes/`.
 3. **Own scoring** per section: person detection in every frame and own ball search (`veo_detect.py`,
    `veo_ball.py`). Individual values: ball share, ball carrier's player height in pixels, ball size, participants, contacts,
    duels. The total score is a simple weighted sum; the individual values are shown next to it.
-4. **Output**: `data/work/DATUM/scenes/ranking.json` with ranking and still frames, plus a small text list.
+4. **Output**: `data/work/DATE/scenes/ranking.json` with ranking and still frames, plus a small text list.
 
 New: `tools/scene_finder.py` (preselection, scoring, ranking), tests in `tests/test_scene_finder.py`.
 

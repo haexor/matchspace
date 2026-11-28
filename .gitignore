@@ -1,4 +1,4 @@
-# Fremddaten und daraus erzeugte Dateien nicht einchecken (Lizenz unklar, groß)
+# Do not check in third-party data and files generated from it (licence unclear, large)
 data/raw/
 web/data/
 .venv/
@@ -10,8 +10,8 @@ __pycache__/
 .spaex/manifest.json.lock
 .spaex/composer.log
 
-# Zugangsdaten und Schlüssel nie einchecken
+# Never check in credentials and keys
 .env
 
-# lokale Umgebung (direnv/nix)
+# local environment (direnv/nix)
 .direnv/

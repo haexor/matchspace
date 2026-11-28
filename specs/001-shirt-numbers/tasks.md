@@ -123,7 +123,7 @@ and confidence per track; spot checks against the video are right. Tracks withou
   - **Network**: small CNN with 100 outputs (0 = none, n = number n), input 1×32×40, around 0.2–0.5 million
     weights.
   - **Training**: `train` with a fixed `--seed`, batches from `jersey_synth.batch`.
-  - **"No number" from real scenes**: optionally `--negatives DETEKTIONEN.json …`. These are crops of players
+  - **"No number" from real scenes**: optionally `--negatives DETECTIONS.json …`. These are crops of players
     who face the camera (`is_back_view` false, nose confident), only in memory.
   - **Result**: Output of the hit rate on a held-out synthetic set. Save to
     `models/jersey-digits.pt` (default, relative to the repo).
@@ -147,7 +147,7 @@ and confidence per track; spot checks against the video are right. Tracks withou
     nothing is read again.
   - **CLI `read`**:
     - prints the best number and confidence per track;
-    - `--crops ORDNER` writes check crops only if the folder lies under `data/work/`, otherwise abort
+    - `--crops FOLDER` writes check crops only if the folder lies under `data/work/`, otherwise abort
       with a message (FR-009).
 - [X] T014 [US1] `tools/jersey_identity.py`, voting (pure logic, without file or video access):
   - **Data type**: `TrackNumber` as a `dataclass` with `track`, `ranked: list[tuple[int, float]]`, `windows`
@@ -173,7 +173,7 @@ and confidence per track; spot checks against the video are right. Tracks withou
   - **Without a model**: If `models/jersey-digits.pt` is missing, there is a notice, and all tracks are unknown
     as today.
 - [X] T017 [US1] `tools/veo_scene.py`:
-  - **Option**: Accept `--kader KADER.json`. It is checked with `load_squad` before the evaluation and
+  - **Option**: Accept `--squad SQUAD.json`. It is checked with `load_squad` before the evaluation and
     aborted with exit ≠ 0 on `SquadError`. It is passed on to `own_identities`.
   - **Clock**: The time for reading is reported separately via the existing `clock()` (SC-005).
   - **Cache stamp**: Raise `CACHE_VERSION`.
@@ -241,8 +241,8 @@ apart. No frame has a duplicate number per team.
 
 **Goal**: Shirt, sign and selection show the number; unknown players are marked.
 
-**Independent Test**: Open `?match=veo-szene-705-eigen`; a player with a number shows it in all three places,
-an unknown one appears as `Wir ? (S4)` (German UI text: own team, number unknown, track name S4) without a
+**Independent Test**: Open `?match=veo-scene-705-own`; a player with a number shows it in all three places,
+an unknown one appears as `Own ? (T4)` (own team, number unknown, track name T4) without a
 number on the shirt.
 
 ### Tests for User Story 3
@@ -250,7 +250,7 @@ number on the shirt.
 - [X] T024 [P] [US3] Extend `tests/test_own_scene.py`: The function that builds an entity (from T025)
   returns:
   - **Number known**: `{"id": "own-15", "kind": "player", "team": "own", "number": 15}` without `label`.
-  - **Number unknown**: `{"id": "own-1004", …, "label": "S4"}` without `number`; goalkeeper `label: "TW"`.
+  - **Number unknown**: `{"id": "own-1004", …, "label": "T4"}` without `number`; goalkeeper `label: "GK"`.
   - **IDs**: The ranges 1–99 and ≥ 1001 do not overlap.
   - **No image data**: No field contains image data (FR-009).
 
@@ -258,7 +258,7 @@ number on the shirt.
 
 - [X] T025 [US3] `tools/own_scene.py`: `player_entity(key, keeper, name_index) -> dict` per
   [contracts/viewer-entities.md](contracts/viewer-entities.md). In `tools/veo_scene.py` (place with
-  `"label": "TW" if key in keepers else f"S{…}"`) use this function. Check that the reverse path
+  `"label": "GK" if key in keepers else f"T{…}"`) use this function. Check that the reverse path
   `key = (e["team"], int(e["id"].rsplit("-", 1)[1]))` is right for both ID kinds.
 - [X] T026 [US3] `web/main.js`:
   - **Selection**: Players without `number` show `${team} ? (${label})`, with a number `${team} ${number}`.
@@ -307,9 +307,9 @@ checksum before and after.
   - **Inputs**: `meta.json` and `tracks.bin` of the finished scene, the cache `{det}.numbers.npz`
     for the back heights and Veo via `veo_tracks` (imported only here).
   - **Computing**: match via `match_reference` and count.
-  - **Output**: console, optionally `--bericht` only under `data/work/`. Nothing is ever written into the
+  - **Output**: console, optionally `--report` only under `data/work/`. Nothing is ever written into the
     scene folder.
-  - **Reading time**: `readSeconds` from a log line of `veo_scene` or as the argument `--lesezeit`.
+  - **Reading time**: `readSeconds` from a log line of `veo_scene` or as the argument `--read-seconds`.
 - [X] T031 [US4] Measure for scene 705 and 722. The checksum of `meta.json` must be equal before and after the
   measurement (FR-008). Commit `feat(numbers): measure jersey number accuracy against a reference`.
 
@@ -335,7 +335,7 @@ checksum before and after.
 
   Commit `docs(adr): record jersey numbers without third-party data`.
 - [X] T034 [P] Extend `README.md`:
-  - Steps training, reading, `--kader` and measuring with `$W` variables like the existing examples;
+  - Steps training, reading, `--squad` and measuring with `$W` variables like the existing examples;
   - measurement results of both scenes;
   - limits (small backs, front views, dependence on impure tracks);
   - note that model and readings stay local.

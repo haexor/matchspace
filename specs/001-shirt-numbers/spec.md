@@ -16,7 +16,7 @@ A coach opens an evaluated scene of a home match. Every player whose back is leg
 scene carries the number he wears in the video. The number comes solely from the video frames; position data
 or numbers from a third-party provider (Veo) do not feed in.
 
-**Why this priority**: Without a number, a player is only "red player S3". Coaches and players want to find
+**Why this priority**: Without a number, a player is only "red player T3". Coaches and players want to find
 themselves and others again. With our own cameras there will be no third-party source for numbers any more;
 the number from the image is the only one.
 
@@ -57,7 +57,7 @@ apart, before and after.
 ### User Story 3 - Numbers in the viewer (Priority: P3)
 
 In the viewer, the number that was read is on the figure's back, in the sign above the head and in the player
-selection ("Wir 15", German UI text for "We 15", i.e. own team, number 15). Players without a number read can
+selection ("Own 15", i.e. own team, number 15). Players without a number read can
 also be selected in the selection and are clearly marked as "unknown".
 
 **Why this priority**: Makes P1 and P2 visible to coaches and players; without P1 it has nothing to display.

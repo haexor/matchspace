@@ -29,18 +29,18 @@ with cost and distance to the runner-up. For unclear cases it says "left separat
 ## 2. Evaluate and measure scenes
 
 > **Superseded by feature 003.** `tools/jersey_eval.py` now measures against the own reference and is called as
-> `jersey_eval.py DETEKTIONEN.json KAMERA.json [--veo VEO_ORDNER VEO_ALIGN.json START_S] [--bericht B.json] [--lesezeit S]`;
+> `jersey_eval.py DETECTIONS.json CAMERA.json [--veo VEO_DIR VEO_ALIGN.json START_S] [--report REPORT.json] [--read-seconds S]`;
 > its report is described in [specs/003-own-reference/contracts/eval-report.md](../003-own-reference/contracts/eval-report.md).
 > The `jersey_eval.py` line below no longer runs as written, and the values in the table come from the tool as this feature built it.
 
 ```sh
 for S in 705 722; do
   time .venv/bin/python tools/veo_scene.py - $W/camera.json - $W/scene_$S.mp4 $S $W/scene_$S.det.json \
-       web/data/veo-2026-11-01 web/data/veo-szene-$S-eigen
+       web/data/veo-2026-11-01 web/data/veo-scene-$S-own
   .venv/bin/python tools/veo_looks.py $W/scene_$S.mp4 $W/scene_$S.det.json $W/camera.json $W/background.png \
-       web/data/veo-szene-$S-eigen
-  .venv/bin/python tools/jersey_eval.py web/data/veo-szene-$S-eigen $W/scene_$S.det.json $W/camera.json $V \
-       $W/veo_align.json $S --bericht $W/scene_$S.identity-report.json
+       web/data/veo-scene-$S-own
+  .venv/bin/python tools/jersey_eval.py web/data/veo-scene-$S-own $W/scene_$S.det.json $W/camera.json $V \
+       $W/veo_align.json $S --report $W/scene_$S.identity-report.json
 done
 ```
 
@@ -63,7 +63,7 @@ Per scene, choose 10 former break points from the output of step 1 and follow th
 
 ```sh
 cd web && python3 -m http.server 8765
-# http://localhost:8765/?match=veo-szene-705-eigen&player=own-15&mode=follow&t=…
+# http://localhost:8765/?match=veo-scene-705-own&player=own-15&mode=follow&t=…
 ```
 
 **Expected**: In at least 8 of 10 cases the camera stays with the correct player. Cross-checking is done
@@ -73,5 +73,5 @@ against the video, not against Veo alone.
 
 ```sh
 git status --short web/   # no new files
-ls web/data/veo-szene-705-eigen/   # as before: meta.json, tracks.bin, poses/, looks.png, backdrop
+ls web/data/veo-scene-705-own/   # as before: meta.json, tracks.bin, poses/, looks.png, backdrop
 ```

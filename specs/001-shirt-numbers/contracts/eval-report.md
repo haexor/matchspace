@@ -1,7 +1,7 @@
 # Contract: Measurement Report
 
 > **Superseded by feature 003.** `tools/jersey_eval.py` now measures against the own reference and is called as
-> `jersey_eval.py DETEKTIONEN.json KAMERA.json [--veo VEO_ORDNER VEO_ALIGN.json START_S] [--bericht B.json] [--lesezeit S]`;
+> `jersey_eval.py DETECTIONS.json CAMERA.json [--veo VEO_DIR VEO_ALIGN.json START_S] [--report REPORT.json] [--read-seconds S]`;
 > its report is described in [specs/003-own-reference/contracts/eval-report.md](../../003-own-reference/contracts/eval-report.md).
 > What follows describes the tool as this feature built it; the command no longer runs as written.
 
@@ -9,7 +9,7 @@ Console and optionally JSON under `data/work/`. Only numbers and IDs, no images,
 
 ```json
 {
-  "scene": "veo-szene-705-eigen",
+  "scene": "veo-scene-705-own",
   "teams": {
     "own":      { "visible": 9, "correct": 8, "wrong": 0, "unknown": 1 },
     "opponent": { "visible": 10, "correct": 8, "wrong": 1, "unknown": 1 }

@@ -18,7 +18,7 @@
   },
   "veo": {
     "identitiesPerPerson": 2.2, "wrongTimeShare": 0.07, "switches": 9,
-    "disagreements": [{"frame": 412, "player": "own-1002", "reference": "Wir C", "veo": ["opponent", 5]}]
+    "disagreements": [{"frame": 412, "player": "own-1002", "reference": "Own C", "veo": ["opponent", 5]}]
   },
   "duplicateFrames": 0,
   "readSeconds": null,
