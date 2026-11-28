@@ -47,8 +47,8 @@ const who = $('who');
 for (const { e, i } of players) who.add(new Option(`${e.id}${e.number ? ' · ' + e.number : ''} (${meta.teams[e.team].name})`, String(i)));
 const frame = $('frame');
 frame.max = String(N - 1);
-const start = ENTITIES.findIndex((e) => e.id === query.get('player'));
-who.value = String(start >= 0 ? start : players[0].i);
+const start = players.find(({ e }) => e.id === query.get('player'));   // only a player with poses: any other id would select nothing
+who.value = String((start ?? players[0]).i);
 frame.value = String(Number(query.get('frame') ?? Math.floor(N / 2)));
 
 const joints = Array.from({ length: J }, () => new THREE.Vector3());

@@ -9,7 +9,11 @@ export const base = `data/${query.get('match') || 'game1'}/`;
 export let meta, data;
 try {
   meta = await (await fetch(base + 'meta.json', { cache: 'no-cache' })).json();
-  data = new Int16Array(await (await fetch(base + meta.tracks.file, { cache: 'no-cache' })).arrayBuffer());
+  const tracks = await fetch(base + meta.tracks.file, { cache: 'no-cache' });
+  if (!tracks.ok) throw new Error(`${meta.tracks.file}: ${tracks.status}`);
+  data = new Int16Array(await tracks.arrayBuffer());
+  // a cut-off file would be read as positions that are neither there nor marked missing
+  if (data.length !== meta.frames * meta.entities.length * 3) throw new Error(`${meta.tracks.file}: ${data.length} values, expected ${meta.frames * meta.entities.length * 3}`);
 } catch (err) {
   $('status').textContent = `Spieldaten unter ${base} nicht gefunden. Siehe README.`;
   throw err;
@@ -51,12 +55,16 @@ export function poseChunk(frame) {
       chunkCache.set(c, new Int16Array(buf));
       for (const key of chunkCache.keys()) if (Math.abs(key - c) > 4) chunkCache.delete(key);
     })
-    .catch(() => chunkCache.set(c, false));
+    .catch((err) => {
+      console.warn(`pose chunk ${c} not loaded, its players are drawn without a pose:`, err);
+      chunkCache.set(c, false);
+    });
   return null;
 }
 
 /** Gelenkpositionen eines Spielers zum Frame t in Three-Koordinaten; root = Position am Boden. */
 export function samplePose(slot, t, root, out) {
+  if (!POSES) return false;   // a scene without poses: the caller draws the simple figure
   const f0 = Math.min(N - 1, Math.max(0, Math.floor(t)));
   const f1 = Math.min(N - 1, f0 + 1);
   const c0 = poseChunk(f0);
