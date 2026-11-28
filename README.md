@@ -325,6 +325,16 @@ seinen eigenen Browser (`playwright install chromium`) und die Grafik des Rechne
   fünfmal länger; die Punkte beider Modelle liegen im Mittel 0,5 Pixel auseinander, die fertigen Haltungen
   im Mittel 2 cm (jedes zehnte Gelenk mehr als 10 cm). `veo_scene.py` ist für kurze Szenen gebaut; eine ganze
   Halbzeit müsste in Abschnitten gerechnet und zusammengesetzt werden, das gibt es noch nicht.
+- Detektorvergleich (`detector_bench.py`, Bausteine in `detector_fusion.py`): setzt YOLO11m (heute), YOLO26m/x, SAHI-Kacheln
+  und RF-DETR auf denselben Szenen gegeneinander und misst über das eigene Tracking bzw. die Ballsuche, Veo nur als zweite
+  Meinung. SAHI und RF-DETR brauchen eine eigene Umgebung (siehe Kopf der Datei). Stand 2026-11-28 auf den Szenen 705 und 722
+  des Veo-Panoramas (Abdeckung / Reinheit / Identitätswechsel gegen Veo): YOLO11m 94/93/7 und 91/90/7; YOLO26m (Schwelle 0,3)
+  95/94/1 und 92/88/5; SAHI + YOLO11m 93/94/1 und 90/91/2, aber siebenmal langsamer; RF-DETR mit Kacheln 95/94/3 und 92/89/3
+  (Apache-2.0, aber deutlich mehr Spuren je Spieler); RF-DETR auf der ganzen Linse und die x-Größen sind nicht besser.
+  Ball: YOLO26m findet ihn öfter (71 % und 47 % statt 64 % und 33 %), aber mit mehr Ausreißern; Lücken der YOLO11m-Spur mit
+  YOLO26m füllen (`ball-verbinden`) ergibt die Abdeckung von YOLO26m mit weniger Ausreißern. SAHI bringt beim Ball nichts, RF-DETR
+  viele Fehltreffer. Zwei Szenen mit je 18 Spielern: Unterschiede von ein bis zwei Punkten sind Rauschen, und die Rangfolge
+  gilt nur für das Panorama; mit den Einzelkameras neu messen.
 - Lizenzen vor einer Weitergabe prüfen: Ultralytics YOLO (Personen und Ball, `veo_detect.py`, `veo_ball.py`)
   steht unter AGPL-3.0; wer das Werkzeug weitergibt oder als Dienst anbietet, muss den Quelltext offenlegen.
   ViTPose und DINOv2 (Aussehen, `appearance.py`) stehen unter Apache-2.0. Das Körpermodell der Figuren (`web/models/player/player.glb`, Quaternius „Universal Base
