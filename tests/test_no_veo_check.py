@@ -48,5 +48,12 @@ class NoVeoTest(unittest.TestCase):
         self.assertNotEqual(r.returncode, 0)
 
 
+class NoVeoCodeTest(unittest.TestCase):
+    def test_the_scene_tool_loads_no_veo_code_until_a_scene_is_computed_with_veo(self):
+        code = f"import sys; sys.path.insert(0, {str(helpers.TOOLS)!r}); import veo_scene; sys.exit('veo_tracks' in sys.modules)"
+        r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr or "veo_tracks was imported")
+
+
 if __name__ == "__main__":
     unittest.main()

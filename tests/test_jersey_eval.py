@@ -134,6 +134,13 @@ class CoverageTest(unittest.TestCase):
         self.assertEqual(c["repeat"], {"spots": 1, "agree": 1})
         self.assertEqual((c["auto"], c["byHand"]), (0, 2))
 
+    def test_a_control_answered_unclear_is_no_missed_error(self):
+        part = lambda player, letter, f: ref.Participant(player, letter, [f, 0, 2, *BOX], {})  # noqa: E731
+        controls = [ref.Spot(f"k{k}", ["control"], 70 + k, 55, 85, 0, [0, 0, 1, 1], [part("c", "A", 69)], [part("c", "A", 70)], {"A": "A"}, 0.5) for k in range(3)]
+        answers = [answer("k0", "unclear"), answer("k1", "proposed"), answer("k2", "mapped", mapping={"A": "other"})]
+        c = jersey_eval.coverage(controls, answers, ref.persons(identity(), controls, answers))
+        self.assertEqual(c["control"], {"spots": 3, "answered": 3, "errorsFound": 1, "missedRateEstimate": 0.5})
+
     def test_automatic_answers_are_counted_apart(self):
         spots = [swap_spot()]
         auto = ref.Answer("s1", "proposed", {}, {}, {}, "t", False, "auto")

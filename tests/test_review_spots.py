@@ -1,6 +1,11 @@
+import json
+import tempfile
 import unittest
+from dataclasses import asdict
+from pathlib import Path
 
 from tests import helpers  # noqa: F401  (macht tools/ importierbar)
+import reference as ref
 import review_spots as rs
 
 FPS = 10
@@ -39,8 +44,8 @@ class OcclusionTest(unittest.TestCase):
         self.assertEqual(len(occ), 1)
         self.assertEqual({p.player for p in occ[0].before}, {"a", "b"})
         self.assertAlmostEqual(occ[0].frame, 100, delta=10)
-        self.assertEqual((occ[0].start, occ[0].end), (occ[0].start, occ[0].end))
         self.assertLessEqual(occ[0].start, occ[0].frame - 15)
+        self.assertGreaterEqual(occ[0].end, occ[0].frame + 15)
 
     def test_small_overlap_or_other_lens_is_no_spot(self):
         touch = lambda f: [117, 100, 137, 160]                  # noqa: E731  15 % der Box
@@ -149,6 +154,23 @@ class CrowdTest(unittest.TestCase):
         self.assertGreater(len(spots), 1)                        # sechs Beteiligte: mehrere Fragen
         for s in spots:
             self.assertLessEqual(len({p.player for p in s.before + s.after}), rs.MAX_PLAYERS)
+
+
+class UpdateTest(unittest.TestCase):
+    def test_a_hand_answer_that_is_not_found_again_stays_in_the_file(self):
+        moving = lambda f: [200 - f, 100, 220 - f, 160]         # noqa: E731
+        ident, boxes, ground = scene(a=("own", range(N), 0, fixed(100), at(0)), b=("opponent", range(N), 0, moving, at(0)))
+        spots = rs.find_spots(ident, boxes, ground, PITCH, N)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "scene.det.json.reference.json"
+            rs.update(path, "scene", ident, spots, seed=1)
+            data = json.loads(path.read_text())
+            data["answers"] = [asdict(ref.Answer(spots[0].id, "proposed", {}, {}, {}, "2026-11-23T12:00:00"))]
+            path.write_text(json.dumps(data))
+            for _ in range(2):                                  # a new evaluation without that spot, run twice
+                open_, orphaned = rs.update(path, "scene", ident, [], seed=1)
+                self.assertEqual((open_, [a.spot for a in orphaned]), (0, [spots[0].id]))
+                self.assertEqual([a["spot"] for a in json.loads(path.read_text())["answers"]], [spots[0].id])
 
 
 if __name__ == "__main__":

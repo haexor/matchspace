@@ -79,6 +79,14 @@ class VoteTest(unittest.TestCase):
         for number, _ in result["own-1001"].ranked:
             self.assertIn(number, {16, 7})
 
+    def test_a_reading_with_no_weight_on_any_squad_number_is_no_evidence(self):
+        sure_of_15 = np.zeros(ji.CLASSES)
+        sure_of_15[15] = 1.0                       # nothing left for 16 or 7, as in the rounded cache
+        r = [ji.Reading("own-1001", f, sure_of_15, 1.0) for f in SPREAD]
+        result = ji.vote(r, {"own-1001": "own"}, FPS, squad={"own": frozenset({16, 7})})["own-1001"]
+        self.assertIsNone(result.number)
+        self.assertTrue(all(np.isfinite(p) for _, p in result.ranked))
+
     def test_squad_of_other_team_does_not_apply(self):
         r = readings("opponent-1001", SPREAD, n15=0.9)
         result = ji.vote(r, {"opponent-1001": "opponent"}, FPS, squad={"own": frozenset({16})})

@@ -195,10 +195,12 @@ def _match(s: Spot, t: Spot) -> dict[str, str] | None:
     letters = {}
     for side in ("before", "after"):
         for p in getattr(s, side):
-            q = next((q for q in getattr(t, side) if _same(p.anchor, q.anchor)), None)
+            q = max((q for q in getattr(t, side) if _same(p.anchor, q.anchor)), key=lambda q: _iou(p.anchor[3:7], q.anchor[3:7]), default=None)
             if q is None:
                 return None
             letters[p.letter] = q.letter
+    if len(set(letters.values())) != len(letters):   # two participants found in the same box (they overlap): the answer cannot be carried over
+        return None
     return letters
 
 

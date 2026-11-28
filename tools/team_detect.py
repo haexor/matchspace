@@ -124,9 +124,12 @@ def read_text(image_paths):
         urls.append("data:image/png;base64," + base64.b64encode(buf).decode())
     r = bench.request("/chat/completions", {"model": bench.JUDGE, "usage": {"include": True}, "temperature": 0.2,
                                             "messages": [{"role": "user", "content": [{"type": "text", "text": prompt}] + [{"type": "image_url", "image_url": {"url": u}} for u in urls]}]})
-    text = r["choices"][0]["message"]["content"]
-    data = json.loads(re.search(r"\{.*\}", text, re.S).group(0))
-    return data.get("line1", ""), data.get("line2", ""), float(data.get("confidence", 0)), data.get("notes", "")
+    try:
+        text = r["choices"][0]["message"]["content"]
+        data = json.loads(re.search(r"\{.*\}", text, re.S).group(0))
+        return data.get("line1", ""), data.get("line2", ""), float(data.get("confidence", 0)), data.get("notes", "")
+    except (LookupError, AttributeError, TypeError, ValueError) as err:   # not the asked JSON: nothing was read, the colours found so far still get written
+        return "", "", 0.0, f"Antwort nicht lesbar: {err}"
 
 
 def main(scene_dir, out_path, back_dir, cand_dir, read, infer=True):

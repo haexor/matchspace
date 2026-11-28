@@ -234,7 +234,8 @@ def update(path: Path, scene: str, identity: Mapping, spots: list[ref.Spot], see
         answers, orphaned = ref.refind(old_spots, [a for a in old_answers if a.source != "auto"], spots)
     if auto is not None:
         answers += auto({a.spot for a in answers if not a.repeat})
-    data = ref.to_json(scene, identity.get("stamp", ""), spots, answers, seed)
+    # answers whose spot was not found again stay in the file: they are the user's work, and the report counts them as orphaned
+    data = ref.to_json(scene, identity.get("stamp", ""), spots, answers + orphaned, seed)
     tmp = Path(f"{path}.tmp")
     tmp.write_text(json.dumps(data, ensure_ascii=False) + "\n")
     tmp.replace(path)

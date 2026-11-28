@@ -7,7 +7,6 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 import veo_camera  # noqa: E402
-import veo_tracks  # noqa: E402
 
 
 @dataclass
@@ -65,6 +64,7 @@ def load_run(veo_dir, camera_path, align_path, video, start, det_path, squad=Non
     no_veo = align_path == "-"
     align = tracks = None
     if not no_veo:
+        import veo_tracks   # Veo code is loaded only when a scene is computed with Veo (docs/adr/0001)
         align = json.loads(Path(align_path).read_text())
         tracks = veo_tracks.build_tracks(veo_tracks.load_export(veo_dir), align["H"])
     det = json.loads(Path(det_path).read_text())

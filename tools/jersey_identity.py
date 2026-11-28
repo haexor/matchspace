@@ -110,7 +110,8 @@ def _vote_track(track: str, team: str, readings: Sequence[Reading], fps: float,
     if not counted:
         return TrackNumber(track, team, [], 0, 0.0, 0.0)
     p = np.stack([r.probs[numbers] for r in counted])
-    p = p / p.sum(axis=1, keepdims=True)                 # nur erlaubte Nummern, je Lesung neu normiert
+    total = p.sum(axis=1, keepdims=True)                 # nur erlaubte Nummern, je Lesung neu normiert
+    p = np.where(total > 0, p / np.maximum(total, EPS), 1.0 / len(numbers))   # a reading with no weight on any allowed number says nothing (not 0/0)
     w = np.array([r.weight for r in counted])
     score = (w[:, None] * np.log(p + EPS)).sum(axis=0)
     post = np.exp(score - score.max())

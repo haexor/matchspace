@@ -28,6 +28,11 @@ class AttachBallTest(unittest.TestCase):
         ball = np.tile([own_scene.BALL_REACH + 0.5, 0.0], (T, 1))
         np.testing.assert_allclose(own_scene.attach_ball(ball, feet, 25), ball)
 
+    def test_a_scene_of_a_few_frames_keeps_its_length(self):
+        feet = np.zeros((3, 1, 2))
+        ball = np.tile([0.2, 0.0], (3, 1))
+        self.assertEqual(own_scene.attach_ball(ball, feet, 25).shape, (3, 2))
+
     def test_no_feet_leaves_ball(self):
         feet = np.full((10, 2, 2), np.nan)
         ball = np.tile([1.0, 2.0], (10, 1))

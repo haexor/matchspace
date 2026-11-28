@@ -38,6 +38,9 @@ class Review:
     def __init__(self, video: str | Path, det_path: str | Path, web: Path = WEB):
         self.video, self.web = Path(video), web
         self.path = Path(f"{det_path}.reference.json")
+        for needed, made_by in ((Path(f"{det_path}.identity.json"), "tools/veo_scene.py"), (self.path, "tools/review_spots.py")):
+            if not needed.exists():
+                sys.exit(f"{needed} fehlt; erst {made_by} laufen lassen.")
         self.identity = json.loads(Path(f"{det_path}.identity.json").read_text())
         det = json.loads(Path(det_path).read_text())
         self.fps, self.lens_size = det["fps"], det.get("lensSize")
@@ -78,18 +81,21 @@ class Review:
         for letter, number in numbers.items():
             if letter not in before | after or not isinstance(number, int) or isinstance(number, bool) or not 1 <= number <= 99:
                 raise AnswerError("Nummern: Buchstabe der Stelle und ganze Zahl 1–99")
+        repeat = body.get("repeat", False)
+        if not isinstance(repeat, bool):   # bool("false") would store a first answer as a repeat
+            raise AnswerError("repeat muss true oder false sein")
         anchors = {p.letter: p.anchor for p in spot.before + spot.after}
         return ref.Answer(spot.id, choice, dict(mapping) if choice == "mapped" else {}, dict(numbers), anchors,
-                          datetime.now(timezone.utc).isoformat(timespec="seconds"), bool(body.get("repeat", False)))
+                          datetime.now(timezone.utc).isoformat(timespec="seconds"), repeat)
 
     def answer(self, body: dict) -> dict:
         a = self.check(body)
         with self.lock:
-            self.answers.append(a)
-            data = ref.to_json(self.scene, self.stamp, self.spots, self.answers, self.seed)
+            data = ref.to_json(self.scene, self.stamp, self.spots, self.answers + [a], self.seed)
             tmp = Path(f"{self.path}.tmp")
             tmp.write_text(json.dumps(data, ensure_ascii=False) + "\n")
             tmp.replace(self.path)
+            self.answers.append(a)   # only once it is on disk: memory never runs ahead of the file
             warnings = ref.conflicts(self.identity, ref.persons(self.identity, self.spots, self.answers))
             return {"ok": True, "warnings": warnings, "open": self.open()}
 
@@ -113,7 +119,18 @@ def handler(review: Review):
         def json(self, code: int, data: dict) -> None:
             self.send(code, json.dumps(data, ensure_ascii=False).encode(), "application/json; charset=utf-8")
 
+        def own_origins(self) -> tuple:
+            port = self.server.server_port
+            return f"http://127.0.0.1:{port}", f"http://localhost:{port}"
+
+        def addressed_here(self) -> bool:
+            """A request names this machine by its loopback address. A foreign web page that points its own host name at 127.0.0.1 (DNS
+            rebinding) would otherwise read the video and the spots through the browser."""
+            return f"http://{self.headers.get('Host')}" in self.own_origins()
+
         def do_GET(self):
+            if not self.addressed_here():
+                return self.send(403, b"nur vom eigenen Rechner", "text/plain; charset=utf-8")
             path = self.path.split("?")[0]
             if path in STATIC:
                 name, kind = STATIC[path]
@@ -152,11 +169,12 @@ def handler(review: Review):
                         self.wfile.write(chunk)
 
         def do_POST(self):
+            if not self.addressed_here():
+                return self.send(403, b"nur vom eigenen Rechner", "text/plain; charset=utf-8")
             if self.path != "/answer":
                 return self.send(404, b"nicht gefunden", "text/plain; charset=utf-8")
             origin = self.headers.get("Origin")
-            expected_origin = f"http://127.0.0.1:{self.server.server_port}"
-            if origin and origin != expected_origin:
+            if origin and origin not in self.own_origins():
                 return self.json(403, {"ok": False, "error": "fremder Ursprung"})
             if self.headers.get_content_type() != "application/json":
                 return self.json(415, {"ok": False, "error": "Content-Type muss application/json sein"})

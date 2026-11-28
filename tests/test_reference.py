@@ -143,6 +143,14 @@ class JsonTest(unittest.TestCase):
         self.assertEqual((spots[0].id, answers[0].numbers, seed), ("s1", {"A": 7}, 3))
         self.assertEqual(set(data), {"scene", "identityStamp", "spots", "answers", "seed"})
 
+    def test_two_participants_found_in_the_same_box_orphan_the_answer(self):
+        _, old = swap_scene()
+        for p in old.before + old.after:          # both overlap so far that either box passes for the other
+            p.anchor = [p.anchor[0], 0, p.anchor[2], *BOX]
+        new = spot("t9", 50, [part("a", "A", 49, 0)], [part("a", "A", 50, 0)])
+        kept, orphaned = ref.refind([old], [answer("s1", "swapped")], [new])
+        self.assertEqual((kept, [a.spot for a in orphaned]), ([], ["s1"]))
+
 
 if __name__ == "__main__":
     unittest.main()
