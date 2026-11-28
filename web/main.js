@@ -11,9 +11,9 @@ import { createContactShadows } from './contact-shadows.js';
 
 const $ = (id) => document.getElementById(id);
 
-// ---------- Szene ----------
-const UI = query.get('ui') !== '0';          // ui=0: keine Bedienelemente und Texte (für Videos)
-const MARKS = query.get('labels') !== '0';   // labels=0: keine Nummernschilder und Ringe
+// ---------- Scene ----------
+const UI = query.get('ui') !== '0';          // ui=0: no controls and texts (for videos)
+const MARKS = query.get('labels') !== '0';   // labels=0: no number tags and rings
 document.body.classList.toggle('bare', !UI);
 /** A number from the URL; `fallback` when the parameter is missing, empty or no number (0 is a value). */
 const numberParam = (name, fallback) => {
@@ -31,7 +31,7 @@ document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene();
 const reference = createReference(meta, base, query);
 
-// Himmel als Verlauf, Dunst in der Ferne. Mit Kulisse aus dem Video kommt die Horizontfarbe von dort.
+// Sky as a gradient, haze in the distance. With a backdrop from the video the horizon colour comes from there.
 const BACKDROP = meta.pitch.backdrop ?? null;
 const HORIZON = new THREE.Color(BACKDROP?.sky ?? '#d5e2ee');
 const ZENITH = new THREE.Color(BACKDROP ? '#8fa9c4' : '#5b93d0');
@@ -52,11 +52,11 @@ skyDome.renderOrder = -10;
 skyDome.frustumCulled = false;
 scene.add(skyDome);
 
-// Mit Bildern aus dem Video (Kulisse, Luftbild, Spieler): Licht wie am Aufnahmetag, bedeckt, also viel weiches
-// Himmelslicht und nur wenig gerichtete Sonne. Die Farben aus dem Video enthalten ihr Licht schon.
+// With images from the video (backdrop, aerial photo, players): light as on the day of recording, overcast, so a lot of soft
+// sky light and only little directional sun. The colours from the video already contain their light.
 const OVERCAST = !!BACKDROP;
 const HEMI = OVERCAST ? 3.6 : 2.5, SUN = OVERCAST ? 0.8 : 2.7;
-const SUN_DIR = new THREE.Vector3(-0.42, 0.8, 0.43).normalize(); // vom Boden zur Lichtquelle
+const SUN_DIR = new THREE.Vector3(-0.42, 0.8, 0.43).normalize(); // from the ground to the light source
 const hemi = new THREE.HemisphereLight(0xeaf2ff, 0x6f7f58, HEMI);
 scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff3e0, SUN);
@@ -68,11 +68,11 @@ sun.shadow.camera.far = 400;
 sun.shadow.bias = -0.0004;
 sun.shadow.normalBias = 0.03;
 scene.add(sun, sun.target);
-// Helligkeit einer waagerechten Fläche unter diesem Licht: damit unbeleuchtete Fotos (Kulisse) dazu passen.
+// Brightness of a horizontal surface under this light: so that unlit photos (backdrop) match.
 const GROUND_LIGHT = new THREE.Color(0xeaf2ff).multiplyScalar(HEMI / Math.PI)
   .add(new THREE.Color(0xfff3e0).multiplyScalar(SUN * SUN_DIR.y / Math.PI));
 
-// Die Schattenkarte deckt nur die Umgebung des Blickziels ab: so bleibt sie aus der Nähe scharf.
+// The shadow map covers only the surroundings of the view target: this keeps it sharp up close.
 const shadowU = new THREE.Vector3().crossVectors(SUN_DIR, new THREE.Vector3(0, 0, 1)).normalize();
 const shadowV = new THREE.Vector3().crossVectors(SUN_DIR, shadowU).normalize();
 let shadowHalf = 0;
@@ -85,7 +85,7 @@ function updateShadow(focus, distance) {
     c.right = c.top = shadowHalf;
     c.updateProjectionMatrix();
   }
-  // auf ganze Texel einrasten, sonst flimmern die Schattenkanten bei bewegter Kamera
+  // snap to whole texels, otherwise the shadow edges flicker when the camera moves
   const texel = 2 * shadowHalf / SHADOW_SIZE;
   const a = focus.dot(shadowU), b = focus.dot(shadowV);
   sun.target.position.set(focus.x, 0, focus.z)
@@ -102,7 +102,7 @@ controls.maxPolarAngle = Math.PI / 2 - 0.02;
 controls.minDistance = 2;
 controls.maxDistance = 250;
 
-// Platz, Kulisse und Tore (web/stadium.js)
+// Pitch, backdrop and goals (web/stadium.js)
 const { backdropWalls } = buildStadium({ renderer, scene, meta, base, groundLight: GROUND_LIGHT });
 
 const bodyGeo = new THREE.CapsuleGeometry(0.24, 1.28, 4, 12);
@@ -124,7 +124,7 @@ const actors = ENTITIES.map((e, index) => {
     body = new THREE.Mesh(bodyGeo, new THREE.MeshStandardMaterial({ color, roughness: 0.8 }));
     body.position.y = 0.88;
     body.userData.entity = index;
-    label = numberSprite(e.number == null ? '?' : e.label ?? String(e.number), color);   // ohne gelesene Rückennummer: ?
+    label = numberSprite(e.number == null ? '?' : e.label ?? String(e.number), color);   // without a read shirt number: ?
     label.visible = MARKS;
     group.add(label);
   }
@@ -134,10 +134,10 @@ const actors = ENTITIES.map((e, index) => {
   return { group, body, label, halo, kind: e.kind };
 });
 const ballIndex = ENTITIES.findIndex((e) => e.kind === 'ball');
-const ballTrail = createBallTrail({ scene, sample, ballIndex, fps: meta.fps, enabled: query.get('trail') !== '0' });   // trail=0: ohne Spur
+const ballTrail = createBallTrail({ scene, sample, ballIndex, fps: meta.fps, enabled: query.get('trail') !== '0' });   // trail=0: without trail
 const pickable = actors.filter((a) => a.kind === 'player').map((a) => a.body);
 
-// Skelette: je Knochen ein Zylinder, je Gelenk eine Kugel, alle Spieler in zwei Instanz-Meshes.
+// Skeletons: one cylinder per bone, one sphere per joint, all players in two instanced meshes.
 const P = PLAYER_SLOTS.size;
 let boneMesh = null, jointMesh = null;
 let look = ['body', 'sticks', 'simple'].includes(query.get('look')) ? query.get('look') : 'body';
@@ -154,7 +154,7 @@ if (POSES) {
     if (part === 'shirt' || part === 'sock') return shirt;
     if (part === 'shorts') return shirt.multiplyScalar(0.4);
     if (part === 'boot') return new THREE.Color(0x151515);
-    return new THREE.Color(0xd9a37e); // Haut
+    return new THREE.Color(0xd9a37e); // skin
   };
   for (const [entity, slot] of PLAYER_SLOTS) {
     const team = ENTITIES[entity].team;
@@ -191,11 +191,11 @@ function drawSkeleton(slot, visible) {
   }
 }
 
-// Körpermodelle: je Spieler eines, angelegt beim ersten Auftritt. Bis das Modell geladen ist
-// (oder falls es fehlt), erscheinen die Spieler als Stab-Skelett.
+// Body models: one per player, created on first appearance. Until the model is loaded
+// (or if it is missing), the players appear as a stick skeleton.
 let avatarFactory = null;
 const avatars = new Map();
-// Aussehen je Spieler aus dem Video (web/looks.js)
+// Appearance per player from the video (web/looks.js)
 const { loadLooks, lookOf, hairOf, kitOf, outfitOf } = createLooks(meta, base);
 if (POSES) {
   Promise.all([loadAvatars('models/player/player.glb'), loadLooks()]).then(([factory]) => { avatarFactory = factory; })
@@ -208,7 +208,7 @@ marker.rotation.x = -Math.PI / 2;
 marker.visible = false;
 scene.add(marker);
 
-// ---------- Zustand ----------
+// ---------- State ----------
 let t = 0, playing = false, speed = 1, mode = 'free', selected = -1;
 let heading = 0, headingSnap = true, lookYaw = 0, lookPitch = 0, followPrev = null;
 const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3(), tmp3 = new THREE.Vector3();
@@ -247,7 +247,7 @@ function setMode(next) {
   camera.updateProjectionMatrix();
 }
 
-// ---------- Bedienung ----------
+// ---------- Controls ----------
 const seek = $('seek');
 seek.max = String(N - 1);
 seek.addEventListener('input', () => setTime(Number(seek.value)));
@@ -256,7 +256,7 @@ $('speed').addEventListener('change', (e) => { speed = Number(e.target.value); }
 $('mode').addEventListener('change', (e) => setMode(e.target.value));
 for (const [i, e] of ENTITIES.entries()) {
   if (e.kind !== 'player') continue;
-  const name = e.number == null ? `? (${e.label})` : e.label ?? e.number;   // ohne gelesene Rückennummer: ? und Name der Spur
+  const name = e.number == null ? `? (${e.label})` : e.label ?? e.number;   // without a read shirt number: ? and the name of the track
   $('player').add(new Option(`${meta.teams[e.team].name} ${name}`, String(i)));
 }
 $('player').addEventListener('change', (e) => {
@@ -279,7 +279,7 @@ addEventListener('keydown', (e) => {
   else if (e.key === '.') { setPlaying(false); setTime(Math.round(t) + 1); }
 });
 
-// Klick wählt einen Spieler, Ziehen dreht (in der Ich-Perspektive: umsehen).
+// A click selects a player, dragging rotates (in first-person view: look around).
 const raycaster = new THREE.Raycaster();
 let down = null;
 renderer.domElement.addEventListener('pointerdown', (e) => {
@@ -299,7 +299,7 @@ addEventListener('pointerup', (e) => {
     const r = renderer.domElement.getBoundingClientRect();
     const ndc = new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     raycaster.setFromCamera(ndc, camera);
-    const hit = raycaster.intersectObjects(pickable.filter((m) => m.parent.visible))[0]; // auch unsichtbare Figuren treffen
+    const hit = raycaster.intersectObjects(pickable.filter((m) => m.parent.visible))[0]; // also hit invisible figures
     if (hit) {
       select(hit.object.userData.entity);
       if (mode === 'free') setMode('follow');
@@ -309,7 +309,7 @@ addEventListener('pointerup', (e) => {
 });
 
 function resize() {
-  // Mit Originalvideo bekommt die Szene nur den oberen Teil; das Video sitzt über der Leiste unten
+  // With the original video the scene only gets the upper part; the video sits above the bar at the bottom
   const bar = UI ? $('bar').offsetHeight : 0;
   const refH = UI ? reference.height() : 0;
   const height = Math.max(120, innerHeight - (refH ? refH + bar : 0));
@@ -322,14 +322,14 @@ function resize() {
 addEventListener('resize', resize);
 resize();
 
-// ---------- Bildschleife ----------
+// ---------- Frame loop ----------
 function updateHeading(dt) {
-  // Blickrichtung: Laufrichtung, im Stand zum Ball.
+  // Viewing direction: direction of travel, towards the ball when standing still.
   const span = Math.max(0.5, meta.fps * 0.2);
   const has = sample(selected, t - span, tmp2) && sample(selected, t + span, tmp3);
   let want = null;
   if (selectedHasPose) {
-    tmp3.subVectors(nosePos, headPos); // Blickrichtung aus der Kopfhaltung
+    tmp3.subVectors(nosePos, headPos); // viewing direction from the head pose
     want = Math.atan2(tmp3.x, tmp3.z);
   } else if (has) {
     tmp3.sub(tmp2);
@@ -346,7 +346,7 @@ function updateHeading(dt) {
   headingSnap = false;
 }
 
-// Der Ball dreht sich mit dem zurückgelegten Weg (die Daten kennen keinen Drall).
+// The ball rotates with the distance travelled (the data know no spin).
 const ballPrev = new THREE.Vector3(), ballAxis = new THREE.Vector3(), ballTurn = new THREE.Quaternion();
 let ballSeen = false;
 function rollBall() {
@@ -398,9 +398,9 @@ function frame(now) {
       avatar.setPose(jointPos, JOINT_INDEX);
     }
     if (avatar) avatar.root.visible = !!asBody;
-    actor.body.visible = !posed; // ohne Pose: einfache Figur
+    actor.body.visible = !posed; // without pose: simple figure
     if (actor.group.visible && MARKS) {
-      // Schilder über den Köpfen: aus der Totalen lesbar, aus der Nähe ausgeblendet (dort steht die Nummer am Trikot).
+      // Tags above the heads: readable from the full view, hidden up close (there the number is on the shirt).
       const dist = camera.position.distanceTo(actor.group.position);
       const near = look === 'body' && posed ? 9 : 3;
       const fade = THREE.MathUtils.clamp((dist - near) / (near * 0.7), 0, 1);
@@ -414,7 +414,7 @@ function frame(now) {
   if (POSES) {
     boneMesh.instanceMatrix.needsUpdate = true;
     jointMesh.instanceMatrix.needsUpdate = true;
-    poseChunk(t + POSES.chunkFrames); // nächsten Block vorladen
+    poseChunk(t + POSES.chunkFrames); // preload the next chunk
   }
   rollBall();
   ballTrail.update(t, camera);
@@ -425,7 +425,7 @@ function frame(now) {
   if (mode === 'follow' && target) {
     tmp.set(target.x, 1, target.z);
     if (followPrev) camera.position.add(tmp2.copy(tmp).sub(followPrev));
-    else { // zoom < 1: näher heran; orbit: Grad um den Spieler gedreht; tilt: Kamerahöhe als Vielfaches
+    else { // zoom < 1: closer; orbit: degrees rotated around the player; tilt: camera height as a multiple
       const orbit = THREE.MathUtils.degToRad(numberParam('orbit', 0));
       const zoom = numberParam('zoom', 1);
       tmp2.set(12 * Math.sin(orbit), 6 * numberParam('tilt', 1), 12 * Math.cos(orbit));   // tilt=0 is a level camera, not "missing"
@@ -448,10 +448,10 @@ function frame(now) {
   if (mode === 'fp' && target) updateShadow(target, 45);
   else updateShadow(controls.target, camera.position.distanceTo(controls.target));
   skyDome.position.copy(camera.position);
-  // Dunst soll nur den Horizont weich machen, nicht den Platz aus großer Höhe verschleiern
+  // Haze should only soften the horizon, not veil the pitch from a great height
   scene.fog.near = 70 + camera.position.y * 3;
   scene.fog.far = 420 + camera.position.y * 8;
-  // Die Kulisse stimmt nur für Blicke aus mäßiger Höhe. Von weit oben wäre sie eine schräg gesehene Fototafel: ausblenden.
+  // The backdrop is only right for views from moderate height. From far above it would be a photo board seen at an angle: fade it out.
   const wallOpacity = 1 - THREE.MathUtils.smoothstep(camera.position.y, 30, 60);
   for (const wall of backdropWalls) {
     wall.visible = wallOpacity > 0.01;
@@ -475,5 +475,5 @@ if (query.has('t')) setTime(numberParam('t', 0) * meta.fps);   // a start time t
 if (query.has('player')) select(ENTITIES.findIndex((e) => e.id === query.get('player')));
 if (['free', 'follow', 'fp'].includes(query.get('mode'))) setMode(query.get('mode'));
 if (query.get('view') === 'top') $('topview').click();
-if (query.has('bake')) window.__bake = { avatars, ENTITIES, setTime };   // tools/avatar_bake.py: Netz der Figuren je Bild auslesen
+if (query.has('bake')) window.__bake = { avatars, ENTITIES, setTime };   // tools/avatar_bake.py: read out the figures' mesh per frame
 requestAnimationFrame(frame);

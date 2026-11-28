@@ -1,17 +1,17 @@
-// Halbtransparente Spur hinter dem Ball: Der Zuschauer sieht, woher der Ball kam und wohin er fliegt, auch bei hohen Bällen.
-// Ohne eigenen Zustand: Die Spur wird je Bild aus den Spieldaten der letzten Sekunden gelesen, springt man in der Zeit, stimmt sie sofort.
-// In der Luft (Höhe über dem Boden) gelb und kräftiger, am Boden weiß und blasser; wo der Ball unbekannt war (versteckt), reißt sie ab.
+// Semi-transparent trail behind the ball: the viewer sees where the ball came from and where it is going, even with high balls.
+// No state of its own: the trail is read per frame from the match data of the last seconds, so after jumping in time it is correct at once.
+// In the air (height above the ground) yellow and stronger, on the ground white and paler; where the ball was unknown (hidden), it breaks off.
 import * as THREE from 'three';
 
-const SECONDS = 1.6;      // so weit zurück reicht die Spur
-const SEGMENTS = 56;      // Stützstellen der Spur
-const WIDTH_HEAD = 0.07;  // m Breite am Ball (schmal: sonst wirkt das Band aus der Nähe wie ein Stoffstück)
-const WIDTH_TAIL = 0.02;  // m Breite am Ende
-const RAMP = 4;           // Stützstellen vom Ball weg, über die die Spur einblendet (kein Klecks am Ball)
-const SPEED_MIN = 1.5, SPEED_FULL = 4;   // m/s: langsamer als SPEED_MIN gibt es keine Spur (Ball in der Hand, Ball ruht), ab SPEED_FULL volle Stärke
+const SECONDS = 1.6;      // the trail reaches back this far
+const SEGMENTS = 56;      // sample points of the trail
+const WIDTH_HEAD = 0.07;  // m width at the ball (narrow: otherwise the band looks like a piece of cloth from up close)
+const WIDTH_TAIL = 0.02;  // m width at the end
+const RAMP = 4;           // sample points away from the ball over which the trail fades in (no blob at the ball)
+const SPEED_MIN = 1.5, SPEED_FULL = 4;   // m/s: below SPEED_MIN there is no trail (ball in the hand, ball at rest), from SPEED_FULL full strength
 const ALPHA_AIR = 0.62, ALPHA_GROUND = 0.34;
 const AIR = new THREE.Color('#ffe600'), GROUND = new THREE.Color('#ffffff');
-const LIFT = 0.11;        // Mittelpunkt des Balls über dem Boden
+const LIFT = 0.11;        // centre of the ball above the ground
 
 export function createBallTrail({ scene, sample, ballIndex, fps, enabled = true }) {
   if (!enabled || ballIndex < 0) return { update() {} };
@@ -40,10 +40,10 @@ export function createBallTrail({ scene, sample, ballIndex, fps, enabled = true 
   const dir = new THREE.Vector3(), view = new THREE.Vector3(), side = new THREE.Vector3(), c = new THREE.Color();
   const span = SECONDS * fps;   // Frames
 
-  /** t: Zeit in Frames, camera: für die Ausrichtung des Bandes zum Betrachter. */
+  /** t: time in frames, camera: for orienting the band towards the viewer. */
   function update(t, camera) {
     if (!sample(ballIndex, t, pts[0])) { mesh.visible = false; return; }
-    let run = true;      // zusammenhängend bekannt ab dem Ball: ab der ersten Lücke reißt die Spur ab
+    let run = true;      // known continuously from the ball on: at the first gap the trail breaks off
     known[0] = true;
     for (let i = 1; i <= SEGMENTS; i++) {
       const at = t - (i / SEGMENTS) * span;

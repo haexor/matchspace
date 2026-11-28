@@ -1,5 +1,5 @@
-// Markierwerkzeug: strittige Stellen einer Szene entscheiden (specs/003-eigene-referenz/contracts/review-api.md).
-// Läuft nur gegen den lokalen Server (tools/review_server.py); lädt nichts von außen.
+// Review tool: decide the disputed spots of a scene (specs/003-own-reference/contracts/review-api.md).
+// Runs only against the local server (tools/review_server.py); loads nothing from outside.
 'use strict';
 
 const COLORS = ['#e6194b', '#3cb44b', '#4363d8', '#f58231', '#911eb4', '#42d4f4', '#f032e6', '#bfef45'];
@@ -13,12 +13,12 @@ const canvas = $('view');
 const ctx = canvas.getContext('2d');
 
 let data = null;          // {scene, fps, lensSize, spots, answers, open}
-let index = 0;            // aktuelle Stelle
+let index = 0;            // current spot
 let slow = false;
-let zoom = 1;             // 1 = vorgeschlagener Ausschnitt; > 1 näher heran, < 1 weiter weg
-const VIEW_W = 1600;      // Breite der Zeichenfläche in Pixeln; die Seite skaliert sie auf die verfügbare Größe
+let zoom = 1;             // 1 = proposed crop; > 1 closer, < 1 further away
+const VIEW_W = 1600;      // width of the drawing surface in pixels; the page scales it to the available size
 
-// Ausschnitt der Stelle mit Zoom um seine Mitte, im Linsenbild gehalten
+// Crop of the spot with zoom around its centre, kept inside the lens image
 function view(s) {
   const [x, y, w, h] = s.crop;
   const [lw, lh] = data.lensSize || [2048, 1024];
@@ -41,7 +41,7 @@ async function load() {
   data = await (await fetch('/spots')).json();
   $('scene').textContent = data.scene;
   if (!data.spots.length) { $('message').textContent = 'Keine strittigen Stellen in dieser Szene.'; return; }
-  const asked = parseInt(new URLSearchParams(location.search).get('stelle'), 10);   // ?stelle=6 öffnet Stelle 6
+  const asked = parseInt(new URLSearchParams(location.search).get('stelle'), 10);   // ?stelle=6 opens spot 6
   const first = data.spots.findIndex((s) => !data.answers[s.id]);
   show(asked >= 1 && asked <= data.spots.length ? asked - 1 : first >= 0 ? first : 0);
   requestAnimationFrame(loop);
@@ -148,7 +148,7 @@ function question(s) {
     mapping.append(line);
   }
   const lost = s.before.filter((b) => !s.after.some((p) => p.letter === b.letter));
-  for (const b of lost) {   // vorher da, nachher keine Box mehr: nichts zu entscheiden
+  for (const b of lost) {   // there before, no box after: nothing to decide
     const line = document.createElement('span');
     line.append(document.createTextNode('Box '), chip(b.letter), document.createTextNode(' gibt es nachher nicht mehr (nichts zu entscheiden)'));
     line.style.color = 'var(--muted)';
@@ -191,7 +191,7 @@ async function send(choice, mapping = {}, numbers = {}) {
   $('message').textContent = res.warnings.length ? `Hinweis: ${res.warnings.join(' · ')}` : '';
 }
 
-let shownTime = 0;   // Zeit des angezeigten Videobilds (genau über requestVideoFrameCallback)
+let shownTime = 0;   // time of the displayed video frame (exact via requestVideoFrameCallback)
 
 function loop() {
   requestAnimationFrame(loop);
@@ -219,7 +219,7 @@ function render() {
   ctx.drawImage(video, x, y + s.lens * lensH, w, h, 0, 0, canvas.width, canvas.height);
   const after = f >= s.frame;
   $('phase').textContent = after ? 'nachher' : 'vorher';
-  for (const p of participants(s)) {      // Laufspur (Boxunterkante): bis jetzt kräftig, danach blass; Lücken werden überbrückt
+  for (const p of participants(s)) {      // path (bottom edge of the box): strong up to now, pale afterwards; gaps are bridged
     const pts = Object.keys(p.boxes).map(Number).sort((a, b) => a - b).map((g) => [g, p.boxes[g]]);
     ctx.lineWidth = 5;
     for (const [from, to, alpha] of [[0, f, 0.9], [f, Infinity, 0.35]]) {
@@ -238,7 +238,7 @@ function render() {
     if (!side.some((q) => q.letter === p.letter)) continue;
     let box = p.boxes[f] ?? p.boxes[String(f)];
     let guessed = false;
-    if (!box) {   // Lücke: Box zwischen dem letzten und dem nächsten Bild schätzen (höchstens 2 s)
+    if (!box) {   // gap: estimate the box between the last and the next frame (at most 2 s)
       const have = Object.keys(p.boxes).map(Number).sort((a, b) => a - b);
       const lo = have.filter((g) => g < f).pop();
       const hi = have.find((g) => g > f);

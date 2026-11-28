@@ -1,16 +1,16 @@
-// Kleidungsstücke als eigene Hüllen über dem Körper (Trikot, Hose, Stutzen mit der Textur des Mannschaftsblatts der Bild-KI, tools/kit_sheet.py; Unterhemd, Handschuhe, Schuhe
-// einfarbig nach dem, was der Spieler laut tools/kit_player.py trägt).
-// Statt Körper und Kleidung in einer Textur zu mischen (Zacken am Saum, Stutzen laufen in die Schuhe) ist jedes Stück ein Netz mit eigener Kante: Die Hülle liegt dort, wo das
-// Kleidungsfeld des Avatars (Trikot, Hose, Stutzen, Schuh; Meter, positiv = bedeckt, `fields` in avatar.js) ≥ 0 ist, die Kante wird an der Nulllinie sauber geschnitten.
+// Garments as separate shells over the body (shirt, shorts, socks with the texture of the team sheet of the image AI, tools/kit_sheet.py; base layer, gloves, boots
+// plain-coloured according to what the player wears per tools/kit_player.py).
+// Instead of mixing body and clothing in one texture (jags at the hem, socks running into the boots) each piece is a mesh with its own edge: the shell lies where the
+// clothing field of the avatar (shirt, shorts, socks, boot; metres, positive = covered, `fields` in avatar.js) is ≥ 0, the edge is cut cleanly at the zero line.
 import * as THREE from 'three';
 
-const HEM_FLARE = { height: 0.05, out: 0.012 };   // Saum des Trikots: Höhe der Aufweitung und Abstand am unteren Rand (m)
-const HEM_SHADOW = { shorts: 0.06, rim: 0.012, strength: 0.4 };   // Schatten der Hose unter dem Trikotsaum (Höhe m, Stärke) und Breite der Saumkante
-const SOLE = { height: 0.02, lip: 0.008, studs: 0.007 };   // Schuhsohle: Höhe, Überstand, Höhe der Stollenplatte (m)
-const PAD = { shirt: 0.018, under: 0.009, shorts: 0.016, socks: 0.007, boots: 0.012, gloves: 0.006 };   // Abstand der Hülle vom Körper (m)
-// Ein Stück liegt dort, wo sein Feld ≥ 0 ist und kein darüber getragenes Stück liegt (Trikot über Hose über Schuh über Stutzen)
-export const EDGE_SMOOTHING = 8;   // Durchgänge, mit denen die Kleidungsfelder geglättet werden (glatte Kanten); der Körper (web/avatar.js) tut es vor Textur und Hüllen, damit beide dieselbe Kante haben
-const BOOT_DROP = 0.025;   // Der Schuh endet so viel tiefer als das Schuhfeld des Avatars (m): ein flacher Fußballschuh, kein Stiefel; der Stutzen läuft entsprechend tiefer
+const HEM_FLARE = { height: 0.05, out: 0.012 };   // hem of the shirt: height of the flare and distance at the lower edge (m)
+const HEM_SHADOW = { shorts: 0.06, rim: 0.012, strength: 0.4 };   // shadow of the shorts under the shirt hem (height m, strength) and width of the hem edge
+const SOLE = { height: 0.02, lip: 0.008, studs: 0.007 };   // boot sole: height, overhang, height of the stud plate (m)
+const PAD = { shirt: 0.018, under: 0.009, shorts: 0.016, socks: 0.007, boots: 0.012, gloves: 0.006 };   // distance of the shell from the body (m)
+// A piece lies where its field is ≥ 0 and no piece worn over it lies (shirt over shorts over boot over socks)
+export const EDGE_SMOOTHING = 8;   // passes with which the clothing fields are smoothed (smooth edges); the body (web/avatar.js) does it before texture and shells, so that both have the same edge
+const BOOT_DROP = 0.025;   // The boot ends this much lower than the boot field of the avatar (m): a flat football boot, not a riding boot; the socks run correspondingly lower
 const FIELD = {
   shirt: (w) => w[0],
   shorts: (w) => Math.min(w[1], -w[0]),
@@ -18,8 +18,8 @@ const FIELD = {
   boots: (w) => w[3] - BOOT_DROP,
 };
 
-/** Glättet ein Feld über die Nachbarn im Netz (Punkte an derselben Stelle, etwa an Nähten der Textur, zählen als einer): Das Netz des Körpers ist grob, die Nulllinie des Feldes folgt sonst
- *  den Dreieckskanten und läuft als Zickzack um Saum, Stutzenrand und Schuhkante. */
+/** Smooths a field over the neighbours in the mesh (points at the same place, e.g. at texture seams, count as one): the mesh of the body is coarse, otherwise the zero line of the field follows
+ *  the triangle edges and runs as a zigzag around hem, sock top and boot edge. */
 export function smoothField(geometry, field, passes) {
   const p = geometry.attributes.position, n = p.count, group = new Int32Array(n), keys = new Map();
   for (let i = 0; i < n; i++) {
@@ -47,7 +47,7 @@ export function smoothField(geometry, field, passes) {
   return Float32Array.from({ length: n }, (_, i) => value[group[i]]);
 }
 
-/** Schneidet die Dreiecke von `geometry` an der Linie field = 0 und behält den Teil mit field ≥ 0. Rückgabe: neue BufferGeometry mit Lage, Normale, Haut und Hautgewichten. */
+/** Cuts the triangles of `geometry` at the line field = 0 and keeps the part with field ≥ 0. Returns: new BufferGeometry with position, normal, skin and skin weights. */
 function clip(geometry, field) {
   const pos = geometry.attributes.position, nor = geometry.attributes.normal, si = geometry.attributes.skinIndex, sw = geometry.attributes.skinWeight;
   const index = geometry.index.array, n = pos.count;
@@ -92,23 +92,23 @@ function clip(geometry, field) {
   return g;
 }
 
-/** Hüllen der Kleidungsstücke einmal je Modell (unabhängig vom Spieler): { shirt, under, shorts, socks, boots } als BufferGeometry in der Grundhaltung, samt Maßen für die Abbildung. */
+/** Shells of the garments once per model (independent of the player): { shirt, under, shorts, socks, boots } as BufferGeometry in the rest pose, with dimensions for the mapping. */
 export function garmentBases(body, ctx) {
   const wear = body.geometry.attributes.wear, pos = body.geometry.attributes.position;
   const w4 = (i) => [wear.getX(i), wear.getY(i), wear.getZ(i), wear.getW(i)];
   const bases = {};
   for (const [name, fn] of Object.entries(FIELD)) bases[name] = clip(body.geometry, (i) => fn(w4(i)));
-  // Unterhemd: lange Ärmel vom Schulteransatz bis zum Handgelenk (rein nach der Lage: der Avatar steht in T-Haltung, die Arme liegen entlang ±x)
+  // Base layer: long sleeves from the shoulder base to the wrist (purely by position: the avatar stands in T-pose, the arms lie along ±x)
   const sx = Math.abs(ctx.sleeve.l.from.x), wrist = Math.abs(ctx.wristX);
   bases.under = clip(body.geometry, (i) => Math.min(Math.abs(pos.getX(i)) - (sx - 0.015), wrist - Math.abs(pos.getX(i))));
-  // Handschuhe: alles jenseits des Handgelenks (T-Haltung: die Hände liegen außen auf ±x)
+  // Gloves: everything beyond the wrist (T-pose: the hands lie outside on ±x)
   bases.gloves = clip(body.geometry, (i) => Math.abs(pos.getX(i)) - (wrist - 0.012));
   for (const [name, g] of Object.entries(bases)) {
     const p = g.attributes.position, nrm = g.attributes.normal, pad = PAD[name];
     for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i) + nrm.getX(i) * pad, p.getY(i) + nrm.getY(i) * pad, p.getZ(i) + nrm.getZ(i) * pad);
     g.computeBoundingBox();
   }
-  // Saum des Trikots: Es fällt über die Hose und steht dort etwas ab (die Hose ist dieselbe Farbe, ohne den Überhang verschwimmen beide)
+  // Shirt hem: it falls over the shorts and stands off a little there (the shorts are the same colour, without the overhang both blur together)
   {
     const g = bases.shirt, p = g.attributes.position, nrm = g.attributes.normal, edge = Math.abs(ctx.sleeve.l.from.x) * 0.95;
     let yBot = 1e9;
@@ -120,7 +120,7 @@ export function garmentBases(body, ctx) {
     }
     g.computeBoundingBox();
   }
-  // Schuhsohle: unten steht sie etwas über den Schuh (sonst ist der Schuh eine Röhre wie ein Strumpf)
+  // Boot sole: at the bottom it protrudes a little over the boot (otherwise the boot is a tube like a sock)
   {
     const g = bases.boots, p = g.attributes.position, nrm = g.attributes.normal;
     for (let i = 0; i < p.count; i++) {
@@ -135,14 +135,14 @@ export function garmentBases(body, ctx) {
 
 const box = (g) => g.boundingBox ?? (g.computeBoundingBox(), g.boundingBox);
 
-/** Texturkoordinaten einer Hülle aus der Lage in der Grundhaltung und den Rechtecken des Kit-Blatts (Pixel, `kit.boxes`, Bildgröße `kit.size`). Vorn/hinten je Dreieck nach der Normale. */
+/** Texture coordinates of a shell from the position in the rest pose and the rectangles of the kit sheet (pixels, `kit.boxes`, image size `kit.size`). Front/back per triangle by the normal. */
 export function garmentUv(name, geometry, kit, ctx) {
   const p = geometry.attributes.position, nrm = geometry.attributes.normal, n = p.count, uv = new Float32Array(n * 2);
   const [W, H] = kit.size, B = kit.boxes, b = box(geometry);
   const put = (i, x, y) => { uv[i * 2] = x / W; uv[i * 2 + 1] = y / H; };
   const at = (r, fx, fy) => [r[0] + fx * r[2], r[1] + fy * r[3]];
-  // Vorder- oder Rückseite des Blatts wird je Dreieck gewählt (Geometrie ist nicht indiziert): sonst spannte ein Dreieck an der Seitennaht
-  // mit einer vorderen und einer hinteren Ecke das ganze Blatt auf und es zog sich ein Streifen übers Trikot.
+  // Front or back of the sheet is chosen per triangle (geometry is not indexed): otherwise a triangle at the side seam
+  // with one front and one back corner would stretch the whole sheet and a stripe would be pulled across the shirt.
   const facing = new Uint8Array(n);
   for (let t = 0; t + 2 < n; t += 3) facing[t] = facing[t + 1] = facing[t + 2] = nrm.getZ(t) + nrm.getZ(t + 1) + nrm.getZ(t + 2) >= 0 ? 1 : 0;
   if (name === 'shirt') {
@@ -153,14 +153,14 @@ export function garmentUv(name, geometry, kit, ctx) {
       if (ax < sx * 0.95) { yTop = Math.max(yTop, y); yBot = Math.min(yBot, y); }
     }
     for (let i = 0; i < n; i++) if (Math.abs(p.getX(i)) < sx * 0.95 && p.getY(i) < yBot + 0.05) hemHalf = Math.max(hemHalf, Math.abs(p.getX(i)));
-    const SLEEVE = { s: kit.shape.sleeveS, c: kit.shape.sleeveC, w: kit.shape.sleeveW };      // Ärmel im Kit-Blatt (Anteil des Trikotrechtecks, gemessen in tools/kit_sheet.py): Ansatz und Bündchen des linken Ärmels (Bildseite links)
-    const BODY = kit.shape.body;                                         // Rumpf im Kit-Blatt: linker und rechter Rand, Oberkante (Anteil)
-    const inBody = new Uint8Array(n);      // Rumpf- oder Ärmelabbildung je Dreieck (nach der Mitte): ein Dreieck an der Ärmelnaht mit beiden Abbildungen spannte Teile des Blatts auf und zog helle Splitter über die Schulter
+    const SLEEVE = { s: kit.shape.sleeveS, c: kit.shape.sleeveC, w: kit.shape.sleeveW };      // sleeve in the kit sheet (share of the shirt rectangle, measured in tools/kit_sheet.py): base and cuff of the left sleeve (image side left)
+    const BODY = kit.shape.body;                                         // torso in the kit sheet: left and right edge, top edge (share)
+    const inBody = new Uint8Array(n);      // torso or sleeve mapping per triangle (by the centre): a triangle at the sleeve seam with both mappings would stretch parts of the sheet and pull light slivers across the shoulder
     for (let t = 0; t + 2 < n; t += 3) inBody[t] = inBody[t + 1] = inBody[t + 2] = (Math.abs(p.getX(t)) + Math.abs(p.getX(t + 1)) + Math.abs(p.getX(t + 2))) / 3 <= sx ? 1 : 0;
     for (let i = 0; i < n; i++) {
       const x = p.getX(i), y = p.getY(i), front = facing[i] === 1, r = front ? B.shirtFront : B.shirtBack;
-      const side = x >= 0 ? 1 : -1;      // +x = links des Spielers: vorn im Bild rechts, hinten (Ansicht von hinten) im Bild links
-      const imgSide = front ? side : -side;          // +1 = rechte Bildhälfte
+      const side = x >= 0 ? 1 : -1;      // +x = left of the player: in front on the right of the image, at the back (view from behind) on the left of the image
+      const imgSide = front ? side : -side;          // +1 = right half of the image
       if (inBody[i] === 1) {
         const fx = 0.5 + imgSide * Math.min(1, Math.abs(x) / hemHalf) * 0.96 * (BODY[1] - BODY[0]) / 2, fy = BODY[2] + (yTop - y) / (yTop - yBot) * (1 - BODY[2]);
         put(i, ...at(r, fx, 0.02 + 0.94 * fy));
@@ -169,20 +169,20 @@ export function garmentUv(name, geometry, kit, ctx) {
         const S = at(r, mirror > 0 ? 1 - SLEEVE.s[0] : SLEEVE.s[0], SLEEVE.s[1]), C = at(r, mirror > 0 ? 1 - SLEEVE.c[0] : SLEEVE.c[0], SLEEVE.c[1]);
         const dx = C[0] - S[0], dy = C[1] - S[1], len = Math.hypot(dx, dy);
         let px = dy / len, py = -dx / len;
-        if (py > 0) { px = -px; py = -py; }      // senkrecht zur Ärmelachse, nach oben im Bild
+        if (py > 0) { px = -px; py = -py; }      // perpendicular to the sleeve axis, upwards in the image
         const ky = r[3] * (1 - BODY[2]) / (yTop - yBot), half = SLEEVE.w ? 0.3 * r[3] * (SLEEVE.w[0] + Math.min(1, a) * (SLEEVE.w[1] - SLEEVE.w[0])) : Infinity;
-        const w = Math.max(-half, Math.min(half, (y - sy) * ky));      // der Ärmel liegt nicht flach: Punkte unter der Achsel liegen sonst außerhalb der Ärmelfläche des Blatts
+        const w = Math.max(-half, Math.min(half, (y - sy) * ky));      // the sleeve does not lie flat: points under the armpit would otherwise lie outside the sleeve area of the sheet
         put(i, S[0] + a * dx + w * px, S[1] + a * dy + w * py);
       }
     }
   } else if (name === 'shorts') {
     for (let i = 0; i < n; i++) {
       const front = facing[i] === 1, r = front ? B.shortsFront : B.shortsBack, edge = front ? kit.shape.shortsFront : kit.shape.shortsBack;
-      let fx = (p.getX(i) - b.min.x) / (b.max.x - b.min.x);      // vorn steht +x (links des Spielers) im Bild rechts, von hinten links
+      let fx = (p.getX(i) - b.min.x) / (b.max.x - b.min.x);      // at the front +x (left of the player) is on the right of the image, from behind on the left
       if (!front) fx = 1 - fx;
       const fy = (b.max.y - p.getY(i)) / (b.max.y - b.min.y);
-      fx = fx < 0.5 ? 0.04 + fx * 0.8 : 0.96 - (1 - fx) * 0.8;      // weder den Spalt zwischen den Hosenbeinen noch den hellen Rand des Blatts abtasten
-      if (edge) {      // Bund schmaler als Saum: innerhalb des Umrisses der Hose in dieser Höhe (Zeilen des Blatts, dazwischen gemischt)
+      fx = fx < 0.5 ? 0.04 + fx * 0.8 : 0.96 - (1 - fx) * 0.8;      // sample neither the gap between the trouser legs nor the light edge of the sheet
+      if (edge) {      // waistband narrower than hem: inside the outline of the shorts at this height (rows of the sheet, mixed in between)
         const q = Math.min(edge.length - 1, Math.max(0, fy * edge.length - 0.5)), k = Math.min(edge.length - 2, Math.floor(q)), t = q - k;
         const lo = edge[k][0] + t * (edge[k + 1][0] - edge[k][0]), hi = edge[k][1] + t * (edge[k + 1][1] - edge[k][1]);
         fx = lo + fx * (hi - lo);
@@ -195,7 +195,7 @@ export function garmentUv(name, geometry, kit, ctx) {
       const x = p.getX(i), side = x >= half ? 1 : -1, r = side > 0 ? B.sockR : B.sockL;
       const xs = side > 0 ? [half, b.max.x] : [b.min.x, half];
       const fx = (x - xs[0]) / Math.max(1e-6, xs[1] - xs[0]);
-      const tube = r === B.sockL ? [0.5, 0.98] : [0.02, 0.5];      // das Bein des flachen Strumpfs liegt in der linken Strumpf rechts, im rechten links (Paar spiegelbildlich), der Fuß daneben
+      const tube = r === B.sockL ? [0.5, 0.98] : [0.02, 0.5];      // the leg of the flat sock lies on the right in the left sock sheet, on the left in the right one (mirrored pair), the foot next to it
       put(i, ...at(r, tube[0] + fx * (tube[1] - tube[0]), 0.62 * (b.max.y - p.getY(i)) / (b.max.y - b.min.y)));
     }
   }
@@ -205,9 +205,9 @@ export function garmentUv(name, geometry, kit, ctx) {
 // new THREE.Color('#rrggbb') is already linear (colour management of three.js): converting again would render every colour too dark
 const flat = (colour, roughness = 0.85) => new THREE.MeshStandardMaterial({ color: new THREE.Color(colour), roughness, metalness: 0, side: THREE.DoubleSide });
 
-/** Netze der Kleidungsstücke für eine Figur: `base` aus garmentBases, `skeletonMesh` der geklonte Körper (gleiches Skelett),
- *  `kit` { texture, boxes, shape, size, variant: { baseLayer, gloves, boots } } (Mannschaftsblatt samt aufgedruckter Nummer, was der Spieler zusätzlich trägt). */
-/** Schatten und Saumkante als Eckpunktfarbe: unter dem Trikotsaum ist die Hose dunkler (Schattenwurf des Überhangs), der Saum selbst ist ein schmales dunkleres Band. */
+/** Meshes of the garments for a figure: `base` from garmentBases, `skeletonMesh` the cloned body (same skeleton),
+ *  `kit` { texture, boxes, shape, size, variant: { baseLayer, gloves, boots } } (team sheet including printed number, what the player additionally wears). */
+/** Shadow and hem edge as vertex colour: under the shirt hem the shorts are darker (shadow cast by the overhang), the hem itself is a narrow darker band. */
 export function shade(name, geometry) {
   const p = geometry.attributes.position, n = p.count, out = new Float32Array(n * 3).fill(1), b = box(geometry);
   for (let i = 0; i < n; i++) {
@@ -222,8 +222,8 @@ export function shade(name, geometry) {
   return out;
 }
 
-/** Material eines Schuhs: Obermaterial in der Farbe des Spielers, Sohle hell (bei hellem Schuh dunkel), Stollenplatte dunkel, Schnürung etwas heller.
- *  Die Zonen entstehen im Fragmentshader aus Höhe und Normale der Grundhaltung (je Pixel, nicht je Eckpunkt: das Netz des Fußes ist grob, Farbwechsel je Eckpunkt zackten). */
+/** Material of a boot: upper in the player's colour, sole light (dark for a light boot), stud plate dark, lacing slightly lighter.
+ *  The zones arise in the fragment shader from height and normal of the rest pose (per pixel, not per vertex: the mesh of the foot is coarse, colour changes per vertex came out jagged). */
 const LIGHT_BOOT = 0.63;   // linear luminance from which a boot counts as light and gets the dark sole (a light grey, #d0d0d0)
 
 export function bootMaterial(colour) {
@@ -248,7 +248,7 @@ export function bootMaterial(colour) {
 
 export function dressUp(base, skeletonMesh, kit) {
   const meshes = [], v = kit.variant ?? {};
-  // Mit Blatt: Textur der Mannschaft. Ohne Blatt (kit.flat = { shirt, shorts, socks } als Farben, z. B. Schiedsrichter, Torwart, Szene ohne Blatt): einfarbige Stücke, sonst gleiche Form und Saumschatten.
+  // With sheet: texture of the team. Without sheet (kit.flat = { shirt, shorts, socks } as colours, e.g. referee, goalkeeper, scene without sheet): plain-coloured pieces, otherwise same shape and hem shadow.
   const cloth = (colour) => new THREE.MeshStandardMaterial({ ...(kit.flat ? { color: colour } : { map: kit.texture }), vertexColors: true, roughness: 0.85, metalness: 0, side: THREE.DoubleSide });
   const textured = kit.flat ? null : cloth();
   const parts = [['shirt', textured ?? cloth(kit.flat.shirt)], ['shorts', textured ?? cloth(kit.flat.shorts)], ['socks', textured ?? cloth(kit.flat.socks)], ['boots', bootMaterial(v.boots ?? '#202020')]];

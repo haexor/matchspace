@@ -1,13 +1,13 @@
-// Videotextur der Spieler am Körpermodell: Koordinaten in der Textur je Punkt des Modells und der Shader, der daraus die
-// Farbe liest (Teil von web/avatar.js; die Textur selbst macht tools/veo_looks.py).
+// Video texture of the players on the body model: coordinates in the texture per point of the model and the shader that reads the
+// colour from it (part of web/avatar.js; the texture itself is made by tools/veo_looks.py).
 import * as THREE from 'three';
 import { partOf } from './avatar-body.js';
 
-// Teile der Videotextur, in der Reihenfolge von meta.looks.segments (tools/veo_looks.py)
+// Parts of the video texture, in the order of meta.looks.segments (tools/veo_looks.py)
 const LOOK_PARTS = ['torso', 'head', 'upperarm_l', 'upperarm_r', 'thigh_l', 'thigh_r', 'calf_l', 'calf_r', 'lowerarm_l', 'lowerarm_r', 'foot_l', 'foot_r'];
 const X_AXIS = new THREE.Vector3(1, 0, 0), Y_AXIS = new THREE.Vector3(0, 1, 0), Z_AXIS = new THREE.Vector3(0, 0, 1);
 
-/** Teil der Videotextur für einen Körperteil des Modells: Hals zum Rumpf (die Naht liegt dann unter dem Kinn statt am Kragen), Hand zum Unterarm. */
+/** Part of the video texture for a body part of the model: neck to the torso (the seam then lies under the chin instead of at the collar), hand to the forearm. */
 function lookPart(part) {
   if (part === 'neck') return 'torso';
   if (part.startsWith('hand')) return 'lowerarm' + part.slice(4);
@@ -19,9 +19,9 @@ function across(v, axis) {
 }
 
 /**
- * Koordinaten in der Videotextur je Punkt der Grundhaltung, wie sie tools/veo_looks.py aus den Gelenken
- * rechnet: Körperteil, Lage t entlang seiner Achse und Richtung um die Achse (Kosinus, Sinus; 0 = vorn,
- * 90° = links). Ergebnis als Attribut look = (cos, sin, t, Teil) an jedem Netz.
+ * Coordinates in the video texture per point of the rest pose, as tools/veo_looks.py
+ * computes them from the joints: body part, position t along its axis and direction around the axis (cosine, sine; 0 = front,
+ * 90° = left). Result as attribute look = (cos, sin, t, part) on each mesh.
  */
 export function lookCoordinates(template, meshes, body, footLift) {
   const at = (name) => template.getObjectByName(name).getWorldPosition(new THREE.Vector3());
@@ -75,7 +75,7 @@ export function lookCoordinates(template, meshes, body, footLift) {
       for (let k = 1; k < 4; k++) if (weight.getComponent(i, k) > weight.getComponent(i, best)) best = k;
       own.push(parts[index.getComponent(i, best)]);
     }
-    // Teilegrenzen an Gelenken sind Ebenen senkrecht zur Achse des oberen Teils (nicht nach dem Hautgewicht: das ergibt eine gezackte Linie um Knie und Ellbogen)
+    // Part boundaries at joints are planes perpendicular to the axis of the upper part (not by skin weight: that gives a jagged line around knee and elbow)
     const posAttr = mesh.geometry.attributes.position;
     const planes = [];
     for (const s of ['l', 'r']) {
@@ -102,13 +102,13 @@ export function lookCoordinates(template, meshes, body, footLift) {
 }
 
 /**
- * Jedes Dreieck gehört zu genau einem Teil der Textur. Der Shader bekommt Teil und Koordinaten (Winkel, t) der drei Punkte und interpoliert sie
- * über das Dreieck; hätte ein Punkt seine Koordinaten für den Nachbarteil, mischten sich zwei Achsen (Zacken an der Teilegrenze).
- * - An Gelenken (Oberarm/Unterarm, Oberschenkel/Unterschenkel) werden Dreiecke, die die Grenzebene schneiden, an der Ebene geteilt: die Grenze wird ein
- *   glatter Ring (neue Punkte je Seite, Hautgewichte vom näheren Punkt, Lage und Normale interpoliert).
- * - An den übrigen Teilegrenzen (Rumpf/Oberschenkel, Hals/Kopf) gehört das Dreieck zum Teil der Mehrheit seiner Punkte; die fremden Punkte bekommen
- *   Kopien (alle Attribute gleich), die ihre Koordinaten für dieses Teil rechnen.
- * Verändert die Geometrie (Punkte und Index) und liefert das Teil je Punkt (alte und neue).
+ * Each triangle belongs to exactly one part of the texture. The shader gets part and coordinates (angle, t) of the three points and interpolates them
+ * across the triangle; if a point had its coordinates for the neighbouring part, two axes would mix (jags at the part boundary).
+ * - At joints (upper arm/forearm, thigh/shin) triangles that cut the boundary plane are split at the plane: the boundary becomes a
+ *   smooth ring (new points per side, skin weights from the nearer point, position and normal interpolated).
+ * - At the other part boundaries (torso/thigh, neck/head) the triangle belongs to the part of the majority of its points; the foreign points get
+ *   copies (all attributes equal) that compute their coordinates for this part.
+ * Changes the geometry (points and index) and returns the part per point (old and new).
  */
 function splitSeams(geometry, own, planes) {
   const index = geometry.index;
@@ -168,7 +168,7 @@ function splitSeams(geometry, own, planes) {
   return parts;
 }
 
-// Farbe aus der Videotextur: Kachel des Spielers, darin der Bereich des Körperteils (Winkel waagrecht, t senkrecht)
+// Colour from the video texture: the player's tile, in it the area of the body part (angle horizontal, t vertical)
 export const LOOK_GLSL = `
   uniform sampler2D lookMap; uniform vec4 lookTile; uniform vec4 lookRect[${LOOK_PARTS.length}]; uniform vec2 lookRange[${LOOK_PARTS.length}];
   varying vec2 vLookDir; varying float vLookT; flat varying float vLookPart;

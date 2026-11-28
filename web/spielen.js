@@ -1,5 +1,5 @@
-// Einen Spieler selbst steuern: W, A, S, D laufen (relativ zur Kamera), Umschalt sprinten, Leertaste springen, E schießen. Aufruf: spielen.html?match=SZENE&player=own-6
-// Bewegung: web/movement.js, Laufanimation: web/runner.js, Werte je Spieler (heute für alle gleich): web/profile.js. Kleidung: Kit der Mannschaft (web/garments.js), wenn die Szene eines hat.
+// Control a player yourself: W, A, S, D walk (relative to the camera), Shift sprints, Space jumps, E shoots. Usage: spielen.html?match=SZENE&player=own-6
+// Movement: web/movement.js, running animation: web/runner.js, values per player (today the same for all): web/profile.js. Clothing: kit of the team (web/garments.js), if the scene has one.
 import * as THREE from 'three';
 import { OrbitControls } from './vendor/OrbitControls.js';
 import { loadAvatars } from './avatar.js?v=14';
@@ -25,7 +25,7 @@ const scene = new THREE.Scene();
 const HORIZON = new THREE.Color(meta.pitch.backdrop?.sky ?? '#d5e2ee');
 scene.background = HORIZON;
 scene.fog = new THREE.Fog(HORIZON, 90, 420);
-// Licht wie in der Szenenansicht (bedeckter Aufnahmetag mit Bildern aus dem Video)
+// Light as in the scene view (overcast recording day with images from the video)
 const OVERCAST = !!meta.pitch.backdrop, HEMI = OVERCAST ? 3.6 : 2.5, SUN = OVERCAST ? 0.8 : 2.7;
 const SUN_DIR = new THREE.Vector3(-0.42, 0.8, 0.43).normalize();
 scene.add(new THREE.HemisphereLight(0xeaf2ff, 0x6f7f58, HEMI));
@@ -102,7 +102,7 @@ let last = performance.now();
 function loop(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
-  // Wunschrichtung relativ zur Kamera: W läuft vom Betrachter weg
+  // Desired direction relative to the camera: W runs away from the viewer
   fwd.subVectors(controls.target, camera.position).setY(0).normalize();
   right.crossVectors(fwd, UP);
   const f = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0);
@@ -115,7 +115,7 @@ function loop(now) {
   avatar.setPose(joints, JOINT_INDEX);
   ballMesh.position.set(ball.x, ball.y, ball.z);
   ballMesh.rotation.x += ball.vz * dt / 0.11; ballMesh.rotation.z -= ball.vx * dt / 0.11;
-  // Kamera folgt: Ziel und Kamera um dieselbe Strecke verschieben
+  // Camera follows: move target and camera by the same distance
   const tx = mover.x, ty = 1.0 + mover.y * 0.5, tz = mover.z;
   camera.position.add(new THREE.Vector3(tx - controls.target.x, ty - controls.target.y, tz - controls.target.z));
   controls.target.set(tx, ty, tz);

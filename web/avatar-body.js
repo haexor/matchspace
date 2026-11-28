@@ -1,20 +1,20 @@
-// Modellaufbereitung: das erwachsene Grundmodell zum Jugendlichen umformen und anziehen (Teil von web/avatar.js).
+// Model preparation: reshape the adult base model into a teenager and dress it (part of web/avatar.js).
 import * as THREE from 'three';
 
-// Umformen zum Jugendlichen: Breite und Tiefe des Rumpfs, Dicke der Glieder (Anteil des Erwachsenenmodells)
+// Reshaping into a teenager: width and depth of the torso, thickness of the limbs (share of the adult model)
 const SLIM = { torsoX: 0.84, torsoZ: 0.86, upperarm: 0.66, lowerarm: 0.76, hand: 0.9, thigh: 0.82, calf: 0.86, neck: 0.98, jaw: 0.9 };
-// Muskelrelief der Glieder: Der Querschnitt wird zu diesem Anteil auf den mittleren Radius seiner Höhe am Glied gezogen (Bizeps, Wade, Oberschenkel werden zu glatten Röhren, wie bei Fußballern statt Kraftsportlern)
+// Muscle relief of the limbs: the cross-section is pulled by this share towards the mean radius of its height along the limb (biceps, calf, thigh become smooth tubes, like footballers rather than strength athletes)
 const FLATTEN = { upperarm: 0.7, lowerarm: 0.6, thigh: 0.5, calf: 0.6 };
 const SECTIONS = 12;
-// Hals: Vom Schulteransatz (from) bis zum Kinn (to) läuft der Rumpf weich auf `scale` der Breite und Tiefe zu; ohne das steht der Hals wie ein dicker Zylinder
-// auf einer flachen Schulterkante (kein fließender Übergang von Schulter über Hals zum Kopf). Maße in m der Grundhaltung vor dem Umformen.
+// Neck: from the shoulder base (from) to the chin (to) the torso tapers smoothly to `scale` of its width and depth; without this the neck stands like a thick cylinder
+// on a flat shoulder edge (no flowing transition from shoulder over neck to head). Dimensions in m of the rest pose before reshaping.
 const NECK_TAPER = { from: 1.47, to: 1.62, scale: 0.82 };
-// Kleidung trägt auf (Meter)
-// Das Trikot trägt zum Rand (Halsausschnitt, Ärmel, Saum) hin nicht schlagartig auf, sondern läuft über so viele Meter aus: sonst steht am Halsausschnitt eine Stufe (V-förmiger Grat quer über den Hals).
+// Clothing adds thickness (metres)
+// The shirt does not add thickness abruptly towards the edge (neckline, sleeves, hem), but tapers off over this many metres: otherwise there is a step at the neckline (a V-shaped ridge across the neck).
 const PAD_RAMP = 0.03;
 export const PAD = { shirt: 0.016, sleeve: 0.02, shorts: 0.014, shortsHem: 0.024, sock: 0.004, boot: 0.008 };
 
-/** Zu welchem Körperteil ein Knochen des Modells gehört. */
+/** Which body part a bone of the model belongs to. */
 export function partOf(name) {
   if (name === 'Head') return 'head';
   if (name === 'neck_01') return 'neck';
@@ -25,12 +25,12 @@ export function partOf(name) {
   if (name.startsWith('thigh')) return 'thigh_' + side;
   if (name.startsWith('calf')) return 'calf_' + side;
   if (name.startsWith('foot') || name.startsWith('ball')) return 'foot_' + side;
-  return 'hand_' + side;  // Hand und Finger
+  return 'hand_' + side;  // hand and fingers
 }
 
 /**
- * Formt das Modell in der Grundhaltung um: schmalerer Rumpf, dünnere Arme und Beine. Die Gelenke von Schulter
- * und Hüfte rücken mit nach innen. Danach gilt die neue Grundhaltung als Bindung von Netz und Skelett.
+ * Reshapes the model in the rest pose: slimmer torso, thinner arms and legs. The joints of shoulder
+ * and hip move inwards with it. Afterwards the new rest pose counts as the binding of mesh and skeleton.
  */
 export function reshape(template, meshes) {
   const pos = (name) => template.getObjectByName(name).getWorldPosition(new THREE.Vector3());
@@ -47,10 +47,10 @@ export function reshape(template, meshes) {
     }
     axis['hand_' + side] = { from: pos('hand_' + side), dir: pos('middle_01_' + side).sub(pos('hand_' + side)).normalize(), f: SLIM.hand };
   }
-  // Gesicht: Das Modell hat das kantige Kinn eines Erwachsenen; unterhalb der Nase wird der Kopf schmaler.
+  // Face: the model has the angular chin of an adult; below the nose the head becomes narrower.
   const head = pos('Head'), nose = head.y + 0.075, chin = head.y + 0.005;
   const d = new THREE.Vector3(), r = new THREE.Vector3(), p = new THREE.Vector3();
-  // Mittlerer Radius je Glied und Höhe am Glied (zwölf Abschnitte von Gelenk zu Gelenk), vor dem Umformen gemessen
+  // Mean radius per limb and height along the limb (twelve sections from joint to joint), measured before reshaping
   const reach = (part, q) => { const a = axis[part]; r.subVectors(q, a.from); const s = r.dot(a.dir); r.addScaledVector(a.dir, -s); return { s: s / a.length, rho: r.length() }; };
   for (const part of Object.keys(axis)) if (FLATTEN[part.slice(0, -2)]) axis[part].length = Math.max(1e-3, axis[part].to.distanceTo(axis[part].from));
   const sum = {}, count = {};
@@ -67,7 +67,7 @@ export function reshape(template, meshes) {
       sum[key] = (sum[key] ?? 0) + rho; count[key] = (count[key] ?? 0) + 1;
     }
   }
-  const smooth = (part, q) => {      // Faktor, der den Radius dieses Punkts zum Mittel seines Abschnitts zieht
+  const smooth = (part, q) => {      // factor that pulls the radius of this point to the mean of its section
     const flat = FLATTEN[part.slice(0, -2)];
     if (!flat || !axis[part]) return 1;
     const { s, rho } = reach(part, q);
@@ -123,8 +123,8 @@ export function reshape(template, meshes) {
 }
 
 /**
- * Zieht das Körpernetz an: Unter Trikot und Hose wird das Muskelrelief geglättet, dann trägt die Kleidung auf.
- * Punkte, die im Netz doppelt vorkommen (Nähte der Textur), werden gemeinsam bewegt; die Normalen entstehen neu.
+ * Dresses the body mesh: under shirt and shorts the muscle relief is smoothed, then the clothing adds thickness.
+ * Points that occur twice in the mesh (texture seams) are moved together; the normals are recomputed.
  */
 export function dress(mesh, wear, extra, padded = true) {
   const geometry = mesh.geometry, position = geometry.attributes.position, n = position.count;
@@ -139,7 +139,7 @@ export function dress(mesh, wear, extra, padded = true) {
   for (let i = 0; i < n; i++) {
     const k = group[i], shirt = wear[i * 4], shorts = wear[i * 4 + 1], sock = wear[i * 4 + 2], boot = wear[i * 4 + 3];
     P[k * 3] = position.getX(i); P[k * 3 + 1] = position.getY(i); P[k * 3 + 2] = position.getZ(i);
-    cloth[k] = Math.max(cloth[k], Math.min(1, Math.max(shirt, shorts, 0) / 0.04), Math.min(1, Math.max(boot, 0) / 0.02));   // zum Saum hin läuft die Glättung aus; im Schuh verschwinden die Zehen
+    cloth[k] = Math.max(cloth[k], Math.min(1, Math.max(shirt, shorts, 0) / 0.04), Math.min(1, Math.max(boot, 0) / 0.02));   // the smoothing tapers off towards the hem; in the boot the toes disappear
     if (padded) pad[k] = Math.max(pad[k], shirt > 0 ? (PAD.shirt + extra[i]) * ramp(shirt) : shorts > 0 ? PAD.shorts + extra[i] : boot > 0 ? PAD.boot : sock > 0 ? PAD.sock : 0);
   }
   const index = geometry.index.array, near = Array.from({ length: g }, () => new Set());
