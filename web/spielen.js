@@ -56,8 +56,8 @@ const [factory] = await Promise.all([loadAvatars('models/player/player.glb'), lo
 const players = ENTITIES.map((e, i) => ({ e, i })).filter(({ e, i }) => e.kind === 'player' && PLAYER_SLOTS.has(i));
 const who = $('who');
 for (const { e, i } of players) who.add(new Option(`${e.id}${e.number ? ' · ' + e.number : ''} (${meta.teams[e.team].name})`, String(i)));
-const start = ENTITIES.findIndex((e) => e.id === query.get('player'));
-who.value = String(start >= 0 ? start : players[0].i);
+const start = players.find(({ e }) => e.id === query.get('player'));   // only a player with poses: any other id would select nothing
+who.value = String((start ?? players[0]).i);
 
 const ball = createBall(2, 0);
 const ballMesh = new THREE.Mesh(new THREE.SphereGeometry(0.11, 24, 16), new THREE.MeshStandardMaterial({ map: ballTexture(), roughness: 0.45 }));

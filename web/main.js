@@ -15,6 +15,12 @@ const $ = (id) => document.getElementById(id);
 const UI = query.get('ui') !== '0';          // ui=0: keine Bedienelemente und Texte (für Videos)
 const MARKS = query.get('labels') !== '0';   // labels=0: keine Nummernschilder und Ringe
 document.body.classList.toggle('bare', !UI);
+/** A number from the URL; `fallback` when the parameter is missing, empty or no number (0 is a value). */
+const numberParam = (name, fallback) => {
+  const raw = query.get(name);
+  const value = raw === null || raw.trim() === '' ? NaN : Number(raw);
+  return Number.isFinite(value) ? value : fallback;
+};
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.toneMapping = THREE.NeutralToneMapping;
@@ -266,8 +272,9 @@ $('topview').addEventListener('click', () => {
 addEventListener('keydown', (e) => {
   if (e.target instanceof HTMLSelectElement) return;
   if (e.code === 'Space') { e.preventDefault(); $('play').click(); }
-  else if (e.code === 'ArrowLeft') setTime(t - 5 * meta.fps);
-  else if (e.code === 'ArrowRight') setTime(t + 5 * meta.fps);
+  // preventDefault: with the focus on the timeline the browser would also step the slider by one frame and undo the jump
+  else if (e.code === 'ArrowLeft') { e.preventDefault(); setTime(t - 5 * meta.fps); }
+  else if (e.code === 'ArrowRight') { e.preventDefault(); setTime(t + 5 * meta.fps); }
   else if (e.key === ',') { setPlaying(false); setTime(Math.round(t) - 1); }
   else if (e.key === '.') { setPlaying(false); setTime(Math.round(t) + 1); }
 });
@@ -419,9 +426,10 @@ function frame(now) {
     tmp.set(target.x, 1, target.z);
     if (followPrev) camera.position.add(tmp2.copy(tmp).sub(followPrev));
     else { // zoom < 1: näher heran; orbit: Grad um den Spieler gedreht; tilt: Kamerahöhe als Vielfaches
-      const orbit = THREE.MathUtils.degToRad(Number(query.get('orbit')) || 0);
-      tmp2.set(12 * Math.sin(orbit), 6 * (Number(query.get('tilt')) || 1), 12 * Math.cos(orbit));
-      camera.position.copy(tmp).add(tmp2.multiplyScalar(Number(query.get('zoom')) || 1));
+      const orbit = THREE.MathUtils.degToRad(numberParam('orbit', 0));
+      const zoom = numberParam('zoom', 1);
+      tmp2.set(12 * Math.sin(orbit), 6 * numberParam('tilt', 1), 12 * Math.cos(orbit));   // tilt=0 is a level camera, not "missing"
+      camera.position.copy(tmp).add(tmp2.multiplyScalar(zoom > 0 ? zoom : 1));
     }
     (followPrev ??= new THREE.Vector3()).copy(tmp);
     controls.target.copy(tmp);
@@ -463,9 +471,9 @@ $('status').textContent = `${meta.source.name} · ${meta.fps} Hz · ${Math.round
 $('skeletonLabel').hidden = !POSES;
 $('look').value = look;
 $('look').addEventListener('change', (e) => { look = e.target.value; });
-if (query.has('t')) setTime(Number(query.get('t')) * meta.fps);
+if (query.has('t')) setTime(numberParam('t', 0) * meta.fps);   // a start time that is no number would make every position NaN
 if (query.has('player')) select(ENTITIES.findIndex((e) => e.id === query.get('player')));
-if (query.has('mode')) setMode(query.get('mode'));
+if (['free', 'follow', 'fp'].includes(query.get('mode'))) setMode(query.get('mode'));
 if (query.get('view') === 'top') $('topview').click();
 if (query.has('bake')) window.__bake = { avatars, ENTITIES, setTime };   // tools/avatar_bake.py: Netz der Figuren je Bild auslesen
 requestAnimationFrame(frame);

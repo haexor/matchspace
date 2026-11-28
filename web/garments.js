@@ -202,7 +202,8 @@ export function garmentUv(name, geometry, kit, ctx) {
   return uv;
 }
 
-const flat = (colour, roughness = 0.85) => new THREE.MeshStandardMaterial({ color: new THREE.Color(colour).convertSRGBToLinear(), roughness, metalness: 0, side: THREE.DoubleSide });
+// new THREE.Color('#rrggbb') is already linear (colour management of three.js): converting again would render every colour too dark
+const flat = (colour, roughness = 0.85) => new THREE.MeshStandardMaterial({ color: new THREE.Color(colour), roughness, metalness: 0, side: THREE.DoubleSide });
 
 /** Netze der Kleidungsstücke für eine Figur: `base` aus garmentBases, `skeletonMesh` der geklonte Körper (gleiches Skelett),
  *  `kit` { texture, boxes, shape, size, variant: { baseLayer, gloves, boots } } (Mannschaftsblatt samt aufgedruckter Nummer, was der Spieler zusätzlich trägt). */
@@ -223,10 +224,13 @@ export function shade(name, geometry) {
 
 /** Material eines Schuhs: Obermaterial in der Farbe des Spielers, Sohle hell (bei hellem Schuh dunkel), Stollenplatte dunkel, Schnürung etwas heller.
  *  Die Zonen entstehen im Fragmentshader aus Höhe und Normale der Grundhaltung (je Pixel, nicht je Eckpunkt: das Netz des Fußes ist grob, Farbwechsel je Eckpunkt zackten). */
+const LIGHT_BOOT = 0.63;   // linear luminance from which a boot counts as light and gets the dark sole (a light grey, #d0d0d0)
+
 export function bootMaterial(colour) {
-  const upper = new THREE.Color(colour).convertSRGBToLinear(), luma = 0.2126 * upper.r + 0.7152 * upper.g + 0.0722 * upper.b;
-  const sole = new THREE.Color(luma > 0.35 ? '#2a2a2a' : '#e6e6e6').convertSRGBToLinear(), studs = new THREE.Color('#1b1b1b').convertSRGBToLinear();
-  const laces = upper.clone().lerp(new THREE.Color(luma > 0.35 ? '#000000' : '#ffffff').convertSRGBToLinear(), 0.28);
+  const upper = new THREE.Color(colour), luma = 0.2126 * upper.r + 0.7152 * upper.g + 0.0722 * upper.b;
+  const light = luma > LIGHT_BOOT;
+  const sole = new THREE.Color(light ? '#2a2a2a' : '#e6e6e6'), studs = new THREE.Color('#1b1b1b');
+  const laces = upper.clone().lerp(new THREE.Color(light ? '#000000' : '#ffffff'), 0.28);
   const material = new THREE.MeshStandardMaterial({ color: upper, roughness: 0.55, metalness: 0, side: THREE.DoubleSide });
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, { uSole: { value: sole }, uStuds: { value: studs }, uLaces: { value: laces }, uZones: { value: new THREE.Vector3(SOLE.studs, SOLE.height, 0.06) } });
