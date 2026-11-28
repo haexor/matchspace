@@ -85,8 +85,8 @@ def _run_around(rows, centre):
 def shirt_shape(mask):
     """Form des Trikots auf dem Blatt aus seiner Silhouette (bool, Höhe × Breite des Trikotrechtecks), alles als Anteil des Rechtecks (x, y):
     body = [linker Rand, rechter Rand, Oberkante des Rumpfs] (Mittel über die Zeilen 55 bis 75 % der Höhe bzw. die Mittelspalte),
-    sleeveS = Ansatz des linken Ärmels (Mitte des Ärmels an der Rumpfkante), sleeveC = Mitte seines Bündchens (äußerste 6 % der Breite),
-    sleeveW = Höhe des Ärmels (Anteil der Rechteckhöhe) am Ansatz und am Bündchen (der Viewer hält damit die Abbildung in der Ärmelfläche). None, wenn das Trikot keinen Ärmel hat."""
+    sleeveS = Ansatz des linken Ärmels (Mitte des Ärmels an der Rumpfkante), sleeveC = Mitte seines Bündchens (äußerste 6 % entlang der Hauptachse der Ärmelfläche),
+    sleeveW = Breite des Ärmels senkrecht zur Achse (Anteil der Rechteckhöhe) am Ansatz und am Bündchen (der Viewer hält damit die Abbildung in der Ärmelfläche). None, wenn das Trikot keinen Ärmel hat."""
     h, w = mask.shape
     rows = range(int(0.55 * h), int(0.75 * h))
     left = float(np.median([np.nonzero(mask[r])[0].min() for r in rows if mask[r].any()])) / w
@@ -97,16 +97,48 @@ def shirt_shape(mask):
     outer = mask[:, :max(1, int(left * w) - 2)]
     if outer.sum() < 30:
         return None
+    count, labels = cv2.connectedComponents(outer.astype(np.uint8))
     oy, ox = np.nonzero(outer)
-    cuff = ox <= ox.min() + 0.06 * w
+    if count > 2:      # nur der Ärmel: das Stück mit dem äußersten Punkt (der Rumpf kann unten weiter nach links ausladen als sein Mittel)
+        keep = labels == labels[oy[ox.argmin()], ox.min()]
+        oy, ox = np.nonzero(keep)
     edge = np.nonzero(mask[:, max(0, int(left * w) - 3)])[0]
-    if not cuff.any() or not len(edge):
+    if not len(edge):
         return None
     seam = _run_around(edge, np.median(edge))
-    rim = _run_around(oy[cuff], np.median(oy[cuff]))
+    pts = np.stack([ox, oy], axis=1).astype(float)
+    start = np.array([left * w, (seam[0] + seam[1]) / 2])
+    # Bündchen: Der Ärmel liegt auf dem Blatt schräg (Größenordnung 30° unter der Waagrechten), sein Bündchen ist die kürzere der zwei Kanten am äußersten Eckpunkt des Ärmelumrisses.
+    # Die Ärmelachse steht senkrecht darauf (vom Ansatz zum Fußpunkt auf der Bündchenkante); eine Achse nach dem äußersten Punkt oder der Hauptachse der Fläche stünde zu flach oder zu steil,
+    # und das Bündchen träfe die Abbildung nur als Splitter.
+    shape = np.zeros((h, w), np.uint8)
+    shape[oy, ox] = 255
+    contours = cv2.findContours(shape, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)[0]
+    contour = max(contours, key=cv2.contourArea)
+    poly = cv2.approxPolyDP(contour, 0.03 * cv2.arcLength(contour, True), True)[:, 0, :].astype(float)
+    if len(poly) < 3:
+        return None
+    k = int(poly[:, 0].argmin())
+    prev, nxt = poly[k - 1], poly[(k + 1) % len(poly)]
+    other = prev if np.linalg.norm(prev - poly[k]) < np.linalg.norm(nxt - poly[k]) else nxt
+    edge_vec = other - poly[k]
+    edge_len = float(np.linalg.norm(edge_vec))
+    if edge_len < 1:
+        return None
+    foot = float(np.clip((start - poly[k]) @ edge_vec / edge_len ** 2, 0.0, 1.0))
+    end = poly[k] + foot * edge_vec
+    length = float(np.linalg.norm(end - start))
+    if length < 1:
+        return None
+    d = (end - start) / length
+    t, across = (pts - start) @ d, (pts - start) @ np.array([-d[1], d[0]])
+
+    def width(lo, hi):
+        band = across[(t >= lo * length) & (t <= hi * length)]
+        return float(band.max() - band.min() + 1) / h if len(band) else float(seam[1] - seam[0] + 1) / h
     return {"body": [round(left, 4), round(right, 4), round(top, 4)], "sleeveS": [round(left, 4), round((seam[0] + seam[1]) / 2 / h, 4)],
-            "sleeveC": [round(float(ox[cuff].mean()) / w, 4), round((rim[0] + rim[1]) / 2 / h, 4)],
-            "sleeveW": [round((seam[1] - seam[0] + 1) / h, 4), round((rim[1] - rim[0] + 1) / h, 4)]}
+            "sleeveC": [round(float(end[0]) / w, 4), round(float(end[1]) / h, 4)],
+            "sleeveW": [round(width(0.05, 0.2), 4), round(width(0.94, 1.02), 4)]}
 
 
 SHORTS_ROWS = 8
