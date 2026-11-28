@@ -1,6 +1,6 @@
 # Feature 014: English Interface
 
-**Status**: in implementation
+**Status**: implemented and verified
 **Reference**: owner decision of 2026-11-28 ("everything in code and documentation in English"),
 [contracts/names.md](contracts/names.md) (the complete rename map)
 
