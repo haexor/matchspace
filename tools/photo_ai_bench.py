@@ -401,7 +401,7 @@ h1,h2{margin:.2em 0}table{border-collapse:collapse}td,th{border:1px solid var(--
 .cell small{display:block;color:var(--mu)}.stars button{background:none;border:0;color:#556;font-size:18px;cursor:pointer;padding:0 1px}.stars button.on{color:#f2c200}
 .ok{color:#6fcf97}.no{color:#eb5757}.w{display:inline-flex;gap:6px;align-items:center;margin-right:14px;color:var(--mu)}input[type=range]{width:90px}.scroll{overflow-x:auto}
 </style></head><body><h1>Image AI comparison</h1>
-<p style="color:var(--mu)">Adjust the weights, award stars in the images (stored in the browser). Ranking = weighted mean of the language model's verdict and your stars.</p>
+<p style="color:var(--mu)">Adjust the weights, award stars in the images (stored in the browser and, with tools/bench_server.py, in stars.json). Ranking = weighted mean of the language model's verdict and your stars.</p>
 <div id="weights"></div><h2>Ranking</h2><div class="scroll"><table id="rank"></table></div><div id="cases"></div>
 <script>
 const DATA = __DATA__;
@@ -429,7 +429,13 @@ function cases(){ const out=[]; for(const c of DATA.cases){ let h=`<h2>${c.id}</
   const el=document.getElementById('cases'); el.innerHTML=out.join('');
   el.querySelectorAll('.stars button').forEach(b=>b.onclick=()=>{const k=b.dataset.k,n=Number(b.dataset.n); stars[k]=(stars[k]===n?0:n); localStorage.setItem('ai-bench-stars-'+DATA.id,JSON.stringify(stars)); cases(); rank(); sync()}); }
 function sync(){ fetch('/stars',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({stars,weights:W})}).catch(()=>{}); }
-weights(); rank(); cases(); sync();
+function show(){ weights(); rank(); cases(); }
+show();
+// What the server holds counts where this browser has nothing of its own; the page writes only after a change, so opening it can never empty stars.json.
+fetch('stars.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{ if(!d) return;
+  if(!Object.keys(stars).length && d.stars) Object.assign(stars, d.stars);
+  if(!Object.keys(saved).length && d.weights) Object.assign(W, d.weights);
+  show(); }).catch(()=>{});
 </script></body></html>"""
 
 
