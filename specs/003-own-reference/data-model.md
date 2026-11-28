@@ -44,9 +44,10 @@ scene.
 | `choice` | str | `proposed`, `swapped`, `mapped` (own assignment), `unclear` |
 | `mapping` | {letter after: letter before \| `other` \| `unclear`} | for `mapped`; derived for `proposed` and `swapped` |
 | `numbers` | {letter: number} | optional, legible numbers |
-| `anchors` | {letter: [frame, lens, box, u, v]} | copy of the anchors with frame position, for re-finding |
+| `anchors` | {letter: [frame, lens, box, x1, y1, x2, y2]} | copy of the participants' anchors with their box, for re-finding |
 | `at` | str | time of the answer (ISO), for the repetition check |
 | `repeat` | bool | second answer for the repetition check (SC-004), does not count for the reference |
+| `source` | str | `hand` (the user) or `auto` (answered by `tools/auto_answer.py`; determined anew on every run of `review_spots.py`) |
 
 ## Reference of a scene (`{det}.reference.json`)
 

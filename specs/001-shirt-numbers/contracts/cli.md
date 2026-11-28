@@ -39,6 +39,11 @@ All invocations from the root directory of the repo, Python from `.venv`. Paths 
 
 ## Measure against a reference (for checking only)
 
+> **Superseded by feature 003.** `tools/jersey_eval.py` now measures against the own reference and is called as
+> `jersey_eval.py DETEKTIONEN.json KAMERA.json [--veo VEO_ORDNER VEO_ALIGN.json START_S] [--bericht B.json] [--lesezeit S]`;
+> its report is described in [specs/003-own-reference/contracts/eval-report.md](../../003-own-reference/contracts/eval-report.md).
+> What follows describes the tool as this feature built it; the command no longer runs as written.
+
 ```text
 .venv/bin/python tools/jersey_eval.py AUSGABE_SPIEL DETEKTIONEN.json KAMERA.json VEO_ORDNER VEO_ALIGN.json START_S [--bericht BERICHT.json] [--lesezeit S]
 ```

@@ -59,6 +59,11 @@ done
 
 ## 3. Measure against Veo (reference, changes nothing)
 
+> **Superseded by feature 003.** `tools/jersey_eval.py` now measures against the own reference and is called as
+> `jersey_eval.py DETEKTIONEN.json KAMERA.json [--veo VEO_ORDNER VEO_ALIGN.json START_S] [--bericht B.json] [--lesezeit S]`;
+> its report is described in [specs/003-own-reference/contracts/eval-report.md](../003-own-reference/contracts/eval-report.md).
+> Steps 3 and 4 describe the tool as this feature built it; the command no longer runs as written.
+
 ```sh
 for S in 705 722; do
   .venv/bin/python tools/jersey_eval.py web/data/veo-szene-$S-eigen $W/scene_$S.det.json $W/camera.json $V $W/veo_align.json $S \

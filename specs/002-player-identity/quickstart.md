@@ -24,9 +24,14 @@ W=data/work/veo-2026-11-01
 ```
 
 **Expected**: The output lists contacts with evidence (motion, number, appearance), splits and links
-with cost and distance to the runner-up. For unclear cases it says "getrennt gelassen" (left separate).
+with cost and distance to the runner-up. For unclear cases it says "left separate".
 
 ## 2. Evaluate and measure scenes
+
+> **Superseded by feature 003.** `tools/jersey_eval.py` now measures against the own reference and is called as
+> `jersey_eval.py DETEKTIONEN.json KAMERA.json [--veo VEO_ORDNER VEO_ALIGN.json START_S] [--bericht B.json] [--lesezeit S]`;
+> its report is described in [specs/003-own-reference/contracts/eval-report.md](../003-own-reference/contracts/eval-report.md).
+> The `jersey_eval.py` line below no longer runs as written, and the values in the table come from the tool as this feature built it.
 
 ```sh
 for S in 705 722; do

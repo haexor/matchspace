@@ -54,9 +54,13 @@ This way the cache does not depend on track formation.
 
 A number counts as **supported** when all four conditions hold:
 - confidence ≥ 0.9;
-- `windows` ≥ 3;
+- `windows` ≥ 5 (`MIN_WINDOWS`);
 - `span_s` ≥ 1;
-- `agreement` ≥ 0.6.
+- `agreement` ≥ 0.7 (`MIN_AGREEMENT`).
+
+A second way leads to a supported number (`by_evidence` in `tools/jersey_identity.py`), for tracks with many uncertain windows between sure ones:
+confidence ≥ 0.9, at least 5 windows that read the best number with a probability ≥ 0.7, spread over ≥ 1 s, and at most 40 % as many windows
+that read another number just as surely.
 
 ## Player (`Player`)
 

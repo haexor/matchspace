@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-24
 
-**Status**: Draft
+**Status**: Partly implemented: scene finder, ball reference format and evaluation, ball physics, contacts and ball path (stages 1 to 3). Open: the marking tool for the ball (US2), marking inferred sections in the viewer (FR-014), textures over the whole match (US4), duels and poses at contact (US5), see [tasks.md](tasks.md).
 
 **Input**: User description: "Best scenes in front of the Veo camera with maximum accuracy: get the maximum out of the
 scenes that take place directly in front of the camera (players roughly 100–125 pixels, ball roughly 8 pixels in

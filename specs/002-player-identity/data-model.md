@@ -47,8 +47,8 @@ ends), only that one is split.
 | Field | Type | Rule |
 |------|-----|-------|
 | `end`, `start` | str | end of one piece and start of the other |
-| `cost` | float | path (distance to the expected position in units of uncertainty) + appearance + height − number bonus |
-| `margin` | float | cost of the second-best candidate ÷ own cost; linked only from 2 |
+| `cost` | float | base cost 0.5 + path (distance to the expected position in units of uncertainty) + appearance + height; times 0.1 when both pieces carry the same sure number; never linked above 2.5 |
+| `margin` | float | cost of the second-best candidate ÷ own cost; linked only from 1.5 (`MIN_MARGIN` in `tools/identity_link.py`) |
 
 **Prohibitions** (FR-003, FR-006):
 - visible at the same time for longer than 0.5 s;
