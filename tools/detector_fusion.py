@@ -37,6 +37,8 @@ def greedy_nms(boxes, iou=0.5):
 
 def tile_origins(length, size, overlap):
     """Anfänge der Kacheln entlang einer Achse; die letzte Kachel schließt bündig mit dem Rand ab."""
+    if size <= 0 or not 0 <= overlap < 1:
+        raise ValueError("Kachelgröße muss positiv und die Überlappung in [0, 1) liegen")
     if length <= size:
         return [0]
     step = max(1, int(size * (1 - overlap)))
@@ -65,6 +67,8 @@ def fuse_detections(a, b, min_iou=SAME_BOX_IOU, single_conf=SINGLE_CONF):
     (Zusatzwerte wie die Trikotfarbe stammen von a); Boxen, die nur eines sieht, bleiben ab single_conf."""
     if len(a["frames"]) != len(b["frames"]):
         raise ValueError("beide Erkennungen müssen dieselben Bilder abdecken")
+    if any(fa.get("frame") != fb.get("frame") for fa, fb in zip(a["frames"], b["frames"])):
+        raise ValueError("die Bildnummern beider Erkennungen stimmen nicht überein")
     frames = [{**fa, **{k: _fuse_lens(fa[k], fb[k], min_iou, single_conf) for k in LENSES}} for fa, fb in zip(a["frames"], b["frames"])]
     return {**a, "frames": frames}
 
@@ -83,6 +87,8 @@ def _reachable(pos, frame, point, fps):
 def merge_ball_tracks(primary, secondary, fps):
     """Füllt Lücken der Ballspur `primary` (n, 2) mit Punkten von `secondary`, soweit der Ball sie von seinen bekannten
     Nachbarpunkten aus erreichen kann. Rückgabe: (Spur, Anzahl ergänzter Bilder)."""
+    if primary.shape != secondary.shape:
+        raise ValueError("beide Ballspuren müssen gleich viele Bilder haben")
     merged = primary.copy()
     gaps = np.flatnonzero(np.isnan(primary[:, 0]) & ~np.isnan(secondary[:, 0]))
     added = 0

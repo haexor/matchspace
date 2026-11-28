@@ -43,6 +43,12 @@ class TileTest(unittest.TestCase):
         self.assertEqual(df.tile_origins(1280, 640, 0.0), [0, 640])
 
 
+    def test_invalid_parameters_are_refused(self):
+        for size, overlap in ((0, 0.25), (640, 1.0), (640, -0.1)):
+            with self.assertRaises(ValueError):
+                df.tile_origins(2048, size, overlap)
+
+
 class NmsTest(unittest.TestCase):
     def test_keeps_the_surest_of_overlapping_boxes(self):
         kept = df.greedy_nms([(0, 0, 10, 10, 0.4), (1, 1, 10, 10, 0.9), (50, 50, 60, 60, 0.3)])
@@ -76,6 +82,11 @@ class FuseTest(unittest.TestCase):
             df.fuse_detections(det([frame()]), det([frame(), frame(index=1)]))
 
 
+    def test_mismatched_frame_numbers_are_refused(self):
+        with self.assertRaises(ValueError):
+            df.fuse_detections(det([frame(index=0)]), det([frame(index=1)]))
+
+
 class BallMergeTest(unittest.TestCase):
     @staticmethod
     def track(points):
@@ -102,6 +113,10 @@ class BallMergeTest(unittest.TestCase):
         self.assertEqual(added, 0)
         np.testing.assert_array_equal(merged, before)
         np.testing.assert_array_equal(primary, before)
+
+    def test_different_lengths_are_refused(self):
+        with self.assertRaises(ValueError):
+            df.merge_ball_tracks(self.track([(0, 0)]), self.track([(0, 0), None]), FPS)
 
     def test_edge_gap_needs_only_the_neighbour_on_one_side(self):
         primary = self.track([None, (0, 0)])
