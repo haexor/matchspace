@@ -1,8 +1,11 @@
 """Bild-KI-Anbindung (tools/photo_ai.py, photo_ai_bench.py), Mannschaftserkennung (team_detect.py) und Abbildung der Fotos auf den Avatar (looks_from_photo.py)."""
+import io
 import json
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
+from unittest import mock
 
 import cv2
 import numpy as np
@@ -218,3 +221,25 @@ class PhotoMappingTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class AllPlayersTest(unittest.TestCase):
+    """looks_from_photo.all_players with main replaced: which failures skip a player."""
+
+    def run_all(self, outcomes):
+        with tempfile.TemporaryDirectory() as tmp:
+            scene, ki = Path(tmp) / "scene", Path(tmp) / "ki"
+            scene.mkdir()
+            ki.mkdir()
+            (scene / "meta.json").write_text(json.dumps({"looks": {"players": {"own-6": 0, "own-7": 1}}}))
+            (ki / "index.json").write_text(json.dumps({p: {"vorn": {"ok": True}} for p in ("own-6", "own-7")}))
+            with mock.patch.object(lfp, "main", side_effect=outcomes) as main, redirect_stdout(io.StringIO()):
+                return lfp.all_players(scene, ki, "mesh.pkl", Path(tmp) / "out"), main.call_count
+
+    def test_a_player_with_an_unusable_photo_is_skipped_and_reported(self):
+        skipped, calls = self.run_all([lfp.UnusablePhoto("vorn.png: keine Person gefunden"), None])
+        self.assertEqual((skipped, calls), (["own-6"], 2))
+
+    def test_any_other_error_stops_the_run(self):
+        with self.assertRaises(ValueError):
+            self.run_all([ValueError("bug"), None])

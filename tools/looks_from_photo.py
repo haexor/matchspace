@@ -67,9 +67,15 @@ GARMENT_SEGMENTS = ("torso", "thigh_l", "thigh_r", "calf_l", "calf_r")
 PARTS = ("torso", "head", "thigh_l", "thigh_r", "calf_l", "calf_r", "foot_l", "foot_r") + tuple(ARMS)
 
 
+class UnusablePhoto(RuntimeError):
+    """A photo in which no person or no sure pose was found: its player keeps the texture from the video."""
+
+
 def person_mask(photo_path):
     """Maske der Person im Foto (models/yolo11x-seg.pt), bool (H, W). Das Foto zeigt eine Person, die das Modell manchmal in Teile (Rumpf, Beine) zerlegt: Vereinigung."""
     result = vl.segmenter().predict(photo_path, imgsz=640, classes=[0], conf=0.3, retina_masks=True, verbose=False)[0]
+    if result.masks is None:
+        raise UnusablePhoto(f"{photo_path}: keine Person gefunden")
     masks = result.masks.data.cpu().numpy() > 0.5
     return masks.any(axis=0)
 
@@ -77,6 +83,8 @@ def person_mask(photo_path):
 def keypoints(photo_path):
     from ultralytics import YOLO
     r = YOLO(str(POSE_MODEL)).predict(photo_path, verbose=False, conf=0.2)[0]
+    if r.keypoints is None or r.keypoints.conf is None or len(r.keypoints.conf) == 0:
+        raise UnusablePhoto(f"{photo_path}: keine Gelenkpunkte gefunden")
     best = int(np.argmax([float(c.mean()) for c in r.keypoints.conf]))
     return r.keypoints.xy[best].cpu().numpy(), r.keypoints.conf[best].cpu().numpy()
 
@@ -249,7 +257,7 @@ def fit_side(mesh, photo_path, view):
     for joint, l, r in (("foot", 15, 16), ("calf", 13, 14), ("thigh", 11, 12), ("upperarm", 5, 6)):
         use = [i for i in (l, r) if conf[i] >= 0.3]
         if not use:
-            raise RuntimeError(f"{photo_path}: Gelenk {joint} nicht sicher gefunden")
+            raise UnusablePhoto(f"{photo_path}: Gelenk {joint} nicht sicher gefunden")
         levels.append({"y": J[joint + "_l"][1], "z": J[joint + "_l"][2], "v": float(np.mean([kp[i][1] for i in use])), "u": float(np.mean([kp[i][0] for i in use]))})
     ys, xs = np.nonzero(mask)
     v_top = float(ys.min())
@@ -292,7 +300,7 @@ def fit(mesh, photo_path, view):
     levels = []
     for name, joint, l, r in pairs:
         if min(conf[l], conf[r]) < 0.5:
-            raise RuntimeError(f"{photo_path}: Gelenk {name} nicht sicher gefunden")
+            raise UnusablePhoto(f"{photo_path}: Gelenk {name} nicht sicher gefunden")
         ya, xa = J[joint + "_l"][1], abs(J[joint + "_l"][0])
         left, right = kp[l], kp[r]
         # Spieler-links ist der Avatar +x; im Foto von hinten links, von vorn rechts
@@ -688,6 +696,7 @@ def all_players(scene_dir, ki_dir, mesh_path, out_dir):
     index = json.loads((Path(ki_dir) / "index.json").read_text())
     known = json.loads((Path(scene_dir) / "meta.json").read_text())["looks"]["players"]
     src = scene_dir
+    skipped = []
     for player, views in index.items():
         photos = {v: Path(ki_dir) / player / f"{v}.png" for v in ("hinten", "vorn", "links", "rechts") if views.get(v, {}).get("ok")}
         if not photos or player not in known:
@@ -696,8 +705,12 @@ def all_players(scene_dir, ki_dir, mesh_path, out_dir):
         try:
             main(src, player, photos, mesh_path, out_dir)
             src = out_dir
-        except Exception as err:   # noqa: BLE001  (ein Spieler mit unsicherer Haltung im Foto darf den Rest nicht stoppen)
+        except UnusablePhoto as err:   # one unusable photo must not stop the others
             print(f"   übersprungen: {err}")
+            skipped.append(player)
+    if skipped:
+        print(f"{len(skipped)} Spieler behalten die Videotextur (Foto unbrauchbar): {', '.join(skipped)}")
+    return skipped
 
 
 if __name__ == "__main__":

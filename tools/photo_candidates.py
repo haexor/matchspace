@@ -100,19 +100,26 @@ def main(video, det_path, camera_path, background_path, scene_dir, out_dir, only
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     cap = cv2.VideoCapture(str(sc["video"]))
+    if not cap.isOpened():
+        sys.exit(f"Video nicht lesbar: {sc['video']}")
     H = sc["H"]
 
     def crop_of(f, li, rect):
         want = min(int(round(f * sc["ratio"])), len(sc["det"]["frames"]) - 1)
         cap.set(cv2.CAP_PROP_POS_FRAMES, want)
         ok, image = cap.read()
+        if not ok:
+            sys.exit(f"Videobild {want} nicht lesbar: {sc['video']}")
         lens = image[li * H:(li + 1) * H]
         w, h = rect[2] - rect[0], rect[3] - rect[1]
         x0, y0 = int(max(rect[0] - PAD * h, 0)), int(max(rect[1] - PAD * h, 0))
         x1, y1 = int(min(rect[2] + PAD * h, sc["W"])), int(min(rect[3] + PAD * h, H))
         return lens[y0:y1, x0:x1].copy(), (x0, y0, x1, y1)
 
-    index, sheet_rows = {}, []
+    index_path = out_dir / "index.json"
+    # a run for some players (--spieler) keeps the others: the AI step reads only this index
+    index = json.loads(index_path.read_text()) if only and index_path.exists() else {}
+    sheet_rows = []
     for player in sc["players"]:
         if only and player["id"] not in only:
             continue
@@ -142,9 +149,9 @@ def main(video, det_path, camera_path, background_path, scene_dir, out_dir, only
         index[player["id"]] = entry
         have = ", ".join(f"{v} B{e['frame']} ({e['height_px']} px)" for v, e in entry["views"].items()) or "keine brauchbare Ansicht"
         print(f"{player['id']}: {have}", flush=True)
-        width = sum(t.shape[1] for t in tiles)
         sheet_rows.append(np.hstack(tiles))
-    (out_dir / "index.json").write_text(json.dumps(index, indent=1, ensure_ascii=False))
+    cap.release()
+    index_path.write_text(json.dumps(index, indent=1, ensure_ascii=False))
     if sheet_rows:
         width = max(r.shape[1] for r in sheet_rows)
         sheet = np.vstack([np.pad(r, ((0, 0), (0, width - r.shape[1]), (0, 0))) for r in sheet_rows])
