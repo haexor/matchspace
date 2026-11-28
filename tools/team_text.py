@@ -20,6 +20,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 import photo_candidates as pc  # noqa: E402
 import veo_camera  # noqa: E402
 import veo_looks as vl  # noqa: E402
+import video_io  # noqa: E402
 
 CANVAS = (320, 240)          # Breite, Höhe der entzerrten Rückenpartie
 S_RANGE = (-0.85, 0.85)      # in halben Schulterbreiten um die Rückenmitte
@@ -80,7 +81,7 @@ def align_stack(patches, rounds=3):
 def collect(video, det_path, camera_path, background_path, scene_dir, count):
     """Entzerrte Rückenpartien aus einer Szene: {Mannschaft: [(Beitrag, Spieler, Bild)]}, die besten `count` je Mannschaft, nicht zu viele von einem Spieler."""
     sc = vl.load_scene(video, det_path, camera_path, background_path, scene_dir)
-    cap = cv2.VideoCapture(str(sc["video"]))
+    cap = video_io.open_video(sc["video"])
     H, n = sc["H"], sc["n"]
     teams = {}
     for player in sc["players"]:

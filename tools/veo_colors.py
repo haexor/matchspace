@@ -13,6 +13,8 @@ import sys
 import cv2
 import numpy as np
 
+import video_io
+
 RANGES = {0: [(0, 9), (171, 180)], 1: [(40, 88)], 2: [(18, 34)]}  # OpenCV-Farbton 0..180
 
 
@@ -33,7 +35,7 @@ def classify(image, box):
 
 def main(video, det_path):
     det = json.load(open(det_path))
-    cap = cv2.VideoCapture(video)
+    cap = video_io.open_video(video)
     half = det["lensSize"][1]
     wanted = {fr["frame"]: fr for fr in det["frames"]}
     index, counts = 0, {}

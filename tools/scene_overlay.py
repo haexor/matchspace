@@ -19,6 +19,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).parent))
 import veo_camera  # noqa: E402
 from synth_poses import BONES, JOINTS, NAMES  # noqa: E402
+import video_io  # noqa: E402
 
 LENSES = ("left", "right")
 VIDEO_FPS = 30000 / 1001
@@ -56,7 +57,7 @@ def lens_for(cam, point):
 def draw(scene_dir, meta, tracks, cam, video, t, focus, size):
     ratio = VIDEO_FPS / 25
     f_out = min(int(round(t * 25)), meta["frames"] - 1)
-    cap = cv2.VideoCapture(str(video))
+    cap = video_io.open_video(video)
     cap.set(cv2.CAP_PROP_POS_FRAMES, int(round(f_out * ratio)))
     ok, image = cap.read()
     half = image.shape[0] // 2

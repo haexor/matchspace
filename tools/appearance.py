@@ -20,6 +20,7 @@ from pathlib import Path
 
 import cv2
 import numpy as np
+import video_io  # noqa: E402
 
 REPO = Path(__file__).resolve().parent.parent
 os.environ.setdefault("HF_HOME", str(REPO / "models" / "hf"))   # Modell nur lokal, nicht eingecheckt
@@ -135,7 +136,7 @@ def read_scene(video: str | Path, det_path: str | Path) -> SceneLooks | None:
     with np.load(f"{det_path}.keypoints.npz") as k:
         kp, index = k["kp"], k["index"]
     crops, meta = [], []
-    cap = cv2.VideoCapture(str(video))
+    cap = video_io.open_video(video)
     half = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT)) // 2
     f = 0
     while f < len(det["frames"]):

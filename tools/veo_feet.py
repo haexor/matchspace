@@ -27,6 +27,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).parent))
 import veo_camera  # noqa: E402
 from veo_keypoints import on_pitch  # noqa: E402
+import video_io  # noqa: E402
 
 LENSES = ("left", "right")
 MODEL_URL = ("https://download.openmmlab.com/mmpose/v1/projects/rtmposev1/onnx_sdk/"
@@ -48,7 +49,7 @@ def main(video, det_path, camera_path=None, min_height=MIN_HEIGHT, first=0, last
     out_path = out_path or str(det_path) + ".feet.npz"
     cam = veo_camera.load(camera_path) if camera_path else None
     model = load_model()
-    cap = cv2.VideoCapture(video)
+    cap = video_io.open_video(video)
     index = np.zeros((len(frames), 2, 2), np.int64)
     total = sum(len(fr[lens]) for fr in frames for lens in LENSES)
     kp = np.zeros((total, 26, 3), np.float32)

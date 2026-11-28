@@ -33,6 +33,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 import ball_gapfill  # noqa: E402
 import ball_look  # noqa: E402
 import veo_camera  # noqa: E402
+import video_io  # noqa: E402
 
 LENSES = ("left", "right")
 BALL_CLASS = 32
@@ -51,7 +52,7 @@ PIECE_COST = 0.35        # Grundbetrag je Stück: einzelne Treffer unter dieser 
 def detect(video):
     from ultralytics import YOLO
     model = YOLO("models/yolo11m.pt")
-    cap = cv2.VideoCapture(str(video))
+    cap = video_io.open_video(video)
     half = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT)) // 2
     out = []
     while True:
@@ -69,7 +70,7 @@ def annotate_white(video, cands):
     """Hängt an jeden Kandidaten [Linse, u, v, Sicherheit] den Weißanteil (tools/ball_look.py) und liest dazu das Video einmal."""
     if all(len(c) >= 5 for cs in cands for c in cs):
         return cands
-    cap = cv2.VideoCapture(str(video))
+    cap = video_io.open_video(video)
     half = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT)) // 2
     out = []
     for cs in cands:
@@ -88,7 +89,7 @@ def lens_cutter(video):
         for i, t in enumerate(todo):
             wanted.setdefault(t[0], []).append(i)
         out = [None] * len(todo)
-        cap = cv2.VideoCapture(str(video))
+        cap = video_io.open_video(video)
         half = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT)) // 2
         for f in range(max(wanted) + 1):
             ok, image = cap.read()

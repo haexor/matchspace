@@ -37,6 +37,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 import check_motion  # noqa: E402
 import avatar_mesh  # noqa: E402
 import veo_camera  # noqa: E402
+import video_io  # noqa: E402
 
 LENSES = ("left", "right")
 TILE, COLUMNS = 128, 8
@@ -442,9 +443,7 @@ def load_scene(video, det_path, camera_path, background_path, scene_dir, mesh_pa
 
 def frames(sc):
     """Die Bilder der Szene (Nummer f der Bewegungsdaten, Videobild), einmal von vorn bis hinten."""
-    cap = cv2.VideoCapture(str(sc["video"]))
-    if not cap.isOpened():   # else no frame is read and an all-grey atlas would replace the scene's texture
-        sys.exit(f"Video nicht lesbar: {sc['video']}")
+    cap = video_io.open_video(sc["video"])
     frame_no, image = -1, None
     for f in range(sc["total"]):
         want = min(int(round(f * sc["ratio"])), len(sc["det"]["frames"]) - 1)

@@ -39,6 +39,8 @@ from scipy.optimize import least_squares
 from scipy.spatial import cKDTree
 from scipy.spatial.transform import Rotation
 
+import video_io
+
 LENSES = ("left", "right")
 BOX, BOX_W, SIX, SIX_W, RADIUS, SPOT = 16.5, 40.32, 5.5, 18.32, 9.15, 11.0
 GOAL_W, GOAL_H = 7.32, 2.44
@@ -175,7 +177,7 @@ def model_lines(length, width, step=0.05):
 
 
 def background(video, samples=41):
-    cap = cv2.VideoCapture(video)
+    cap = video_io.open_video(video)
     total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
     stack = []
     for k in range(samples):

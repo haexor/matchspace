@@ -32,6 +32,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).parent))
 import veo_camera  # noqa: E402
 from veo_colors import RANGES  # noqa: E402
+import video_io  # noqa: E402
 
 MODEL_DIR = "models/vitpose-plus-base"   # usyd-community/vitpose-plus-base, Apache-2.0; rund fünfmal langsamer und kaum anders: vitpose-plus-huge
 LENSES = ("left", "right")
@@ -164,7 +165,7 @@ def main(video, det_path, camera_path=None, margin=2.0, model_dir=None, out_path
     out_path = out_path or str(det_path) + ".keypoints.npz"
     cam = veo_camera.load(camera_path) if camera_path else None
     estimate = Estimator(model_dir)
-    cap = cv2.VideoCapture(video)
+    cap = video_io.open_video(video)
     index = np.zeros((len(frames), 2, 2), np.int64)
     total = sum(len(fr[lens]) for fr in frames for lens in LENSES)
     kp, colour = np.zeros((total, 17, 3), np.float32), np.full(total, -2, np.int8)

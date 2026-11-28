@@ -13,10 +13,12 @@ import sys
 import cv2
 from ultralytics import YOLO
 
+import video_io
+
 
 def main(video, out, rate="1"):
     model = YOLO("models/yolo11m.pt")
-    cap = cv2.VideoCapture(video)
+    cap = video_io.open_video(video)
     fps = cap.get(cv2.CAP_PROP_FPS)
     step = max(1, round(fps / float(rate)))
     half = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT)) // 2

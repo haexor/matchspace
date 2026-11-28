@@ -7,6 +7,8 @@ Rumpf (Schultern bis Hüften, zur Mitte hin verkleinert, damit Arme und Hintergr
 import cv2
 import numpy as np
 
+import video_io
+
 L_SHOULDER, R_SHOULDER, L_HIP, R_HIP = 5, 6, 9, 10
 VIDEO_FPS = 30000 / 1001
 SHRINK = 0.6               # Anteil des Rumpfvierecks, der gemessen wird (zur Mitte hin)
@@ -42,9 +44,7 @@ def torso_chroma(video: str, body: dict) -> np.ndarray:
     """Farbart (n, 2) des Rumpfs für jede Zeile der Körperlesung (body aus tools/veo_body.py); NaN, wo sie sich nicht messen lässt."""
     n = len(body["player"])
     out = np.full((n, 2), np.nan)
-    cap = cv2.VideoCapture(str(video))
-    if not cap.isOpened():   # else every colour stays NaN and the colour check is silently off
-        raise FileNotFoundError(f"Video nicht lesbar: {video}")
+    cap = video_io.open_video(video)
     ratio = VIDEO_FPS / 25
     for f in np.unique(body["frame"]):
         cap.set(cv2.CAP_PROP_POS_FRAMES, int(round(f * ratio)))
