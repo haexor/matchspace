@@ -30,6 +30,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).parent))
 import veo_camera  # noqa: E402
 from scene_overlay import LENSES, VIDEO_FPS, load_scene  # noqa: E402
+import video_io  # noqa: E402
 
 REPO = "facebook/sam-3d-body-dinov3"
 HEAD = 1.6               # m: Höhe für die Box über dem Fußpunkt
@@ -71,9 +72,7 @@ def main(scene, camera, video, out_path, code, first, last, min_height):
     players = [i for i, e in enumerate(meta["entities"]) if e["kind"] == "player"]
     model, cfg = load_sam_3d_body_hf(REPO)
     est = SAM3DBodyEstimator(model, cfg)
-    cap = cv2.VideoCapture(str(video))
-    if not cap.isOpened():
-        sys.exit(f"Video nicht lesbar: {video}")
+    cap = video_io.open_video(video)
     ratio = VIDEO_FPS / 25
     last = meta["frames"] if last is None else min(last, meta["frames"])
     rows = {k: [] for k in ("player", "frame", "lens", "box", "kp3d", "kp2d", "cam_t", "focal")}

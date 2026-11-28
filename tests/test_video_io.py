@@ -1,0 +1,37 @@
+"""Opening a video (tools/video_io.py)."""
+import tempfile
+import unittest
+from pathlib import Path
+
+import cv2
+import numpy as np
+
+from tests import helpers  # noqa: F401  (makes tools/ importable)
+import video_io
+
+
+class OpenVideoTest(unittest.TestCase):
+    def test_a_missing_or_unreadable_file_is_an_error_not_an_empty_video(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            broken = Path(tmp) / "broken.mp4"
+            broken.write_bytes(b"not a video")
+            for path in (Path(tmp) / "missing.mp4", broken):
+                with self.subTest(path=path.name), self.assertRaises(OSError) as caught:
+                    video_io.open_video(path)
+                self.assertIn(path.name, str(caught.exception))
+
+    def test_a_readable_video_gives_its_frames(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "two.avi"
+            writer = cv2.VideoWriter(str(path), cv2.VideoWriter_fourcc(*"MJPG"), 25, (32, 32))
+            for value in (10, 200):
+                writer.write(np.full((32, 32, 3), value, np.uint8))
+            writer.release()
+            cap = video_io.open_video(path)
+            self.addCleanup(cap.release)
+            self.assertTrue(cap.read()[0] and cap.read()[0])
+            self.assertFalse(cap.read()[0])
+
+
+if __name__ == "__main__":
+    unittest.main()

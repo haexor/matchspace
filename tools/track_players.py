@@ -29,6 +29,7 @@ from scipy.optimize import linear_sum_assignment
 
 sys.path.insert(0, str(Path(__file__).parent))
 import veo_camera  # noqa: E402
+import video_io  # noqa: E402
 
 LENSES = ("left", "right")
 MARGIN = 2.0          # m neben dem Platz, bis zu dem Personen verfolgt werden
@@ -237,7 +238,7 @@ def track_hues(video, result, samples=24):
         for f in fs[::max(1, len(fs) // samples)][:samples]:
             want.setdefault(f, []).append((k, tr["frames"][f]))
     hues = [[] for _ in result]
-    cap = cv2.VideoCapture(str(video))
+    cap = video_io.open_video(video)
     half = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT)) // 2
     f = 0
     while want:

@@ -25,6 +25,7 @@ import veo_keypoints  # noqa: E402
 from scene_boxes import BOX_TO_BODY, LENSES, box_metres, posture  # noqa: E402
 from scene_util import hold, running_median, segments  # noqa: E402
 from veo_keypoints import torso_colour  # noqa: E402
+import video_io  # noqa: E402
 
 CROP_HEIGHT = 384
 DOWN_CONF = 0.3       # Mindestsicherheit eines Gelenkpunkts am Boden
@@ -189,7 +190,7 @@ def search_without_box(run, observed, smooth):
     model = YOLO("models/yolo11x-pose.pt")
     vkp = {key: np.full((n, 17, 3), np.nan) for key in smooth}
     vbox = {key: np.full((n, 4), np.nan) for key in smooth}  # Box der gefundenen Person
-    cap = cv2.VideoCapture(run.video)
+    cap = video_io.open_video(run.video)
     pending = []  # (key, bild, x0, y0, maßstab, ausschnitt, erwartung)
 
     def flush():

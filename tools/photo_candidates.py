@@ -23,6 +23,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).parent))
 import veo_camera  # noqa: E402
 import veo_looks as vl  # noqa: E402
+import video_io  # noqa: E402
 
 VIEWS = ("hinten", "vorn", "links", "rechts")
 MIN_FACING = 0.8          # cos des Winkels zwischen Blickrichtung zum Spieler und der gewünschten Seite des Rumpfs (≈ 37°)
@@ -99,9 +100,7 @@ def main(video, det_path, camera_path, background_path, scene_dir, out_dir, only
     sc = vl.load_scene(video, det_path, camera_path, background_path, scene_dir)
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-    cap = cv2.VideoCapture(str(sc["video"]))
-    if not cap.isOpened():
-        sys.exit(f"Video nicht lesbar: {sc['video']}")
+    cap = video_io.open_video(sc["video"])
     H = sc["H"]
 
     def crop_of(f, li, rect):

@@ -23,6 +23,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
 import veo_camera  # noqa: E402
+import video_io  # noqa: E402
 
 MARGIN = {"left": 3.5, "right": 3.5, "far": 2.0, "near": 1.6}  # Meter Rand um das Feld, je Seite
 PX_PER_M = 28
@@ -73,7 +74,7 @@ def main(camera_path, video, *match_dirs):
     covered = weight.sum(axis=0) > 0
     weight /= np.maximum(weight.sum(axis=0), 1e-6)
 
-    cap = cv2.VideoCapture(video)
+    cap = video_io.open_video(video)
     total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
     stack = []
     for k in range(SAMPLES):

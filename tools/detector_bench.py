@@ -28,6 +28,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
 import detector_fusion as fusion  # noqa: E402
+import video_io  # noqa: E402
 
 BALL_CLASS_YOLO, PERSON_CLASS_YOLO = 32, 0
 COCO91 = {"person": 1, "ball": 37}   # RF-DETR liefert COCO-Nummern mit Lücken: Person 1, sports ball 37
@@ -74,7 +75,7 @@ def cmd_detect(a):
         detect = sahi_detector(a.gewichte, a.aufgabe, a.kachel, a.ueberlapp, a.bildgroesse, a.schwelle, a.geraet)
     else:
         detect = rfdetr_detector(a.rf, a.aufgabe, a.kachel, a.ueberlapp, a.schwelle, a.verfahren == "rfdetr-ganz")
-    cap = cv2.VideoCapture(a.video)
+    cap = video_io.open_video(a.video)
     if not cap.isOpened():
         sys.exit(f"Video lässt sich nicht öffnen: {a.video}")
     fps = cap.get(cv2.CAP_PROP_FPS)

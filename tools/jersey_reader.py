@@ -32,6 +32,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).parent))
 import jersey_synth  # noqa: E402
 from jersey_identity import CLASSES, MAX_NO_NUMBER, NO_NUMBER, Reading  # noqa: E402
+import video_io  # noqa: E402
 
 REPO = Path(__file__).resolve().parent.parent
 MODEL = REPO / "models" / "jersey-digits.pt"
@@ -189,7 +190,7 @@ def front_crops(det_path: str | Path, limit: int = 20000) -> np.ndarray:
     kp_all = np.load(f"{det_path}.keypoints.npz")
     kp, index = kp_all["kp"], kp_all["index"]
     out = []
-    cap = cv2.VideoCapture(str(det["video"]) if Path(det["video"]).exists() else str(Path(det_path).with_suffix("").with_suffix(".mp4")))
+    cap = video_io.open_video(det["video"] if Path(det["video"]).exists() else Path(det_path).with_suffix("").with_suffix(".mp4"))
     half = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT)) // 2
     f = 0
     while len(out) < limit:
@@ -213,7 +214,7 @@ def crops_at(video: str | Path, det_path: str | Path, wanted: set[tuple[int, int
     kp, index = kp_all["kp"], kp_all["index"]
     last = max((w[0] for w in wanted), default=-1)
     out = {}
-    cap = cv2.VideoCapture(str(video))
+    cap = video_io.open_video(video)
     half = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT)) // 2
     f = 0
     while f <= last:
@@ -333,7 +334,7 @@ def read_scene(video: str | Path, det_path: str | Path, model_path: str | Path =
     kp_all = np.load(f"{det_path}.keypoints.npz")
     kp, index = kp_all["kp"], kp_all["index"]
     crops, meta = [], []
-    cap = cv2.VideoCapture(str(video))
+    cap = video_io.open_video(video)
     half = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT)) // 2
     f = 0
     while f < len(index):

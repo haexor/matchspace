@@ -21,6 +21,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).parent))
 import veo_camera  # noqa: E402
 from scene_overlay import LENSES, VIDEO_FPS, load_scene  # noqa: E402
+import video_io  # noqa: E402
 
 ASPECT = 16 / 9
 MIN_WIDTH = 720        # Pixel: kleiner wird der Ausschnitt nicht (sonst nur ein Spieler riesig)
@@ -56,7 +57,7 @@ def region(meta, tracks, cam, margin):
 def render(video, out, lens, box, frames, width):
     x0, y0, w, h = box
     height = int(round(width / ASPECT / 2)) * 2
-    cap = cv2.VideoCapture(str(video))
+    cap = video_io.open_video(video)
     images = []
     while True:
         ok, image = cap.read()
