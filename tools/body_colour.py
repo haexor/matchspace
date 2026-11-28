@@ -14,7 +14,6 @@ VIDEO_FPS = 30000 / 1001
 SHRINK = 0.6               # share of the trunk quadrilateral that is measured (towards the middle)
 MIN_AREA_PX = 12           # pixels: below this the trunk is too small for a colour
 MIN_BRIGHT = 120.0        # sum of R, G, B below which a pixel (dark sleeve, shadow, number) distorts the chromaticity and does not count
-COLOUR_W = 1.0             # weight of the chromaticity deviation against the distance of the hips (in box heights)
 ISOLATION_M = 3.0          # m: no other player is this close, for a reading to count as unambiguous for the reference colour
 MIN_ROWS = 10              # unambiguous readings from which a path has a reference colour
 

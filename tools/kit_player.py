@@ -15,7 +15,6 @@ Writes looks.kit.players.PLAYER = { baseLayer, gloves, boots } (colours as "#rrg
 """
 import argparse
 import json
-import sys
 from pathlib import Path
 
 import cv2

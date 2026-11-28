@@ -21,7 +21,6 @@ import sys
 import time
 from pathlib import Path
 
-import cv2
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
@@ -34,7 +33,6 @@ MODEL_URL = ("https://download.openmmlab.com/mmpose/v1/projects/rtmposev1/onnx_s
              "rtmpose-x_simcc-body7_pt-body7-halpe26_700e-384x288-7fb6e239_20230606.zip")
 INPUT = (288, 384)       # width, height
 MIN_HEIGHT = 60          # pixels of box height: below that the feet are only a few pixels in the image, the result is useless
-FEET = {"lBigToe": 20, "rBigToe": 21, "lSmallToe": 22, "rSmallToe": 23, "lHeel": 24, "rHeel": 25}
 
 
 def load_model(device="cpu"):
