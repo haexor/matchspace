@@ -12,6 +12,10 @@ The players in a scene should wear their real shirt number and keep one identity
 So far, numbers and identities came from Veo. With our own cameras there is no Veo data any more.
 The recordings show minors; images of them must not leave the machine.
 
+> Note (2026-11-28): "images must not leave the machine" was the reasoning for this decision, not a
+> project-wide requirement. The owner confirmed that no "everything local" rule exists; the image AI of
+> [feature 011](../../specs/011-player-appearance/spec.md) sends crops to an external service by design.
+
 Off-the-shelf text recognition (TrOCR) read only about 4 of 16 backs correctly in the preliminary test. The digits in the
 video are only about 8–20 pixels tall.
 

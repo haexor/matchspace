@@ -17,6 +17,10 @@ The players are about 55 pixels tall in the video. Colours, size and general ima
 teammates only weakly at this resolution (AUC 0.45–0.70, research.md R1). The recordings show
 minors; images must not leave the machine.
 
+> Note (2026-11-28): "images must not leave the machine" was the reasoning for this decision, not a
+> project-wide requirement. The owner confirmed that no "everything local" rule exists; the image AI of
+> [feature 011](../../specs/011-player-appearance/spec.md) sends crops to an external service by design.
+
 ## Decision
 
 1. **Split first, then merge**:

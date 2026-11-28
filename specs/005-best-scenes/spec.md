@@ -195,7 +195,8 @@ swing direction, standing leg, point of contact on the ball, contact time.
   ranking.
 - **FR-004**: From a match video, only what is needed MUST be fetched (sections of the chosen
   scenes and, if needed for textures, further sections), read-only from the provider, interruptible and
-  resumable, and it MUST stay exclusively local.
+  resumable, and the fetched raw video MUST stay local. Player crops and the views generated from them may
+  leave the machine (image AI of [feature 011](../011-player-appearance/spec.md), FR-015).
 - **FR-005**: The scene finder MUST work without Veo position data; Veo data may at most be added as a second
   opinion.
 - **FR-006**: The review tool MUST make ball contacts, passes, shots, loss and gain of the ball markable per frame,
@@ -225,8 +226,10 @@ swing direction, standing leg, point of contact on the ball, contact time.
 - **FR-019**: The leg pose in shot, pass, dribbling and duel MUST be read from the images in the best scenes;
   bodies must not penetrate each other, every pose MUST be possible.
 - **FR-020**: Third-party motion templates MUST only be used if their licence has been checked and documented.
-- **FR-021**: Images and movement data of minors MUST stay exclusively local; none of it may reach
-  the repository, reports outside the machine or external services.
+- **FR-021**: Images and movement data of minors MUST NOT reach the repository. *Reworded on 2026-11-28: the
+  earlier text also excluded external services ("exclusively local"). The owner confirmed that no such
+  requirement exists; the image AI of [feature 011](../011-player-appearance/spec.md) sends crops to an
+  external service by design.*
 - **FR-022**: What is inferred and not measured MUST be recognisable in data, report and viewer.
 
 ### Key Entities *(include if feature involves data)*
@@ -260,8 +263,9 @@ swing direction, standing leg, point of contact on the ball, contact time.
   from frames with at least 90 pixels of player height, where such a frame occurs.
 - **SC-007**: In a visual check of five close scenes, the coach rates at least four as "looks like
   the video" for ball carrying and shooting technique.
-- **SC-008**: Without exception, all videos, images, markings with reference to images and movement data are
-  only local.
+- **SC-008**: Without exception, no video, image, marking with reference to images or movement data reaches the
+  repository; the fetched raw video stays local. Player crops and generated views may go to the image service
+  (FR-021, feature 011).
 
 ## Assumptions
 
