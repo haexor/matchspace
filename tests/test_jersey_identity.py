@@ -261,10 +261,6 @@ class MergeTest(unittest.TestCase):
         self.assertEqual(len(ji.merge_by_number({"a": 15, "c": None}, votes, walk(spans, ends), self.teams, FPS)), 2)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class PlayerVoteTest(unittest.TestCase):
     """Nummern je Spieler: Die Lesungen aller Stücke eines Spielers stimmen gemeinsam ab (Szenario P3/1)."""
 
@@ -295,3 +291,7 @@ class PlayerVoteTest(unittest.TestCase):
             player.update(self.rows(k, fs))
         votes = ji.vote(self.reader.readings_for_tracks(self.scene, {"own-1001": player}), {"own-1001": "own"}, FPS)
         self.assertEqual(votes["own-1001"].number, 15)
+
+
+if __name__ == "__main__":
+    unittest.main()
