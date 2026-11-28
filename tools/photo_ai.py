@@ -208,7 +208,7 @@ def mirror_needed(a):
     return bool(mirror)
 
 
-def cmd_lauf(a):
+def cmd_run(a):
     new = cmd_plan(a)
     for name, team in json.loads(Path(a.teams).read_text()).items():
         if team.get("test"):
@@ -295,7 +295,7 @@ def cmd_lauf(a):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
-    for name, fn in (("plan", cmd_plan), ("lauf", cmd_lauf)):
+    for name, fn in (("plan", cmd_plan), ("lauf", cmd_run)):
         p = sub.add_parser(name)
         p.add_argument("kandidaten")
         p.add_argument("teams")

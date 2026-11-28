@@ -162,7 +162,7 @@ class RunLimitTest(unittest.TestCase):
                                   spieler=None, modell="lab/painter", ersatz="lab/second", max_kosten=limit, trocken=False)
         with mock.patch.object(bench, "request", request), mock.patch.object(photo_ai, "BENCH_LEDGER", self.root / "none.jsonl"), \
                 mock.patch.object(photo_ai.time, "sleep"), redirect_stdout(io.StringIO()):
-            photo_ai.cmd_lauf(args)
+            photo_ai.cmd_run(args)
 
     def test_charged_calls_without_an_image_stop_the_run_at_the_limit(self):
         self.run_with(0.03)

@@ -40,7 +40,7 @@ def main(a):
         team_detect.main(a.szenenordner, str(teams), str(work / "team-text"), str(cands), not a.trocken, infer=not a.trocken)
     ai = argparse.Namespace(kandidaten=str(cands), teams=str(teams), ausgabe=str(work / "ki"), ansichten=a.ansichten, spieler=None,
                             modell=a.modell, ersatz=a.ersatz, max_kosten=a.max_kosten, trocken=a.trocken)
-    photo_ai.cmd_lauf(ai)
+    photo_ai.cmd_run(ai)
     if a.trocken:
         return
     looks_from_photo.all_players(a.szenenordner, work / "ki", a.netz, a.ausgabe)

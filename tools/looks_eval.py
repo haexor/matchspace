@@ -257,10 +257,10 @@ def sharpness(tex, wt, segment_name="torso"):
 SEG_NAMES = [s[0] for s in vl.SEGMENTS]
 
 
-def measure(pkl_path, image_dir=None, masken=False):
+def measure(pkl_path, image_dir=None, masks=False):
     pack = pickle.load(open(pkl_path, "rb"))
     index, segment = pack["index"], pack["segment"]
-    if masken:
+    if masks:
         for pid, obs in pack["data"].items():
             print(f"Masks {pid}: {add_masks(obs)} of {len(obs)}", flush=True)
     variants = {"Mittel (bisher)": lambda tr: build(tr, index, segment),
@@ -328,6 +328,6 @@ if __name__ == "__main__":
     if len(args) >= 9 and args[1] == "sammeln":
         collect(*args[2:8], args[8:])
     elif len(args) in (3, 4) and args[1] == "messen":
-        measure(*args[2:], masken="--masken" in sys.argv)
+        measure(*args[2:], masks="--masken" in sys.argv)
     else:
         sys.exit(__doc__)
