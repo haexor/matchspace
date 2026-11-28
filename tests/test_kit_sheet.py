@@ -81,11 +81,19 @@ class ShirtShapeTest(unittest.TestCase):
         self.assertLess(s["sleeveC"][0], 0.07)                              # Bündchen ganz außen
         self.assertGreater(s["sleeveC"][1], s["sleeveS"][1])                # der Ärmel hängt nach unten
 
+    def test_the_sleeve_axis_is_perpendicular_to_the_cuff_edge(self):
+        m = np.zeros((280, 300), np.uint8)
+        m[12:260, 70:230] = 1
+        cv2.fillPoly(m, [np.array([[70, 12], [70, 110], [40, 130], [5, 80]], np.int32)], 1)    # Bündchenkante von (5, 80) nach (40, 130): Richtung (35, 50)
+        s = kit_sheet.shirt_shape(m.astype(bool))
+        axis = np.array([s["sleeveC"][0] * 300 - s["sleeveS"][0] * 300, s["sleeveC"][1] * 280 - s["sleeveS"][1] * 280])
+        self.assertAlmostEqual(float(axis @ np.array([35.0, 50.0])), 0.0, delta=0.12 * np.linalg.norm(axis) * 61)      # Achse senkrecht zur Bündchenkante (Winkel unter etwa 7°)
+
     def test_sleeve_height_is_taken_from_the_connected_run_not_from_outliers(self):
         m = shirt_mask()
         m[270:275, 60:75] = True                                      # Ausreißer (Fleck) weit unter dem Ärmel am Rand des Rumpfs
         s = kit_sheet.shirt_shape(m)
-        self.assertAlmostEqual(s["sleeveW"][0], 80 / 280, delta=0.05)  # Ärmelhöhe am Ansatz: Zeilen 12 bis 90
+        self.assertAlmostEqual(s["sleeveW"][0], 0.22, delta=0.05)      # Ärmelbreite am Ansatz senkrecht zur Achse: Zeilen 12 bis 90 mal Kosinus des Ärmelwinkels
         self.assertLess(s["sleeveW"][1], s["sleeveW"][0])              # am Bündchen kürzer als am Ansatz
         self.assertAlmostEqual(s["sleeveS"][1], 51 / 280, delta=0.06)
 

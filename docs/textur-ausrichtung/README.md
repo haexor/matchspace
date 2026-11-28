@@ -399,3 +399,9 @@ Dazu:
 Der Tonunterschied zwischen Ärmel und Rumpf am eigenen Trikot ist kein Blattfehler: Die Farben im Blatt sind gleich (229/15/31 gegen 230/14/30), es war Schatten unter dem Arm. Beim Trikot der Gegner ist der Ärmel im Blatt dunkler grün, das ist der Entwurf des Trikots.
 In `remove_specks` überschrieb die Schleife über die Flecken die Ecke des Hosenfelds (`x`, `y`); das Füllen traf dann die falsche Stelle des Blatts und die Tests zu den Etiketten schlugen fehl. Behoben.
 Offen: vereinzelte kleine helle Punkte am Hosensaum.
+
+## Versuch 35: Ärmelachse im Kit-Blatt senkrecht zum Bündchen
+
+Der Armsaum war unscharf, das Bündchen nur ein Splitter. Ursache: `shirt_shape` nahm als Bündchenmitte die äußersten 6 % der Blattbreite. Der Ärmel liegt im Blatt aber schräg (30 bis 40° unter der Waagrechten), die äußersten Spalten treffen nur die Ecke des Bündchens, und die Achse Ansatz → Bündchen stand viel zu flach (rund 8°). Die Abbildung der Hülle lief dadurch schräg über das Bündchen und tastete teils den Grund außerhalb des Ärmels ab.
+Jetzt: Ärmelfläche = zusammenhängender Teil links der Rumpfkante; Bündchenkante = die kürzere der beiden Kanten am äußersten Eckpunkt des vereinfachten Umrisses; Achse = Lot vom Ansatz auf diese Kante (Bündchenmitte = Fußpunkt); `sleeveW` = Breite senkrecht zur Achse. Die Hülle (web/garments.js) blieb unverändert. Geprüft in T-Haltung am Gegner (grün, weißes Bündchen): geschlossenes weißes Band rundum statt Splitter. Beim Neuberechnen der Szenen: `kit_sheet.py MANNSCHAFT x x --referenz x --ausgabe data/work/kit --szene web/data/SZENE` (ohne KI-Aufruf).
+Offen: Am Ärmelansatz (Achsel) bleibt eine Sägezahnkante zwischen hellem Rumpf und dunklem Raglan-Ärmel, weil die Abbildung je Dreieck zwischen Rumpf und Ärmel wechselt (Idee: beide Abbildungen je Ecke berechnen und im Fragment mischen).
