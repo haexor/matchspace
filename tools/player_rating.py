@@ -12,7 +12,7 @@ A short scene (seconds) says little about stamina and rating: the values are mea
 
 Usage:
     .venv/bin/python tools/player_rating.py SCENE_DIR [--write]
---write stores `profile` (ratings, match) per player in meta.json; the viewer (web/spielen.html) reads the values from there.
+--write stores `profile` (ratings, match) per player in meta.json; the viewer (web/play.html) reads the values from there.
 """
 import argparse
 import json

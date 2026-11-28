@@ -44,7 +44,7 @@ def main(a):
     if a.dry_run:
         return
     looks_from_photo.all_players(a.scene, work / "ai", a.mesh, a.output)
-    print(f"Done: {a.output} (viewer:spieler.html?match={Path(a.output).name}&player=PLAYER)")
+    print(f"Done: {a.output} (viewer:player.html?match={Path(a.output).name}&player=PLAYER)")
 
 
 if __name__ == "__main__":

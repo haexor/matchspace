@@ -1,4 +1,4 @@
-// Control a player yourself: W, A, S, D walk (relative to the camera), Shift sprints, Space jumps, E shoots. Usage: spielen.html?match=SZENE&player=own-6
+// Control a player yourself: W, A, S, D walk (relative to the camera), Shift sprints, Space jumps, E shoots. Usage: play.html?match=SCENE&player=own-6
 // Movement: web/movement.js, running animation: web/runner.js, values per player (today the same for all): web/profile.js. Clothing: kit of the team (web/garments.js), if the scene has one.
 import * as THREE from 'three';
 import { OrbitControls } from './vendor/OrbitControls.js';
@@ -82,7 +82,7 @@ function build() {
   $('status').textContent = look
     ? `Gesicht und Haut aus dem Video, Kleidung ${kitEnabled ? 'vom Kit' : 'aus der Körpertextur'}`
     : `Standardkörper, Kleidung ${kitEnabled ? 'vom Kit' : 'aus der Körpertextur'}`;
-  $('tp').href = `spieler.html?match=${query.get('match') ?? ''}&player=${entity.id}&tpose=1`;
+  $('tp').href = `player.html?match=${query.get('match') ?? ''}&player=${entity.id}&tpose=1`;
   mover = createMover(0, 0, Math.PI / 2);
   Object.assign(ball, createBall(2, 0));
   camera.position.set(-6, 3.2, 0);

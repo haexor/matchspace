@@ -105,7 +105,7 @@ python3 tools/convert_veo.py $V/export.json web/data/veo-2026-11-01 $W/veo_align
 #    .venv/bin/python tools/scene_reference.py web/data/veo-scene-705-own $W/camera.json $W/scene_705.mp4
 # 9. Sharp back and front views per player with an image AI (OpenRouter, paid; key OPENROUTER_API_KEY in .env, see .env.example).
 #    --dry-run only selects the crops and states the costs; without --dry-run it generates (cache, cost limit --max-cost).
-#    Mesh: tools/avatar_bake.py (once, viewer with ?bake=1). Result: new scene, single view http://localhost:8765/spieler.html?match=NAME&player=own-6
+#    Mesh: tools/avatar_bake.py (once, viewer with ?bake=1). Result: new scene, single view http://localhost:8765/player.html?match=NAME&player=own-6
 #    .venv/bin/python tools/looks_ai.py $W/scene_705.mp4 $W/scene_705.det.json $W/camera.json $W/background.png web/data/veo-scene-705-own \
 #        data/work/mesh.pkl --work-dir data/work/ai-705 --output web/data/veo-scene-705-ai [--dry-run]
 ```
@@ -305,7 +305,7 @@ its own browser (`playwright install chromium`) and the graphics of the machine.
   `photo_ai.py` has an image AI (default GPT Image 2.5 via OpenRouter, Meta Muse as a fallback; comparison in `photo_ai_bench.py`) generate a straight view from crop,
   colours and number (the front view gets the back view as a reference), `looks_from_photo.py` lays the views over the joint points
   onto trunk, head, legs and arms of the avatar. `kit_sheet.py` has a sheet drawn per team with shirt (front, back, without number), shorts and socks individually on a neutral background (about 0.04 to 0.08 USD per sheet), `kit_player.py` reads per player base layer and boot colour from the video texture; `web/garments.js` uses these to put on own clothing shells by default (`?kit=0` shows the old body texture). The face is a plausible substitute, not a likeness. The images go to a third-party service (youth players): decide deliberately.
-- Controlling a player (preview): `web/spielen.html?match=SCENE&player=own-6`, W A S D, Shift, Space, E. Values per player in `web/profile.js`, rating from the paths with `tools/player_rating.py`; see `docs/play/README.md`.
+- Controlling a player (preview): `web/play.html?match=SCENE&player=own-6`, W A S D, Shift, Space, E. Values per player in `web/profile.js`, rating from the paths with `tools/player_rating.py`; see `docs/play/README.md`.
 - Intermediate results are stored next to the detections: `*.det.json.keypoints.npz` (joint points per box),
   `*.det.json.virtual.npz` (search for players without a box) and `*.det.json.players.npz` (joint points,
   body height and lying per player, for `veo_looks.py`). They stay local with the raw data.
