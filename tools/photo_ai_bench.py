@@ -17,6 +17,7 @@ ORDNER enthält teams.json (je Mannschaft: shirt, shorts, socks, backText, extra
 """
 import argparse
 import base64
+import hashlib
 import html
 import json
 import os
@@ -24,6 +25,7 @@ import sys
 import time
 import urllib.error
 import urllib.request
+from dataclasses import dataclass
 from pathlib import Path
 
 import cv2
@@ -57,6 +59,25 @@ class ApiError(Exception):
         self.code, self.body = code, body
 
 
+class NoImage(RuntimeError):
+    """The model answered, and may have charged for it, but the answer holds no usable image. response is the parsed answer with its usage."""
+
+    def __init__(self, message, response):
+        super().__init__(message)
+        self.response = response
+
+
+@dataclass
+class Paid:
+    """Outcome of one image call."""
+    raw: bytes | None        # PNG bytes; None if the call gave no usable image
+    cost: float              # USD to count against the cost limit: reported by the service, or the estimate when the outcome is unknown
+    source: str              # where the cost comes from (see cost_of)
+    error: str = ""
+    retry: bool = False      # nothing was charged and the same call may work a second time
+    usage: dict | None = None
+
+
 def load_env():
     """KEY=WERT-Zeilen aus .env im Projektordner in die Umgebung übernehmen (schon gesetzte Werte bleiben); der Schlüssel wird nie ausgegeben."""
     path = Path(__file__).resolve().parent.parent / ".env"
@@ -70,9 +91,10 @@ def load_env():
         os.environ.setdefault(k.strip().removeprefix("export "), v.strip().strip("'\""))
 
 
-def request(path, payload=None, timeout=300):
+def request(path, payload=None, timeout=300, auth=True):
+    """auth=False: the key stays here (public endpoints such as the model list, which a dry run also reads)."""
     load_env()
-    key = os.environ.get("OPENROUTER_API_KEY")
+    key = os.environ.get("OPENROUTER_API_KEY") if auth else None
     headers = {"Content-Type": "application/json", "X-Title": "MatchSpace Bild-KI-Test"}
     if key:
         headers["Authorization"] = f"Bearer {key}"
@@ -110,7 +132,7 @@ def data_url(path, height=None):
 
 def image_models():
     out = []
-    for m in request("/models?output_modalities=image")["data"]:
+    for m in request("/models?output_modalities=image", auth=False)["data"]:
         a = m.get("architecture", {})
         if "image" in (a.get("input_modalities") or []):
             out.append(m)
@@ -158,7 +180,7 @@ def prompt_for(case, team, crop=True):
 
 def generate_image(model_info, prompt, url, extra_urls=(), aspect="3:4"):
     """Ein Bild von einem OpenRouter-Modell holen: (PNG-Bytes, Antwort mit usage). Modelle mit Textausgabe über chat/completions, reine Bildmodelle über /images.
-    Wirft ApiError (HTTP-Fehler mit Antworttext) oder RuntimeError (Antwort ohne Bild)."""
+    Wirft ApiError (HTTP-Fehler mit Antworttext) oder NoImage (Antwort ohne brauchbares Bild)."""
     model = model_info["id"]
     outputs = model_info["architecture"].get("output_modalities") or ["image"]
     payload = {"model": model, "modalities": ["image", "text"] if "text" in outputs else ["image"], "usage": {"include": True},
@@ -167,24 +189,68 @@ def generate_image(model_info, prompt, url, extra_urls=(), aspect="3:4"):
         payload["image_config"] = {"aspect_ratio": aspect}
     try:
         resp = request("/chat/completions", payload)
-        msg = resp["choices"][0]["message"]
-        imgs = msg.get("images") or [p for p in (msg.get("content") or []) if isinstance(p, dict) and p.get("type") in ("image_url", "output_image")]
-        if not imgs:
-            raise RuntimeError("keine Bilddaten in der Antwort: " + json.dumps(msg)[:200])
-        u = imgs[0]["image_url"]["url"] if "image_url" in imgs[0] else imgs[0]["url"]
-        return (base64.b64decode(u.split(",", 1)[1]) if u.startswith("data:") else urllib.request.urlopen(u, timeout=120).read()), resp
     except urllib.error.HTTPError as err:
         body = err.read().decode()
         if err.code != 404 or "/api/v1/images" not in body:
-            raise ApiError(err.code, body)
-    # reine Bildmodelle: eigener Endpunkt (POST /api/v1/images) mit Referenzbild in input_references
+            raise ApiError(err.code, body) from err
+        # reine Bildmodelle: eigener Endpunkt (POST /api/v1/images) mit Referenzbild in input_references
+        try:
+            resp = request("/images", {"model": model, "prompt": prompt, "aspect_ratio": aspect, "response_format": "b64_json",
+                                       "input_references": [{"type": "image_url", "image_url": {"url": u}} for u in (url, *extra_urls)]})
+        except urllib.error.HTTPError as err2:
+            raise ApiError(err2.code, err2.read().decode()) from err2
     try:
-        resp = request("/images", {"model": model, "prompt": prompt, "aspect_ratio": aspect, "response_format": "b64_json",
-                                   "input_references": [{"type": "image_url", "image_url": {"url": u}} for u in (url, *extra_urls)]})
-    except urllib.error.HTTPError as err:
-        raise ApiError(err.code, err.read().decode())
-    item = resp["data"][0]
-    return (base64.b64decode(item["b64_json"]) if item.get("b64_json") else urllib.request.urlopen(item["url"], timeout=120).read()), resp
+        return image_bytes(image_url_of(resp)), resp
+    except (LookupError, TypeError, ValueError, OSError) as err:   # from here on the call has been answered and may have been charged
+        raise NoImage(str(err), resp) from err
+
+
+def image_url_of(resp):
+    """The data: or https: URL of the image in an answer of /chat/completions or /images; LookupError if there is none."""
+    if "choices" not in resp:
+        item = resp["data"][0]
+        return "data:image/png;base64," + item["b64_json"] if item.get("b64_json") else item["url"]
+    msg = resp["choices"][0]["message"]
+    imgs = msg.get("images") or [p for p in (msg.get("content") or []) if isinstance(p, dict) and p.get("type") in ("image_url", "output_image")]
+    if not imgs:
+        raise LookupError("keine Bilddaten in der Antwort: " + json.dumps(msg)[:200])
+    return imgs[0]["image_url"]["url"] if "image_url" in imgs[0] else imgs[0]["url"]
+
+
+def image_bytes(url):
+    """The image behind the URL of an answer. Only data: and https: are followed, and the bytes must decode as an image (ValueError otherwise),
+    so an error page or a cut-off file is never stored as a result."""
+    if url.startswith("data:"):
+        raw = base64.b64decode(url.split(",", 1)[1])
+    elif url.startswith("https://"):
+        with urllib.request.urlopen(url, timeout=120) as r:
+            raw = r.read()
+    else:
+        raise ValueError(f"image URL is neither data: nor https: ({url[:40]})")
+    if cv2.imdecode(np.frombuffer(raw, np.uint8), cv2.IMREAD_COLOR) is None:
+        raise ValueError("the image data of the answer cannot be decoded")
+    return raw
+
+
+def paid_image(folder, case_id, model_info, prompt, url, extra_urls=(), aspect="3:4", kind="bild", estimate=0.0):
+    """One image call, booked in kosten.jsonl whatever comes back, so the cost limit of the caller sees every charged call.
+    An answer without a usable image is booked with the cost it reports; no answer in time, or an unreadable one, with estimate (USD),
+    because the image may have been generated. Refusals and connection errors cost nothing and are not booked."""
+    began = time.time()
+    pricing = model_info.get("pricing")
+    try:
+        raw, resp = generate_image(model_info, prompt, url, extra_urls, aspect)
+        paid = Paid(raw, *cost_of(resp.get("usage"), pricing), usage=resp.get("usage"))
+    except NoImage as err:
+        paid = Paid(None, *cost_of(err.response.get("usage"), pricing), error=f"Antwort ohne brauchbares Bild: {err}"[:300])
+    except ApiError as err:
+        return Paid(None, 0.0, "", str(err)[:300], retry=err.code not in (400, 401, 402, 403, 404))   # Ablehnung/Konto: Wiederholung am selben Modell nützt nichts
+    except (TimeoutError, ValueError) as err:
+        paid = Paid(None, estimate, "geschätzt", f"keine lesbare Antwort: {err}"[:300])
+    except OSError as err:
+        return Paid(None, 0.0, "", str(err)[:300], retry=True)
+    ledger(folder, kind=kind, case=case_id, model=model_info["id"], cost=paid.cost, source=paid.source, ok=paid.raw is not None, seconds=round(time.time() - began, 1))
+    return paid
 
 
 def cmd_modelle(a):
@@ -246,37 +312,36 @@ def cmd_lauf(a):
         prompt = prompt_for(case, teams[case["team"]])
         (folder / f"{case['id']}.prompt.txt").write_text(prompt)
         url = data_url(folder / case["input"], INPUT_HEIGHT)
+        digest = hashlib.sha256(prompt.encode() + (folder / case["input"]).read_bytes()).hexdigest()[:16]
         for model in models:
             key = f"{case['id']}|{model}"
             out = folder / "ergebnis" / case["id"] / (model.replace("/", "__") + ".png")
-            if key in results and results[key].get("ok") and out.exists():
+            old = results.get(key) or {}
+            if old.get("ok") and out.exists() and old.get("digest", digest) == digest:   # results from before the digest existed stay valid
                 continue
             if a.probe:
                 print(f"[Probe] {key}: Aufruf an {model}")
                 continue
-            if spent >= a.max_kosten:
+            began = time.time()
+            entry = None
+            for attempt in range(3):
+                if spent >= a.max_kosten:
+                    break
+                paid = paid_image(folder, case["id"], known[model], prompt, url, estimate=float((known[model].get("pricing") or {}).get("image") or 0))
+                spent += paid.cost
+                if paid.raw is not None:
+                    out.parent.mkdir(parents=True, exist_ok=True)
+                    out.write_bytes(paid.raw)
+                    entry = {"ok": True, "seconds": round(time.time() - began, 1), "cost": paid.cost, "cost_source": paid.source, "usage": paid.usage,
+                             "file": str(out.relative_to(folder)), "digest": digest}
+                    break
+                entry = {"ok": False, "error": paid.error}
+                if not paid.retry:
+                    break
+                time.sleep(5)
+            if entry is None:
                 print(f"Kostengrenze erreicht ({spent:.2f} von {a.max_kosten:.2f} USD), Lauf angehalten. Mit --max-kosten erhöhen und erneut starten.")
                 return
-            began = time.time()
-            entry = {"ok": False}
-            for attempt in range(3):
-                try:
-                    raw, resp = generate_image(known[model], prompt, url)
-                    out.parent.mkdir(parents=True, exist_ok=True)
-                    out.write_bytes(raw)
-                    cost, source = cost_of(resp.get("usage"), known[model].get("pricing"))
-                    entry = {"ok": True, "seconds": round(time.time() - began, 1), "cost": cost, "cost_source": source, "usage": resp.get("usage"), "file": str(out.relative_to(folder))}
-                    spent += cost
-                    ledger(folder, kind="bild", case=case["id"], model=model, cost=cost, source=source, seconds=entry["seconds"])
-                    break
-                except ApiError as err:
-                    entry = {"ok": False, "error": str(err)}
-                    if err.code in (400, 401, 402, 403, 404):
-                        break
-                    time.sleep(5)
-                except Exception as err:   # noqa: BLE001
-                    entry = {"ok": False, "error": str(err)[:300]}
-                    time.sleep(5)
             results[key] = entry
             results_path.write_text(json.dumps(results, indent=1, ensure_ascii=False))
             print(f"{key}: {'ok ' + str(entry['seconds']) + ' s, Kosten $' + format(entry['cost'], '.4f') + ' (' + entry['cost_source'] + '), Summe dieses Laufs $' + format(spent, '.3f') if entry['ok'] else entry['error'][:120]}", flush=True)
@@ -322,7 +387,7 @@ def cmd_urteil(a):
             jc, source = cost_of(resp.get("usage"), {})
             judged[key]["_cost"] = jc
             ledger(folder, kind="urteil", case=case_id, model=a.richter, bewertet=model, cost=jc, source=source)
-        except Exception as err:   # noqa: BLE001
+        except (OSError, ValueError, LookupError, TypeError) as err:   # no connection, HTTP error, or an answer that is not the asked JSON
             judged[key] = {"error": str(err)[:200]}
         judge_path.write_text(json.dumps(judged, indent=1, ensure_ascii=False))
         print(key, judged[key].get("note", judged[key].get("error")), flush=True)

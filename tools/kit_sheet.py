@@ -252,14 +252,18 @@ def main(a):
     known = {m["id"]: m for m in bench.image_models()}
     if a.modell not in known:
         sys.exit(f"Unbekannt bei OpenRouter: {a.modell}")
-    began = time.time()
-    raw, resp = bench.generate_image(known[a.modell], prompt, bench.data_url(refs[0], bench.INPUT_HEIGHT), [bench.data_url(r, bench.INPUT_HEIGHT) for r in refs[1:]], aspect=ASPECT)
-    cost, source = bench.cost_of(resp.get("usage"), known[a.modell].get("pricing"))
+    price = float((known[a.modell].get("pricing") or {}).get("image") or 0)
+    if price > a.max_kosten:   # refuse before the paid call, not after it
+        sys.exit(f"{a.modell} kostet laut Preisliste {price:.3f} USD je Bild, über der Grenze {a.max_kosten:.2f} USD (--max-kosten).")
+    paid = bench.paid_image(folder, a.team, known[a.modell], prompt, bench.data_url(refs[0], bench.INPUT_HEIGHT), [bench.data_url(r, bench.INPUT_HEIGHT) for r in refs[1:]],
+                            aspect=ASPECT, kind="kit", estimate=price)
+    if paid.raw is None:
+        sys.exit(f"{a.team}: kein Kit-Blatt ({paid.error}); verbucht {paid.cost:.4f} USD")
+    cost = paid.cost
     if cost > a.max_kosten:
         print(f"Warnung: Kosten {cost:.3f} USD über der Grenze {a.max_kosten:.2f} USD")
-    out.write_bytes(raw)
+    out.write_bytes(paid.raw)
     meta_path.write_text(json.dumps({"digest": digest, "model": a.modell, "cost": cost, "inputs": [str(r) for r in refs], "prompt": prompt}, indent=1, ensure_ascii=False))
-    bench.ledger(folder, kind="kit", case=a.team, model=a.modell, cost=cost, source=source, seconds=round(time.time() - began, 1))
     print(f"{a.team}: ${cost:.4f} -> {out}")
 
 
