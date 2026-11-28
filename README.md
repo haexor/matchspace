@@ -1,37 +1,37 @@
 # MatchSpace
 
-Rekonstruktion von Fußballspielen als frei navigierbares 3D-Replay.
-Aktueller Stand: Web-Viewer, der Trackingdaten im eigenen Format abspielt.
+Reconstruction of football matches as a freely navigable 3D replay.
+Current state: a web viewer that plays back tracking data in the project's own format.
 
-## Viewer starten
+## Starting the viewer
 
 ```sh
 python3 -m http.server 8765 --directory web
-# dann http://localhost:8765 öffnen
+# then open http://localhost:8765
 ```
 
-URL-Parameter: `?match=game1` (Ordner unter `web/data/`), `&t=600` (Startzeit in
-Sekunden), `&mode=free|follow|fp`, `&player=own-9`, `&look=body|sticks|simple` (Körpermodell,
-Stab-Skelett oder einfache Figur), `&zoom=0.5` (Kameraabstand beim Folgen), `&orbit=90` und
-`&tilt=0.5` (Richtung und Höhe der Folge-Kamera), `&view=top`, `&ui=0` (ohne Bedienelemente, für
-Videos), `&labels=0` (ohne Nummernschilder und Ringe).
+URL parameters: `?match=game1` (folder under `web/data/`), `&t=600` (start time in
+seconds), `&mode=free|follow|fp`, `&player=own-9`, `&look=body|sticks|simple` (body model,
+stick skeleton or simple figure), `&zoom=0.5` (camera distance when following), `&orbit=90` and
+`&tilt=0.5` (direction and height of the follow camera), `&view=top`, `&ui=0` (without controls, for
+videos), `&labels=0` (without number tags and rings).
 
-Das Körpermodell liegt unter `web/models/player/player.glb` (Quelle und Lizenz in `LIZENZ.txt` daneben); fehlt es, zeigt der Viewer Stab-Skelette.
-Es liefert nur die Form. Das Aussehen kommt aus dem Video: Hat ein Spiel eine `looks.png` (siehe
-`veo_looks.py` unten), trägt jede Figur die Farben, die ihr Spieler im Video hat (Trikot, Hose, Stutzen,
-Schuhe, Haut, Haare). Ohne sie ist die Ausrüstung eine Farbe je Körperregion, Standard ist die
-Teamfarbe aus `meta.json` (`teams.<team>.kit` mit `shirt`, `shorts`, `socks` überschreibt sie).
-Spiele mit Bildern aus dem Video werden bei bedecktem Himmel beleuchtet wie am Aufnahmetag.
+The body model is located at `web/models/player/player.glb` (source and licence in `LIZENZ.txt` next to it); if it is missing, the viewer shows stick skeletons.
+It supplies only the shape. The appearance comes from the video: If a match has a `looks.png` (see
+`veo_looks.py` below), each figure wears the colours its player has in the video (shirt, shorts, socks,
+boots, skin, hair). Without it, the kit is one colour per body region; the default is the
+team colour from `meta.json` (`teams.<team>.kit` with `shirt`, `shorts`, `socks` overrides it).
+Matches with images from the video are lit under an overcast sky as on the day of recording.
 
-Aufbau des Viewers (`web/`): `main.js` hält Szene, Akteure, Bedienung und Bildschleife; die Teile stehen in eigenen Modulen:
-`track.js` (Spieldaten und Posen laden und abtasten), `stadium.js` (Platz, Kulisse, Tore), `props.js` (Nummernschild,
-Ball), `looks.js` (Videotextur und Trikot je Spieler), `avatar.js` (Körpermodell auf die Gelenke abbilden),
-`avatar-body.js` (Modell umformen und anziehen) und `avatar-look.js` (Videotextur am Modell, Shader).
+Structure of the viewer (`web/`): `main.js` holds scene, actors, controls and the render loop; the parts live in their own modules:
+`track.js` (load and sample match data and poses), `stadium.js` (pitch, backdrop, goals), `props.js` (number tag,
+ball), `looks.js` (video texture and shirt per player), `avatar.js` (map the body model onto the joints),
+`avatar-body.js` (reshape and dress the model) and `avatar-look.js` (video texture on the model, shader).
 
-## Beispieldaten erzeugen
+## Generating sample data
 
-Die Daten liegen nicht im Repository. Quelle: Metrica Sports Sample Data
-(https://github.com/metrica-sports/sample-data, bei öffentlicher Nutzung Quelle nennen).
+The data is not in the repository. Source: Metrica Sports Sample Data
+(https://github.com/metrica-sports/sample-data, credit the source in public use).
 
 ```sh
 B=https://raw.githubusercontent.com/metrica-sports/sample-data/master/data/Sample_Game_1
@@ -39,340 +39,338 @@ mkdir -p data/raw/metrica
 curl -L $B/Sample_Game_1_RawTrackingData_Home_Team.csv -o data/raw/metrica/game1_Home.csv
 curl -L $B/Sample_Game_1_RawTrackingData_Away_Team.csv -o data/raw/metrica/game1_Away.csv
 python3 tools/convert_metrica.py data/raw/metrica/game1_Home.csv data/raw/metrica/game1_Away.csv web/data/game1
-.venv/bin/python tools/synth_poses.py web/data/game1   # Körperhaltung aus den Laufwegen, ca. 490 MB
+.venv/bin/python tools/synth_poses.py web/data/game1   # pose from the running paths, approx. 490 MB
 ```
 
-Die Metrica-Daten enthalten keine Körperposen. `synth_poses.py` erzeugt deshalb aus den
-Laufwegen eine natürliche Bewegung (Stehen, Gehen, Laufen aus aufgezeichneten Bewegungen eines
-Menschen, `tools/motion_clips.py`). Das ist ein Platzhalter, keine Messung.
+The Metrica data contains no body poses. `synth_poses.py` therefore generates a natural movement
+from the running paths (standing, walking, running from recorded movements of a
+human, `tools/motion_clips.py`). This is a placeholder, not a measurement.
 
-## Eigene Spiele aus Veo
+## Own matches from Veo
 
-Braucht die Python-Umgebung `.venv` (numpy, opencv, scipy, ultralytics, torch, transformers) und die
-Gewichte von ViTPose unter `models/vitpose-plus-base` (Hugging Face `usyd-community/vitpose-plus-base`). Zwischenergebnisse
-liegen unter `data/work/`. Die Rohdaten unter `data/raw/veo/` (Veo-Export und Panorama-Video,
-abgerufen über die Veo-Verbindung von vereinsfunk) sind Bewegungsprofile von Minderjährigen
-und bleiben lokal.
+Needs the Python environment `.venv` (numpy, opencv, scipy, ultralytics, torch, transformers) and the
+ViTPose weights under `models/vitpose-plus-base` (Hugging Face `usyd-community/vitpose-plus-base`). Intermediate results
+are stored under `data/work/`. The raw data under `data/raw/veo/` (Veo export and panorama video,
+retrieved via the Veo connection of vereinsfunk) are movement profiles of minors
+and stay local.
 
 ```sh
 V=data/raw/veo/2026-11-01; W=data/work/veo-2026-11-01
-# 1. Kamera an den Platzlinien kalibrieren, Platz ausmessen (je Aufzeichnung: anderer Platz, anderer Standort)
-#    Handpunkte $W/landmarks.json sind nötig; aus camera_alignment.json werden nur die Linsendaten der Kamera gelesen
+# 1. Calibrate the camera on the pitch lines, measure the pitch (per recording: different pitch, different location)
+#    Hand-picked points $W/landmarks.json are required; from camera_alignment.json only the lens data of the camera are read
 .venv/bin/python tools/veo_camera.py $V/panorama_600_900.mp4 $W/landmarks.json $V/camera_alignment.json $W/camera.json $W/camera_check.jpg
-# 2. Personen und Trikotfarben erkennen (1 Bild/s reicht für Schritt 3)
+# 2. Detect people and shirt colours (1 frame/s is enough for step 3)
 .venv/bin/python tools/veo_detect.py $V/panorama_600_900.mp4 $W/detections.json 1
 .venv/bin/python tools/veo_colors.py $V/panorama_600_900.mp4 $W/detections.json
-# 3. Veos Positionsangaben auf den echten Platz abbilden
+# 3. Map Veo's position data onto the real pitch
 .venv/bin/python tools/veo_align.py $V $W/camera.json $W/veo_align.json 600:$W/detections.json 4110:$W/detections_4110.json
-# 4. Ganzes Spiel für den Viewer: Positionen, Haltung aus den Laufwegen, Luftbild und Kulisse des Platzes
+# 4. Whole match for the viewer: positions, pose from the running paths, aerial image and backdrop of the pitch
 python3 tools/convert_veo.py $V/export.json web/data/veo-2026-11-01 $W/veo_align.json $W/camera.json
-.venv/bin/python tools/track_limits.py web/data/veo-2026-11-01   # Veos Sprünge trennen, Tempo und Beschleunigung begrenzen
+.venv/bin/python tools/track_limits.py web/data/veo-2026-11-01   # split Veo's jumps, limit speed and acceleration
 .venv/bin/python tools/synth_poses.py web/data/veo-2026-11-01
 .venv/bin/python tools/veo_ground.py $W/camera.json $V/panorama_600_900.mp4 web/data/veo-2026-11-01
-.venv/bin/python tools/veo_backdrop.py $W/camera.json $W/background.png web/data/veo-2026-11-01   # nach veo_ground.py
-# 5. Eine kurze Szene dicht auswerten: alle Bilder erkennen (veo_detect.py + veo_colors.py auf dem Szenenvideo),
-#    Gelenkpunkte je Person auf dem Platz (rund 2 Minuten je 25 Sekunden Video), dann Positionen und Haltung
+.venv/bin/python tools/veo_backdrop.py $W/camera.json $W/background.png web/data/veo-2026-11-01   # after veo_ground.py
+# 5. Evaluate a short scene densely: detect all frames (veo_detect.py + veo_colors.py on the scene video),
+#    joint points per person on the pitch (about 2 minutes per 25 seconds of video), then positions and pose
 .venv/bin/python tools/veo_keypoints.py $W/scene_705.mp4 $W/scene_705.det.json --kamera $W/camera.json
 .venv/bin/python tools/veo_scene.py $V $W/camera.json $W/veo_align.json $W/scene_705.mp4 705 $W/scene_705.det.json web/data/veo-2026-11-01 web/data/veo-szene-705
-#    vorher den Ball selbst im Video suchen (rund 3 Minuten; ohne Veo, die letzten beiden Angaben nur zum Vergleich)
+#    first search for the ball in the video ourselves (about 3 minutes; without Veo, the last two arguments only for comparison)
 #    .venv/bin/python tools/veo_ball.py $W/scene_705.mp4 $W/scene_705.det.json $W/camera.json web/data/veo-2026-11-01 705
-#    ohne Veo (eigenes Spielertracking, Rückennummern selbst gelesen): VEO_ORDNER und VEO_ALIGN.json als "-",
-#    optional --kader KADER.json ({"own": [1, 7, 15], "opponent": []}, nur Nummern)
+#    without Veo (own player tracking, shirt numbers read by ourselves): VEO_ORDNER and VEO_ALIGN.json as "-",
+#    optionally --kader KADER.json ({"own": [1, 7, 15], "opponent": []}, numbers only)
 #    .venv/bin/python tools/veo_scene.py - $W/camera.json - $W/scene_705.mp4 705 $W/scene_705.det.json web/data/veo-2026-11-01 web/data/veo-szene-705-eigen
-#    vorher einmal den Nummernleser trainieren (rund 12 Minuten, GPU) und an seinen sicheren Lesungen nachtrainieren:
+#    first train the number reader once (about 12 minutes, GPU) and retrain it on its confident readings:
 #    .venv/bin/python tools/jersey_reader.py train --negatives $W/scene_705.det.json $W/scene_722.det.json --out models/jersey-digits-synth.pt
 #    .venv/bin/python tools/jersey_reader.py train --init models/jersey-digits-synth.pt --samples 150000 --epochs 4 \
 #        --negatives $W/scene_705.det.json $W/scene_722.det.json --pseudo $W/scene_705.det.json --camera $W/camera.json
-#    ganz ohne Veo: eigener Spielordner aus spiel.json (Anstoß je Halbzeit im Video, Mannschaften; keine Namen)
-#    .venv/bin/python tools/own_match.py $W/spiel.json $W/camera.json web/data/spiel-2026-11-01   # dann veo_ground/veo_backdrop dorthin
+#    entirely without Veo: own match folder from spiel.json (kick-off per half in the video, teams; no names)
+#    .venv/bin/python tools/own_match.py $W/spiel.json $W/camera.json web/data/spiel-2026-11-01   # then veo_ground/veo_backdrop into it
 #    .venv/bin/python tools/no_veo_check.py --verbiete web/data/veo-2026-11-01 tools/veo_scene.py - $W/camera.json - $W/scene_705.mp4 705 \
 #        $W/scene_705.det.json web/data/spiel-2026-11-01 web/data/veo-szene-705-eigen
-#    nur zum Prüfen: strittige Stellen selbst entscheiden, dann gegen die eigene Referenz messen (Veo nur mit --veo)
+#    only for checking: decide disputed spots yourself, then measure against the own reference (Veo only with --veo)
 #    .venv/bin/python tools/review_spots.py $W/scene_705.det.json $W/camera.json
-#    .venv/bin/python tools/review_server.py $W/scene_705.mp4 $W/scene_705.det.json   # Browser: http://127.0.0.1:8766/
+#    .venv/bin/python tools/review_server.py $W/scene_705.mp4 $W/scene_705.det.json   # browser: http://127.0.0.1:8766/
 #    .venv/bin/python tools/jersey_eval.py $W/scene_705.det.json $W/camera.json [--veo $V $W/veo_align.json 705]
 #    .venv/bin/python tools/line_check.py $W/scene_705.mp4 $W/scene_705.det.json $W/camera.json web/data/veo-szene-705-eigen
-# 6. Aussehen je Spieler aus dem Video (rund 4 Minuten je Szene); nach jeder neuen Haltung wiederholen
+# 6. Appearance per player from the video (about 4 minutes per scene); repeat after every new pose
 .venv/bin/python tools/veo_looks.py $W/scene_705.mp4 $W/scene_705.det.json $W/camera.json $W/background.png web/data/veo-szene-705
-# dann http://localhost:8765/?match=veo-2026-11-01 oder ?match=veo-szene-705
-# 7. Körperhaltung vom Körpermodell statt aus der Schablone (rund 8 s je Bild bei 16 Personen, GPU; Einrichtung siehe unten).
-#    Läuft auf einer fertig gebauten Szene (Bahnen der Spieler) und wird danach beim Neubau der Szene gelesen:
+# then http://localhost:8765/?match=veo-2026-11-01 or ?match=veo-szene-705
+# 7. Pose from the body model instead of from the template (about 8 s per frame with 16 people, GPU; setup see below).
+#    Runs on a finished scene (paths of the players) and is read afterwards when the scene is rebuilt:
 #    models/sam-3d-body/.venv-sam/bin/python tools/veo_body.py web/data/veo-szene-705-eigen $W/camera.json $W/scene_705.mp4 \
 #        $W/scene_705.det.json.body.npz --code models/sam-3d-body
 #    .venv/bin/python tools/veo_scene.py - $W/camera.json - $W/scene_705.mp4 705 $W/scene_705.det.json web/data/veo-2026-11-01 web/data/veo-szene-705-eigen
-# 8. Videotextur aufbereiten (Nummernfleck weg, Schuhfarbe, vierfach größer) und das Original unter die Szene legen:
+# 8. Prepare the video texture (number patch removed, boot colour, four times larger) and put the original under the scene:
 #    .venv/bin/python tools/looks_clean.py web/data/veo-szene-705-eigen
 #    .venv/bin/python tools/scene_reference.py web/data/veo-szene-705-eigen $W/camera.json $W/scene_705.mp4
-# 9. Scharfe Rück- und Vorderansichten je Spieler mit einer Bild-KI (OpenRouter, bezahlt; Schlüssel OPENROUTER_API_KEY in .env, siehe .env.example).
-#    --trocken wählt nur die Ausschnitte und nennt die Kosten; ohne --trocken wird erzeugt (Zwischenspeicher, Kostengrenze --max-kosten).
-#    Netz: tools/avatar_bake.py (einmalig, Viewer mit ?bake=1). Ergebnis: neue Szene, Einzelansicht http://localhost:8765/spieler.html?match=NAME&player=own-6
+# 9. Sharp back and front views per player with an image AI (OpenRouter, paid; key OPENROUTER_API_KEY in .env, see .env.example).
+#    --trocken only selects the crops and states the costs; without --trocken it generates (cache, cost limit --max-kosten).
+#    Mesh: tools/avatar_bake.py (once, viewer with ?bake=1). Result: new scene, single view http://localhost:8765/spieler.html?match=NAME&player=own-6
 #    .venv/bin/python tools/looks_ki.py $W/scene_705.mp4 $W/scene_705.det.json $W/camera.json $W/background.png web/data/veo-szene-705-eigen \
 #        data/work/mesh.pkl --arbeit data/work/ki-705 --ausgabe web/data/veo-szene-705-ki [--trocken]
 ```
 
-**Körpermodell einrichten (einmalig).** SAM 3D Body (Meta, SAM License; Gewichte `facebook/sam-3d-body-dinov3` bei Hugging Face nach
-Antrag freigeschaltet) liegt mit eigener Python-Umgebung unter `models/sam-3d-body` (nicht im Repository):
-`git clone https://github.com/facebookresearch/sam-3d-body models/sam-3d-body`, dann `uv venv --python 3.12 models/sam-3d-body/.venv-sam`,
-darin torch (zur Grafikkarte passend) und `pytorch-lightning opencv-python-headless yacs scikit-image einops timm dill pandas rich hydra-core
-pyrootutils webdataset networkx roma joblib loguru optree fvcore pycocotools huggingface_hub omegaconf braceexpand` installieren. Alles läuft lokal.
-Ohne `.body.npz` fällt die Szene auf die Schablone zurück.
+**Setting up the body model (once).** SAM 3D Body (Meta, SAM License; weights `facebook/sam-3d-body-dinov3` on Hugging Face, unlocked
+after an application) lives with its own Python environment under `models/sam-3d-body` (not in the repository):
+`git clone https://github.com/facebookresearch/sam-3d-body models/sam-3d-body`, then `uv venv --python 3.12 models/sam-3d-body/.venv-sam`,
+and install into it torch (matching the graphics card) and `pytorch-lightning opencv-python-headless yacs scikit-image einops timm dill pandas rich hydra-core
+pyrootutils webdataset networkx roma joblib loguru optree fvcore pycocotools huggingface_hub omegaconf braceexpand`. Everything runs locally.
+Without `.body.npz`, the scene falls back to the template.
 
-**Körperbau je Spieler.** Die Größe kommt aus der Messung im Bild, Schulter- und Hüftbreite sowie Längen von Ober- und Unterschenkel, Rumpf
-und Armen aus den Abständen der Körperpunkte (`tools/body_build.py`): Median über alle Bilder des Spielers, im Verhältnis zum Median aller
-Spieler, bei wenigen Bildern zur Schablone hin gezogen und begrenzt (Breiten 0,85–1,2, Längen 0,93–1,07). Die Körperhöhe bleibt die gemessene.
-Das Ergebnis steht je Spieler als `build` in `meta.json`. Gemessen streut es in der Nahszene nur um rund ±5 %; die Dicke von Rumpf und
-Gliedmaßen (Statur) sieht das Modell nicht.
+**Body build per player.** The height comes from the measurement in the frame; shoulder and hip width as well as lengths of upper and lower leg, trunk
+and arms come from the distances between the body points (`tools/body_build.py`): median over all frames of the player, relative to the median of all
+players, pulled towards the template when there are few frames and clamped (widths 0.85–1.2, lengths 0.93–1.07). The body height stays the measured one.
+The result is stored per player as `build` in `meta.json`. Measured, it scatters only by about ±5 % in the close scene; the thickness of trunk and
+limbs (build) is not seen by the model.
 
-**Viewer-Bild ohne Fenster.** `tools/viewer_shot.py SZENE BILD.png --zeit 3.2 --spieler own-6 --modus follow` startet den Viewer in einem
-Chromium über Playwright (mit WebGL) und speichert ein Bild, zum Prüfen von Haltung, Textur und Kontakt. Im Nix-devShell kommen Browser und
-Software-Grafik (Mesa) aus dem Atom `com.github.haexmas.atoms.nix-playwright`; der Playwright-Client muss zur Version der Browser passen
-(`pip install playwright==1.64.1` bei dem gepinnten nixpkgs, `nix eval nixpkgs#playwright-driver.version`). Ohne devShell nimmt Playwright
-seinen eigenen Browser (`playwright install chromium`) und die Grafik des Rechners.
+**Viewer frame without a window.** `tools/viewer_shot.py SZENE BILD.png --zeit 3.2 --spieler own-6 --modus follow` starts the viewer in a
+Chromium via Playwright (with WebGL) and saves an image, for checking pose, texture and contact. In the Nix devShell, browser and
+software graphics (Mesa) come from the atom `com.github.haexmas.atoms.nix-playwright`; the Playwright client has to match the version of the browsers
+(`pip install playwright==1.64.1` with the pinned nixpkgs, `nix eval nixpkgs#playwright-driver.version`). Without the devShell, Playwright takes
+its own browser (`playwright install chromium`) and the graphics of the machine.
 
-- `veo_camera.py` bestimmt je Aufzeichnung Standort und Blickrichtung der Kamera sowie Länge und Breite des
-  Platzes. Nichts davon wird von einem anderen Spiel übernommen: Auswärts ist der Platz anders groß und die
-  Kamera steht anders. Jede Linie des Normplatzes wird im Bild verfolgt und bleibt ihrer Normlinie fest
-  zugeordnet. Den Maßstab liefern Tor (7,32 × 2,44 m), Mittelkreis, Strafraum und Torraum; ohne diese
-  genormten Markierungen funktioniert es so nicht. Das Kontrollbild zeigt die Normlinien über dem Video.
-  Als Start braucht es eine `landmarks.json` mit etwa 19 von Hand abgelesenen Punkten je Bildhälfte; die
-  Kameralage startet aus einem Raster möglicher Standorte hinter der Seitenlinie, ohne Veos Kameralage oder Veos
-  Ecken. Am Ende meldet das Werkzeug, ob es alle Linien gefunden hat. Für die Aufzeichnung vom 2026-11-01 ergibt
-  das dieselbe Kamera wie vorher mit Veo-Start.
-- Annahmen der Liniensuche: weiße Linien auf grünem Rasen (gelbe Kleinfeldlinien werden übergangen), Maße von
-  Strafraum, Torraum und Mittelkreis nach Norm für Großfeld. Hinter den Außenlinien darf ein heller Randstein
-  liegen: Gezählt wird die erste Linie von innen.
-- Was über Veo bekannt ist: Die Linsendaten in `camera_alignment.json` (Brennweite, Verzeichnung, Ausrichtung
-  der beiden Linsen) stimmen. Die Bildhälften des Panoramas sind aber nicht das Sensorbild: Sie sind anders
-  skaliert, und unterhalb von Zeile 608 (von 1024) ist das Bild senkrecht auf die Hälfte gestaucht. Gerade
-  Linien haben dort einen Knick. `veo_camera.py` bestimmt diese Abbildung mit; danach liegen die Linien im
-  Mittel 0,2 Pixel (3 bis 4 cm am Boden) neben dem Modell. Veo gibt Positionen als Anteil eines Vierecks aus
-  vier angeklickten Ecken an (y = 0 an der Kameraseite) und nimmt 105 m Länge an. Beim Spiel vom 2026-11-01
-  lag eine dieser Ecken 7 m neben der echten; der Platz ist 90,0 × 55,0 m groß. Nach der Umrechnung liegen
-  Veos Positionen im Mittel 0,2 m neben unseren Fußpunkten.
-- `veo_scene.py` misst die Positionen selbst (Fußpunkt am Boden). Veo liefert dort nur noch Rückennummern
-  und füllt Lücken. Die Datei ist nur noch der Ablauf; die Stufen stehen in eigenen Modulen:
-  `scene_boxes.py` (Boxen zu Spielern), `scene_keypoints.py` (Gelenkpunkte, Suche ohne Box, Bodenphasen),
-  `scene_positions.py` (Spielstand und Positionen), `scene_poses.py` (Haltung), `scene_output.py` (Ausgabe),
-  dazu `scene_context.py` (Eingaben) und `scene_util.py` (Array-Hilfen). Ergebnis bitgleich zu vorher.
-- `track_limits.py` hält Laufwege im Bereich des Möglichen: Wo eine Bahn schneller als 12 m/s wäre (Veo
-  vertauscht Spieler), wird sie unterbrochen, statt die Figur über den Platz fliegen zu lassen. Sonst wird
-  gerade so weit geglättet, dass niemand schneller als 8,7 m/s läuft oder mit mehr als 8 m/s² beschleunigt.
-  Beim Spiel vom 2026-11-01 kam Veos Bahn vorher auf bis zu 166 m/s.
-- `check_motion.py SPIELORDNER` zählt Bilder mit unmöglichen Bewegungen (Tempo, Beschleunigung, Sprünge,
-  Knochenlängen, Gelenkgrenzen, Drehtempo, Schweben, Gleichgewicht, Arm im Rumpf) und nennt die schlimmsten Stellen mit
-  Spieler und Sekunde. `veo_scene.py` ruft es am Ende auf. Stand: Szenen 0,5 % und 0,9 % der Spieler-Bilder
-  mit mindestens einer Verletzung (fast nur Gleichgewicht am Szenenanfang), ganzes Spiel 1,2 %.
-- Haltung (`pose_fit.py`): Eine Kamera misst, wo die Gelenke im Bild liegen, nicht die Tiefe. Je Spieler wird
-  deshalb die Bewegung gesucht, die im Kamerabild auf den erkannten Gelenkpunkten liegt (ViTPose,
-  `veo_keypoints.py`) und in allem, was das Bild offen lässt, einer natürlichen Bewegung folgt: Stehen,
-  Gehen, Laufen passend zu Tempo und Richtung (`motion_clips.py`, aufgezeichnete Bewegungen aus dem
-  Körpermodell), im Takt der im Video sichtbaren Schritte. Wo ein Spieler verdeckt ist oder Gelenke
-  fehlen, läuft diese Bewegung im Takt weiter; Lücken werden so von beiden Seiten überbrückt.
-  Links und rechts verwechselt die Erkennung bei so kleinen Spielern oft; für Arme und Beine wird je
-  Bild die Lesart genommen, die zur Bewegung passt.
-- Körpermaße: Die Größe je Spieler kommt aus den Gelenkpunkten (Bein plus Rumpf), die Proportionen sind
-  an allen Spielern gemessen (`pose_limits.SHARE`). Ein zu großes Skelett würde sich „klein machen“ und
-  dazu in die Knie gehen oder sich zur Kamera neigen.
-- Der Abstand eines Spielers zur Kamera ist viel ungenauer als seine seitliche Lage (ein Pixel sind
-  seitlich wenige Zentimeter, in die Tiefe rund 0,3 m). Er wird aus dem stehenden Fuß bestimmt und
-  stärker geglättet.
-- `pose_limits.py` hält Haltungen in dem Bereich, den ein Körper hergibt (Gelenkgrenzen, feste
-  Knochenlängen, höchste Drehgeschwindigkeit je Knochen, nichts unter dem Boden); `foot_planting.py`
-  hält stehende Füße an ihrer Stelle auf dem Rasen fest und plant Schritte, wo kein Gang zu sehen ist.
-  Die Gelenkgrenzen gelten als letzter Schritt, nach dem Glätten und nach dem Festhalten der Füße. Jede
-  Figur hat in jedem Bild ein Skelett.
-- `pose_selfcontact.py`: Arme und Hände nicht durch den eigenen Rumpf. Der Rumpf ist ein Ellipsenzylinder um die
-  Linie Becken–Hals (Maße aus dem Avatarnetz), Ellbogen und Handgelenk werden bei Bedarf nach außen gedreht, die
-  Knochenlängen bleiben. Vorher ragte in der Nahszene in 9,9 % der Spieler-Bilder ein Arm mehr als 3 cm in den Rumpf
-  (Regel „Arm im Rumpf“ in `check_motion.py`), danach in keinem.
-- Gleichgewicht: Wie weit sich ein Spieler zur Kamera hin oder von ihr weg neigt, sieht eine Kamera nicht.
-  Diese Neigung wird so gewählt, dass er nicht umfällt: Schwerpunkt über den stehenden Füßen, verschoben um
-  das, was Beschleunigung und Kurvenlauf verlangen (`pose_limits.balance_depth`). Der Abstand zur Kamera
-  wird dafür sehr ruhig geschätzt (Schwankungen schneller als rund 0,3 Hz gelten als Messrauschen); ein
-  Antritt genau auf die Kamera zu oder von ihr weg erscheint dadurch über gut eine Sekunde verteilt.
-- Spieler am Boden (gefoult, gestürzt, sitzend): `veo_scene.py` erkennt sie an der Box (sehr niedrig
-  oder breiter als hoch). Flach liegende Spieler übersieht der Personendetektor oft; dort wird an
-  der von Veo weitergeführten Position trotzdem nach Gelenkpunkten gesucht, geprüft über die
-  Trikotfarbe. Die Haltung am Boden wird nicht mehr Gelenk für Gelenk abgelesen (das ergab verdrehte,
-  unmögliche Haltungen), sondern aus festen, möglichen Haltungen gebildet (`ground_motion.py`): vorgebeugt,
-  auf Händen und Knien, bäuchlings, auf der Seite, sitzend, kniend. Welche gilt, bestimmt die gemessene
-  Höhe des Körpers; der Sturz geht in Laufrichtung. Das ist eine plausible Darstellung, keine Messung der
-  einzelnen Gelenke. Beispiel: Foul in `web/data/veo-szene-722` ab Sekunde 9.
-- Aufstehen: Die Liegephase endet, sobald die gemessene Körperhöhe einige Bilder lang Sitzhöhe hat; dann
-  geht es über Sitzen mit aufgestützten Händen, Sitzen, Hocken und Vorbeugen nach oben, höchstens so schnell,
-  wie sich ein Mensch aufrichtet.
-- Langsames Gehen und Stehen: Unter 0,5 m/s zeigt die Vorlage keinen Gang. Entfernt sich der Körper dort
-  mehr als 22 cm von einem stehenden Fuß, macht die Figur einen einzelnen Schritt (Fuß heben, neu setzen,
-  immer nur ein Fuß), statt zu gleiten oder das Bein zu überdehnen. Langsames Gehen verkürzt nur die
-  Schritte; das Knie des Schwungbeins beugt wie beim normalen Gehen.
-- Ball: `veo_ball.py` sucht ihn in jedem Bild selbst (YOLO „sports ball“, auch unsichere Treffer), ohne Veo:
-  Treffer, die über mehr als 2 s immer wieder am selben Pixel liegen (Reservebälle), zählen nicht; aus den
-  übrigen wird die zeitliche Kette gewählt, in der der Ball jeden Weg mit höchstens 35 m/s schafft. Gefunden
-  in 29 % (Szene 722) und 60 % (Szene 705) der Bilder, im Median 0,24–0,35 m von Veos Ballspur entfernt.
-  `veo_scene.py` überbrückt Lücken bis 2 s gerade und zieht den Ball an die Fußspitze, wenn er näher als
-  0,9 m liegt. Flughöhe fehlt noch (der Ball liegt immer am Boden, ein hoher Ball erscheint zu weit hinten),
-  und die Figuren treten nicht nach dem Ball.
-- Eigenes Spielertracking (`track_players.py`, in `veo_scene.py` mit "-" statt Veo-Angaben): Personen werden
-  am Boden in Metern verfolgt, beide Linsen zusammen (Kalman-Filter, in Blickrichtung ungenauer als quer,
-  Zuordnung je Bild mit Trikotfarbe, doppelte Spuren derselben Person zusammengelegt, Stücke über Lücken bis
-  3 s verbunden). Es zählen nur Spuren, die meist innerhalb der Linien liegen; Spuren ohne Trikotfarbe nur,
-  wenn sie mindestens 1,5 m innerhalb liegen und lange auf dem Platz sind (Torwart). Leibchen der
-  Auswechselspieler erkennt `split_bibs` am Farbton (zum Beispiel orange gegen rot), ohne festen Schwellwert.
-  Gegen Veos Identitäten geprüft: Veo-Spieler zu 91–95 % ihrer Bilder abgedeckt, Spuren zu rund 90 % rein.
-  Grenzen: ein Spieler zerfällt im Mittel in rund zwei Spuren (die Figur verschwindet dann kurz und erscheint
-  als andere Spur), die Trikotfarben-Klassen in `veo_colors.py` sind noch fest auf Rot, Grün und Gelb
-  eingestellt.
-- Rückennummern ohne Veo (`jersey_reader.py`, `jersey_identity.py`, Entscheidung in
-  `docs/adr/0001-rueckennummern-ohne-fremddaten.md`):
-  - **Lesen**: Zeigt ein Spieler der Kamera den Rücken (linke Schulter im Bild links der rechten), wird der
-    Rücken aus den Gelenkpunkten geschnitten (Schulterlinie bis Hüfte, ab 18 Pixel Rumpfhöhe). Ein kleines
-    Netz liest ihn: keine Nummer oder 1–99.
-  - **Training**: nur künstliche Trikotrücken (`jersey_synth.py`) und Vorderansichten aus den eigenen
-    Videos, danach Nachtrainieren an den eigenen sehr sicheren Lesungen. Veo fließt nirgends ein. Modell
-    und Lesungen (`*.det.json.numbers.npz`, nur Wahrscheinlichkeiten) bleiben lokal; kein Bild verlässt den
-    Rechner.
-  - **Vergabe**: Je Spur stimmen die Lesungen ab. Eine Nummer gibt es nur bei klarer, über mindestens fünf
-    Zeitfenster und eine Sekunde wiederholter Lesung mit 70 % Einigkeit; sonst bleibt der Spieler unbekannt
-    (Viewer: `?`, in der Auswahl `Wir ? (S4)`).
-  - **Eindeutig**: Je Mannschaft trägt eine Nummer nie zwei Spieler zugleich; Stücke mit derselben Nummer
-    werden ein Spieler, wenn der Wechsel körperlich machbar ist.
-  - **Gemessen gegen Veo**:
-    - In den Szenen 705 und 722 tragen je 7 Spieler eine Nummer, keine falsch.
-    - Von den Spielern mit gut sichtbarem Rücken (ab 28 Pixel) sind in Szene 705 4 von 6 richtig, in Szene
-      722 ebenfalls 4 von 6, der Rest ist unbekannt.
-    - Das Lesen kostet rund 6 s je Szene.
-  - **Grenzen**:
-    - Gegnerische 15 und 11 schwanken noch zwischen ähnlichen Lesarten (75, 71, 37) und bleiben deshalb
-      unbekannt.
-    - Ferne Spieler und reine Vorderansichten bekommen keine Nummer.
-    - Die Zerstückelung in Spuren beheben Nummern allein nicht: Die meisten Stücke zeigen nie lesbar den
-      Rücken (siehe nächster Punkt).
-- Identität ohne Veo (`identity_link.py`, `appearance.py`, Entscheidung in
-  `docs/adr/0002-identitaet-ohne-fremddaten.md`):
-  - **Befund**: Echte Lücken sind selten. Meist folgt eine Spur im Gedränge erst einem Spieler und dann einem
-    anderen, oft über die Mannschaftsgrenze hinweg.
-  - **Trennen**: Trägt eine Spur mindestens 1 s lang das Trikot der anderen Mannschaft, wird sie dort
-    getrennt; der Abschnitt wird ein Stück der anderen Mannschaft, außer dort läuft schon eine Spur dieser
-    Mannschaft. Verschiedene sichere Rückennummern vor und nach einem Kontakt zweier Mitspieler trennen
-    ebenfalls.
-  - **Verbinden**: Stücke werden über den Laufweg verbunden (erreichbar, nahe an der erwarteten Lage),
-    dieselbe sichere Nummer zählt stark, verschiedene verbieten. Aussehen (Bildmerkmale aus DINOv2-small,
-    lokal unter `models/hf`, nur Merkmalsvektoren in `*.det.json.appearance.npz`) und Körpergröße entscheiden
-    nur mit. In einem zweiten Durchgang wird das Aussehen im Spiel gelernt (`appearance.learn_fingerprint`: Mitspieler
-    im gleichen Trikot werden so deutlich besser getrennt). Verbunden wird nur, wenn der beste Kandidat deutlich
-    günstiger ist als der zweitbeste.
-  - **Nummern je Spieler**: Danach stimmen die Lesungen aller Stücke eines Spielers gemeinsam ab.
-  - **Prüfen**: `.venv/bin/python tools/identity_link.py $W/scene_705.mp4 $W/scene_705.det.json $W/camera.json`
-    listet Kontakte, getrennte Stücke, Verbindungen und knapp getrennt gelassene Enden.
-  - **Gemessen gegen Veo** (Feature 002, noch mit herausgerechnetem Tiefenversatz; die Lageprüfung hat später
-    gezeigt, dass der Versatz überwiegend Veos Fehler ist):
-    - Falsch zugeordnete Spielerzeit in Szene 705 von 6,9 % auf 5,8 %, in Szene 722 von 5,7 % auf 2,9 %.
-    - Wechsel der Person innerhalb eines Spielers von 9 auf 7 und von 5 auf 1.
-    - Identitäten je Spieler unverändert rund 2,2: Die Figur endet lieber, als zur falschen Person zu springen.
-    - Nummern wie vorher (je 7, keine falsch); rund 30 s mehr Rechenzeit je Szene, beim ersten Mal dazu rund
-      55 s für die Bildmerkmale.
-  - **Grenzen**: Wechsel zwischen zwei Mitspielern ohne lesbare Nummer bleiben unerkannt. Abhilfe bringen erst
-    schärfere Bilder und mehrere Blickwinkel (eigene Kameras).
-- Eigene Referenz statt Veo (`review_spots.py`, `review_server.py`, `reference.py`, `jersey_eval.py`, Entscheidung
-  in `docs/adr/0003-eigene-referenz.md`):
-  - **Strittige Stellen**: Verdeckungen, Spurenden mitten auf dem Platz, Trennungen und Verbindungen, Nummern,
-    Widersprüche zu Veo; dazu 5 zufällige Kontrollstellen. Höchstens 3 Personen je Frage; 77 und 103 Stellen je 25-Sekunden-Szene, meist 3 s Video.
-  - **Markierwerkzeug**: lokal (`127.0.0.1`), ohne fremde Ressourcen. Je Stelle läuft ein Ausschnitt in Schleife, die
-    Beteiligten tragen Buchstaben. `Enter` stimmt, `V` vertauscht, `N` andere Person, `U` unklar, Nummern eintippen.
-    Jede Antwort wird sofort gespeichert (`*.det.json.reference.json`, ohne Bilder und Namen).
-  - **Messen**: je Erkennung gegen die Personen der Referenz. Veo nur mit `--veo` als zweite Spalte und Liste der
-    Widersprüche. Unauffällige Stellen folgen der eigenen Auswertung; die Kontrollstellen schätzen, was dort
-    unentdeckt bleibt.
-- Lage am Boden ohne Veo (`line_check.py`): Steht ein Fuß auf einer Platzlinie, ist die wahre Lage bekannt.
-  - **Ergebnis**: Die fertige Szene liegt an den mittleren Linien auf 0,1–0,4 m genau. Boxunterkante und Veo
-    setzen die Spieler rund 1 m zu nah an die Kamera, weil die Box 4–5 Pixel unter den Fuß reicht.
-  - **Ferne Seitenlinie**: 1 Pixel entspricht dort rund 0,5 m in der Tiefe.
-- Abhängigkeit von Veo: Im Betrieb ohne Veo wird keine Veo-Datei mehr gelesen (`no_veo_check.py` weist das nach).
-  - **Spielordner**: Spielabschnitte, Uhr und Mannschaften kommen aus `spiel.json` (`own_match.py`).
-  - **Kalibrierung**: Sie startet aus einem Raster möglicher Kameralagen und braucht nur Handpunkte.
-  - **Bleibt**: Die Linsendaten der Kamera (`camera_alignment.json`) sind Eigenschaften der Kamera und bleiben
-    Eingabe. Eigene Kameras brauchen eine eigene Linsenkalibrierung.
-- `veo_looks.py` holt das Aussehen jedes Spielers aus dem Video: Jede Stelle der Körperoberfläche wird
-  mit der gerechneten Haltung ins Kamerabild gelegt (jedes Körperteil an seinen erkannten Gelenkpunkten
-  nachgerichtet, Verdeckung über einen Tiefenpuffer aller Spieler) und ihre Farbe über alle Bilder der Szene
-  gemittelt. Rasen zählt nicht (auch nicht im Schatten), Bildpunkte, die sich deutlich vom leeren Platz
-  abheben, zählen mehr. Nie gesehene Stellen kommen von der Gegenseite oder aus der Mannschaft; Spieler,
-  die im Video nicht zu sehen sind, tragen das Mittel ihrer Mannschaft. Ergebnis: `looks.png` (eine Kachel
-  mit 128 × 128 Texeln je Spieler) und `looks` in `meta.json`. Grob, weil die Spieler im Video nur 50 bis 120
-  Pixel hoch sind: Gesichter und Rückennummern sind in der Textur nicht zu erkennen (die gelesene Nummer druckt der Viewer auf),
-  das Licht des Spieltags steckt in den Farben.
-- Bild-KI-Ansichten (`looks_ki.py`, Ablauf siehe Schritt 9 oben; Bericht mit Versuchen und Bildvergleich der Modelle in
-  `docs/textur-ausrichtung/README.md`): `photo_candidates.py` wählt je Spieler die besten Videobilder (Rücken, Brust, Seiten),
-  `team_detect.py` erkennt Mannschaftsfarben und lange Ärmel selbst (die Rückenschrift nur, wenn sie sicher lesbar ist, sonst bleibt der Rücken glatt),
-  `photo_ai.py` lässt eine Bild-KI (Standard GPT Image 2.5 über OpenRouter, Meta Muse als Ersatz; Vergleich in `photo_ai_bench.py`) aus Ausschnitt,
-  Farben und Nummer eine gerade Ansicht erzeugen (Vorderansicht bekommt die Rückansicht als Referenz), `looks_from_photo.py` legt die Ansichten über die Gelenkpunkte
-  auf Rumpf, Kopf, Beine und Arme des Avatars. `kit_sheet.py` lässt je Mannschaft ein Blatt mit Trikot (vorn, hinten, ohne Nummer), Hose und Stutzen einzeln auf neutralem Grund zeichnen (rund 0,04 bis 0,08 USD je Blatt), `kit_player.py` liest je Spieler Unterhemd und Schuhfarbe aus der Videotextur; `web/garments.js` zieht daraus standardmäßig eigene Kleidungshüllen an (`?kit=0` zeigt die alte Körpertextur). Das Gesicht ist ein plausibler Ersatz, keine Ähnlichkeit. Die Bilder gehen an einen Dienst Dritter (Jugendspieler): bewusst entscheiden.
-- Spieler steuern (Vorschau): `web/spielen.html?match=SZENE&player=own-6`, W A S D, Umschalt, Leertaste, E. Werte je Spieler in `web/profile.js`, Bewertung aus den Bahnen mit `tools/player_rating.py`; siehe `docs/spielen/README.md`.
-- Zwischenergebnisse liegen neben den Erkennungen: `*.det.json.keypoints.npz` (Gelenkpunkte je Box),
-  `*.det.json.virtual.npz` (Suche nach Spielern ohne Box) und `*.det.json.players.npz` (Gelenkpunkte,
-  Körperhöhe und Liegen je Spieler, für `veo_looks.py`). Sie bleiben lokal bei den Rohdaten.
-- Kulisse und Luftbild: `veo_ground.py` rechnet den Rasen samt Linien aus dem Video in die Draufsicht,
-  `veo_backdrop.py` legt das Hintergrundbild auf senkrechte Flächen hinter Gegengerade und Toren. Die
-  Kulisse stimmt nur vom Kamerastandort aus genau, die Kameraseite fehlt. Die Linien stammen aus dem
-  Foto, nicht aus Normmaßen.
-- Grenzen: ein Blickwinkel, Spieler rund 55 Pixel hoch. Was quer zur Blickrichtung geschieht, ist
-  gemessen; die Tiefe der Haltung ist erschlossen. Sprünge gehen verloren (Füße stehen immer auf dem
-  Rasen). Die Kennung der Mannschaften (Rot, Grün, Gelb für Schiedsrichter) ist für die Erkennung fest
-  eingestellt; das Aussehen der Figuren kommt aus dem Video.
-- Rechenzeit je 25 Sekunden Video (RTX A2000): Gelenkpunkte rund 2 Minuten, `veo_scene.py` rund 80 Sekunden,
-  dazu die Personenerkennung. `veo_keypoints.py` rechnet mit `--kamera` nur Personen auf dem Platz (bis 2 m
-  daneben) und nimmt das kleine ViTPose-Modell. Mit `--modell models/vitpose-plus-huge` rechnet es rund
-  fünfmal länger; die Punkte beider Modelle liegen im Mittel 0,5 Pixel auseinander, die fertigen Haltungen
-  im Mittel 2 cm (jedes zehnte Gelenk mehr als 10 cm). `veo_scene.py` ist für kurze Szenen gebaut; eine ganze
-  Halbzeit müsste in Abschnitten gerechnet und zusammengesetzt werden, das gibt es noch nicht.
-- Detektorvergleich (`detector_bench.py`, Bausteine in `detector_fusion.py`): setzt YOLO11m (heute), YOLO26m/x, SAHI-Kacheln
-  und RF-DETR auf denselben Szenen gegeneinander und misst über das eigene Tracking bzw. die Ballsuche, Veo nur als zweite
-  Meinung. SAHI und RF-DETR brauchen eine eigene Umgebung (siehe Kopf der Datei). Stand 2026-11-28 auf den Szenen 705 und 722
-  des Veo-Panoramas (Abdeckung / Reinheit / Identitätswechsel gegen Veo): YOLO11m 94/93/7 und 91/90/7; YOLO26m (Schwelle 0,3)
-  95/94/1 und 92/88/5; SAHI + YOLO11m 93/94/1 und 90/91/2, aber siebenmal langsamer; RF-DETR mit Kacheln 95/94/3 und 92/89/3
-  (Apache-2.0, aber deutlich mehr Spuren je Spieler); RF-DETR auf der ganzen Linse und die x-Größen sind nicht besser.
-  Ball: YOLO26m findet ihn öfter (71 % und 47 % statt 64 % und 33 %), aber mit mehr Ausreißern; Lücken der YOLO11m-Spur mit
-  YOLO26m füllen (`ball-verbinden`) ergibt die Abdeckung von YOLO26m mit weniger Ausreißern. SAHI bringt beim Ball nichts, RF-DETR
-  viele Fehltreffer. Zwei Szenen mit je 18 Spielern: Unterschiede von ein bis zwei Punkten sind Rauschen, und die Rangfolge
-  gilt nur für das Panorama; mit den Einzelkameras neu messen.
-- Lizenzen vor einer Weitergabe prüfen: Ultralytics YOLO (Personen und Ball, `veo_detect.py`, `veo_ball.py`)
-  steht unter AGPL-3.0; wer das Werkzeug weitergibt oder als Dienst anbietet, muss den Quelltext offenlegen.
-  ViTPose und DINOv2 (Aussehen, `appearance.py`) stehen unter Apache-2.0. Das Körpermodell der Figuren (`web/models/player/player.glb`, Quaternius „Universal Base
-  Characters“) ist CC0. Die Bewegungsvorlagen (Stehen, Gehen, Laufen) liest `motion_clips.py` weiter aus
-  `web/models/Xbot.glb`; sie stammen aus den Beispielen von three.js und ursprünglich von Mixamo (Adobe),
-  die Bedingungen für eine Weitergabe sind nicht geprüft.
+- `veo_camera.py` determines, per recording, the location and viewing direction of the camera as well as the length and width of the
+  pitch. None of this is taken over from another match: At an away match the pitch has a different size and the
+  camera stands elsewhere. Every line of the standard pitch is tracked in the frame and stays firmly
+  assigned to its standard line. The scale is provided by the goal (7.32 × 2.44 m), centre circle, penalty area and goal area; without these
+  standardised markings it does not work this way. The check image shows the standard lines over the video.
+  As a start it needs a `landmarks.json` with about 19 hand-read points per image half; the
+  camera position starts from a grid of possible locations behind the touchline, without Veo's camera position or Veo's
+  corners. At the end the tool reports whether it has found all lines. For the recording of 2026-11-01 this results
+  in the same camera as before with the Veo start.
+- Assumptions of the line search: white lines on green grass (yellow small-pitch lines are ignored), dimensions of
+  penalty area, goal area and centre circle per the standard for a full-size pitch. A light kerb may lie behind the outer lines:
+  The first line from the inside is counted.
+- What is known about Veo: The lens data in `camera_alignment.json` (focal length, distortion, orientation
+  of the two lenses) are correct. The image halves of the panorama are not the sensor image, however: They are scaled
+  differently, and below row 608 (of 1024) the image is vertically compressed to half. Straight
+  lines have a kink there. `veo_camera.py` determines this mapping as well; afterwards the lines lie on average
+  0.2 pixels (3 to 4 cm on the ground) from the model. Veo gives positions as a fraction of a quadrilateral of
+  four clicked corners (y = 0 on the camera side) and assumes a length of 105 m. In the match of 2026-11-01,
+  one of these corners lay 7 m beside the real one; the pitch is 90.0 × 55.0 m. After conversion,
+  Veo's positions lie on average 0.2 m from our foot points.
+- `veo_scene.py` measures the positions itself (foot point on the ground). Veo there only supplies shirt numbers
+  and fills gaps. The file is now only the sequence; the stages are in their own modules:
+  `scene_boxes.py` (boxes to players), `scene_keypoints.py` (joint points, search without a box, ground phases),
+  `scene_positions.py` (match state and positions), `scene_poses.py` (pose), `scene_output.py` (output),
+  plus `scene_context.py` (inputs) and `scene_util.py` (array helpers). Result bit-identical to before.
+- `track_limits.py` keeps running paths within what is possible: Where a path would be faster than 12 m/s (Veo
+  swaps players), it is interrupted instead of letting the figure fly across the pitch. Otherwise it is
+  smoothed just enough that nobody runs faster than 8.7 m/s or accelerates with more than 8 m/s². In the match of 2026-11-01,
+  Veo's path previously reached up to 166 m/s.
+- `check_motion.py SPIELORDNER` counts frames with impossible movements (speed, acceleration, jumps,
+  bone lengths, joint limits, turn rate, floating, balance, arm in trunk) and names the worst spots with
+  player and second. `veo_scene.py` calls it at the end. Current state: scenes 0.5 % and 0.9 % of the player frames
+  with at least one violation (almost only balance at the start of the scene), whole match 1.2 %.
+- Pose (`pose_fit.py`): A camera measures where the joints are in the image, not the depth. For each player,
+  the movement is therefore searched that lies on the detected joint points in the camera image (ViTPose,
+  `veo_keypoints.py`) and, in everything the image leaves open, follows a natural movement: standing,
+  walking, running matching speed and direction (`motion_clips.py`, recorded movements from the
+  body model), in the rhythm of the steps visible in the video. Where a player is occluded or joints
+  are missing, this movement continues in rhythm; gaps are bridged this way from both sides.
+  The detection often confuses left and right for such small players; for arms and legs, the reading that matches the movement is taken
+  per frame.
+- Body measurements: The height per player comes from the joint points (leg plus trunk), the proportions are
+  measured on all players (`pose_limits.SHARE`). A skeleton that is too large would "make itself small" and
+  in doing so bend its knees or lean towards the camera.
+- A player's distance to the camera is much less accurate than his lateral position (one pixel is a few centimetres
+  laterally, about 0.3 m in depth). It is determined from the standing foot and
+  smoothed more strongly.
+- `pose_limits.py` keeps poses in the range a body allows (joint limits, fixed
+  bone lengths, maximum rotation speed per bone, nothing below the ground); `foot_planting.py`
+  holds standing feet in place on the grass and plans steps where no gait is visible.
+  The joint limits apply as the last step, after smoothing and after fixing the feet. Every
+  figure has a skeleton in every frame.
+- `pose_selfcontact.py`: arms and hands not through the own trunk. The trunk is an elliptic cylinder around the
+  pelvis–neck line (dimensions from the avatar mesh); elbow and wrist are rotated outwards where needed, the
+  bone lengths stay. Previously, in the close scene, in 9.9 % of the player frames an arm reached more than 3 cm into the trunk
+  (rule "Arm im Rumpf" (arm in trunk) in `check_motion.py`), afterwards in none.
+- Balance: How far a player leans towards the camera or away from it, a camera cannot see.
+  This lean is chosen so that he does not fall over: centre of mass above the standing feet, shifted by
+  what acceleration and cornering require (`pose_limits.balance_depth`). The distance to the camera
+  is estimated very calmly for this (fluctuations faster than about 0.3 Hz count as measurement noise); a
+  sprint start exactly towards the camera or away from it therefore appears spread over a good second.
+- Players on the ground (fouled, fallen, sitting): `veo_scene.py` recognises them by the box (very low
+  or wider than tall). Players lying flat are often missed by the person detector; there, joint points are
+  searched for anyway at the position carried on by Veo, verified via the
+  shirt colour. The pose on the ground is no longer read joint by joint (that produced twisted,
+  impossible poses) but composed from fixed, possible poses (`ground_motion.py`): bent forward,
+  on hands and knees, face down, on the side, sitting, kneeling. Which one applies is determined by the measured
+  height of the body; the fall goes in the direction of running. This is a plausible representation, not a measurement of the
+  individual joints. Example: foul in `web/data/veo-szene-722` from second 9.
+- Getting up: The lying phase ends as soon as the measured body height has sitting height for a few frames; then
+  it goes up via sitting with hands propped, sitting, crouching and bending forward, at most as fast
+  as a human gets upright.
+- Slow walking and standing: Below 0.5 m/s the template shows no gait. If the body there moves away
+  more than 22 cm from a standing foot, the figure takes a single step (lift foot, place anew,
+  always only one foot) instead of gliding or overstretching the leg. Slow walking only shortens
+  the steps; the knee of the swing leg flexes as in normal walking.
+- Ball: `veo_ball.py` searches for it in every frame itself (YOLO "sports ball", including uncertain hits), without Veo:
+  Hits that lie at the same pixel again and again over more than 2 s (spare balls) do not count; from the
+  rest, the temporal chain is chosen in which the ball covers every path at no more than 35 m/s. Found
+  in 29 % (scene 722) and 60 % (scene 705) of the frames, at a median of 0.24–0.35 m from Veo's ball track.
+  `veo_scene.py` bridges gaps up to 2 s in a straight line and pulls the ball to the toe when it is closer than
+  0.9 m. Flight height is still missing (the ball is always on the ground, a high ball appears too far back),
+  and the figures do not kick towards the ball.
+- Own player tracking (`track_players.py`, in `veo_scene.py` with "-" instead of Veo data): People are tracked
+  on the ground in metres, both lenses together (Kalman filter, less accurate along the viewing direction than across,
+  assignment per frame with shirt colour, duplicate tracks of the same person merged, pieces bridged across gaps up to
+  3 s). Only tracks that mostly lie within the lines count; tracks without a shirt colour only
+  if they lie at least 1.5 m inside and are on the pitch for a long time (goalkeeper). Bibs of
+  substitutes are recognised by `split_bibs` by hue (for example orange versus red), without a fixed threshold.
+  Checked against Veo's identities: Veo players covered in 91–95 % of their frames, tracks about 90 % pure.
+  Limits: one player falls apart into about two tracks on average (the figure then briefly disappears and reappears
+  as another track); the shirt colour classes in `veo_colors.py` are still fixed to red, green and yellow.
+- Shirt numbers without Veo (`jersey_reader.py`, `jersey_identity.py`, decision in
+  `docs/adr/0001-shirt-numbers-without-third-party-data.md`):
+  - **Reading**: If a player shows the camera his back (left shoulder in the image to the left of the right one), the
+    back is cut out from the joint points (shoulder line to hip, from 18 pixels of trunk height). A small
+    network reads it: no number or 1–99.
+  - **Training**: only artificial shirt backs (`jersey_synth.py`) and front views from our own
+    videos, then retraining on our own very confident readings. Veo does not feed in anywhere. Model
+    and readings (`*.det.json.numbers.npz`, only probabilities) stay local; no image leaves the
+    machine.
+  - **Assignment**: Per track, the readings vote. A number is given only for a clear reading repeated over at least five
+    time windows and one second with 70 % agreement; otherwise the player stays unknown
+    (viewer: `?`, in the selection `Wir ? (S4)`).
+  - **Unique**: Per team, a number never belongs to two players at the same time; pieces with the same number
+    become one player if the switch is physically feasible.
+  - **Measured against Veo**:
+    - In scenes 705 and 722, 7 players each carry a number, none wrong.
+    - Of the players with a clearly visible back (from 28 pixels), 4 of 6 are right in scene 705, 4 of 6 in scene
+      722 as well; the rest are unknown.
+    - Reading costs about 6 s per scene.
+  - **Limits**:
+    - Opponent 15 and 11 still waver between similar readings (75, 71, 37) and therefore stay
+      unknown.
+    - Distant players and pure front views get no number.
+    - Numbers alone do not fix the fragmentation into tracks: Most pieces never show a legible
+      back (see next point).
+- Identity without Veo (`identity_link.py`, `appearance.py`, decision in
+  `docs/adr/0002-identity-without-third-party-data.md`):
+  - **Finding**: Real gaps are rare. Mostly a track in a crowd first follows one player and then
+    another, often across the team boundary.
+  - **Splitting**: If a track wears the shirt of the other team for at least 1 s, it is split
+    there; the section becomes a piece of the other team, unless a track of that team is already running there. Different confident shirt numbers before and after a contact between two teammates
+    also split.
+  - **Merging**: Pieces are merged by running path (reachable, close to the expected position);
+    the same confident number counts strongly, different ones forbid. Appearance (image features from DINOv2-small,
+    local under `models/hf`, only feature vectors in `*.det.json.appearance.npz`) and body height only
+    contribute to the decision. In a second pass, appearance is learned within the match (`appearance.learn_fingerprint`: teammates
+    in the same shirt are separated much better this way). Pieces are merged only if the best candidate is clearly
+    better than the second best.
+  - **Numbers per player**: Afterwards the readings of all pieces of a player vote together.
+  - **Checking**: `.venv/bin/python tools/identity_link.py $W/scene_705.mp4 $W/scene_705.det.json $W/camera.json`
+    lists contacts, split pieces, merges and ends that were narrowly left split.
+  - **Measured against Veo** (feature 002, still with the depth offset factored out; the position check later
+    showed that the offset is mostly Veo's error):
+    - Wrongly assigned player time in scene 705 from 6.9 % to 5.8 %, in scene 722 from 5.7 % to 2.9 %.
+    - Switches of the person within a player from 9 to 7 and from 5 to 1.
+    - Identities per player unchanged at about 2.2: The figure prefers to end rather than jump to the wrong person.
+    - Numbers as before (7 each, none wrong); about 30 s more computing time per scene, plus about
+      55 s for the image features the first time.
+  - **Limits**: Switches between two teammates without a legible number stay undetected. Only sharper images
+    and several viewpoints (own cameras) will help.
+- Own reference instead of Veo (`review_spots.py`, `review_server.py`, `reference.py`, `jersey_eval.py`, decision
+  in `docs/adr/0003-own-reference.md`):
+  - **Disputed spots**: occlusions, track ends in the middle of the pitch, splits and merges, numbers,
+    contradictions with Veo; plus 5 random control spots. At most 3 people per question; 77 and 103 spots per 25-second scene, mostly 3 s of video.
+  - **Review tool**: local (`127.0.0.1`), without external resources. For each spot a clip runs in a loop, the
+    participants carry letters. `Enter` confirms, `V` swaps, `N` other person, `U` unclear, type in numbers.
+    Every answer is saved immediately (`*.det.json.reference.json`, without images and names).
+  - **Measuring**: per detection against the people of the reference. Veo only with `--veo` as a second column and a list of
+    contradictions. Inconspicuous spots follow the own evaluation; the control spots estimate what remains
+    undetected there.
+- Ground position without Veo (`line_check.py`): If a foot stands on a pitch line, the true position is known.
+  - **Result**: The finished scene is accurate to 0.1–0.4 m at the central lines. Box bottom edge and Veo
+    place the players about 1 m too close to the camera, because the box extends 4–5 pixels below the foot.
+  - **Far touchline**: 1 pixel there corresponds to about 0.5 m in depth.
+- Dependence on Veo: In operation without Veo, no Veo file is read any more (`no_veo_check.py` proves this).
+  - **Match folder**: Match periods, clock and teams come from `spiel.json` (`own_match.py`).
+  - **Calibration**: It starts from a grid of possible camera positions and needs only hand-picked points.
+  - **Remains**: The lens data of the camera (`camera_alignment.json`) are properties of the camera and remain
+    an input. Own cameras need their own lens calibration.
+- `veo_looks.py` takes the appearance of each player from the video: Every spot of the body surface is
+  laid into the camera image with the calculated pose (each body part
+  realigned to its detected joint points, occlusion via a depth buffer of all players) and its colour is averaged
+  over all frames of the scene. Grass does not count (not even in shadow); pixels that stand out clearly from the empty pitch
+  count more. Spots never seen come from the opposite side or from the team; players
+  who cannot be seen in the video wear the mean of their team. Result: `looks.png` (one tile
+  of 128 × 128 texels per player) and `looks` in `meta.json`. Coarse, because the players in the video are only 50 to 120
+  pixels tall: faces and shirt numbers cannot be recognised in the texture (the viewer prints the number that was read on top),
+  the light of the match day is in the colours.
+- Image AI views (`looks_ki.py`, sequence see step 9 above; report with attempts and an image comparison of the models in
+  `docs/texture-alignment/README.md`): `photo_candidates.py` chooses the best video frames per player (back, chest, sides),
+  `team_detect.py` detects team colours and long sleeves itself (the back lettering only if it is confidently legible, otherwise the back stays plain),
+  `photo_ai.py` has an image AI (default GPT Image 2.5 via OpenRouter, Meta Muse as a fallback; comparison in `photo_ai_bench.py`) generate a straight view from crop,
+  colours and number (the front view gets the back view as a reference), `looks_from_photo.py` lays the views over the joint points
+  onto trunk, head, legs and arms of the avatar. `kit_sheet.py` has a sheet drawn per team with shirt (front, back, without number), shorts and socks individually on a neutral background (about 0.04 to 0.08 USD per sheet), `kit_player.py` reads per player base layer and boot colour from the video texture; `web/garments.js` uses these to put on own clothing shells by default (`?kit=0` shows the old body texture). The face is a plausible substitute, not a likeness. The images go to a third-party service (youth players): decide deliberately.
+- Controlling a player (preview): `web/spielen.html?match=SZENE&player=own-6`, W A S D, Shift, Space, E. Values per player in `web/profile.js`, rating from the paths with `tools/player_rating.py`; see `docs/play/README.md`.
+- Intermediate results are stored next to the detections: `*.det.json.keypoints.npz` (joint points per box),
+  `*.det.json.virtual.npz` (search for players without a box) and `*.det.json.players.npz` (joint points,
+  body height and lying per player, for `veo_looks.py`). They stay local with the raw data.
+- Backdrop and aerial image: `veo_ground.py` computes the grass with its lines from the video into the top view,
+  `veo_backdrop.py` puts the background image onto vertical surfaces behind the far side and the goals. The
+  backdrop is accurate only from the camera location; the camera side is missing. The lines come from the
+  photo, not from standard dimensions.
+- Limits: one viewpoint, players about 55 pixels tall. What happens across the viewing direction is
+  measured; the depth of the pose is inferred. Jumps are lost (feet always stand on the
+  grass). The identification of the teams (red, green, yellow for referees) is fixed
+  for the detection; the appearance of the figures comes from the video.
+- Computing time per 25 seconds of video (RTX A2000): joint points about 2 minutes, `veo_scene.py` about 80 seconds,
+  plus the person detection. `veo_keypoints.py` with `--kamera` computes only people on the pitch (up to 2 m
+  beside it) and uses the small ViTPose model. With `--modell models/vitpose-plus-huge` it takes about
+  five times longer; the points of both models lie on average 0.5 pixels apart, the finished poses
+  on average 2 cm (every tenth joint more than 10 cm). `veo_scene.py` is built for short scenes; a whole
+  half would have to be computed in sections and assembled, which does not exist yet.
+- Detector comparison (`detector_bench.py`, building blocks in `detector_fusion.py`): pits YOLO11m (today), YOLO26m/x, SAHI tiles
+  and RF-DETR against each other on the same scenes and measures via the own tracking and the ball search respectively, with Veo only as a second
+  opinion. SAHI and RF-DETR need an environment of their own (see the head of the file). State as of 2026-11-28 on scenes 705 and 722
+  of the Veo panorama (coverage / purity / identity switches against Veo): YOLO11m 94/93/7 and 91/90/7; YOLO26m (threshold 0.3)
+  95/94/1 and 92/88/5; SAHI + YOLO11m 93/94/1 and 90/91/2, but seven times slower; RF-DETR with tiles 95/94/3 and 92/89/3
+  (Apache-2.0, but clearly more tracks per player); RF-DETR on the whole lens and the x sizes are not better.
+  Ball: YOLO26m finds it more often (71 % and 47 % instead of 64 % and 33 %), but with more outliers; filling gaps of the YOLO11m track
+  with YOLO26m (`ball-verbinden`) gives the coverage of YOLO26m with fewer outliers. SAHI brings nothing for the ball, RF-DETR
+  many false hits. Two scenes with 18 players each: differences of one to two points are noise, and the ranking
+  applies only to the panorama; measure again with the individual cameras.
+- Check licences before passing anything on: Ultralytics YOLO (people and ball, `veo_detect.py`, `veo_ball.py`)
+  is under AGPL-3.0; anyone who passes the tool on or offers it as a service must disclose the source code.
+  ViTPose and DINOv2 (appearance, `appearance.py`) are under Apache-2.0. The body model of the figures (`web/models/player/player.glb`, Quaternius "Universal Base
+  Characters") is CC0. The movement templates (standing, walking, running) are still read by `motion_clips.py` from
+  `web/models/Xbot.glb`; they come from the three.js examples and originally from Mixamo (Adobe);
+  the terms for passing them on have not been checked.
 
-## Datenformat `matchspace-track` (Version 1)
+## Data format `matchspace-track` (version 1)
 
-Schnittstelle zwischen Rekonstruktion und Viewer. Ein Spiel ist ein Ordner.
+Interface between reconstruction and viewer. A match is a folder.
 
 **`meta.json`**
 
-| Feld | Bedeutung |
+| Field | Meaning |
 |---|---|
-| `fps`, `frames` | Abtastrate und Anzahl Frames |
-| `pitch` | `length` und `width` in Metern; optional `texture` (`file`: Luftbild des Platzes, Zeile 0 = Gegenseite; `margin`: Rand um das Feld in Metern, eine Zahl oder `{left, right, far, near}`; `fade`: Breite des Übergangs in die Umgebung je Seite) und `backdrop` (`sky`: Farbe, `walls`: Bilder auf senkrechten Flächen mit `file`, `from` und `to` in Feldkoordinaten, `base`, `height`, optional `open` für das frei endende Ende) |
-| `teams` | Name und Farbe je Team |
-| `periods` | Halbzeiten mit `startFrame` und `endFrame` |
-| `entities` | Spieler und Ball in der Reihenfolge, in der sie in `tracks.bin` stehen |
-| `tracks` | Dateiname, Datentyp, `scale` (Meter pro Einheit), `missing` (Wert für "nicht erfasst") |
-| `poses` | optional: Skelettdefinition und Lage der Pose-Dateien |
+| `fps`, `frames` | Sampling rate and number of frames |
+| `pitch` | `length` and `width` in metres; optionally `texture` (`file`: aerial image of the pitch, row 0 = far side; `margin`: border around the field in metres, a number or `{left, right, far, near}`; `fade`: width of the transition into the surroundings per side) and `backdrop` (`sky`: colour, `walls`: images on vertical surfaces with `file`, `from` and `to` in field coordinates, `base`, `height`, optionally `open` for the freely ending end) |
+| `teams` | Name and colour per team |
+| `periods` | Halves with `startFrame` and `endFrame` |
+| `entities` | Players and ball in the order in which they appear in `tracks.bin` |
+| `tracks` | File name, data type, `scale` (metres per unit), `missing` (value for "not captured") |
+| `poses` | optional: skeleton definition and location of the pose files |
 
-**`tracks.bin`**: Position je Objekt am Boden. `int16` little-endian, Reihenfolge
-Frame → Objekt → `x, y, z`, Einheit Zentimeter.
+**`tracks.bin`**: Position per object on the ground. `int16` little-endian, order
+frame → object → `x, y, z`, unit centimetres.
 
-Koordinaten: Ursprung im Anstoßpunkt, `x` entlang der Länge, `y` entlang der Breite, `z` nach oben.
+Coordinates: origin at the kick-off spot, `x` along the length, `y` along the width, `z` up.
 
-**`poses/000.bin`, `poses/001.bin`, …**: 3D-Gelenkpositionen in Blöcken von
-`chunkFrames` Frames, die der Viewer nach Bedarf nachlädt. `int16` little-endian,
-Reihenfolge Frame → Spieler → Gelenk → `x, y, z`, Einheit Millimeter, relativ zur
-Bodenposition des Spielers aus `tracks.bin`, Achsen wie das Feld. Spieler in der
-Reihenfolge von `entities` (ohne Ball).
+**`poses/000.bin`, `poses/001.bin`, …**: 3D joint positions in blocks of
+`chunkFrames` frames, which the viewer reloads on demand. `int16` little-endian,
+order frame → player → joint → `x, y, z`, unit millimetres, relative to the
+ground position of the player from `tracks.bin`, axes like the field. Players in the
+order of `entities` (without the ball).
 
-`poses.skeleton` legt Gelenke und Knochen fest, der Viewer zeichnet, was dort steht.
-Aktuell 20 Gelenke: Becken, Nacken, Kopf, Nase, Schultern, Ellbogen, Handgelenke,
-Hüften, Knie, Knöchel, Fersen, Fußspitzen. Fehlt ein Block oder ein Spieler darin,
-zeigt der Viewer die einfache Figur.
+`poses.skeleton` defines joints and bones, the viewer draws whatever is stated there.
+Currently 20 joints: pelvis, neck, head, nose, shoulders, elbows, wrists,
+hips, knees, ankles, heels, toes. If a block or a player in it is missing,
+the viewer shows the simple figure.
 
-Noch nicht enthalten: Unsicherheit je Messung, Ballhöhe aus echten Daten, frei
-definierte Feldmarkierungen, Gelenkrotationen für texturierte Avatare.
+Not yet included: uncertainty per measurement, ball height from real data, freely
+definable field markings, joint rotations for textured avatars.
