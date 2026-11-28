@@ -1,9 +1,9 @@
-// Originalvideo unter der Szene (optional): läuft im Takt der Szene, damit man Bild für Bild vergleichen kann.
-// Nur wenn meta.reference gesetzt ist (tools/scene_reference.py). Das Video bleibt lokal neben den Szenendaten.
+// Original video below the scene (optional): runs in time with the scene, so that one can compare frame by frame.
+// Only if meta.reference is set (tools/scene_reference.py). The video stays local next to the scene data.
 
 const $ = (id) => document.getElementById(id);
-const DRIFT_S = 0.12;     // so weit darf das Video von der Szene abweichen, bevor nachgestellt wird
-const SHARE = 0.4;        // Anteil der Fensterhöhe für das Original
+const DRIFT_S = 0.12;     // how far the video may drift from the scene before it is re-synced
+const SHARE = 0.4;        // share of the window height for the original
 
 export function createReference(meta, base, query) {
   const ref = meta.reference;
@@ -31,10 +31,10 @@ export function createReference(meta, base, query) {
 
   return {
     available: true,
-    /** Höhe der Fläche, die das Original oben vom Fenster abzieht (ohne Leiste unten). */
+    /** Height of the area that the original takes from the top of the window (without the bar at the bottom). */
     height: () => (on ? Math.round(innerHeight * SHARE) : 0),
     resized() { box.style.height = `${this.height()}px`; },
-    /** Video auf Szenenbild `frame` bringen; `playing`/`speed` wie in der Szene. */
+    /** Bring the video to scene frame `frame`; `playing`/`speed` as in the scene. */
     sync(frame, playing, speed) {
       if (!on) return;
       const want = Math.max(0, frame - ref.startFrame) / ref.fps;

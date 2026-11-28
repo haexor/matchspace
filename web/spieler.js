@@ -1,5 +1,5 @@
-// Ein Spieler einzeln als 3D-Modell: Avatar mit seiner Videotextur (looks.png), Haltung aus einem wählbaren Bild der Szene, Drehteller und freie Kamera.
-// Aufruf: spieler.html?match=SZENE&player=own-6&frame=22  (optional: &tpose=1 Grundhaltung ohne Pose, &layer=skin|cloth nur Körper oder nur Kleidung, &kit=0 die alte Körpertextur statt der Kleidung als eigene Hüllen mit dem Kit-Blatt der Bild-KI)
+// One player on their own as a 3D model: avatar with their video texture (looks.png), pose from a selectable frame of the scene, turntable and free camera.
+// Usage: spieler.html?match=SZENE&player=own-6&frame=22  (optional: &tpose=1 rest pose without pose, &layer=skin|cloth only body or only clothing, &kit=0 the old body texture instead of the clothing as separate shells with the kit sheet of the image AI)
 import * as THREE from 'three';
 import { OrbitControls } from './vendor/OrbitControls.js';
 import { loadAvatars } from './avatar.js?v=14';
@@ -28,10 +28,10 @@ camera.position.set(0, 1.25, 3.6);
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.target.set(0, 0.9, 0);
 controls.enableDamping = true;
-// Nahansicht: `&cam=Höhe,Abstand,Blickrichtung[,seitlich]` (m, m, Grad; 0 = von vorn, 180 = von hinten; seitlich verschiebt den Zielpunkt) richtet die Kamera auf einen Körperausschnitt (zum Prüfen von Trikotsaum, Ärmeln, Schuhen)
+// Close-up: `&cam=height,distance,viewing direction[,sideways]` (m, m, degrees; 0 = from the front, 180 = from behind; sideways shifts the target point) points the camera at a part of the body (for checking shirt hem, sleeves, boots)
 const cam = (query.get('cam') ?? '').split(',').map(Number);
 if ((cam.length === 3 || cam.length === 4) && cam.every(Number.isFinite)) {
-  const [height, distance, turn, aside = 0] = cam, a = turn * Math.PI / 180;      // aside: Zielpunkt seitlich verschoben (m, +x = links des Spielers), z. B. auf den Ärmelsaum bei T-Haltung
+  const [height, distance, turn, aside = 0] = cam, a = turn * Math.PI / 180;      // aside: target point shifted sideways (m, +x = to the player's left), e.g. onto the sleeve hem in T-pose
   controls.target.set(aside, height, 0);
   camera.position.set(aside + Math.sin(a) * distance, height + 0.1 * distance, Math.cos(a) * distance);
 }
@@ -55,7 +55,7 @@ const joints = Array.from({ length: J }, () => new THREE.Vector3());
 $('tpose').checked = query.get('tpose') === '1';
 $('layer').value = query.get('layer') ?? 'both';
 $('kit').checked = query.get('kit') !== '0';
-// Die Schicht (ohne Kleidung, nur Kleidung) wird beim Laden von web/avatar.js gelesen: Wechsel lädt die Seite mit demselben Spieler neu.
+// The layer (without clothing, only clothing) is read from web/avatar.js on loading: changing it reloads the page with the same player.
 function reload() {
   const q = new URLSearchParams(location.search);
   q.set('player', ENTITIES[Number(who.value)].id); q.set('frame', frame.value); q.set('layer', $('layer').value);
@@ -64,7 +64,7 @@ function reload() {
   location.search = q.toString();
 }
 $('layer').addEventListener('change', reload);
-$('kit').addEventListener('change', reload);      // wie die Schicht: wird beim Laden von web/avatar.js gelesen
+$('kit').addEventListener('change', reload);      // like the layer: read from web/avatar.js on loading
 let avatar = null, current = -1, lookStatus = '';
 function playLink() { $('play').href = `spielen.html?match=${query.get('match') ?? ''}&player=${ENTITIES[Number(who.value)].id}`; }
 
@@ -88,7 +88,7 @@ function pose() {
   const slot = PLAYER_SLOTS.get(current), f = Number(frame.value);
   const ok = samplePose(slot, f, { x: 0, z: 0 }, joints);
   if (!ok) { $('status').textContent = 'Haltung wird geladen … (oder in diesem Bild nicht erkannt)'; return; }
-  // um die Mitte der Hüfte stellen (Drehteller), Höhe bleibt wie in den Daten
+  // centre on the middle of the hip (turntable), height stays as in the data
   const mid = new THREE.Vector3().addVectors(joints[JOINT_INDEX.lHip], joints[JOINT_INDEX.rHip]).multiplyScalar(0.5);
   for (const p of joints) { p.x -= mid.x; p.z -= mid.z; }
   avatar.setPose(joints, JOINT_INDEX);
@@ -96,7 +96,7 @@ function pose() {
 }
 
 who.addEventListener('change', () => { build(); playLink(); });
-$('tpose').addEventListener('change', () => { build(); });      // zurücksetzen: neue Figur in Grundhaltung
+$('tpose').addEventListener('change', () => { build(); });      // reset: new figure in rest pose
 $('wire').addEventListener('change', (e) => {
   avatar.root.traverse((o) => { if (o.isSkinnedMesh && o.material && 'wireframe' in o.material) o.material.wireframe = e.target.checked; });
 });

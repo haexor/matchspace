@@ -1,15 +1,15 @@
-// Platz, Umgebung, Kulisse und Tore der Szene.
+// Pitch, surroundings, backdrop and goals of the scene.
 import * as THREE from 'three';
 
-/** Baut Rasen, Umgebung, Kulisse und Tore in die Szene. Liefert die Kulissenwände: ihre Deckkraft hängt von der Kamerahöhe ab. */
+/** Builds turf, surroundings, backdrop and goals into the scene. Returns the backdrop walls: their opacity depends on the camera height. */
 export function buildStadium({ renderer, scene, meta, base, groundLight }) {
   const L = meta.pitch.length, W = meta.pitch.width;
   const BACKDROP = meta.pitch.backdrop ?? null;
   const GROUND_LIGHT = groundLight;
 
-  // Feine Rasenstruktur: Rauschen, das aus der Nähe die Unschärfe des Luftbilds überdeckt.
+  // Fine turf texture: noise that hides the blur of the aerial photo up close.
   function grassDetail() {
-    // mehrere Größenstufen übereinander, damit die Struktur auch aus einigen Metern Abstand erhalten bleibt
+    // several scales on top of each other, so the texture survives from a few metres away
     const n = 256, cv = document.createElement('canvas');
     cv.width = cv.height = n;
     const g = cv.getContext('2d');
@@ -29,7 +29,7 @@ export function buildStadium({ renderer, scene, meta, base, groundLight }) {
     }
     const img = g.createImageData(n, n);
     for (let i = 0; i < n * n; i++) {
-      const v = Math.max(0, Math.min(255, 204 + (sum[i] - 0.5) * 300)); // Mittel 0,8
+      const v = Math.max(0, Math.min(255, 204 + (sum[i] - 0.5) * 300)); // mean 0.8
       img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = v;
       img.data[i * 4 + 3] = 255;
     }
@@ -42,8 +42,8 @@ export function buildStadium({ renderer, scene, meta, base, groundLight }) {
   const DETAIL = grassDetail();
   const SURROUND = new THREE.Color(0x35602c);
 
-  /** Rasenmaterial: Bild (Luftbild oder gezeichneter Platz) mal Rasenstruktur; an den Rändern Übergang in die Umgebung.
-   *  size: Kantenlängen in Metern, fade: Breite des Übergangs je Seite in Metern [links, rechts, fern, nah]. */
+  /** Turf material: image (aerial photo or drawn pitch) times turf texture; at the edges a transition into the surroundings.
+   *  size: edge lengths in metres, fade: width of the transition per side in metres [left, right, far, near]. */
   function groundMaterial(map, size, fade) {
     const material = new THREE.MeshLambertMaterial({ map });
     const uniforms = { detailMap: { value: DETAIL }, metres: { value: new THREE.Vector2(size[0], size[1]) },
@@ -66,7 +66,7 @@ export function buildStadium({ renderer, scene, meta, base, groundLight }) {
 
   function buildPitch() {
     buildGoals();
-    // Umgebung: eine große Fläche in gedämpfter Rasenfarbe, knapp unter dem Platz
+    // Surroundings: one large surface in a muted turf colour, just below the pitch
     const far = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000),
       new THREE.MeshLambertMaterial({ color: SURROUND, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2 }));
     const setSurround = () => far.material.color.copy(SURROUND);
@@ -82,13 +82,13 @@ export function buildStadium({ renderer, scene, meta, base, groundLight }) {
     };
     const photo = meta.pitch.texture;
     if (photo) {
-      // Luftbild des echten Platzes: Zeile 0 ist die Gegenseite, Spalte 0 das linke Tor.
+      // Aerial photo of the real pitch: row 0 is the far side, column 0 the left goal.
       const m = typeof photo.margin === 'number'
         ? { left: photo.margin, right: photo.margin, near: photo.margin, far: photo.margin } : photo.margin;
       const f = photo.fade ?? { left: m.left * 0.6, right: m.right * 0.6, near: m.near * 0.6, far: m.far * 0.6 };
       const size = [L + m.left + m.right, W + m.near + m.far];
       const tex = new THREE.TextureLoader().load(base + photo.file, (t) => {
-        // Umgebung in der mittleren Rasenfarbe des Fotos, etwas gedämpft
+        // Surroundings in the mean turf colour of the photo, slightly muted
         const cv = document.createElement('canvas');
         cv.width = cv.height = 8;
         const g = cv.getContext('2d', { willReadFrequently: true });
@@ -108,7 +108,7 @@ export function buildStadium({ renderer, scene, meta, base, groundLight }) {
       buildBackdrop();
       return;
     }
-    const margin = 6, s = 16; // Pixel pro Meter
+    const margin = 6, s = 16; // pixels per metre
     const cv = document.createElement('canvas');
     cv.width = (L + 2 * margin) * s;
     cv.height = (W + 2 * margin) * s;
@@ -135,11 +135,11 @@ export function buildStadium({ renderer, scene, meta, base, groundLight }) {
       g.strokeRect(Math.min(gx, gx - dir * 5.5), -9.16, 5.5, 18.32);
       const px = gx - dir * 11;
       g.beginPath(); g.arc(px, 0, 0.2, 0, 2 * Math.PI); g.fill();
-      const half = Math.acos(5.5 / 9.15); // Teilkreis außerhalb des Strafraums
+      const half = Math.acos(5.5 / 9.15); // arc outside the penalty area
       const mid = dir === 1 ? Math.PI : 0;
       g.beginPath(); g.arc(px, 0, 9.15, mid - half, mid + half); g.stroke();
       for (const side of [-1, 1]) {
-        const a0 = Math.atan2(0, -dir), a1 = Math.atan2(-side, 0); // Viertelkreis ins Feld
+        const a0 = Math.atan2(0, -dir), a1 = Math.atan2(-side, 0); // quarter circle into the pitch
         const sweep = Math.atan2(Math.sin(a1 - a0), Math.cos(a1 - a0));
         g.beginPath();
         g.arc(gx, side * W / 2, 1, a0, a1, sweep < 0);
@@ -155,12 +155,12 @@ export function buildStadium({ renderer, scene, meta, base, groundLight }) {
     place(new THREE.Mesh(new THREE.PlaneGeometry(size[0], size[1]), groundMaterial(tex, size, [3, 3, 3, 3])), 0, 0);
   }
 
-  // Kulisse: Fotos der echten Umgebung auf senkrechten Flächen hinter den Linien (tools/veo_backdrop.py).
-  // Nur von innen sichtbar, damit sie den Blick von außen auf den Platz nicht verstellen.
+  // Backdrop: photos of the real surroundings on vertical surfaces behind the lines (tools/veo_backdrop.py).
+  // Visible only from the inside, so that they do not block the view of the pitch from outside.
   const backdropWalls = [];
   function buildBackdrop() {
     if (!BACKDROP) return;
-    // Ausblenden nach oben (dort endet, was die Kamera sah) und an offenen Enden zur Kameraseite hin
+    // Fade out towards the top (that is where what the camera saw ends) and at open ends towards the camera side
     const fadeMap = (open) => {
       const cv = document.createElement('canvas');
       cv.width = 128; cv.height = 64;
@@ -190,7 +190,7 @@ export function buildStadium({ renderer, scene, meta, base, groundLight }) {
     }
   }
 
-  // Tore mit Netz: 7,32 × 2,44 m, Netz oben 0,8 m und unten 2 m tief.
+  // Goals with net: 7.32 × 2.44 m, net 0.8 m at the top and 2 m deep at the bottom.
   function buildGoals() {
     const white = new THREE.MeshStandardMaterial({ color: 0xf4f4f4, roughness: 0.5 });
     const cv = document.createElement('canvas');
@@ -203,11 +203,11 @@ export function buildStadium({ renderer, scene, meta, base, groundLight }) {
     netTex.wrapS = netTex.wrapT = THREE.RepeatWrapping;
     netTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
     const net = new THREE.MeshBasicMaterial({ map: netTex, transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false });
-    const H = 2.44, HW = 3.66, TOP = 0.8, BOTTOM = 2.0, CELL = 0.48; // eine Kachel = 4 × 4 Maschen von 12 cm
+    const H = 2.44, HW = 3.66, TOP = 0.8, BOTTOM = 2.0, CELL = 0.48; // one tile = 4 × 4 meshes of 12 cm
     for (const dir of [-1, 1]) {
       const goal = new THREE.Group();
       goal.position.x = dir * L / 2;
-      goal.scale.x = dir; // +x zeigt hinter das Tor
+      goal.scale.x = dir; // +x points behind the goal
       const bar = (a, b, r = 0.06) => {
         const v = new THREE.Vector3().subVectors(b, a);
         const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, v.length(), 12), white);
@@ -227,15 +227,15 @@ export function buildStadium({ renderer, scene, meta, base, groundLight }) {
       bar(P(BOTTOM, 0, -HW), P(BOTTOM, 0, HW), 0.025);
       bar(P(TOP, H, -HW), P(TOP, H, HW), 0.025);
       const quads = [], uvs = [];
-      const quad = (a, b, c, d) => { // a-b-c-d umlaufend; Maschen in Metern entlang der Kanten
+      const quad = (a, b, c, d) => { // a-b-c-d going round; meshes in metres along the edges
         quads.push(a, b, c, a, c, d);
         const w = a.distanceTo(b), h = b.distanceTo(c), skew = d.distanceTo(a) < 1e-6 ? 0 : new THREE.Vector3().subVectors(d, a).dot(new THREE.Vector3().subVectors(b, a).normalize());
         const uv = [[0, 0], [w, 0], [w + (c.distanceTo(d) - w + skew), h], [skew, h]].map(([u, v]) => [u / CELL, v / CELL]);
         uvs.push(uv[0], uv[1], uv[2], uv[0], uv[2], uv[3]);
       };
-      quad(P(BOTTOM, 0, -HW), P(BOTTOM, 0, HW), P(TOP, H, HW), P(TOP, H, -HW));          // Rückwand
-      quad(P(0, H, -HW), P(TOP, H, -HW), P(TOP, H, HW), P(0, H, HW));                   // Dach
-      for (const s of [-1, 1]) quad(P(0, 0, s * HW), P(BOTTOM, 0, s * HW), P(TOP, H, s * HW), P(0, H, s * HW)); // Seiten
+      quad(P(BOTTOM, 0, -HW), P(BOTTOM, 0, HW), P(TOP, H, HW), P(TOP, H, -HW));          // back wall
+      quad(P(0, H, -HW), P(TOP, H, -HW), P(TOP, H, HW), P(0, H, HW));                   // roof
+      for (const s of [-1, 1]) quad(P(0, 0, s * HW), P(BOTTOM, 0, s * HW), P(TOP, H, s * HW), P(0, H, s * HW)); // sides
       const geo = new THREE.BufferGeometry().setFromPoints(quads);
       geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs.flat(), 2));
       const mesh = new THREE.Mesh(geo, net);

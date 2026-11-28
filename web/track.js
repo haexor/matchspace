@@ -1,11 +1,11 @@
-// Spieldaten der Szene (Format matchspace-track): Bahnen aller Figuren und Körperposen in Blöcken.
-// Die Daten werden beim Import geladen; ohne sie bricht die Seite mit einer Meldung ab.
+// Match data of the scene (format matchspace-track): paths of all figures and body poses in chunks.
+// The data are loaded on import; without them the page aborts with a message.
 
 const $ = (id) => document.getElementById(id);
 export const query = new URLSearchParams(location.search);
 export const base = `data/${query.get('match') || 'game1'}/`;
 
-// ---------- Daten laden (Format: matchspace-track v0) ----------
+// ---------- Loading the data (format: matchspace-track v0) ----------
 export let meta, data;
 try {
   meta = await (await fetch(base + 'meta.json', { cache: 'no-cache' })).json();
@@ -18,7 +18,7 @@ try {
   $('status').textContent = `Spieldaten unter ${base} nicht gefunden. Siehe README.`;
   throw err;
 }
-// Ferne Szenen (Spieler am Ball unter ~80 px) oder Szenen mit springendem Ball sind nicht zuverlässig: nur mit &ferne=1 öffnen.
+// Distant scenes (player with the ball under ~80 px) or scenes with a bouncing ball are not reliable: open only with &ferne=1.
 if (meta.quality && !meta.quality.ok && query.get('ferne') !== '1') {
   const q = meta.quality;
   const why = !q.near ? `zu fern (Spieler am Ball ${q.leadHeightPx ?? '?'} px hoch, nötig ab ${q.minPx})` : `Ball springt in ${q.ballJumps} Bildern`;
@@ -31,7 +31,7 @@ const STRIDE = ENTITIES.length * 3;
 const { scale: SCALE, missing: MISSING } = meta.tracks;
 export const L = meta.pitch.length, W = meta.pitch.width;
 
-// ---------- Körperposen (optional, in Blöcken nachgeladen) ----------
+// ---------- Body poses (optional, loaded afterwards in chunks) ----------
 export const POSES = meta.poses ?? null;
 export const PLAYER_SLOTS = ENTITIES.map((e) => e.kind === 'player').reduce((acc, isPlayer, i) => {
   if (isPlayer) acc.set(i, acc.size);
@@ -41,7 +41,7 @@ export const JOINTS = POSES ? POSES.skeleton.joints : [];
 export const BONES = POSES ? POSES.skeleton.bones : [];
 export const J = JOINTS.length;
 export const JOINT_INDEX = Object.fromEntries(JOINTS.map((j, i) => [j.name, i]));
-const chunkCache = new Map(); // Blocknummer -> Int16Array | null (lädt) | false (fehlt)
+const chunkCache = new Map(); // chunk number -> Int16Array | null (loading) | false (missing)
 
 export function poseChunk(frame) {
   const c = Math.floor(frame / POSES.chunkFrames);
@@ -62,7 +62,7 @@ export function poseChunk(frame) {
   return null;
 }
 
-/** Gelenkpositionen eines Spielers zum Frame t in Three-Koordinaten; root = Position am Boden. */
+/** Joint positions of a player at frame t in Three coordinates; root = position on the ground. */
 export function samplePose(slot, t, root, out) {
   if (!POSES) return false;   // a scene without poses: the caller draws the simple figure
   const f0 = Math.min(N - 1, Math.max(0, Math.floor(t)));
@@ -86,7 +86,7 @@ export function samplePose(slot, t, root, out) {
   return true;
 }
 
-/** Position eines Objekts zum (gebrochenen) Frame t, in Three-Koordinaten. */
+/** Position of an object at the (fractional) frame t, in Three coordinates. */
 export function sample(entity, t, out) {
   const f0 = Math.min(N - 1, Math.max(0, Math.floor(t)));
   const f1 = Math.min(N - 1, f0 + 1);
@@ -96,6 +96,6 @@ export function sample(entity, t, out) {
   const x = data[i0] + (data[i1] - data[i0]) * a;
   const y = data[i0 + 1] + (data[i1 + 1] - data[i0 + 1]) * a;
   const z = data[i0 + 2] + (data[i1 + 2] - data[i0 + 2]) * a;
-  out.set(x * SCALE, z * SCALE, -y * SCALE); // Feld: x Länge, y Breite, z hoch
+  out.set(x * SCALE, z * SCALE, -y * SCALE); // pitch: x length, y width, z up
   return true;
 }

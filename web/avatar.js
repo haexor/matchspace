@@ -1,16 +1,16 @@
-// Körpermodell: ein bewegliches Menschenmodell, das den 20 Gelenken eines Spielers folgt.
+// Body model: a movable human model that follows the 20 joints of a player.
 //
-// Modell: models/player/player.glb, gebaut aus „Universal Base Characters“ von Quaternius (CC0, siehe
-// models/player/LIZENZ.txt). Es ist ein erwachsener, sehr muskulöser Körper; hier wird er einmal beim Laden
-// zu einem schmaleren Jugendlichen umgeformt und angezogen (Trikot, Hose, Stutzen, Schuhe als Auftrag auf
-// der Oberfläche). Das Modell liefert nur die Form. Die Farben kommen, wo vorhanden, je Spieler aus dem
-// Video (looks.png der Szene, tools/veo_looks.py); sonst aus den Mannschaftsfarben.
+// Model: models/player/player.glb, built from "Universal Base Characters" by Quaternius (CC0, see
+// models/player/LIZENZ.txt). It is an adult, very muscular body; here it is reshaped once on loading
+// into a slimmer teenager and dressed (shirt, shorts, socks, boots as a layer applied to
+// the surface). The model only supplies the shape. The colours come, where available, per player from the
+// video (looks.png of the scene, tools/veo_looks.py); otherwise from the team colours.
 //
-// Die Spieldaten liefern Gelenkpositionen, das Modell braucht Drehungen je Knochen. Jeder Knochen
-// wird deshalb so gedreht, dass er vom eigenen Gelenk zum nächsten zeigt; die Verdrehung um die
-// eigene Achse kommt vom Rumpf und bei gebeugtem Knie oder Ellbogen aus der Beugeebene. Die
-// Knochenlängen des Modells werden auf die des Spielers gesetzt, damit Füße und Hände dort landen,
-// wo die Daten sie haben.
+// The match data supply joint positions, the model needs rotations per bone. Each bone
+// is therefore rotated so that it points from its own joint to the next; the twist about its
+// own axis comes from the torso and, for a bent knee or elbow, from the bend plane. The
+// bone lengths of the model are set to those of the player so that feet and hands land where
+// the data have them.
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
 import * as SkeletonUtils from './vendor/utils/SkeletonUtils.js';
@@ -18,7 +18,7 @@ import { PAD, partOf, reshape, dress } from './avatar-body.js';
 import { garmentBases, dressUp, smoothField, EDGE_SMOOTHING } from './garments.js';
 import { lookCoordinates, LOOK_GLSL, LOOK_VERTEX, LOOK_PASS, lookUniforms } from './avatar-look.js';
 
-// Name im Programm -> Knochen des Modells
+// name in the program -> bone of the model
 const BONE = { Hips: 'pelvis', Spine: 'spine_01', Spine1: 'spine_02', Spine2: 'spine_03', Neck: 'neck_01', Head: 'Head',
   LeftShoulder: 'clavicle_l', LeftArm: 'upperarm_l', LeftForeArm: 'lowerarm_l', LeftHand: 'hand_l',
   RightShoulder: 'clavicle_r', RightArm: 'upperarm_r', RightForeArm: 'lowerarm_r', RightHand: 'hand_r',
@@ -31,20 +31,20 @@ const PARENT = { Hips: null, Spine: 'Hips', Spine1: 'Spine', Spine2: 'Spine1', N
   LeftUpLeg: 'Hips', LeftLeg: 'LeftUpLeg', LeftFoot: 'LeftLeg', LeftToeBase: 'LeftFoot',
   RightUpLeg: 'Hips', RightLeg: 'RightUpLeg', RightFoot: 'RightLeg', RightToeBase: 'RightFoot' };
 const SKIN = new THREE.Color(0xd8a583), BOOT = new THREE.Color(0x141414);
-// Schichten ansehen (Hilfsansicht): ?layer=skin zeigt den Körper ohne Kleidung (Hautfarbe, ohne Stoffaufpolsterung), ?layer=cloth nur die Kleidungsstücke (Trikot, Hose, Stutzen, Schuhe)
+// View layers (helper view): ?layer=skin shows the body without clothing (skin colour, without fabric padding), ?layer=cloth only the garments (shirt, shorts, socks, boots)
 const LAYER = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('layer');
-// Kleidung als eigene Hüllen ist Standard; ?kit=0 zeigt die alte Körpertextur statt des Kit-Blatts (web/garments.js).
-const KIT_PARAM = typeof location === 'undefined' ? true : new URLSearchParams(location.search).get('kit') !== '0';      // Kleidung als Hüllen ist Standard; `?kit=0` zeigt die alte Körpertextur
+// Clothing as separate shells is the default; ?kit=0 shows the old body texture instead of the kit sheet (web/garments.js).
+const KIT_PARAM = typeof location === 'undefined' ? true : new URLSearchParams(location.search).get('kit') !== '0';      // clothing as shells is the default; `?kit=0` shows the old body texture
 const HAIR_COLOURS = [0x2a1c13, 0x3b2a1b, 0x4c3521, 0x6a4b2c, 0x8a6a3f, 0x1b1613].map((c) => new THREE.Color(c));
 const HAIR_STYLES = ['Hair_SimpleParted', 'Hair_SimpleParted', 'Hair_Buzzed'];
 const FINGERS = ['index', 'middle', 'ring', 'pinky'];
-const CURL = [0.35, 0.8, 1.2];  // Beugung der drei Fingerglieder gegenüber der flachen Hand (Bogenmaß, aufsummiert)
+const CURL = [0.35, 0.8, 1.2];  // curl of the three finger segments relative to the flat hand (radians, cumulative)
 
 const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), v4 = new THREE.Vector3();
 const basis = new THREE.Matrix4(), q1 = new THREE.Quaternion();
 const FORWARD = new THREE.Vector3(0, 0, 1), BACK = new THREE.Vector3(0, 0, -1);
 
-/** Drehung, die die Modellachsen (x links, y oben, z vorn) auf einen Körperteil legt. keep: 'left' oder 'up' bleibt exakt. */
+/** Rotation that puts the model axes (x left, y up, z forward) onto a body part. keep: 'left' or 'up' stays exact. */
 function frame(left, up, keep, out) {
   if (keep === 'left') {
     v1.copy(left).normalize();
@@ -57,15 +57,15 @@ function frame(left, up, keep, out) {
   return out.setFromRotationMatrix(basis.makeBasis(v1, v2, v3));
 }
 
-/** out = kürzeste Drehung, die die mitgedrehte Ruherichtung auf target legt, nach der Drehung des Vorgängers. */
+/** out = shortest rotation that takes the co-rotated rest direction to target, after the rotation of the predecessor. */
 function swing(parentDelta, restDir, target, out) {
   v1.copy(restDir).applyQuaternion(parentDelta);
   return out.setFromUnitVectors(v1, target).multiply(parentDelta);
 }
 
-/** Dreht delta um axis, bis die Modellachse ref in Richtung bend zeigt (Beugeebene von Knie oder Ellbogen). */
+/** Rotates delta about axis until the model axis ref points in the direction bend (bend plane of knee or elbow). */
 function twist(delta, axis, ref, joint, a, b) {
-  v2.addVectors(a, b).multiplyScalar(0.5).subVectors(joint, v2);  // wohin das Gelenk aus der Geraden ragt
+  v2.addVectors(a, b).multiplyScalar(0.5).subVectors(joint, v2);  // where the joint sticks out of the straight line
   v2.addScaledVector(axis, -v2.dot(axis));
   const bend = v2.length();
   if (bend < 0.02) return;
@@ -83,13 +83,13 @@ function hash(text) {
   return h >>> 0;
 }
 
-// Die Frisuren des Modells stehen am Scheitel bis zu 4 cm vom Schädel ab und wirken wie ein Bienenkorb. Jeder Haarpunkt, der weiter als HAIR_THICKNESS
-// vom Kopf des Körpernetzes entfernt liegt, wird auf diese Dicke an den Kopf herangezogen: die Frisur liegt am Schädel an, ihre Form (Ansatz, Seiten) bleibt.
+// The model's hairstyles stand off the skull by up to 4 cm at the crown and look like a beehive. Every hair point that is further than HAIR_THICKNESS
+// from the head of the body mesh is pulled to this thickness towards the head: the hairstyle sits close to the skull, its shape (hairline, sides) stays.
 const HAIR_THICKNESS = 0.012;   // m
-const HAIR_BOTTOM = 1.675;   // m: tiefste Haarkante im Nacken; die Zacken der Frisur darunter werden gerade abgeschnitten (sonst dunkle Zackenlinie auf dem Nacken)
-const HEAD_FROM = 1.6;   // m: ab dieser Höhe (Grundhaltung) zählen Körperpunkte zum Kopf
-// Die Frisur reicht an den Seiten über das Ohr (Strähnen am Ohr, im Netz ein zweites ohrförmiges Gebilde): Dreiecke mit einem Punkt im Ohrbereich entfallen,
-// das Ohr des Kopfes bleibt frei. Maße in m, Grundhaltung: Abstand von der Mittelebene ab, Höhe von bis, z von bis.
+const HAIR_BOTTOM = 1.675;   // m: lowest hair edge at the nape; the points of the hairstyle below it are cut off straight (otherwise a dark jagged line on the nape)
+const HEAD_FROM = 1.6;   // m: from this height (rest pose) body points count as head
+// The hairstyle extends over the ear at the sides (strands at the ear, a second ear-shaped shape in the mesh): triangles with a point in the ear area are dropped,
+// the ear of the head stays free. Dimensions in m, rest pose: distance from the mid-plane, height from-to, z from-to.
 const EAR_CLEAR = { x: 0.062, y: [1.64, 1.735], z: [-0.055, 0.045] };
 function clearEars(geometry) {
   const position = geometry.attributes.position, index = geometry.index;
@@ -157,15 +157,15 @@ export async function loadAvatars(url, options = {}) {
   }
   const restLeg = rest.LeftLeg.p.distanceTo(rest.LeftUpLeg.p) + rest.LeftFoot.p.distanceTo(rest.LeftLeg.p);
   const hipMid = rest.LeftUpLeg.p.clone().add(rest.RightUpLeg.p).multiplyScalar(0.5);
-  const hipDrop = hipMid.clone().sub(rest.Hips.p);                       // vom Beckenknochen zur Mitte der Hüftgelenke
+  const hipDrop = hipMid.clone().sub(rest.Hips.p);                       // from the pelvis bone to the middle of the hip joints
   const shoulderY = (rest.LeftArm.p.y + rest.RightArm.p.y) / 2, shoulderHalf = Math.abs(rest.LeftArm.p.x - rest.RightArm.p.x) / 2;
-  // Der Punkt „neck“ der Daten liegt über der Schulterlinie (Schultern hängen rund 18°); der Halsknochen des Modells noch etwas höher.
+  // The "neck" point of the data lies above the shoulder line (shoulders slope by about 18°); the neck bone of the model is a bit higher still.
   const neckLift = rest.Neck.p.y - (shoulderY + 0.31 * shoulderHalf);
   const restSpine = rest.Neck.p.y - rest.Hips.p.y;
 
-  // Ausrüstung als vier Felder je Punkt der Oberfläche (Meter, positiv = bedeckt): Trikot, Hose, Stutzen, Schuh.
-  // Sie hängen an der Lage in der Grundhaltung und verlaufen über Gelenke hinweg stetig; die Säume liegen dort,
-  // wo ein Feld durch null geht, und werden je Bildpunkt gerechnet. Reihenfolge: Trikot über Hose über Schuh über Stutzen.
+  // Equipment as four fields per surface point (metres, positive = covered): shirt, shorts, socks, boot.
+  // They are tied to the position in the rest pose and run continuously across joints; the hems lie where
+  // a field crosses zero, and are computed per pixel. Order: shirt over shorts over boot over socks.
   const kneeY = rest.LeftLeg.p.y, thigh = rest.LeftUpLeg.p.y - kneeY;
   const shortsHem = kneeY + 0.33 * thigh, sockTop = kneeY - 0.075, bootTop = rest.LeftFoot.p.y + 0.03, waist = rest.Hips.p.y + 0.005, collar = rest.Neck.p.y + 0.018;
   const sleeve = {};
@@ -174,7 +174,7 @@ export async function loadAvatars(url, options = {}) {
     const part = partOf(bone), side = part.slice(-1);
     let shirt = -1, shorts = -1, more = 0;
     if (part === 'neck' || part === 'torso') {
-      const neckline = collar + 0.55 * Math.abs(x) + 0.3 * Math.min(0.06, Math.max(0, rest.Neck.p.z - z)) - y;   // hinten höher geschlossen
+      const neckline = collar + 0.55 * Math.abs(x) + 0.3 * Math.min(0.06, Math.max(0, rest.Neck.p.z - z)) - y;   // closed higher at the back
       shirt = Math.min(neckline, y - waist);
       shorts = waist + 0.1 - y;
     } else if (part.startsWith('upperarm')) {
@@ -196,25 +196,25 @@ export async function loadAvatars(url, options = {}) {
     for (let k = 1; k < 4; k++) if (skinWeight.getComponent(i, k) > skinWeight.getComponent(i, best)) best = k;
     extra[i] = fields(body.skeleton.bones[skinIndex.getComponent(i, best)].name, position.getX(i), position.getY(i), position.getZ(i), wear, i * 4);
   }
-  // Wo die Rückennummer sitzt (Grundhaltung): halbe Breite, Mitte in der Höhe, halbe Höhe
+  // Where the shirt number sits (rest pose): half width, centre in height, half height
   const plate = new THREE.Vector4(0.13, (shoulderY + rest.Hips.p.y) / 2 + 0.05, 0.13, 1);
-  if (KIT) {      // Felder glätten: Hüllen und Körperfarbe teilen dieselbe glatte Kante (das Netz ist grob, die Nulllinie folgt sonst den Dreieckskanten)
+  if (KIT) {      // Smooth the fields: shells and body colour share the same smooth edge (the mesh is coarse, otherwise the zero line follows the triangle edges)
     for (let c = 0; c < 4; c++) {
       const channel = smoothField(body.geometry, Float32Array.from({ length: position.count }, (_, i) => wear[i * 4 + c]), EDGE_SMOOTHING);
       for (let i = 0; i < position.count; i++) wear[i * 4 + c] = channel[i];
     }
   }
-  if (LAYER !== 'skin') dress(body, wear, extra, !KIT);      // Kit-Hüllen tragen selbst auf: unter ihnen wird das Muskelrelief nur geglättet; nackt: ohne Aufpolsterung und Glättung unter dem Stoff
+  if (LAYER !== 'skin') dress(body, wear, extra, !KIT);      // Kit shells add thickness themselves: under them the muscle relief is only smoothed; bare: without padding and smoothing under the fabric
   body.geometry.setAttribute('wear', new THREE.BufferAttribute(wear, 4));
   for (const h of hairs) hugHead(h, body);
   lookCoordinates(template, [body, ...hairs], body, 0.035);
   const kitBases = KIT ? garmentBases(body, { sleeve, wristX: rest.LeftHand.p.x }) : null;
 
-  // Entspannte Hände: Finger leicht gebeugt statt gestreckt wie in der Grundhaltung.
+  // Relaxed hands: fingers slightly bent instead of stretched as in the rest pose.
   for (const s of ['l', 'r']) {
     const at = (name) => template.getObjectByName(`${name}_${s}`).getWorldPosition(new THREE.Vector3());
     const hand = at('hand'), palm = new THREE.Vector3().crossVectors(at('index_01').sub(hand), at('pinky_01').sub(hand)).normalize();
-    if (palm.dot(new THREE.Vector3(-Math.sign(hand.x), -1, 0)) < 0) palm.negate();   // Handfläche zeigt zum Körper
+    if (palm.dot(new THREE.Vector3(-Math.sign(hand.x), -1, 0)) < 0) palm.negate();   // palm faces the body
     for (const finger of FINGERS) {
       const joints = [1, 2, 3].map((i) => template.getObjectByName(`${finger}_0${i}_${s}`));
       if (joints.some((b) => !b)) continue;
@@ -251,7 +251,7 @@ export async function loadAvatars(url, options = {}) {
     tex.anisotropy = 4;
     return tex;
   }
-  // Körper: Haut und Ausrüstung nach den Feldern gefärbt; die Rückennummer ist auf das Trikot gedruckt.
+  // Body: skin and equipment coloured according to the fields; the shirt number is printed onto the shirt.
   function bodyMaterial(kit, number, look) {
     const material = new THREE.MeshStandardMaterial({ roughness: 0.78, metalness: 0 });
     const uniforms = { numberMap: { value: number === null ? blank : numberTexture(String(number)) }, plate: { value: number === null ? new THREE.Vector4(1, 0, 1, 0) : plate },
@@ -259,8 +259,8 @@ export async function loadAvatars(url, options = {}) {
       backMap: { value: look?.back?.map ?? blank }, backCell: { value: look?.back?.cell ?? new THREE.Vector4(0, 0, 1, 1) }, backY: { value: look?.back?.y ?? 0 }, backSize: { value: look?.back?.size ?? new THREE.Vector2(1, 1) },
       lookSkin: { value: look?.skin ?? kit.skin ?? SKIN },
       ...(look ? lookUniforms(look) : {}) };
-    const SKIN_BAND = KIT && look?.skin && LAYER !== 'skin';      // Streifen unter Saum und Ärmelkante: Das Video hat dort Farbe der Kleidung in der Haut, die Hüllen enden etwas höher; er bekommt die Hautfarbe des Spielers
-    // Mit Videotextur: Farbe von dort (Licht des Spieltags steckt schon darin, deshalb etwas aufgehellt); sonst Mannschaftsfarben je Kleidungsstück
+    const SKIN_BAND = KIT && look?.skin && LAYER !== 'skin';      // Strip under hem and sleeve edge: the video has the colour of the clothing in the skin there, the shells end a little higher; it gets the player's skin colour
+    // With video texture: colour from there (the light of match day is already in it, hence slightly brightened); otherwise team colours per garment
     const colour = LAYER === 'skin' ? 'vec3 kitColour = kitSkin;' : look ? `vec3 kitColour = lookColour() * 1.15;${SKIN_BAND ? `
           float cloth = max(max(vWear.x, vWear.y), max(vWear.z, vWear.w));
           kitColour = mix(kitColour, lookSkin * 1.15, smoothstep(-0.07, -0.015, cloth) * (1.0 - smoothstep(-0.015, 0.0, cloth)));` : ''}` : `vec3 kitColour = mix(kitSkin, kitSock, covered(vWear.z));
@@ -286,7 +286,7 @@ export async function loadAvatars(url, options = {}) {
           }
           ${LAYER === 'cloth' ? 'if (max(max(vWear.x, vWear.y), max(vWear.z, vWear.w)) <= 0.0) discard;' : ''}
           ${look?.back && LAYER !== 'skin' ? `
-          // Rückenpartie aus dem Foto (Nummer scharf): derselbe Rückenausschnitt wie das Foto, weicher Rand, nur auf der Rückseite des Trikots
+          // Back part from the photo (number sharp): same back crop as the photo, soft edge, only on the back of the shirt
           vec2 bu = vec2(0.5 - vRest.x / (2.0 * backCell.w), 0.5 + (vRest.y - backY) / (2.0 * backCell.w));
           if (bu.x > 0.0 && bu.x < 1.0 && bu.y > 0.0 && bu.y < 1.0) {
             float edge = min(min(bu.x, 1.0 - bu.x), min(bu.y, 1.0 - bu.y));
@@ -298,7 +298,7 @@ export async function loadAvatars(url, options = {}) {
     material.customProgramCacheKey = () => (look ? (look.back ? 'matchspace-player-body-look-back' : 'matchspace-player-body-look') : 'matchspace-player-body') + (SKIN_BAND ? '-skinband' : '');
     return material;
   }
-  // Haare mit Videotextur: Strähnen aus der Haartextur des Modells, Farbe vom Oberkopf im Video
+  // Hair with video texture: strands from the hair texture of the model, colour from the top of the head in the video
   function hairLookMaterial(look) {
     const material = new THREE.MeshStandardMaterial({ map: hairMap, roughness: 0.9, metalness: 0, side: THREE.DoubleSide });
     const uniforms = lookUniforms(look);
@@ -326,8 +326,8 @@ export async function loadAvatars(url, options = {}) {
   if (eyes) { eyes.material.roughness = 0.35; eyes.material.metalness = 0; }
 
   /**
-   * kit: { shirt, shorts, socks } als THREE.Color, optional skin und hair; number: Rückennummer oder null; seed: wählt die Frisur
-   * (und ohne Videotextur die Haarfarbe). look: Videotextur des Spielers { map, tile: [x, y], size: [Breite, Höhe], rects, ranges, photo } oder null (photo: Gesicht aus dem Foto statt vom Modell, trägt Augen und Brauen selbst; Szenen mit faceFromModel zeigen die Teile des Modells).
+   * kit: { shirt, shorts, socks } as THREE.Color, optional skin and hair; number: shirt number or null; seed: selects the hairstyle
+   * (and, without video texture, the hair colour). look: video texture of the player { map, tile: [x, y], size: [width, height], rects, ranges, photo } or null (photo: face from the photo instead of from the model, carries eyes and brows itself; scenes with faceFromModel show the parts of the model).
    */
   function create(kit, number, seed = number ?? 0, look = null, outfit = null) {
     const root = new THREE.Group();
@@ -343,14 +343,14 @@ export async function loadAvatars(url, options = {}) {
       if (o.name.startsWith('Hair_')) {
         if (o.name === style) o.material = look ? hairLookMaterial(look) : hairMaterial(hairColour); else drop.push(o);
       } else if (o.name.startsWith('Eyebrows')) {
-        o.material = hairMaterial(hairColour.clone().lerp(kit.skin ?? SKIN, 0.45));   // heller als das Haar, sonst wirkt der Blick finster
+        o.material = hairMaterial(hairColour.clone().lerp(kit.skin ?? SKIN, 0.45));   // lighter than the hair, otherwise the gaze looks grim
         o.castShadow = false;
-        o.visible = !look?.photo;      // Gesicht aus Fotos: Brauen und Augen sind schon in der Textur, die des Modells gäben vier Augen
+        o.visible = !look?.photo;      // face from photos: brows and eyes are already in the texture, the model's would give four eyes
       } else if (o.name.startsWith('Eyes')) {
         o.castShadow = false;
         o.visible = !look?.photo;
       } else {
-        o.material = bodyMaterial(kit, look?.printKept ? null : (number ?? null), look);   // die Videotextur trägt den echten Aufdruck: keine zweite Nummer darüber
+        o.material = bodyMaterial(kit, look?.printKept ? null : (number ?? null), look);   // the video texture carries the real print: no second number on top
       }
     });
     for (const o of drop) o.removeFromParent();
@@ -389,13 +389,13 @@ export async function loadAvatars(url, options = {}) {
     const left = new THREE.Vector3(), up = new THREE.Vector3(), target = new THREE.Vector3(), origin = new THREE.Vector3();
     let k = 1, fitted = false;
 
-    // Einmal je Spieler: Größe und Knochenlängen des Modells auf die des Spielers setzen.
+    // Once per player: set size and bone lengths of the model to those of the player.
     function fit(P, J) {
       const len = (a, b) => P[J[a]].distanceTo(P[J[b]]);
       const thighLength = len('lHip', 'lKnee'), shank = len('lKnee', 'lAnkle');
       k = (thighLength + shank) / restLeg;
       root.scale.setScalar(k);
-      // Das Modell hat den Kopf eines Erwachsenen. Kleinere Spieler bekommen einen im Verhältnis größeren Kopf.
+      // The model has the head of an adult. Smaller players get a proportionally larger head.
       bones.Head.scale.setScalar(Math.min(1.2, Math.max(1.04, Math.pow(1 / k, 0.75))));
       const half = len('lHip', 'rHip') / 2, shoulder = Math.min(shoulderHalf + 0.03, Math.max(shoulderHalf - 0.03, len('lShoulder', 'rShoulder') / 2 / k));
       for (const [side, sign] of [['Left', 1], ['Right', -1]]) {
@@ -409,13 +409,13 @@ export async function loadAvatars(url, options = {}) {
         bones[side + 'ForeArm'].position.copy(rest[side + 'ForeArm'].local).setLength(len('lShoulder', 'lElbow') / k);
         bones[side + 'Hand'].position.copy(rest[side + 'Hand'].local).setLength(len('lElbow', 'lWrist') / k);
       }
-      // Wirbelsäule: vom Beckenknochen bis zum Halsknochen
+      // Spine: from the pelvis bone to the neck bone
       const spine = (len('pelvis', 'neck') / k + hipDrop.y + neckLift) / restSpine;
       for (const n of ['Spine', 'Spine1', 'Spine2', 'Neck']) bones[n].position.copy(rest[n].local).multiplyScalar(spine);
       fitted = true;
     }
 
-    /** P: Gelenkpositionen (THREE.Vector3, Weltkoordinaten), J: Name -> Index. */
+    /** P: joint positions (THREE.Vector3, world coordinates), J: name -> index. */
     function setPose(P, J) {
       if (!fitted) fit(P, J);
       up.subVectors(P[J.neck], P[J.pelvis]);
@@ -456,7 +456,7 @@ export async function loadAvatars(url, options = {}) {
         const parent = PARENT[name];
         bones[name].quaternion.copy(parent ? world[parent] : hipsParentQ).invert().multiply(world[name]);
       }
-      // Becken so setzen, dass die Hüftgelenke des Modells auf denen des Spielers liegen
+      // Set the pelvis so that the hip joints of the model lie on those of the player
       origin.addVectors(P[J.lHip], P[J.rHip]).multiplyScalar(0.5);
       origin.sub(v1.copy(hipDrop).multiplyScalar(k).applyQuaternion(delta.Hips));
       bones.Hips.position.copy(origin).divideScalar(k).applyMatrix4(hipsParentInverse);

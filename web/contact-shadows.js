@@ -1,12 +1,12 @@
-// Weiche Kontaktschatten unter Füßen und Körper. Bei bedecktem Himmel wirft die Sonne kaum einen Schatten: ohne dunkle Stelle am Boden schweben
-// die Figuren. Je Spieler drei Flecken (linker und rechter Fuß, Körpermitte); ein Fuß-Fleck wird mit der Höhe des Fußes schwächer und kleiner,
-// ein abgehobener Fuß wirft also keinen scharfen Schatten.
+// Soft contact shadows under feet and body. Under an overcast sky the sun casts hardly any shadow: without a dark spot on the ground the
+// figures float. Three blobs per player (left and right foot, body centre); a foot blob gets weaker and smaller with the height of the foot,
+// so a raised foot casts no sharp shadow.
 import * as THREE from 'three';
 
-const FOOT_RADIUS = 0.2, BODY_RADIUS = 0.5;    // m Halbmesser eines Flecks
-const FOOT_ALPHA = 0.5, BODY_ALPHA = 0.28;     // Dunkelheit direkt am Boden
-const FADE_HEIGHT = 0.3;                       // m: in dieser Höhe über dem Boden ist der Fußschatten weg
-const LIFT = 0.012;                            // m über dem Rasen (gegen Flackern mit dem Boden)
+const FOOT_RADIUS = 0.2, BODY_RADIUS = 0.5;    // m radius of a blob
+const FOOT_ALPHA = 0.5, BODY_ALPHA = 0.28;     // darkness directly on the ground
+const FADE_HEIGHT = 0.3;                       // m: at this height above the ground the foot shadow is gone
+const LIFT = 0.012;                            // m above the turf (against flicker with the ground)
 
 function blobTexture() {
   const canvas = document.createElement('canvas');
@@ -23,7 +23,7 @@ function blobTexture() {
   return tex;
 }
 
-/** slots: Zahl der Spieler (Plätze in den Haltungsdaten); names: Gelenkindizes {lHeel, rHeel, lToe, rToe}. */
+/** slots: number of players (slots in the pose data); names: joint indices {lHeel, rHeel, lToe, rToe}. */
 export function createContactShadows(scene, slots, index) {
   const tex = blobTexture();
   const geometry = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
@@ -49,7 +49,7 @@ export function createContactShadows(scene, slots, index) {
   }
 
   return {
-    /** joints: Gelenkpositionen (Three-Koordinaten) oder null, wenn der Spieler ohne Haltung gezeigt wird; ground: Position am Boden. */
+    /** joints: joint positions (Three coordinates) or null if the player is shown without pose; ground: position on the ground. */
     update(slot, joints, ground, shown) {
       const s = shadows[slot];
       if (!s) return;

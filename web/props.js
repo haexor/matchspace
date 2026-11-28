@@ -1,7 +1,7 @@
-// Kleine Bausteine der Szene: Nummernschild über einem Spieler und die Textur des Balls.
+// Small building blocks of the scene: number tag above a player and the texture of the ball.
 import * as THREE from 'three';
 
-/** Rundes Schild mit Rückennummer, immer zur Kamera gedreht. */
+/** Round tag with shirt number, always turned towards the camera. */
 export function numberSprite(text, color) {
   const cv = document.createElement('canvas');
   cv.width = cv.height = 96;
@@ -23,7 +23,7 @@ export function numberSprite(text, color) {
   return sprite;
 }
 
-// Ball: weiß mit dunklen Feldern an den zwölf Ecken eines Ikosaeders
+// Ball: white with dark patches at the twelve corners of an icosahedron
 export function ballTexture() {
   const w = 256, h = 128, cv = document.createElement('canvas');
   cv.width = w; cv.height = h;
