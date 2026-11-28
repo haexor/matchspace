@@ -9,7 +9,7 @@ Die Lage am Boden wäre bei einem Ball in der Luft stark verzerrt.
 Aufruf:  .venv/bin/python tools/ball_motion.py KAMERA.json DETEKTIONEN.json   (liest DETEKTIONEN.json.ball.npz, schreibt .ball3d.npz)
 """
 import sys
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 import numpy as np
@@ -126,8 +126,15 @@ def fill_raw(xyz, kind, inferred, z_sigma, origin, direction, rng, found: np.nda
     zum letzten bekannten Ort passen (höchstens RAW_MAX_SPEED und RAW_MAX_S entfernt). Sonst blieb der Ball dort unbekannt und die Ausgabe überbrückte
     geradeaus bis zum nächsten bekannten Ort, auch wo der Ball im Video gar nicht weiterzog. Schreibt in xyz/kind/inferred; Rückgabe: Zahl übernommener Bilder."""
     taken, last, last_f = 0, None, None
+    run = []   # frames taken since the last fitted one
     for f in range(len(found)):
         if kind[f] != 0:
+            # The taken points must also lead into the piece that follows. A ball in the air seen as lying on the ground lands far behind:
+            # such a run fits the place it came from but jumps into the flight. It stays unknown and is bridged later.
+            if run and (f - run[-1]) / fps <= RAW_MAX_S and np.linalg.norm(xyz[f, :2] - xyz[run[-1], :2]) / ((f - run[-1]) / fps) > RAW_MAX_SPEED:
+                xyz[run], kind[run] = np.nan, 0
+                taken -= len(run)
+            run = []
             last, last_f = xyz[f].copy(), f
             continue
         if not found[f]:
@@ -137,6 +144,7 @@ def fill_raw(xyz, kind, inferred, z_sigma, origin, direction, rng, found: np.nda
         if last is not None and (f - last_f) / fps <= RAW_MAX_S and np.linalg.norm(point[:2] - last[:2]) / max((f - last_f) / fps, 1e-3) <= RAW_MAX_SPEED:
             xyz[f], kind[f], inferred[f], z_sigma[f] = point, GROUND, False, 0.0
             last, last_f = point, f
+            run.append(f)
             taken += 1
     return taken
 
@@ -149,7 +157,7 @@ def build(cam, pix: np.ndarray, contacts: list, fps: float) -> Motion:
     kind = np.zeros(n, np.uint8)
     inferred = np.zeros(n, bool)
     z_sigma = np.zeros(n)
-    contacts = prune_flight_contacts(origin, direction, rng, found, contacts, fps)
+    contacts = [replace(c) for c in prune_flight_contacts(origin, direction, rng, found, contacts, fps)]   # copies: a contact may be moved below
     cuts = [0] + sorted(c.frame for c in contacts) + [n]
     pieces = []
     for i, (a, b) in enumerate(zip(cuts[:-1], cuts[1:])):

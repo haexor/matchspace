@@ -131,10 +131,12 @@ class BallMergeTest(unittest.TestCase):
         self.assertEqual(added, 1)
 
     def test_added_points_count_as_neighbours_for_the_next_gap_frame(self):
-        primary = self.track([(0, 0), None, None])
-        secondary = self.track([None, (0.2, 0), (40, 0)])   # zweiter Punkt liegt weit weg vom ergänzten ersten
+        primary = self.track([(0, 0), None, None, None, None])
+        secondary = self.track([None, (0.2, 0), (0.4, 0), (0.6, 0), (4.5, 0)])
         merged, added = df.merge_ball_tracks(primary, secondary, FPS)
-        self.assertEqual(added, 1)
+        # (4.5, 0) is in reach of the only primary point four frames back (5.4 m), but not of the added (0.6, 0) one frame back (1.9 m)
+        self.assertEqual(added, 3)
+        self.assertTrue(np.isnan(merged[4]).all())
 
 
 if __name__ == "__main__":

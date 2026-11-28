@@ -11,7 +11,8 @@ Ein Flug, der am Boden endet (Landung), wird nicht verlängert.
 
 Einwurf: Ein Flug, der an der Seitenlinie in Handhöhe beginnt, aus dem Stand vor der Hand (kein Rollen davor), zählt als Einwurf; Werfer ist der nächste Spieler.
 
-Aufruf:  .venv/bin/python tools/ball_outlook.py DETEKTIONEN.json   (liest .ball3d.npz, schreibt .outlook.json)
+Aufruf:  .venv/bin/python tools/ball_outlook.py DETEKTIONEN.json [KAMERA.json]   (liest .ball3d.npz, schreibt .outlook.json;
+         mit KAMERA.json gelten Tor- und Seitenlinien des dort ausgemessenen Platzes statt 90 × 55 m)
 """
 import json
 import sys
@@ -177,6 +178,10 @@ def main(det_path, pitch=PITCH) -> dict:
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2:
+    if len(sys.argv) not in (2, 3):
         sys.exit(__doc__)
-    main(sys.argv[1])
+    if len(sys.argv) == 3:
+        measured = json.loads(Path(sys.argv[2]).read_text())["pitch"]
+        main(sys.argv[1], (float(measured["length"]), float(measured["width"])))
+    else:
+        main(sys.argv[1])
