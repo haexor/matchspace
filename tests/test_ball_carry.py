@@ -91,15 +91,14 @@ class CarryTest(unittest.TestCase):
     def test_a_passing_hand_of_another_player_does_not_end_the_run(self):
         T = 40
         mine = hands_at([5, 0, 2.2], T)
-        other = hands_at([5.2, 0, 2.0], T)                   # steht fast auf demselben Strahl, aber seine Hand ist nie die nächste
-        other[0, ::2] += [0.0, 0.0, 0.0]
-        hands = np.concatenate([mine, other])
+        other = hands_at([8, 0, 2.0], T)                      # stands three metres away from the ray ...
+        other[0, 10:14, 0] = mine[0, 10:14].mean(axis=1)      # ... and holds one hand right on it for four frames, closer than the holder's own
         origins, directions = np.zeros((T, 3)), np.zeros((T, 3))
         for f in range(T):
             origins[f], directions[f] = ray_to(mine[0, f].mean(axis=0))
-        hands[1, 10:14] += [0.0, 0.0, 0.25]                   # kurz näher am Strahl als die eigenen Hände? nein: bleibt darüber
-        found, _ = bc.carry(origins, directions, np.ones(T, bool), hands, np.zeros(T, bool))
-        self.assertEqual([p for _, _, p in found], [0])
+        for order, holder in (([mine, other], 0), ([other, mine], 1)):   # in both orders, so the lower index alone cannot decide
+            found, _ = bc.carry(origins, directions, np.ones(T, bool), np.concatenate(order), np.zeros(T, bool))
+            self.assertEqual([p for _, _, p in found], [holder])
 
     def test_track_far_from_the_hands_is_overridden_and_runs_merge(self):
         T = 60

@@ -151,12 +151,15 @@ class FillRawTest(unittest.TestCase):
             found[f] = True
         return origin, direction, rng, found
 
-    def run_fill(self, kind0, found_at, n=30):
+    def run_fill(self, kind0, found_at, n=30, after=None):
+        """kind0: fitted frames at the origin; after: fitted flight frames at the given place."""
         origin, direction, rng, found = self.arrays(n, found_at)
         xyz, kind = np.full((n, 3), np.nan), np.zeros(n, np.uint8)
         inferred, zs = np.zeros(n, bool), np.zeros(n)
         for f, k in kind0.items():
             kind[f], xyz[f] = k, [0.0, 0.0, 0.11]
+        for f, place in (after or {}).items():
+            kind[f], xyz[f] = bm.FLIGHT, place
         got = bm.fill_raw(xyz, kind, inferred, zs, origin, direction, rng, found, self.FPS)
         return got, xyz, kind
 
@@ -169,6 +172,18 @@ class FillRawTest(unittest.TestCase):
         got, _, kind = self.run_fill({5: bm.GROUND}, {8: 9.0, 9: 0.2})   # 9 m in 0,1 s: nein; danach wieder nah am Anker
         self.assertEqual(kind[8], 0)
         self.assertEqual(kind[9], bm.GROUND)
+
+    def test_a_run_that_jumps_into_the_following_piece_is_not_taken(self):
+        # the ray of a ball in the air hits the ground far behind: the points fit the place before them, not the flight after them
+        got, xyz, kind = self.run_fill({5: bm.GROUND}, {7: 0.3, 9: 0.6, 11: 0.9}, after={12: [0.0, 10.0, 1.5]})
+        self.assertEqual(got, 0)
+        self.assertEqual([int(kind[f]) for f in (7, 9, 11)], [0, 0, 0])
+        self.assertTrue(np.isnan(xyz[[7, 9, 11]]).all())
+
+    def test_a_run_that_leads_into_the_following_piece_is_kept(self):
+        got, _, kind = self.run_fill({5: bm.GROUND}, {7: 0.3, 9: 0.6, 11: 0.9}, after={12: [0.0, 1.0, 0.11]})
+        self.assertEqual(got, 3)
+        self.assertEqual([int(kind[f]) for f in (7, 9, 11)], [bm.GROUND] * 3)
 
     def test_nothing_without_an_anchor(self):
         got, _, _ = self.run_fill({}, {8: 0.3})
@@ -341,7 +356,6 @@ class AirBridgeTest(_AirTruth):
             p = self.truth(f / self.FPS - 0.2 - 0.0)                       # Abschuss bei 0,2 s
             if p[2] > bm.ball_physics.RADIUS + 0.3:
                 xy[f], z[f] = p[:2] - self.truth(0.0)[:2], p[2] - bm.ball_physics.RADIUS
-        xy[30:40, :] = np.where(np.isnan(xy[30:40]), np.nan, xy[30:40])
         out, oz = bm.bridge(xy, z, self.FPS)
         self.assertFalse(np.isnan(out[10:30, 0]).any())
         self.assertGreater(oz[10:30].max(), 0.5)

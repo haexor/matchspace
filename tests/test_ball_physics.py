@@ -84,12 +84,7 @@ class ChooseTest(unittest.TestCase):
         # ein hoher Flug genau auf die Kamera zu, nur 8 Bilder: weder Flug (zu unsicher) noch Rollen (50 m/s) ist plausibel
         t, pts = flight([0, -15, 0.11], [0, -10, 9], 8)
         o, d, r = rays_to(pts, noise=2e-4)
-        o2 = o.copy()
-        kind, f = bp.choose(o2, d, t, r)
-        self.assertIn(kind, ("unknown", "flight", "ground"))
-        if kind == "ground":
-            speeds = np.linalg.norm(f.v + f.a * (t - f.t0)[:, None], axis=1)
-            self.assertLessEqual(speeds.max(), bp.MAX_SPEED)
+        self.assertEqual(bp.choose(o, d, t, r)[0], "unknown")
 
     def test_short_piece_is_unknown(self):
         t, pts = roll([5, -15, 0], [8, 3, 0], 1.2, 4)

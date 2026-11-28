@@ -44,7 +44,7 @@ class ContactsTest(unittest.TestCase):
             self.assertLessEqual(abs(c.frame - f), 1)
         self.assertEqual(len(got), 3)
 
-    def test_smooth_roll_has_no_contacts(self):
+    def test_a_smooth_roll_has_no_contact_after_the_kick(self):
         pos = simulate({5: (9.0, 2.0)}, 120)
         got = be.find_contacts(pos, FPS)
         self.assertEqual(len(got), 1)
