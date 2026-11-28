@@ -33,13 +33,13 @@ BALL_CLASS_YOLO, PERSON_CLASS_YOLO = 32, 0
 COCO91 = {"person": 1, "ball": 37}   # RF-DETR liefert COCO-Nummern mit Lücken: Person 1, sports ball 37
 
 
-def sahi_detector(weights, task, size, overlap, image_size, threshold):
+def sahi_detector(weights, task, size, overlap, image_size, threshold, device):
     from sahi import AutoDetectionModel
     from sahi.predict import get_sliced_prediction
     import cv2
     wanted = PERSON_CLASS_YOLO if task == "person" else BALL_CLASS_YOLO
     model = AutoDetectionModel.from_pretrained(model_type="ultralytics", model_path=weights, confidence_threshold=threshold,
-                                               device="cuda:0", image_size=image_size)
+                                               device=device, image_size=image_size)
 
     def detect(lens):
         result = get_sliced_prediction(cv2.cvtColor(lens, cv2.COLOR_BGR2RGB), model, slice_height=size, slice_width=size,
@@ -71,10 +71,12 @@ def rfdetr_detector(variant, task, size, overlap, threshold, whole_lens):
 def cmd_detect(a):
     import cv2
     if a.verfahren == "sahi":
-        detect = sahi_detector(a.gewichte, a.aufgabe, a.kachel, a.ueberlapp, a.bildgroesse, a.schwelle)
+        detect = sahi_detector(a.gewichte, a.aufgabe, a.kachel, a.ueberlapp, a.bildgroesse, a.schwelle, a.geraet)
     else:
         detect = rfdetr_detector(a.rf, a.aufgabe, a.kachel, a.ueberlapp, a.schwelle, a.verfahren == "rfdetr-ganz")
     cap = cv2.VideoCapture(a.video)
+    if not cap.isOpened():
+        sys.exit(f"Video lässt sich nicht öffnen: {a.video}")
     fps = cap.get(cv2.CAP_PROP_FPS)
     half = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT)) // 2
     frames, index = [], 0
@@ -94,6 +96,7 @@ def cmd_detect(a):
     out = ({"video": a.video, "fps": fps, "lensSize": [int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)), half], "frames": frames}
            if a.aufgabe == "person" else frames)
     Path(a.ausgabe).write_text(json.dumps(out))
+    cap.release()
     print(f"{index} Bilder -> {a.ausgabe}")
 
 
@@ -119,6 +122,8 @@ def cmd_ball_merge(a):
     import veo_ball
     first, second = np.load(a.a), np.load(a.b)
     fps = float(first["fps"])
+    if abs(fps - float(second["fps"])) > 1e-6:
+        sys.exit(f"Bildrate verschieden: A {fps}, B {float(second['fps'])}")
     merged, added = fusion.merge_ball_tracks(first["pos"], second["pos"], fps)
     print(f"Ball in {int((~np.isnan(first['pos'][:, 0])).sum())} Bildern (A), {int((~np.isnan(second['pos'][:, 0])).sum())} (B), "
           f"{int((~np.isnan(merged[:, 0])).sum())} verbunden von {len(merged)}; {added} Bilder aus B ergänzt")
@@ -138,7 +143,7 @@ def build_parser():
     d.add_argument("--aufgabe", choices=["person", "ball"], default="person")
     d.add_argument("--kachel", type=int, default=640); d.add_argument("--ueberlapp", type=float, default=0.25)
     d.add_argument("--bildgroesse", type=int, default=1280); d.add_argument("--schwelle", type=float, default=0.2)
-    d.add_argument("--rf", default="RFDETRMedium"); d.add_argument("--bilder", type=int, default=0)
+    d.add_argument("--geraet", default="cuda:0", help="Gerät für SAHI, z. B. cuda:0 oder cpu"); d.add_argument("--rf", default="RFDETRMedium"); d.add_argument("--bilder", type=int, default=0)
     d.set_defaults(run=cmd_detect)
     m = sub.add_parser("messen")
     m.add_argument("detektionen"); m.add_argument("kamera"); m.add_argument("veo_ordner"); m.add_argument("veo_align"); m.add_argument("start")
