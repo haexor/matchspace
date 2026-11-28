@@ -225,8 +225,10 @@ swing direction, standing leg, point of contact on the ball, contact time.
 - **FR-019**: The leg pose in shot, pass, dribbling and duel MUST be read from the images in the best scenes;
   bodies must not penetrate each other, every pose MUST be possible.
 - **FR-020**: Third-party motion templates MUST only be used if their licence has been checked and documented.
-- **FR-021**: Images and movement data of minors MUST stay exclusively local; none of it may reach
-  the repository, reports outside the machine or external services.
+- **FR-021**: Images and movement data of minors MUST NOT reach the repository. *Reworded on 2026-11-28: the
+  earlier text also excluded external services ("exclusively local"). The owner confirmed that no such
+  requirement exists; the image AI of [feature 011](../011-player-appearance/spec.md) sends crops to an
+  external service by design.*
 - **FR-022**: What is inferred and not measured MUST be recognisable in data, report and viewer.
 
 ### Key Entities *(include if feature involves data)*
