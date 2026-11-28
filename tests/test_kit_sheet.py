@@ -84,10 +84,10 @@ class ShirtShapeTest(unittest.TestCase):
     def test_the_sleeve_axis_is_perpendicular_to_the_cuff_edge(self):
         m = np.zeros((280, 300), np.uint8)
         m[12:260, 70:230] = 1
-        cv2.fillPoly(m, [np.array([[70, 12], [70, 110], [40, 130], [5, 80]], np.int32)], 1)    # Bündchenkante von (5, 80) nach (40, 130): Richtung (35, 50)
+        cv2.fillPoly(m, [np.array([[70, 12], [70, 110], [40, 130], [5, 80]], np.int32)], 1)    # cuff edge from (5, 80) to (40, 130): direction (35, 50)
         s = kit_sheet.shirt_shape(m.astype(bool))
         axis = np.array([s["sleeveC"][0] * 300 - s["sleeveS"][0] * 300, s["sleeveC"][1] * 280 - s["sleeveS"][1] * 280])
-        self.assertAlmostEqual(float(axis @ np.array([35.0, 50.0])), 0.0, delta=0.12 * np.linalg.norm(axis) * 61)      # Achse senkrecht zur Bündchenkante (Winkel unter etwa 7°)
+        self.assertAlmostEqual(float(axis @ np.array([35.0, 50.0])), 0.0, delta=0.12 * np.linalg.norm(axis) * 61)      # axis perpendicular to the cuff edge (angle below about 7°)
 
     def test_sleeve_height_is_taken_from_the_connected_run_not_from_outliers(self):
         m = shirt_mask()
