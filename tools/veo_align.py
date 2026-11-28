@@ -10,7 +10,7 @@ Assignment is done separately by shirt colour, with the gate narrowing step by s
 Start: Veo's four corners from camera_alignment.json, projected onto the ground via our camera model.
 
 Usage:
-    .venv/bin/python tools/veo_align.py VEO_ORDNER KAMERA.json AUSGABE.json START_S:DETEKTIONEN.json [...]
+    .venv/bin/python tools/veo_align.py VEO_DIR CAMERA.json OUTPUT.json START_S:DETECTIONS.json [...]
 """
 import json
 import sys
@@ -112,7 +112,7 @@ def main(veo_dir, camera_path, out_path, *clip_args):
     result = {"H": H.tolist(), "timeOffsetS": offset, "pairs": len(err), "positions": total,
               "medianErrorM": float(np.median(err)), "p90ErrorM": float(np.percentile(err, 90)),
               "veoFrame": {"corners": frame[:4].tolist(), "centre": frame[4].tolist()},
-              "note": "H bildet Veo-Anteile (x, y) auf Meter ab; Zeit im Video = Veo-Zeit - timeOffsetS"}
+              "note": "H maps Veo fractions (x, y) to metres; time in the video = Veo time - timeOffsetS"}
     Path(out_path).write_text(json.dumps(result, indent=1))
     print(f"{len(err)} of {total} Veo positions have a detection within 3 m ({len(err) / total:.0%}); "
           f"distance median {np.median(err):.2f} m, 90 % below {np.percentile(err, 90):.2f} m; time offset {offset:+.1f} s")

@@ -26,9 +26,9 @@ is measured; the depth of the pose is inferred. Feet are always on the
 ground, jumps are lost.
 
 Usage:
-    .venv/bin/python tools/veo_scene.py VEO_ORDNER KAMERA.json VEO_ALIGN.json VIDEO START_S DETEKTIONEN.json BASIS_SPIEL AUSGABE_SPIEL
-Without Veo (own player tracking from tools/track_players.py, shirt numbers read from the video ourselves): VEO_ORDNER and
-VEO_ALIGN.json as "-", optionally --kader KADER.json at the end (allowed numbers per team). Of BASIS_SPIEL only pitch, backdrop, teams and clock are then taken over.
+    .venv/bin/python tools/veo_scene.py VEO_DIR CAMERA.json VEO_ALIGN.json VIDEO START_S DETECTIONS.json BASE_MATCH OUTPUT_MATCH
+Without Veo (own player tracking from tools/track_players.py, shirt numbers read from the video ourselves): VEO_DIR and
+VEO_ALIGN.json as "-", optionally --squad SQUAD.json at the end (allowed numbers per team). Of BASE_MATCH only pitch, backdrop, teams and clock are then taken over.
 The parts without Veo (tracks, ball) are in tools/own_scene.py.
 """
 import sys
@@ -68,8 +68,8 @@ def main(veo_dir, camera_path, align_path, video, start, det_path, base_dir, out
 if __name__ == "__main__":
     args = sys.argv[1:]
     squad = None
-    if "--kader" in args:   # optional: numbers the teams wear (only without Veo)
-        i = args.index("--kader")
+    if "--squad" in args:   # optional: numbers the teams wear (only without Veo)
+        i = args.index("--squad")
         try:
             squad = jersey_identity.load_squad(args[i + 1])
         except (IndexError, jersey_identity.SquadError) as err:

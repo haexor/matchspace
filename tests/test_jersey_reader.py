@@ -67,7 +67,7 @@ class GeometryTest(unittest.TestCase):
 class CropFolderTest(unittest.TestCase):
     def test_crops_only_below_data_work(self):
         with self.assertRaises(ValueError):
-            jersey_reader.check_private_dir("web/data/szene")
+            jersey_reader.check_private_dir("web/data/scene")
         jersey_reader.check_private_dir("data/work/veo/crops")
 
 

@@ -8,7 +8,7 @@ A part of a track between two split points. Without a split it is the whole trac
 
 | Field | Type | Rule |
 |------|-----|-------|
-| `id` | str | `{Spur}` or `{Spur}/{k}` after a split |
+| `id` | str | `{track}` or `{track}/{k}` after a split |
 | `team` | str | `own`, `opponent`, `referee` |
 | `keeper` | bool | goalkeeper (own group, FR-006) |
 | `frames` | {frame: row} | row as from `track_players` (position x, y; lens; box) |

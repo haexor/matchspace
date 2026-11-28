@@ -6,11 +6,11 @@ not guessed: shirt number from the player ID, shirt colours and back lettering p
 skin tone and build from the crop. Results are cached per player, view, model and input: only new work costs money, a second run costs nothing.
 
 Usage (key OPENROUTER_API_KEY from the environment or .env in the project folder):
-    python tools/photo_ai.py plan   KANDIDATEN TEAMS.json                       # number of images and cost, without a call
-    python tools/photo_ai.py lauf   KANDIDATEN TEAMS.json --ausgabe ORDNER      # generate (default: all four views)
-        [--ansichten hinten,vorn,links,rechts] [--spieler own-6 ...] [--modell M] [--ersatz M] [--max-kosten 3.0] [--trocken]
-KANDIDATEN is the folder from photo_candidates.py (index.json, SPIELER/ANSICHT.png).
-Writes ORDNER/SPIELER/ANSICHT.png, ORDNER/index.json (model, cost, prompt checksum, input) and ORDNER/kosten.jsonl.
+    python tools/photo_ai.py plan   CANDIDATES TEAMS.json                       # number of images and cost, without a call
+    python tools/photo_ai.py run    CANDIDATES TEAMS.json --output FOLDER       # generate (default: all four views)
+        [--views back,front,left,right] [--players own-6 ...] [--model M] [--fallback M] [--max-cost 3.0] [--dry-run]
+CANDIDATES is the folder from photo_candidates.py (index.json, PLAYER/VIEW.png).
+Writes FOLDER/PLAYER/VIEW.png, FOLDER/index.json (model, cost, prompt checksum, input) and FOLDER/costs.jsonl.
 """
 import argparse
 import hashlib
@@ -26,14 +26,14 @@ import photo_ai_bench as bench  # noqa: E402
 
 MODEL = "openai/gpt-image-2.5-sunburst"
 FALLBACK = "meta/muse-image"
-VIEWS = ("hinten", "vorn", "links", "rechts")
+VIEWS = ("back", "front", "left", "right")
 MAX_COST = 3.0
-ALL_VIEWS = ("hinten", "vorn", "links", "rechts")
-SIDES = ("links", "rechts")
-REF_ORDER = {"hinten": ("vorn", "links", "rechts"), "vorn": ("hinten", "links", "rechts"),
-             "links": ("vorn", "hinten", "rechts"), "rechts": ("vorn", "hinten", "links")}   # which finished views serve as input for a missing one
-VIEW_NAME = {"hinten": "from behind", "vorn": "from the front", "links": "from his left side", "rechts": "from his right side"}
-BENCH_LEDGER = Path(__file__).resolve().parent.parent / "data/work/ki-bench/kosten.jsonl"
+ALL_VIEWS = ("back", "front", "left", "right")
+SIDES = ("left", "right")
+REF_ORDER = {"back": ("front", "left", "right"), "front": ("back", "left", "right"),
+             "left": ("front", "back", "right"), "right": ("front", "back", "left")}   # which finished views serve as input for a missing one
+VIEW_NAME = {"back": "from behind", "front": "from the front", "left": "from his left side", "right": "from his right side"}
+BENCH_LEDGER = Path(__file__).resolve().parent.parent / "data/work/ai-bench/costs.jsonl"
 SPREAD = 1.25          # surcharge for retries after errors/rejection in the estimate
 
 
@@ -47,7 +47,7 @@ def price_stats(model, known=None):
             except ValueError:   # a line cut off by an interrupted run
                 continue
             # only calls that gave an image and whose cost the service reported: failed and unknown ones would pull the average down
-            if e.get("kind") == "bild" and e.get("model") == model and e.get("ok", True) and e.get("source") == "openrouter":
+            if e.get("kind") == "image" and e.get("model") == model and e.get("ok", True) and e.get("source") == "openrouter":
                 costs.append(e["cost"])
     if costs:
         return sum(costs) / len(costs), min(costs), max(costs)
@@ -78,16 +78,16 @@ def jobs(cand_dir, teams, views, only, folder=None):
             prompt = bench.prompt_for(case, team)
             # front view: the generated back view of the same player as a second image, sides: front and back view, so that hair, face and build match
             refs = []
-            if folder and v == "vorn":
-                refs = [Path(folder) / player / "hinten.png"]
-            elif folder and v in ("links", "rechts"):
-                refs = [Path(folder) / player / "vorn.png", Path(folder) / player / "hinten.png"]
+            if folder and v == "front":
+                refs = [Path(folder) / player / "back.png"]
+            elif folder and v in ("left", "right"):
+                refs = [Path(folder) / player / "front.png", Path(folder) / player / "back.png"]
             refs = [r for r in refs if r.exists()]
-            if v == "vorn" and refs:
+            if v == "front" and refs:
                 prompt += ("\nImage 2 shows the same player from behind (already finished): his hair colour, hairstyle, hair length, skin tone, build and kit must match it exactly; "
                            "image 1 is the reference for the face and the front.")
-            elif v in ("links", "rechts") and refs:
-                names = {"vorn.png": "from the front", "hinten.png": "from behind"}
+            elif v in ("left", "right") and refs:
+                names = {"front.png": "from the front", "back.png": "from behind"}
                 prompt += "\n" + " ".join(f"Image {i + 2} shows the same player {names[r.name]} (already finished)." for i, r in enumerate(refs)) + \
                           " His face, hair colour, hairstyle, hair length, skin tone, build and kit must match them exactly; image 1 is only the reference for the side."
             digest = hashlib.sha256(prompt.encode() + src.read_bytes() + b"".join(r.read_bytes() for r in refs)).hexdigest()[:16]
@@ -97,7 +97,7 @@ def jobs(cand_dir, teams, views, only, folder=None):
 
 def fill_jobs(cand_dir, teams, views, only, folder, stage):
     """Generate views for which there is no video crop from the finished views of the same player (instead of filling them from the video).
-    stage "front_back": missing hinten/vorn; stage "side": links, if both sides are missing (the other side is mirrored, see mirror_sides)."""
+    stage "front_back": missing back/front; stage "side": left, if both sides are missing (the other side is mirrored, see mirror_sides)."""
     index = json.loads((Path(cand_dir) / "index.json").read_text())
     out = []
     for player, entry in index.items():
@@ -110,9 +110,9 @@ def fill_jobs(cand_dir, teams, views, only, folder, stage):
         for v in views:
             if v in entry["views"] or v in have:
                 continue
-            if stage == "front_back" and v not in ("hinten", "vorn"):
+            if stage == "front_back" and v not in ("back", "front"):
                 continue
-            if stage == "side" and (v != "links" or any(sd in have for sd in SIDES)):
+            if stage == "side" and (v != "left" or any(sd in have for sd in SIDES)):
                 continue
             refs = [Path(folder) / player / f"{r}.png" for r in REF_ORDER[v] if r in have]
             if not refs or team is None:
@@ -134,11 +134,11 @@ def mirror_sides(folder, views, only=None):
     for d in sorted(p for p in folder.iterdir() if p.is_dir()):
         if only and d.name not in only:
             continue
-        for src, dst in (("links", "rechts"), ("rechts", "links")):
+        for src, dst in (("left", "right"), ("right", "left")):
             a, b = d / f"{src}.png", d / f"{dst}.png"
             if dst in views and a.exists() and not b.exists():
                 cv2.imwrite(str(b), cv2.flip(cv2.imread(str(a)), 1))
-                index.setdefault(d.name, {})[dst] = {"ok": True, "model": "gespiegelt", "cost": 0.0, "digest": "mirror:" + hashlib.sha256(a.read_bytes()).hexdigest()[:16], "mirrored_from": src}
+                index.setdefault(d.name, {})[dst] = {"ok": True, "model": "mirrored", "cost": 0.0, "digest": "mirror:" + hashlib.sha256(a.read_bytes()).hexdigest()[:16], "mirrored_from": src}
                 done.append(str(b))
     index_path.write_text(json.dumps(index, indent=1, ensure_ascii=False))
     return done
@@ -152,7 +152,7 @@ def fill_estimate(cand_dir, views, only, folder):
         if (only and player not in only) or not entry["views"]:
             continue
         crops = set(entry["views"])
-        gen += sum(1 for v in ("hinten", "vorn") if v in views and v not in crops and not (Path(folder) / player / f"{v}.png").exists())
+        gen += sum(1 for v in ("back", "front") if v in views and v not in crops and not (Path(folder) / player / f"{v}.png").exists())
         sides = [v for v in SIDES if v in views]
         have_side = [v for v in sides if v in crops or (Path(folder) / player / f"{v}.png").exists()]
         if len(sides) == 2 and not have_side:
@@ -172,31 +172,31 @@ def cached(index, job, models, folder):
 
 def cmd_plan(a, jobs_=None):
     teams = json.loads(Path(a.teams).read_text())
-    views = tuple(a.ansichten.split(","))
-    folder = Path(getattr(a, "ausgabe", None) or "/nonexistent")
-    todo = jobs(a.kandidaten, teams, views, set(a.spieler or []), folder)
+    views = tuple(a.views.split(","))
+    folder = Path(getattr(a, "output", None) or "/nonexistent")
+    todo = jobs(a.candidates, teams, views, set(a.players or []), folder)
     index = json.loads((folder / "index.json").read_text()) if (folder / "index.json").exists() else {}
-    models = tuple(m for m in (a.modell, a.ersatz) if m)
+    models = tuple(m for m in (a.model, a.fallback) if m)
     new = [j for j in todo if not cached(index, j, models, folder)]
     players = sorted({j["case"]["player"] for j in todo})
-    stats = price_stats(a.modell)
+    stats = price_stats(a.model)
     if not stats:   # no comparison run available: OpenRouter price list (freely accessible)
         try:
-            stats = price_stats(a.modell, {m["id"]: m for m in bench.image_models()})
+            stats = price_stats(a.model, {m["id"]: m for m in bench.image_models()})
         except (OSError, ValueError, LookupError) as err:   # no connection or an unexpected answer: the plan still stands, only without a price
             print(f"Price list not available: {err}")
             stats = None
     print(f"{len(players)} players with a crop, {len(todo)} views ({', '.join(views)}), of which already present {len(todo) - len(new)}, new {len(new)}.")
     for t, v in sorted({(j['case']['team'], j['case']['view']) for j in todo}):
         print(f"  {t:9s} {v:7s} {sum(1 for j in todo if j['case']['team'] == t and j['case']['view'] == v)} images")
-    gen, mirror = fill_estimate(a.kandidaten, views, set(a.spieler or []), folder)
+    gen, mirror = fill_estimate(a.candidates, views, set(a.players or []), folder)
     if stats:
         avg, lo, hi = stats
         paid = len(new) + gen   # views generated from the player's other views cost the same as views from a crop
-        print(f"Price {a.modell}: avg {avg:.3f}, {lo:.3f}–{hi:.3f} USD per image (from the comparison). New: avg {paid * avg * SPREAD:.2f} USD (with {int((SPREAD - 1) * 100)} % surcharge for retries), "
+        print(f"Price {a.model}: avg {avg:.3f}, {lo:.3f}–{hi:.3f} USD per image (from the comparison). New: avg {paid * avg * SPREAD:.2f} USD (with {int((SPREAD - 1) * 100)} % surcharge for retries), "
               f"upper limit {max(paid * hi, paid * avg * SPREAD):.2f} USD.")
     else:
-        print(f"No price known for {a.modell} (python tools/photo_ai_bench.py modelle).")
+        print(f"No price known for {a.model} (python tools/photo_ai_bench.py models).")
     if gen or mirror:
         print(f"Without a crop: {gen} views are generated from the other views of the same player, {mirror} sides mirrored (free).")
     cmd_plan.extra = gen
@@ -204,7 +204,7 @@ def cmd_plan(a, jobs_=None):
 
 
 def mirror_needed(a):
-    gen, mirror = fill_estimate(a.kandidaten, tuple(a.ansichten.split(",")), set(a.spieler or []), a.ausgabe)
+    gen, mirror = fill_estimate(a.candidates, tuple(a.views.split(",")), set(a.players or []), a.output)
     return bool(mirror)
 
 
@@ -213,15 +213,15 @@ def cmd_run(a):
     for name, team in json.loads(Path(a.teams).read_text()).items():
         if team.get("test"):
             print(f"Note: team {name!r} has test=true, its back lettering is invented (for experiments only).")
-    if a.trocken or (not new and not getattr(cmd_plan, "extra", 0) and not mirror_needed(a)):
+    if a.dry_run or (not new and not getattr(cmd_plan, "extra", 0) and not mirror_needed(a)):
         return
-    folder = Path(a.ausgabe)
+    folder = Path(a.output)
     folder.mkdir(parents=True, exist_ok=True)
     teams = json.loads(Path(a.teams).read_text())
     index_path = folder / "index.json"
     index = json.loads(index_path.read_text()) if index_path.exists() else {}
     known = {m["id"]: m for m in bench.image_models()}
-    models = [a.modell] + ([a.ersatz] if a.ersatz else [])
+    models = [a.model] + ([a.fallback] if a.fallback else [])
     cache_models = tuple(models)
     missing = [m for m in models if m not in known]
     if missing:
@@ -233,8 +233,8 @@ def cmd_run(a):
         nonlocal spent
         for job in batch:
             case, player, view = job["case"], job["case"]["player"], job["case"]["view"]
-            if spent >= a.max_kosten:
-                print(f"Cost limit reached ({spent:.2f} of {a.max_kosten:.2f} USD), stopped. Start again (only what is missing is generated) or raise --max-kosten.")
+            if spent >= a.max_cost:
+                print(f"Cost limit reached ({spent:.2f} of {a.max_cost:.2f} USD), stopped. Start again (only what is missing is generated) or raise --max-cost.")
                 break
             inputs = ([job["src"]] if job["src"] else []) + list(job["refs"])
             url = bench.data_url(inputs[0], bench.INPUT_HEIGHT)
@@ -242,7 +242,7 @@ def cmd_run(a):
             result = None
             for model in models:
                 for attempt in range(2):
-                    if spent >= a.max_kosten:   # the limit holds before every single call, also the second try and the second model
+                    if spent >= a.max_cost:   # the limit holds before every single call, also the second try and the second model
                         break
                     paid = bench.paid_image(folder, case["id"], known[model], job["prompt"], url, refs, estimate=estimates[model])
                     spent += paid.cost
@@ -259,7 +259,7 @@ def cmd_run(a):
                 if result["ok"]:
                     break
                 print(f"{case['id']}: {model} failed ({result['error'][:100]})", flush=True)
-                if spent >= a.max_kosten:
+                if spent >= a.max_cost:
                     break
             index.setdefault(player, {})[view] = result
             index_path.write_text(json.dumps(index, indent=1, ensure_ascii=False))
@@ -267,23 +267,23 @@ def cmd_run(a):
                 print(f"{case['id']}: {result['model']} ${result['cost']:.4f} (total ${spent:.3f})", flush=True)
     # in stages, each sees the finished images of the previous one: back, front (gets the back), then generate views without a crop from the existing ones,
     # then the sides (get front and back), generate the missing side from the other or mirror it
-    views = tuple(a.ansichten.split(","))
-    only = set(a.spieler or [])
+    views = tuple(a.views.split(","))
+    only = set(a.players or [])
 
     def crop_stage(stage):
         nonlocal index
         index = json.loads(index_path.read_text()) if index_path.exists() else index
-        run([j for j in jobs(a.kandidaten, teams, views, only, folder) if j["case"]["view"] in stage and not cached(index, j, cache_models, folder)])
+        run([j for j in jobs(a.candidates, teams, views, only, folder) if j["case"]["view"] in stage and not cached(index, j, cache_models, folder)])
 
     def fill_stage(stage):
         nonlocal index
         index = json.loads(index_path.read_text()) if index_path.exists() else index
-        run([j for j in fill_jobs(a.kandidaten, teams, views, only, folder, stage) if not cached(index, j, cache_models, folder)])
+        run([j for j in fill_jobs(a.candidates, teams, views, only, folder, stage) if not cached(index, j, cache_models, folder)])
 
-    crop_stage(("hinten",))
-    crop_stage(("vorn",))
+    crop_stage(("back",))
+    crop_stage(("front",))
     fill_stage("front_back")
-    crop_stage(("links", "rechts"))
+    crop_stage(("left", "right"))
     fill_stage("side")
     index = json.loads(index_path.read_text()) if index_path.exists() else index
     mirrored = mirror_sides(folder, views, only)
@@ -295,19 +295,19 @@ def cmd_run(a):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
-    for name, fn in (("plan", cmd_plan), ("lauf", cmd_run)):
+    for name, fn in (("plan", cmd_plan), ("run", cmd_run)):
         p = sub.add_parser(name)
-        p.add_argument("kandidaten")
+        p.add_argument("candidates")
         p.add_argument("teams")
-        p.add_argument("--ausgabe")
-        p.add_argument("--ansichten", default=",".join(VIEWS))
-        p.add_argument("--spieler", nargs="*")
-        p.add_argument("--modell", default=MODEL)
-        p.add_argument("--ersatz", default=FALLBACK, help="second model if the first rejects or fails; empty = none")
-        p.add_argument("--max-kosten", type=float, default=MAX_COST)
-        p.add_argument("--trocken", action="store_true")
+        p.add_argument("--output")
+        p.add_argument("--views", default=",".join(VIEWS))
+        p.add_argument("--players", nargs="*")
+        p.add_argument("--model", default=MODEL)
+        p.add_argument("--fallback", default=FALLBACK, help="second model if the first rejects or fails; empty = none")
+        p.add_argument("--max-cost", type=float, default=MAX_COST)
+        p.add_argument("--dry-run", action="store_true")
         p.set_defaults(fn=fn)
     a = ap.parse_args()
-    if a.cmd == "plan" and not a.ausgabe:
-        a.ausgabe = None
+    if a.cmd == "plan" and not a.output:
+        a.output = None
     a.fn(a)

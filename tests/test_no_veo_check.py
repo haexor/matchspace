@@ -17,13 +17,13 @@ class NoVeoTest(unittest.TestCase):
         (d / "veo").mkdir()
         (d / "veo" / "export.json").write_text("{}")
         (d / "veo" / "lens.json").write_text("{}")
-        (d / "veo-szene-1").mkdir()
+        (d / "veo-scene-1").mkdir()
         self.d = d
         self.script = d / "tool.py"
 
     def run_tool(self, body, *extra):
         self.script.write_text("import sys\n" + body)
-        return subprocess.run([sys.executable, str(TOOL), "--verbiete", str(self.d / "veo"), *extra, str(self.script)],
+        return subprocess.run([sys.executable, str(TOOL), "--forbid", str(self.d / "veo"), *extra, str(self.script)],
                               capture_output=True, text=True)
 
     def test_opening_a_forbidden_file_fails(self):
@@ -37,13 +37,13 @@ class NoVeoTest(unittest.TestCase):
 
     def test_allowed_file_and_output_folder_named_veo(self):
         r = self.run_tool(f"open({str(self.d / 'veo' / 'lens.json')!r}).read()\n"
-                          f"open({str(self.d / 'veo-szene-1' / 'out.txt')!r}, 'w').write('x')\n",
-                          "--erlaube", str(self.d / "veo" / "lens.json"))
+                          f"open({str(self.d / 'veo-scene-1' / 'out.txt')!r}, 'w').write('x')\n",
+                          "--allow", str(self.d / "veo" / "lens.json"))
         self.assertEqual(r.returncode, 0, r.stderr)
 
     def test_forbidden_path_in_arguments_fails_early(self):
         self.script.write_text("pass\n")
-        r = subprocess.run([sys.executable, str(TOOL), "--verbiete", str(self.d / "veo"), str(self.script),
+        r = subprocess.run([sys.executable, str(TOOL), "--forbid", str(self.d / "veo"), str(self.script),
                             str(self.d / "veo" / "export.json")], capture_output=True, text=True)
         self.assertNotEqual(r.returncode, 0)
 

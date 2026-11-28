@@ -28,11 +28,11 @@ class BrowserOptionsTest(unittest.TestCase):
 
 class UrlTest(unittest.TestCase):
     def test_minimal(self):
-        self.assertEqual(vs.viewer_url(8000, "szene", None, None, None, True, True), "http://127.0.0.1:8000/?match=szene")
+        self.assertEqual(vs.viewer_url(8000, "scene", None, None, None, True, True), "http://127.0.0.1:8000/?match=scene")
 
     def test_all_options(self):
-        url = vs.viewer_url(8000, "szene", 3.2, "own-6", "follow", False, False)
-        self.assertEqual(url, "http://127.0.0.1:8000/?match=szene&t=3.2&player=own-6&mode=follow&ui=0&ref=0")
+        url = vs.viewer_url(8000, "scene", 3.2, "own-6", "follow", False, False)
+        self.assertEqual(url, "http://127.0.0.1:8000/?match=scene&t=3.2&player=own-6&mode=follow&ui=0&ref=0")
 
 
 if __name__ == "__main__":

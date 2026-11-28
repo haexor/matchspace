@@ -3,27 +3,27 @@
 
 Counted are frames per player in which a rule is violated:
 
-    Tempo          faster than 9 m/s (32 km/h)
-    Antritt        acceleration above 9 m/s², averaged over 0.2 s
-    Sprung         change of position above 0.5 m from one frame to the next
-    Knochenlänge   a bone deviates more than 3 % from its usual length
-    Boden          a joint lies more than 4 cm below the grass
-    Knie           knee pushed forward (hyperextended by more than 15°)
-    Hüfte          thigh more than 130° forwards or 40° backwards, more than 60° abducted or 30° across the midline
-    Gleichgewicht  upright, but the body hangs on average more than 30 cm beside the feet for over 0.6 s
+    Speed          faster than 9 m/s (32 km/h)
+    Acceleration   acceleration above 9 m/s², averaged over 0.2 s
+    Jump           change of position above 0.5 m from one frame to the next
+    Bone length    a bone deviates more than 3 % from its usual length
+    Ground         a joint lies more than 4 cm below the grass
+    Knee           knee pushed forward (hyperextended by more than 15°)
+    Hip            thigh more than 130° forwards or 40° backwards, more than 60° abducted or 30° across the midline
+    Balance        upright, but the body hangs on average more than 30 cm beside the feet for over 0.6 s
                    (corrected for the lean that acceleration and running a curve require)
-    Hals           head bent more than 60° against the torso
-    Rumpfdrehung   shoulders twisted more than 60° against the pelvis
-    Körperdrehung  pelvis turns faster than 720°/s
-    Knochendrehung a bone turns faster than 2000°/s
-    Arm im Rumpf   forearm or hand more than 3 cm deep inside the own torso (elliptic cylinder around the pelvis–neck line, tools/pose_selfcontact.py)
-    Schweben       both feet more than 15 cm above the grass for longer than 0.6 s
+    Neck           head bent more than 60° against the torso
+    Trunk twist    shoulders twisted more than 60° against the pelvis
+    Body turn      pelvis turns faster than 720°/s
+    Bone spin      a bone turns faster than 2000°/s
+    Arm in trunk   forearm or hand more than 3 cm deep inside the own torso (elliptic cylinder around the pelvis–neck line, tools/pose_selfcontact.py)
+    Floating       both feet more than 15 cm above the grass for longer than 0.6 s
 
 Usage:
-    .venv/bin/python tools/check_motion.py SPIELORDNER [START_S ENDE_S] [--liste N]
+    .venv/bin/python tools/check_motion.py MATCH_DIR [START_S END_S] [--listing N]
 
 Prints per rule the number of player frames and the worst spots (player, second) so they can
-be looked at in the viewer: ?match=...&t=SEKUNDE&mode=follow&player=SPIELER
+be looked at in the viewer: ?match=...&t=SECOND&mode=follow&player=PLAYER
 """
 import argparse
 import json
@@ -40,7 +40,7 @@ import scene_util  # noqa: E402
 DEG = np.pi / 180
 MAX_SPEED, MAX_ACCEL, MAX_STEP = 9.0, 9.0, 0.5
 ARM_IN_TORSO = 0.03          # m: how deep an arm may reach into the torso
-RULES = ("Tempo", "Antritt", "Sprung", "Knochenlänge", "Boden", "Knie", "Hüfte", "Hals", "Rumpfdrehung", "Körperdrehung", "Knochendrehung", "Schweben", "Gleichgewicht", "Arm im Rumpf")
+RULES = ("Speed", "Acceleration", "Jump", "Bone length", "Ground", "Knee", "Hip", "Neck", "Trunk twist", "Body turn", "Bone spin", "Floating", "Balance", "Arm in trunk")
 MASS = (("pelvis", "neck", 0.50), ("head", "head", 0.08), ("lShoulder", "lElbow", 0.027), ("rShoulder", "rElbow", 0.027), ("lElbow", "lWrist", 0.022),
         ("rElbow", "rWrist", 0.022), ("lHip", "lKnee", 0.10), ("rHip", "rKnee", 0.10), ("lKnee", "lAnkle", 0.047), ("rKnee", "rAnkle", 0.047),
         ("lAnkle", "lToe", 0.014), ("rAnkle", "rToe", 0.014))     # body parts: from, to, share of the mass
@@ -136,14 +136,14 @@ def check(folder, start=None, end=None):
     step = np.linalg.norm(np.diff(xy, axis=0, prepend=xy[:1]), axis=2)
     step[0] = 0
     with np.errstate(invalid="ignore"):
-        found["Tempo"] = step * fps > MAX_SPEED
-        found["Sprung"] = step > MAX_STEP
+        found["Speed"] = step * fps > MAX_SPEED
+        found["Jump"] = step > MAX_STEP
         w = max(int(round(0.2 * fps)), 1)
         vel = np.gradient(xy, axis=0) * fps
         acc = np.zeros(xy.shape[:2])
         acc[w:-w] = np.linalg.norm(vel[2 * w:] - vel[:-2 * w], axis=2) / (2 * w / fps)
-        found["Antritt"] = acc > MAX_ACCEL
-    values = {"Tempo": step * fps, "Sprung": step, "Antritt": acc}
+        found["Acceleration"] = acc > MAX_ACCEL
+    values = {"Speed": step * fps, "Jump": step, "Acceleration": acc}
 
     if joints is not None:
         j, names, slots, bones = joints
@@ -155,9 +155,9 @@ def check(folder, start=None, end=None):
             warnings.simplefilter("ignore", RuntimeWarning)
             usual = np.nanmedian(np.where(here[..., None], lengths, np.nan), axis=0)
             dev = np.abs(lengths / np.maximum(usual, 1e-6) - 1).max(axis=2)
-        found["Knochenlänge"] = dev > 0.03
+        found["Bone length"] = dev > 0.03
         low = -j[..., 2].min(axis=2)
-        found["Boden"] = low > 0.04
+        found["Ground"] = low > 0.04
         spine = unit(p("neck") - p("pelvis"))
         left = unit(p("lHip") - p("rHip"))
         knee, hip = np.zeros(here.shape), np.zeros(here.shape)
@@ -171,37 +171,37 @@ def check(folder, start=None, end=None):
             spread = np.arcsin(np.clip((unit(thigh) * away).sum(axis=2), -1, 1))               # abduction (+) or across the midline (-)
             swing = np.arctan2((thigh * fwd).sum(axis=2), -(thigh * spine).sum(axis=2))        # forwards (+) or backwards (-)
             hip = np.maximum.reduce([hip, swing - 130 * DEG, -40 * DEG - swing, spread - 60 * DEG, -30 * DEG - spread])
-        found["Knie"] = knee > 15 * DEG
-        found["Hüfte"] = hip > 0
+        found["Knee"] = knee > 15 * DEG
+        found["Hip"] = hip > 0
         neck = angle(p("head") - p("neck"), spine)
-        found["Hals"] = neck > 60 * DEG
+        found["Neck"] = neck > 60 * DEG
         shoulders = p("lShoulder") - p("rShoulder")
         flat = lambda v: v - (v * spine).sum(axis=2, keepdims=True) * spine          # noqa: E731
         twist = angle(flat(shoulders), flat(left))
-        found["Rumpfdrehung"] = twist > 60 * DEG
+        found["Trunk twist"] = twist > 60 * DEG
         turn = np.zeros(here.shape)
         turn[1:] = angle(left[1:], left[:-1]) * fps
-        found["Körperdrehung"] = turn > 720 * DEG
+        found["Body turn"] = turn > 720 * DEG
         spin = np.zeros(here.shape)
         for b in bones:
             d = unit(j[:, :, b["to"]] - j[:, :, b["from"]])
             spin[1:] = np.maximum(spin[1:], angle(d[1:], d[:-1]) * fps)
-        found["Knochendrehung"] = spin > 2000 * DEG
+        found["Bone spin"] = spin > 2000 * DEG
         feet = np.minimum.reduce([j[:, :, n[k], 2] for k in ("lAnkle", "rAnkle", "lToe", "rToe", "lHeel", "rHeel")])
         air = feet > 0.15 + 0.07                                                     # the ankle lies about 7 cm above the sole
-        found["Schweben"] = np.stack([runs(air[:, k], int(0.6 * fps)) for k in range(air.shape[1])], axis=1)
+        found["Floating"] = np.stack([runs(air[:, k], int(0.6 * fps)) for k in range(air.shape[1])], axis=1)
         with np.errstate(invalid="ignore"):
             lean, _ = balance(j, n, np.where(here[..., None], xy, np.nan), fps)
-            found["Gleichgewicht"] = np.nan_to_num(lean) > 0.30
+            found["Balance"] = np.nan_to_num(lean) > 0.30
         inner = np.stack([pose_selfcontact.penetration(j[:, k]) for k in range(j.shape[1])], axis=1).max(axis=2)      # deepest arm in the torso (m)
-        found["Arm im Rumpf"] = inner > ARM_IN_TORSO
-        values.update({"Arm im Rumpf": inner * 100, "Knochenlänge": dev, "Boden": low, "Knie": knee / DEG, "Hüfte": hip / DEG, "Hals": neck / DEG, "Rumpfdrehung": twist / DEG,
-                       "Körperdrehung": turn / DEG, "Knochendrehung": spin / DEG, "Schweben": feet, "Gleichgewicht": np.nan_to_num(lean)})
+        found["Arm in trunk"] = inner > ARM_IN_TORSO
+        values.update({"Arm in trunk": inner * 100, "Bone length": dev, "Ground": low, "Knee": knee / DEG, "Hip": hip / DEG, "Neck": neck / DEG, "Trunk twist": twist / DEG,
+                       "Body turn": turn / DEG, "Bone spin": spin / DEG, "Floating": feet, "Balance": np.nan_to_num(lean)})
     # transitions at the start and end of presence do not count
     edge = here & np.roll(here, 1, axis=0)
     edge[0] = False
     for k in found:
-        found[k] = found[k] & (edge if k in ("Tempo", "Sprung", "Antritt", "Körperdrehung", "Knochendrehung") else here)
+        found[k] = found[k] & (edge if k in ("Speed", "Jump", "Acceleration", "Body turn", "Bone spin") else here)
     return {"meta": meta, "first": first, "players": players, "present": here, "found": found, "values": values}
 
 
@@ -233,10 +233,10 @@ def report(result, listing=6):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("spielordner")
-    ap.add_argument("window", nargs="*", metavar="START_S ENDE_S")
-    ap.add_argument("--liste", type=int, default=6)
+    ap.add_argument("match_dir")
+    ap.add_argument("window", nargs="*", metavar="START_S END_S")
+    ap.add_argument("--listing", type=int, default=6)
     a = ap.parse_args()
     if len(a.window) not in (0, 2):
-        ap.error("give START_S and ENDE_S only together")
-    report(check(a.spielordner, *a.window), a.liste)
+        ap.error("give START_S and END_S only together")
+    report(check(a.match_dir, *a.window), a.listing)

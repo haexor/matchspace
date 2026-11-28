@@ -36,24 +36,24 @@ def evaluate(contacts: list, reference: dict, fps: float, tolerance: int = TOLER
     matched_found = {i for i, _ in pairs}
     sure = [i for i, c in enumerate(found) if c.confidence >= SURE]
     return {
-        "referenz": len(truth), "erkannt": len(found), "gefunden": len(pairs),
-        "gefundenAnteil": round(len(pairs) / len(truth), 3) if truth else None,
-        "erfunden": len(found) - len(pairs),
-        "erfundenAnteil": round((len(found) - len(pairs)) / len(found), 3) if found else None,
-        "erfundenSicherAnteil": round(sum(i not in matched_found for i in sure) / len(sure), 3) if sure else None,
-        "zeitfehlerMittelBilder": round(float(np.abs(errors).mean()), 2) if len(errors) else None,
-        "zeitfehlerMittelSekunden": round(float(np.abs(errors).mean()) / fps, 3) if len(errors) else None,
-        "zeitfehlerVorzeichenBilder": round(float(errors.mean()), 2) if len(errors) else None,
-        "artRichtigAnteil": round(kind_ok / len(kinds), 3) if kinds else None,
-        "verpasst": [truth[j]["frame"] for j in range(len(truth)) if j not in {j for _, j in pairs}],
+        "reference": len(truth), "detected": len(found), "found": len(pairs),
+        "foundShare": round(len(pairs) / len(truth), 3) if truth else None,
+        "invented": len(found) - len(pairs),
+        "inventedShare": round((len(found) - len(pairs)) / len(found), 3) if found else None,
+        "inventedSureShare": round(sum(i not in matched_found for i in sure) / len(sure), 3) if sure else None,
+        "timeErrorMeanFrames": round(float(np.abs(errors).mean()), 2) if len(errors) else None,
+        "timeErrorMeanSeconds": round(float(np.abs(errors).mean()) / fps, 3) if len(errors) else None,
+        "timeErrorSignedFrames": round(float(errors.mean()), 2) if len(errors) else None,
+        "kindCorrectShare": round(kind_ok / len(kinds), 3) if kinds else None,
+        "missed": [truth[j]["frame"] for j in range(len(truth)) if j not in {j for _, j in pairs}],
     }
 
 
 def meets_targets(result: dict) -> dict:
     """Against the target values from SC-003; None where there was nothing to measure."""
-    f, e, t = result["gefundenAnteil"], result["erfundenAnteil"], result["zeitfehlerMittelBilder"]
-    return {"gefunden>=80%": None if f is None else f >= 0.8, "erfunden<=15%": None if e is None else e <= 0.15,
-            "zeitfehler<=3Bilder": None if t is None else t <= 3}
+    f, e, t = result["foundShare"], result["inventedShare"], result["timeErrorMeanFrames"]
+    return {"found>=80%": None if f is None else f >= 0.8, "invented<=15%": None if e is None else e <= 0.15,
+            "timeError<=3frames": None if t is None else t <= 3}
 
 
 def height_error(fitted_z: np.ndarray, reference_apex: float) -> float:

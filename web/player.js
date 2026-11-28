@@ -1,5 +1,5 @@
 // One player on their own as a 3D model: avatar with their video texture (looks.png), pose from a selectable frame of the scene, turntable and free camera.
-// Usage: spieler.html?match=SZENE&player=own-6&frame=22  (optional: &tpose=1 rest pose without pose, &layer=skin|cloth only body or only clothing, &kit=0 the old body texture instead of the clothing as separate shells with the kit sheet of the image AI)
+// Usage: player.html?match=SCENE&player=own-6&frame=22  (optional: &tpose=1 rest pose without pose, &layer=skin|cloth only body or only clothing, &kit=0 the old body texture instead of the clothing as separate shells with the kit sheet of the image AI)
 import * as THREE from 'three';
 import { OrbitControls } from './vendor/OrbitControls.js';
 import { loadAvatars } from './avatar.js?v=14';
@@ -66,7 +66,7 @@ function reload() {
 $('layer').addEventListener('change', reload);
 $('kit').addEventListener('change', reload);      // like the layer: read from web/avatar.js on loading
 let avatar = null, current = -1, lookStatus = '';
-function playLink() { $('play').href = `spielen.html?match=${query.get('match') ?? ''}&player=${ENTITIES[Number(who.value)].id}`; }
+function playLink() { $('play').href = `play.html?match=${query.get('match') ?? ''}&player=${ENTITIES[Number(who.value)].id}`; }
 
 function build() {
   const i = Number(who.value);

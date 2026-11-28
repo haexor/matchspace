@@ -1,4 +1,4 @@
-"""Eye and ear height as mapping levels when transferring the photos (looks_from_photo.py): eyes and ears of the photo land on those of the avatar mesh; dark flecks at the ear."""
+"""Eye and ear height as mapping levels when transferring the photos (looks_from_photo.py): eyes and ears of the photo land on those of the avatar mesh; dark specks at the ear."""
 import unittest
 
 import cv2
@@ -45,7 +45,7 @@ class EarPointTest(unittest.TestCase):
         self.assertIsNone(lfp.ear_point(np.zeros((17, 2)), np.zeros(17) + 0.1, 0.4))
 
 
-class EarFleckTest(unittest.TestCase):
+class EarSpeckTest(unittest.TestCase):
     def tile(self):
         tile = np.full((60, 60, 3), (90, 140, 200), np.uint8)       # skin tone
         tile[:, :12] = 10                                             # wide dark area: hair
@@ -55,13 +55,13 @@ class EarFleckTest(unittest.TestCase):
     def test_thin_dark_line_in_the_zone_is_removed_hair_stays(self):
         zone = np.zeros((60, 60), bool)
         zone[:, 12:] = True
-        out = lfp.remove_ear_flecks(self.tile(), zone)
+        out = lfp.remove_ear_specks(self.tile(), zone)
         self.assertGreater(int(out[30, 30].mean()), 80)
         self.assertLess(int(out[30, 5].mean()), 20)
 
     def test_outside_the_zone_nothing_changes(self):
         tile = self.tile()
-        out = lfp.remove_ear_flecks(tile, np.zeros((60, 60), bool))
+        out = lfp.remove_ear_specks(tile, np.zeros((60, 60), bool))
         self.assertTrue((out == tile).all())
 
 
@@ -143,7 +143,7 @@ class BackPatchTest(unittest.TestCase):
         cols, rows = np.meshgrid(np.arange(n), np.arange(n))
         self.image = np.stack([cols, rows, np.zeros_like(cols)], axis=-1).astype(np.float32).clip(0, 255)
         # height 1.0 m is at the bottom (v 300), 2.0 m at the top (v 100); centre u = 200, 500 pixels per metre
-        self.fm = {"y": np.array([1.0, 2.0]), "v": np.array([300.0, 100.0]), "u": np.array([200.0, 200.0]), "sx": np.array([500.0, 500.0]), "view": "hinten"}
+        self.fm = {"y": np.array([1.0, 2.0]), "v": np.array([300.0, 100.0]), "u": np.array([200.0, 200.0]), "sx": np.array([500.0, 500.0]), "view": "back"}
 
     def test_patch_axes_match_the_viewer(self):
         patch = lfp.back_patch(self.fm, self.image, 1.5, half=0.1, size=32)
@@ -207,7 +207,7 @@ class ProjectionTest(unittest.TestCase):
         if with_eyes:
             y = [1.45, 1.699, 1.81]
             v = [300.0, 180.0, 100.0]     # eyes in the photo higher up than on a straight connection
-        return {"y": np.array(y), "v": np.array(v), "u": np.full(len(y), 128.0), "sx": np.full(len(y), 500.0), "view": "vorn"}
+        return {"y": np.array(y), "v": np.array(v), "u": np.full(len(y), 128.0), "sx": np.full(len(y), 500.0), "view": "front"}
 
     def test_eye_level_pins_photo_eyes_to_avatar_eyes(self):
         _, v = lfp.project(self.fm(True), np.array([[0.0, 1.699, 0.0]]))

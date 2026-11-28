@@ -7,13 +7,13 @@ from tests import helpers  # noqa: F401  (makes tools/ importable)
 import own_match
 
 GOOD = {"name": "U15, 2026-11-01",
-        "teams": {"own": {"name": "Wir", "color": "#d7263d"}, "opponent": {"name": "Gegner", "color": "#1f9d55"},
-                  "referee": {"name": "Schiedsrichter", "color": "#f2c200"}},
+        "teams": {"own": {"name": "Own", "color": "#d7263d"}, "opponent": {"name": "Opponent", "color": "#1f9d55"},
+                  "referee": {"name": "Referee", "color": "#f2c200"}},
         "periods": [{"id": 1, "videoStartS": 126, "clockStartS": 0}, {"id": 2, "videoStartS": 3434, "clockStartS": 2400}]}
 
 
 def write(tmp, data):
-    path = Path(tmp) / "spiel.json"
+    path = Path(tmp) / "match.json"
     path.write_text(json.dumps(data))
     return path
 
@@ -27,12 +27,12 @@ class DescriptionTest(unittest.TestCase):
         self.assertEqual(meta["entities"], [{"id": "ball", "kind": "ball"}])
         self.assertEqual((meta["pitch"]["length"], meta["pitch"]["width"]), (90.0, 55.0))
         self.assertEqual(meta["periods"][1]["videoStartS"], 3434)
-        self.assertEqual(meta["teams"]["own"]["name"], "Wir")
+        self.assertEqual(meta["teams"]["own"]["name"], "Own")
         self.assertEqual(meta["source"]["name"], "U15, 2026-11-01")
         self.assertNotIn("file", json.dumps(meta["tracks"]).replace('"file": "tracks.bin"', ""))
 
     def test_invalid_descriptions_are_refused(self):
-        bad = [dict(GOOD, teams={**GOOD["teams"], "own": {"name": "Wir", "color": "rot"}}),
+        bad = [dict(GOOD, teams={**GOOD["teams"], "own": {"name": "Own", "color": "rot"}}),
                dict(GOOD, periods=list(reversed(GOOD["periods"]))),
                dict(GOOD, players=["Max Mustermann"]),
                {k: v for k, v in GOOD.items() if k != "periods"}]

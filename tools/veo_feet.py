@@ -9,9 +9,9 @@ Model: RTMPose-x Halpe26 (Apache-2.0, OpenMMLab), runs via rtmlib and onnxruntim
 call and are then kept in rtmlib's cache. No images or data leave the machine.
 
 Usage:
-    .venv/bin/python tools/veo_feet.py VIDEO DETEKTIONEN.json [--kamera KAMERA.json] [--min-hoehe 60] [--von N --bis M] [--ausgabe DATEI.npz]
+    .venv/bin/python tools/veo_feet.py VIDEO DETECTIONS.json [--camera CAMERA.json] [--min-height 60] [--from N --to M] [--output FILE.npz]
 
-Output (default: DETEKTIONEN.json.feet.npz), rows as in DETEKTIONEN.json.keypoints.npz (same order of the boxes):
+Output (default: DETECTIONS.json.feet.npz), rows as in DETECTIONS.json.keypoints.npz (same order of the boxes):
     kp26   (N, 26, 3)  x, y in pixels of the lens, confidence; all 0 for skipped boxes
     index  (frames, 2, 2)
 """
@@ -81,11 +81,11 @@ def main(video, det_path, camera_path=None, min_height=MIN_HEIGHT, first=0, last
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("video")
-    ap.add_argument("detektionen")
-    ap.add_argument("--kamera")
-    ap.add_argument("--min-hoehe", type=int, default=MIN_HEIGHT)
-    ap.add_argument("--von", type=int, default=0)
-    ap.add_argument("--bis", type=int, default=None)
-    ap.add_argument("--ausgabe")
+    ap.add_argument("detections")
+    ap.add_argument("--camera")
+    ap.add_argument("--min-height", type=int, default=MIN_HEIGHT)
+    ap.add_argument("--from", dest="start", type=int, default=0)
+    ap.add_argument("--to", dest="end", type=int, default=None)
+    ap.add_argument("--output")
     a = ap.parse_args()
-    main(a.video, a.detektionen, a.kamera, a.min_hoehe, a.von, a.bis, a.ausgabe)
+    main(a.video, a.detections, a.camera, a.min_height, a.start, a.end, a.output)

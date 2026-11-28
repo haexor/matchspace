@@ -121,10 +121,10 @@ tools/
 ├── jersey_identity.py   # NEW: voting per track, squad filter, assignment without duplicates, merge_by_number (pure logic)
 ├── jersey_eval.py       # NEW: measurement against reference (check only, imports veo_tracks)
 ├── track_players.py     # CHANGE: matching from compare_veo as a reusable function
-└── veo_scene.py         # CHANGE: uses own_scene, --kader, entities with number/label
+└── veo_scene.py         # CHANGE: uses own_scene, --squad, entities with number/label
 
 web/
-└── main.js              # CHANGE: selection "Wir ? (S4)" (German UI text: own team, unknown number), sign "?" for unknown (a few lines)
+└── main.js              # CHANGE: selection "Own ? (T4)" (own team, unknown number), sign "?" for unknown (a few lines)
 
 tests/
 ├── test_jersey_identity.py

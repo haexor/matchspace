@@ -74,7 +74,7 @@ def mapping_of(spot: Spot, answer: Answer | None) -> dict:
     if answer.choice == "swapped":
         letters = [p.letter for p in spot.before]
         if len(letters) != 2:
-            raise ValueError("„vertauscht“ geht nur bei zwei Beteiligten")
+            raise ValueError("“swapped” only works with two participants")
         flip = {letters[0]: letters[1], letters[1]: letters[0]}
         return {k: flip.get(v, "other") if v is not None else "other" for k, v in spot.proposal.items()}
     return dict(answer.mapping)
@@ -165,16 +165,16 @@ def conflicts(identity: Mapping, p: Persons) -> list[str]:
     out = []
     at: dict[tuple, int] = Counter((person, det[0]) for det, person in p.of.items())
     twice = sorted({person for (person, _), n in at.items() if n > 1}, key=str)
-    out += [f"Person {person} steht zur selben Zeit an zwei Orten" for person in twice]
+    out += [f"Person {person} is in two places at the same time" for person in twice]
     holders: dict[tuple, list] = {}
     for person, number in p.number.items():
         holders.setdefault((p.team.get(person), number), []).append(person)
-    out += [f"Nummer {number} trägt in {team} mehr als eine Person" for (team, number), ps in holders.items() if len(ps) > 1]
+    out += [f"Number {number} is worn by more than one person in {team}" for (team, number), ps in holders.items() if len(ps) > 1]
     team_of = {tuple(d): q["team"] for q in identity["players"].values() for d in q["detections"]}
     teams: dict = {}
     for det, person in p.of.items():
         teams.setdefault(person, set()).add(team_of.get(det, "?"))
-    out += [f"Person {person} gehört zu zwei Mannschaften" for person, ts in teams.items() if len(ts) > 1]
+    out += [f"Person {person} belongs to two teams" for person, ts in teams.items() if len(ts) > 1]
     return out
 
 

@@ -120,18 +120,18 @@ class ConflictTest(unittest.TestCase):
     def test_same_person_twice_at_once(self):
         ident, s = swap_scene()
         p = ref.persons(ident, [s], [answer("s1", "mapped", {"A": "A", "B": "A"})])
-        self.assertTrue(any("zwei Orten" in w for w in ref.conflicts(ident, p)))
+        self.assertTrue(any("two places" in w for w in ref.conflicts(ident, p)))
 
     def test_same_number_for_two_persons_of_a_team(self):
         ident, s = swap_scene()
         p = ref.persons(ident, [s], [answer("s1", "proposed", numbers={"A": 7, "B": 7})])
-        self.assertTrue(any("Nummer 7" in w for w in ref.conflicts(ident, p)))
+        self.assertTrue(any("Number 7" in w for w in ref.conflicts(ident, p)))
 
     def test_person_in_two_teams(self):
         ident = identity(a=("own", range(100), 0), b=("opponent", range(100), 1))
         s = spot("s1", 50, [part("a", "A", 49, 0), part("b", "B", 49, 1)], [part("a", "A", 50, 0), part("b", "B", 50, 1)])
         p = ref.persons(ident, [s], [answer("s1", "swapped")])
-        self.assertTrue(any("Mannschaften" in w for w in ref.conflicts(ident, p)))
+        self.assertTrue(any("two teams" in w for w in ref.conflicts(ident, p)))
 
 
 class JsonTest(unittest.TestCase):

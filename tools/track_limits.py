@@ -11,7 +11,7 @@ Two steps per player:
    (acceleration averaged over 0.4 s). Where the measurement already respects that, it stays almost unchanged.
 
 Usage (rewrites the match's tracks.bin; then tools/synth_poses.py):
-    .venv/bin/python tools/track_limits.py SPIELORDNER
+    .venv/bin/python tools/track_limits.py MATCH_DIR
 
 veo_scene.py uses physical() for the self-measured positions.
 """

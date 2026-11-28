@@ -11,8 +11,8 @@ A flight that ends on the ground (landing) is not extended.
 
 Throw-in: a flight that begins at the touchline at hand height, from a standing start in front of the hand (no rolling before), counts as a throw-in; the thrower is the nearest player.
 
-Usage:  .venv/bin/python tools/ball_outlook.py DETEKTIONEN.json [KAMERA.json]   (reads .ball3d.npz, writes .outlook.json;
-         with KAMERA.json the goal and touch lines of the pitch measured there apply instead of 90 × 55 m)
+Usage:  .venv/bin/python tools/ball_outlook.py DETECTIONS.json [CAMERA.json]   (reads .ball3d.npz, writes .outlook.json;
+         with CAMERA.json the goal and touch lines of the pitch measured there apply instead of 90 × 55 m)
 """
 import json
 import sys
@@ -164,7 +164,7 @@ def main(det_path, pitch=PITCH) -> dict:
                          "kind": "unknown" if v_out is None else ball_events.classify(v_out), "confidence": round(float(c[4]), 2)})
     data = {"fps": fps, "pitch": list(pitch), "goal": [GOAL_WIDTH, GOAL_HEIGHT], "flights": result, "events": throw_ins(result, kind, pitch),
             "contacts": contacts,
-            "note": "Fortsetzung = Wurfparabel ohne Luftwiderstand aus den letzten Lagen des Flugs; keine Messung."}
+            "note": "Continuation = projectile parabola without air resistance from the last positions of the flight; not a measurement."}
     Path(f"{det_path}.outlook.json").write_text(json.dumps(data, ensure_ascii=False, indent=1))
     for it in result:
         cont = it["continuation"]

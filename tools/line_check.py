@@ -13,7 +13,7 @@ Body centre and standing foot are up to about 0.3 m apart; this averages out ove
 offset stays visible.
 
 Usage:
-    .venv/bin/python tools/line_check.py SZENENVIDEO DETEKTIONEN.json KAMERA.json SZENE_ORDNER [--veo VEO_ORDNER VEO_ALIGN.json START_S] [--bericht B.json]
+    .venv/bin/python tools/line_check.py SCENEVIDEO DETECTIONS.json CAMERA.json SCENE_DIR [--veo VEO_DIR VEO_ALIGN.json START_S] [--report B.json]
 """
 import argparse
 import json
@@ -150,16 +150,16 @@ def main(argv: list[str] | None = None) -> None:
     import jersey_reader
     import scene_positions
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    for name in ("video", "det", "camera", "scene"):
+    for name in ("video", "detections", "camera", "scene"):
         ap.add_argument(name)
-    ap.add_argument("--veo", nargs=3, metavar=("VEO_ORDNER", "VEO_ALIGN", "START_S"))
-    ap.add_argument("--bericht")
+    ap.add_argument("--veo", nargs=3, metavar=("VEO_DIR", "VEO_ALIGN", "START_S"))
+    ap.add_argument("--report")
     args = ap.parse_args(argv)
-    report_path = jersey_reader.check_private_dir(args.bericht) if args.bericht else None
+    report_path = jersey_reader.check_private_dir(args.report) if args.report else None
     cam = veo_camera.load(args.camera)
-    det = json.loads(Path(args.det).read_text())
-    identity = json.loads(Path(f"{args.det}.identity.json").read_text())
-    with np.load(f"{args.det}.keypoints.npz") as k:
+    det = json.loads(Path(args.detections).read_text())
+    identity = json.loads(Path(f"{args.detections}.identity.json").read_text())
+    with np.load(f"{args.detections}.keypoints.npz") as k:
         kp, kp_index = k["kp"], k["index"]
     fps = det["fps"]
     background = veo_camera.background(args.video)

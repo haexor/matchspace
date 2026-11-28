@@ -19,10 +19,10 @@ V=data/raw/veo/2026-11-01        # only for the second opinion and the compariso
 ## 1. Own match folder and camera without Veo
 
 ```sh
-.venv/bin/python tools/veo_camera.py $V/panorama_600_900.mp4 $W/landmarks.json $V/camera_alignment.json $W/camera-eigen.json
-.venv/bin/python tools/own_match.py $W/spiel.json $W/camera-eigen.json web/data/spiel-2026-11-01
-.venv/bin/python tools/veo_ground.py $W/camera.json $V/panorama_600_900.mp4 web/data/spiel-2026-11-01
-.venv/bin/python tools/veo_backdrop.py $W/camera.json $W/background.png web/data/spiel-2026-11-01
+.venv/bin/python tools/veo_camera.py $V/panorama_600_900.mp4 $W/landmarks.json $V/camera_alignment.json $W/camera-own.json
+.venv/bin/python tools/own_match.py $W/match.json $W/camera-own.json web/data/match-2026-11-01
+.venv/bin/python tools/veo_ground.py $W/camera.json $V/panorama_600_900.mp4 web/data/match-2026-11-01
+.venv/bin/python tools/veo_backdrop.py $W/camera.json $W/background.png web/data/match-2026-11-01
 ```
 
 **Expected**: The camera lies at most 0.1 m and 0.1° from `camera.json`, with the same line error. The match folder
@@ -32,8 +32,8 @@ contains `meta.json`, `ground.jpg` and the backdrop images, but no movement data
 
 ```sh
 for S in 705 722; do
-  .venv/bin/python tools/no_veo_check.py --verbiete web/data/veo-2026-11-01 tools/veo_scene.py - $W/camera.json - $W/scene_$S.mp4 $S \
-       $W/scene_$S.det.json web/data/spiel-2026-11-01 web/data/veo-szene-$S-eigen
+  .venv/bin/python tools/no_veo_check.py --forbid web/data/veo-2026-11-01 tools/veo_scene.py - $W/camera.json - $W/scene_$S.mp4 $S \
+       $W/scene_$S.det.json web/data/match-2026-11-01 web/data/veo-scene-$S-own
 done
 ```
 
@@ -61,9 +61,9 @@ done
 ## 4. Measure
 
 ```sh
-.venv/bin/python tools/jersey_eval.py $W/scene_705.det.json $W/camera.json --bericht $W/scene_705.reference-report.json
+.venv/bin/python tools/jersey_eval.py $W/scene_705.det.json $W/camera.json --report $W/scene_705.reference-report.json
 .venv/bin/python tools/jersey_eval.py $W/scene_705.det.json $W/camera.json --veo $V $W/veo_align.json 705 \
-     --bericht $W/scene_705.reference-report-veo.json
+     --report $W/scene_705.reference-report-veo.json
 ```
 
 **Expected**:
@@ -73,8 +73,8 @@ done
 ## 5. Position at pitch lines
 
 ```sh
-.venv/bin/python tools/line_check.py $W/scene_705.mp4 $W/scene_705.det.json $W/camera.json web/data/veo-szene-705-eigen \
-     --veo $V $W/veo_align.json 705 --bericht $W/scene_705.lines.json
+.venv/bin/python tools/line_check.py $W/scene_705.mp4 $W/scene_705.det.json $W/camera.json web/data/veo-scene-705-own \
+     --veo $V $W/veo_align.json 705 --report $W/scene_705.lines.json
 ```
 
 **Expected**:

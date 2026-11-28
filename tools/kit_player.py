@@ -6,12 +6,12 @@ Shirt, shorts and socks are the same for each team (tools/kit_sheet.py, one shee
 None of this is entered or guessed: what the texture does not show stays empty (null).
 
 The tile of the image AI views (tools/photo_ai.py) shows what the model derives from the team specification (all players the same sleeves, boots freely invented). That is why
-this tool reads the tiles of the VIDEO texture (scene before the photos were transferred, SOURCE): there forearm, hand and foot carry the colours that the video shows; only the skin colour
+this tool reads the tiles of the VIDEO texture (scene before the photos were transferred, SCENEVIDEO): there forearm, hand and foot carry the colours that the video shows; only the skin colour
 (nose, cheek) comes from the scene with the photos.
 
 Usage:
-    .venv/bin/python tools/kit_player.py SZENENORDNER [--quelle VIDEOSZENE]
-Writes looks.kit.players.SPIELER = { baseLayer, gloves, boots } (colours as "#rrggbb" or null) to SZENENORDNER/meta.json.
+    .venv/bin/python tools/kit_player.py SCENE_DIR [--source SCENEVIDEO]
+Writes looks.kit.players.PLAYER = { baseLayer, gloves, boots } (colours as "#rrggbb" or null) to SCENE_DIR/meta.json.
 """
 import argparse
 import json
@@ -114,7 +114,7 @@ def main(scene_dir, source_dir=None):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("szene")
-    ap.add_argument("--quelle", help="scene with the video texture (default: SZENENORDNER itself)")
+    ap.add_argument("scene")
+    ap.add_argument("--source", help="scene with the video texture (default: SCENE_DIR itself)")
     a = ap.parse_args()
-    main(a.szene, a.quelle)
+    main(a.scene, a.source)

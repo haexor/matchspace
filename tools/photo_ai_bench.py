@@ -6,14 +6,14 @@ lettering right? right view? whole body? shirt colours? face and hair as in the 
 results side by side. In the report you can award stars yourself (browser storage); the ranking is computed from judgement, stars and cost.
 
 Procedure (key OPENROUTER_API_KEY from the environment or from the file .env in the project folder, which is not checked in; never in the chat):
-    python tools/photo_ai_bench.py modelle                       # list image models with image input (no key needed)
-    python tools/photo_ai_bench.py vorbereiten ORDNER --kandidaten DIR --faelle own-6:hinten,opponent-7:vorn [--eigene BILD:SPIELER:ANSICHT[:REFERENZ]]
-    python tools/photo_ai_bench.py lauf ORDNER --modelle a/b,c/d [--probe]   # --probe: only prompts and sizes, no call
-    python tools/photo_ai_bench.py urteil ORDNER [--richter MODELL]
-    python tools/photo_ai_bench.py kosten ORDNER                 # cost per model, per case and in total (also from kosten.jsonl)
-    python tools/photo_ai_bench.py bericht ORDNER                # ORDNER/bericht.html
+    python tools/photo_ai_bench.py models                        # list image models with image input (no key needed)
+    python tools/photo_ai_bench.py prepare FOLDER --candidates FOLDER --cases own-6:back,opponent-7:front [--custom IMAGE:PLAYER:VIEW[:REFERENCE]]
+    python tools/photo_ai_bench.py run FOLDER --models a/b,c/d [--dry-run]   # --dry-run: only prompts and sizes, no call
+    python tools/photo_ai_bench.py judge FOLDER [--judge MODEL]
+    python tools/photo_ai_bench.py costs FOLDER                  # cost per model, per case and in total (also from costs.jsonl)
+    python tools/photo_ai_bench.py report FOLDER                 # FOLDER/report.html
 
-ORDNER contains teams.json (per team: shirt, shorts, socks, backText, extra, optional front = description of the shirt front), cases.json, inputs, results, results.json, judge.json.
+FOLDER contains teams.json (per team: shirt, shorts, socks, backText, extra, optional front = description of the shirt front), cases.json, inputs, results, results.json, judge.json.
 """
 import argparse
 import base64
@@ -40,15 +40,15 @@ DEFAULT_MODELS = [
     "black-forest-labs/flux-3-image",       # FLUX 3
     "x-ai/grok-imagine-image-2.0",          # Grok Imagine 2.0
 ]
-MAX_COST_USD = 5.0                          # run aborts when the cost of this run exceeds this limit (--max-kosten)
+MAX_COST_USD = 5.0                          # run aborts when the cost of this run exceeds this limit (--max-cost)
 JUDGE = "anthropic/claude-sonnet-5.5"
 INPUT_HEIGHT = 768   # crops are enlarged to this height for all models alike (Lanczos), so that small images are not rejected
-POSE_EN = {"hinten": "stands perfectly upright and square to the camera, facing directly away from it: exact back view, shoulders, hips and head all squared to the camera and not turned, weight evenly on both feet, like a standardised reference photo.",
-           "vorn": "stands perfectly upright and square to the camera, facing directly toward it: exact front view, shoulders, hips and head squared to the camera and not turned, weight evenly on both feet, like a standardised reference photo.",
-           "links": "stands perfectly upright in an exact side view, his left side toward the camera, facing toward the left edge of the image, head and body in the same plane, like a standardised reference photo.",
-           "rechts": "stands perfectly upright in an exact side view, his right side toward the camera, facing toward the right edge of the image, head and body in the same plane, like a standardised reference photo."}
-VIEW_EN = {"hinten": "from directly behind (back view)", "vorn": "from directly in front (front view, face visible)",
-           "links": "from his left side (left profile)", "rechts": "from his right side (right profile)"}
+POSE_EN = {"back": "stands perfectly upright and square to the camera, facing directly away from it: exact back view, shoulders, hips and head all squared to the camera and not turned, weight evenly on both feet, like a standardised reference photo.",
+           "front": "stands perfectly upright and square to the camera, facing directly toward it: exact front view, shoulders, hips and head squared to the camera and not turned, weight evenly on both feet, like a standardised reference photo.",
+           "left": "stands perfectly upright in an exact side view, his left side toward the camera, facing toward the left edge of the image, head and body in the same plane, like a standardised reference photo.",
+           "right": "stands perfectly upright in an exact side view, his right side toward the camera, facing toward the right edge of the image, head and body in the same plane, like a standardised reference photo."}
+VIEW_EN = {"back": "from directly behind (back view)", "front": "from directly in front (front view, face visible)",
+           "left": "from his left side (left profile)", "right": "from his right side (right profile)"}
 
 
 class ApiError(Exception):
@@ -95,7 +95,7 @@ def request(path, payload=None, timeout=300, auth=True):
     """auth=False: the key stays here (public endpoints such as the model list, which a dry run also reads)."""
     load_env()
     key = os.environ.get("OPENROUTER_API_KEY") if auth else None
-    headers = {"Content-Type": "application/json", "X-Title": "MatchSpace Bild-KI-Test"}
+    headers = {"Content-Type": "application/json", "X-Title": "MatchSpace image AI test"}
     if key:
         headers["Authorization"] = f"Bearer {key}"
     req = urllib.request.Request(API + path, data=None if payload is None else json.dumps(payload).encode(), headers=headers)
@@ -110,15 +110,15 @@ def cost_of(usage, pricing):
         return float(usage["cost"]), "openrouter"
     try:
         est = (usage.get("prompt_tokens") or 0) * float(pricing.get("prompt") or 0) + (usage.get("completion_tokens") or 0) * float(pricing.get("completion") or 0)
-        return est, "geschätzt"
+        return est, "estimated"
     except (TypeError, ValueError):
-        return 0.0, "unbekannt"
+        return 0.0, "unknown"
 
 
 def ledger(folder, **entry):
-    """Record every paid call in kosten.jsonl (persists across runs and restarted reports)."""
+    """Record every paid call in costs.jsonl (persists across runs and restarted reports)."""
     entry["time"] = time.strftime("%Y-%m-%d %H:%M:%S")
-    with open(Path(folder) / "kosten.jsonl", "a") as f:
+    with open(Path(folder) / "costs.jsonl", "a") as f:
         f.write(json.dumps(entry, ensure_ascii=False) + "\n")
 
 
@@ -157,7 +157,7 @@ def prompt_for(case, team, crop=True):
         kit += f" ({team['extra']})"
     kit += f", {team['shorts']} shorts, {team['socks']} socks."
     lines.append(kit)
-    if case["view"] == "hinten":
+    if case["view"] == "back":
         text = "; ".join(team.get("backText") or [])
         if case["number"] == "?" and not text:
             lines.append("The back of the shirt is completely plain: no number, no name, no text, no logo, no print of any kind. Do not add any lettering or digits, even if you think the shirt should have some.")
@@ -165,7 +165,7 @@ def prompt_for(case, team, crop=True):
             number = f"the player number \"{case['number']}\" in large block digits" if case["number"] != "?" else "no player number (the back has no digits at all)"
             lines.append(f"The back of the shirt carries this print and nothing else: {number}" +
                          (f", and above it, in a smaller size, the text \"{text}\" in white letters, spelled and capitalised exactly as written (keep upper and lower case)" if text else "") + ". Render every character exactly as given, legible and straight; do not add other logos, names or text.")
-    elif case["view"] == "vorn":
+    elif case["view"] == "front":
         if crop:
             lines.append("Show the face clearly and sharply with the same features as in the crop; no sunglasses, no cap.")
         else:
@@ -232,8 +232,8 @@ def image_bytes(url):
     return raw
 
 
-def paid_image(folder, case_id, model_info, prompt, url, extra_urls=(), aspect="3:4", kind="bild", estimate=0.0):
-    """One image call, booked in kosten.jsonl whatever comes back, so the cost limit of the caller sees every charged call.
+def paid_image(folder, case_id, model_info, prompt, url, extra_urls=(), aspect="3:4", kind="image", estimate=0.0):
+    """One image call, booked in costs.jsonl whatever comes back, so the cost limit of the caller sees every charged call.
     An answer without a usable image is booked with the cost it reports; no answer in time, or an unreadable one, with estimate (USD),
     because the image may have been generated. Refusals and connection errors cost nothing and are not booked."""
     began = time.time()
@@ -246,7 +246,7 @@ def paid_image(folder, case_id, model_info, prompt, url, extra_urls=(), aspect="
     except ApiError as err:
         return Paid(None, 0.0, "", str(err)[:300], retry=err.code not in (400, 401, 402, 403, 404))   # rejection/account: a retry on the same model is no use
     except (TimeoutError, ValueError) as err:
-        paid = Paid(None, estimate, "geschätzt", f"no readable answer: {err}"[:300])
+        paid = Paid(None, estimate, "estimated", f"no readable answer: {err}"[:300])
     except OSError as err:
         return Paid(None, 0.0, "", str(err)[:300], retry=True)
     ledger(folder, kind=kind, case=case_id, model=model_info["id"], cost=paid.cost, source=paid.source, ok=paid.raw is not None, seconds=round(time.time() - began, 1))
@@ -260,51 +260,51 @@ def cmd_models(a):
 
 
 def cmd_prepare(a):
-    folder = Path(a.ordner)
-    (folder / "eingabe").mkdir(parents=True, exist_ok=True)
+    folder = Path(a.folder)
+    (folder / "inputs").mkdir(parents=True, exist_ok=True)
     teams_path = folder / "teams.json"
     if not teams_path.exists():
         teams_path.write_text(json.dumps({
-            "opponent": {"shirt": "green", "shorts": "white", "socks": "white", "backText": ["SV Musterstadt"], "extra": "black long undershirt sleeves", "test": True},
-            "own": {"shirt": "red", "shorts": "red", "socks": "red", "backText": ["FC Beispiel"], "extra": "black long undershirt sleeves", "test": True}}, indent=1))
+            "opponent": {"shirt": "green", "shorts": "white", "socks": "white", "backText": ["SV Sampletown"], "extra": "black long undershirt sleeves", "test": True},
+            "own": {"shirt": "red", "shorts": "red", "socks": "red", "backText": ["FC Example"], "extra": "black long undershirt sleeves", "test": True}}, indent=1))
         print(f"-> {teams_path} (placeholder, please check; texts with test=true are invented and only serve the lettering comparison)")
-    index = json.loads((Path(a.kandidaten) / "index.json").read_text()) if a.kandidaten else {}
+    index = json.loads((Path(a.candidates) / "index.json").read_text()) if a.candidates else {}
     cases = []
-    for item in [x for x in (a.faelle or "").split(",") if x]:
+    for item in [x for x in (a.cases or "").split(",") if x]:
         player, view = item.split(":")
-        src = Path(a.kandidaten) / player / f"{view}.png"
+        src = Path(a.candidates) / player / f"{view}.png"
         team = index[player]["team"]
         number = "".join(c for c in player.split("-")[-1] if c.isdigit())
         cases.append({"id": f"{player}-{view}", "player": player, "team": team, "view": view, "number": number if len(number) <= 2 else "?", "input": str(src)})
-    for item in a.eigene or []:
+    for item in a.custom or []:
         parts = item.split(":")
         src, player, view = parts[:3]
         team = player.split("-")[0]
         number = player.split("-")[-1]
-        cases.append({"id": f"{player}-{view}-eigen", "player": player, "team": team, "view": view, "number": number, "input": src, "reference": parts[3] if len(parts) > 3 else None})
+        cases.append({"id": f"{player}-{view}-manual", "player": player, "team": team, "view": view, "number": number, "input": src, "reference": parts[3] if len(parts) > 3 else None})
     for c in cases:
-        dst = folder / "eingabe" / f"{c['id']}.png"
+        dst = folder / "inputs" / f"{c['id']}.png"
         cv2.imwrite(str(dst), cv2.imread(c["input"]))
-        c["input"] = f"eingabe/{c['id']}.png"
+        c["input"] = f"inputs/{c['id']}.png"
         if c.get("reference"):
-            ref = folder / "eingabe" / f"{c['id']}-referenz.png"
+            ref = folder / "inputs" / f"{c['id']}-reference.png"
             cv2.imwrite(str(ref), cv2.imread(c["reference"]))
-            c["reference"] = f"eingabe/{c['id']}-referenz.png"
+            c["reference"] = f"inputs/{c['id']}-reference.png"
     (folder / "cases.json").write_text(json.dumps(cases, indent=1, ensure_ascii=False))
     print(f"-> {len(cases)} cases in {folder / 'cases.json'}")
 
 
 def cmd_run(a):
-    folder = Path(a.ordner)
+    folder = Path(a.folder)
     cases = json.loads((folder / "cases.json").read_text())
-    if a.faelle:
-        cases = [c for c in cases if c["id"] in a.faelle.split(",")]
+    if a.cases:
+        cases = [c for c in cases if c["id"] in a.cases.split(",")]
     teams = json.loads((folder / "teams.json").read_text())
-    models = a.modelle.split(",") if a.modelle else DEFAULT_MODELS
+    models = a.models.split(",") if a.models else DEFAULT_MODELS
     known = {m["id"]: m for m in image_models()}
     missing = [m for m in models if m not in known]
     if missing:
-        sys.exit(f"Unknown to OpenRouter (python tools/photo_ai_bench.py modelle): {missing}")
+        sys.exit(f"Unknown to OpenRouter (python tools/photo_ai_bench.py models): {missing}")
     results_path = folder / "results.json"
     results = json.loads(results_path.read_text()) if results_path.exists() else {}
     spent = 0.0
@@ -315,17 +315,17 @@ def cmd_run(a):
         digest = hashlib.sha256(prompt.encode() + (folder / case["input"]).read_bytes()).hexdigest()[:16]
         for model in models:
             key = f"{case['id']}|{model}"
-            out = folder / "ergebnis" / case["id"] / (model.replace("/", "__") + ".png")
+            out = folder / "results" / case["id"] / (model.replace("/", "__") + ".png")
             old = results.get(key) or {}
             if old.get("ok") and out.exists() and old.get("digest", digest) == digest:   # results from before the digest existed stay valid
                 continue
-            if a.probe:
-                print(f"[probe] {key}: call to {model}")
+            if a.dry_run:
+                print(f"[dry-run] {key}: call to {model}")
                 continue
             began = time.time()
             entry = None
             for attempt in range(3):
-                if spent >= a.max_kosten:
+                if spent >= a.max_cost:
                     break
                 paid = paid_image(folder, case["id"], known[model], prompt, url, estimate=float((known[model].get("pricing") or {}).get("image") or 0))
                 spent += paid.cost
@@ -340,7 +340,7 @@ def cmd_run(a):
                     break
                 time.sleep(5)
             if entry is None:
-                print(f"Cost limit reached ({spent:.2f} of {a.max_kosten:.2f} USD), run stopped. Raise it with --max-kosten and start again.")
+                print(f"Cost limit reached ({spent:.2f} of {a.max_cost:.2f} USD), run stopped. Raise it with --max-cost and start again.")
                 return
             results[key] = entry
             results_path.write_text(json.dumps(results, indent=1, ensure_ascii=False))
@@ -360,11 +360,11 @@ Answer with JSON only, no other text, with these keys:
  "identity": 1-5 (hair, skin tone, build look like the person in image 1),
  "photoreal": 1-5 (looks like a real photograph, no plastic skin or distortions),
  "artifacts": 1-5 (5 = none: no extra limbs, melted hands, garbled logos, extra people),
- "note": short German sentence on the main flaw."""
+ "note": short English sentence on the main flaw."""
 
 
 def cmd_judge(a):
-    folder = Path(a.ordner)
+    folder = Path(a.folder)
     cases = {c["id"]: c for c in json.loads((folder / "cases.json").read_text())}
     teams = json.loads((folder / "teams.json").read_text())
     results = json.loads((folder / "results.json").read_text())
@@ -377,7 +377,7 @@ def cmd_judge(a):
         case = cases[case_id]
         team = teams[case["team"]]
         prompt = JUDGE_PROMPT.format(view=VIEW_EN[case["view"]], shirt=team["shirt"], shorts=team["shorts"], socks=team["socks"], number=case["number"], text="; ".join(team.get("backText") or []))
-        payload = {"model": a.richter, "usage": {"include": True}, "messages": [{"role": "user", "content": [
+        payload = {"model": a.judge, "usage": {"include": True}, "messages": [{"role": "user", "content": [
             {"type": "text", "text": prompt}, {"type": "image_url", "image_url": {"url": data_url(folder / case["input"], INPUT_HEIGHT)}},
             {"type": "image_url", "image_url": {"url": data_url(folder / res["file"])}}]}]}
         try:
@@ -386,62 +386,68 @@ def cmd_judge(a):
             judged[key] = json.loads(text[text.index("{"):text.rindex("}") + 1])
             jc, source = cost_of(resp.get("usage"), {})
             judged[key]["_cost"] = jc
-            ledger(folder, kind="urteil", case=case_id, model=a.richter, bewertet=model, cost=jc, source=source)
+            ledger(folder, kind="verdict", case=case_id, model=a.judge, judged=model, cost=jc, source=source)
         except (OSError, ValueError, LookupError, TypeError) as err:   # no connection, HTTP error, or an answer that is not the asked JSON
             judged[key] = {"error": str(err)[:200]}
         judge_path.write_text(json.dumps(judged, indent=1, ensure_ascii=False))
         print(key, judged[key].get("note", judged[key].get("error")), flush=True)
 
 
-REPORT = """<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Bild-KI-Vergleich</title><style>
+REPORT = """<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Image AI comparison</title><style>
 :root{color-scheme:dark;--bg:#14181c;--fg:#e8eaed;--mu:#9aa3ad;--ln:#2b323a}body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.4 system-ui,sans-serif;padding:16px}
 h1,h2{margin:.2em 0}table{border-collapse:collapse}td,th{border:1px solid var(--ln);padding:4px 8px;text-align:left;vertical-align:top}th{color:var(--mu);font-weight:500}
 .grid{display:flex;gap:10px;overflow-x:auto;padding-bottom:10px}.cell{flex:0 0 230px;border:1px solid var(--ln);border-radius:6px;padding:6px;background:#1a2026}.cell img{width:100%;border-radius:4px;background:#000}
 .cell small{display:block;color:var(--mu)}.stars button{background:none;border:0;color:#556;font-size:18px;cursor:pointer;padding:0 1px}.stars button.on{color:#f2c200}
 .ok{color:#6fcf97}.no{color:#eb5757}.w{display:inline-flex;gap:6px;align-items:center;margin-right:14px;color:var(--mu)}input[type=range]{width:90px}.scroll{overflow-x:auto}
-</style></head><body><h1>Bild-KI-Vergleich</h1>
-<p style="color:var(--mu)">Gewichte einstellen, Sterne in den Bildern vergeben (werden im Browser gespeichert). Rangliste = gewichtetes Mittel aus Urteil des Sprachmodells und deinen Sternen.</p>
-<div id="weights"></div><h2>Rangliste</h2><div class="scroll"><table id="rank"></table></div><div id="cases"></div>
+</style></head><body><h1>Image AI comparison</h1>
+<p style="color:var(--mu)">Adjust the weights, award stars in the images (stored in the browser and, with tools/bench_server.py, in stars.json). Ranking = weighted mean of the language model's verdict and your stars.</p>
+<div id="weights"></div><h2>Ranking</h2><div class="scroll"><table id="rank"></table></div><div id="cases"></div>
 <script>
 const DATA = __DATA__;
-const W = {zahl:3, text:2, ansicht:1, koerper:1, farben:1.5, identitaet:2.5, foto:1.5, artefakte:1.5, sterne:4};
-const labels = {zahl:'Nummer richtig', text:'Schrift richtig', ansicht:'Ansicht richtig', koerper:'ganzer Körper', farben:'Trikotfarben', identitaet:'Aussehen wie Vorlage', foto:'Fotorealismus', artefakte:'ohne Fehler', sterne:'meine Sterne'};
-const saved = JSON.parse(localStorage.getItem('ki-bench-weights')||'{}'); Object.assign(W, saved);
-const stars = JSON.parse(localStorage.getItem('ki-bench-stars-'+DATA.id)||'{}');
+const W = {number:3, text:2, view:1, body:1, colours:1.5, identity:2.5, photo:1.5, artefacts:1.5, stars:4};
+const labels = {number:'Number correct', text:'Lettering correct', view:'View correct', body:'Whole body', colours:'Shirt colours', identity:'Appearance like the original', photo:'Photorealism', artefacts:'Without artefacts', stars:'My stars'};
+const saved = JSON.parse(localStorage.getItem('ai-bench-weights')||'{}'); Object.assign(W, saved);
+const stars = JSON.parse(localStorage.getItem('ai-bench-stars-'+DATA.id)||'{}');
 function score(j, key){ if(!j||j.error) return null; const b=x=>x?1:0, n=x=>(x-1)/4;
-  const parts={zahl:b(j.number_correct),text:b(j.text_correct),ansicht:b(j.view_correct),koerper:b(j.full_body),farben:n(j.kit_colours_ok),identitaet:n(j.identity),foto:n(j.photoreal),artefakte:n(j.artifacts)};
-  const st = stars[key]; if(st) parts.sterne=(st-1)/4; return parts; }
+  const parts={number:b(j.number_correct),text:b(j.text_correct),view:b(j.view_correct),body:b(j.full_body),colours:n(j.kit_colours_ok),identity:n(j.identity),photo:n(j.photoreal),artefacts:n(j.artifacts)};
+  const st = stars[key]; if(st) parts.stars=(st-1)/4; return parts; }
 function rank(){ const rows={}; for(const [key,res] of Object.entries(DATA.results)){ const [c,m]=key.split('|'); const p=score(DATA.judge[key],key); (rows[m]??={n:0,sum:0,cost:0,sec:0,ok:0,fail:0,sumw:0}); const r=rows[m];
     if(!res.ok){r.fail++;continue} r.ok++; r.cost+=res.cost||0; r.sec+=res.seconds||0; if(!p) continue; let s=0,sw=0; for(const k in W){ if(p[k]!==undefined){s+=W[k]*p[k];sw+=W[k]} } if(sw){r.sum+=s/sw;r.n++} }
   const list=Object.entries(rows).map(([m,r])=>({m,score:r.n?r.sum/r.n:0,n:r.n,cost:r.ok?r.cost/r.ok:0,sec:r.ok?r.sec/r.ok:0,okn:r.ok,fail:r.fail})).sort((a,b)=>b.score-a.score);
-  document.getElementById('rank').innerHTML='<tr><th>#</th><th>Modell</th><th>Punkte (0–100)</th><th>Bilder</th><th>Kosten/Bild</th><th>Kosten gesamt</th><th>Sekunden</th><th>Fehlgeschlagen</th></tr>'+list.map((r,i)=>`<tr><td>${i+1}</td><td>${r.m}</td><td>${(r.score*100).toFixed(0)}</td><td>${r.n}</td><td>${r.cost?'$'+r.cost.toFixed(4):'–'}</td><td>${r.cost?'$'+(r.cost*r.okn).toFixed(3):'–'}</td><td>${r.sec.toFixed(0)}</td><td>${r.fail}</td></tr>`).join(''); }
+  document.getElementById('rank').innerHTML='<tr><th>#</th><th>Model</th><th>Points (0–100)</th><th>Images</th><th>Cost/image</th><th>Total cost</th><th>Seconds</th><th>Failed</th></tr>'+list.map((r,i)=>`<tr><td>${i+1}</td><td>${r.m}</td><td>${(r.score*100).toFixed(0)}</td><td>${r.n}</td><td>${r.cost?'$'+r.cost.toFixed(4):'–'}</td><td>${r.cost?'$'+(r.cost*r.okn).toFixed(3):'–'}</td><td>${r.sec.toFixed(0)}</td><td>${r.fail}</td></tr>`).join(''); }
 function weights(){ const el=document.getElementById('weights'); el.innerHTML=Object.keys(W).map(k=>`<span class="w">${labels[k]} <input type="range" min="0" max="5" step="0.5" value="${W[k]}" data-k="${k}"> <b>${W[k]}</b></span>`).join('');
-  el.querySelectorAll('input').forEach(i=>i.oninput=()=>{W[i.dataset.k]=Number(i.value);localStorage.setItem('ki-bench-weights',JSON.stringify(W));weights();rank();sync()}); }
-function cases(){ const out=[]; for(const c of DATA.cases){ let h=`<h2>${c.id}</h2><div class="grid"><div class="cell"><img src="${c.input}"><small>Eingabe (Video-Ausschnitt)</small></div>`;
-    if(c.reference) h+=`<div class="cell"><img src="${c.reference}"><small>Referenz (von Hand)</small></div>`;
+  el.querySelectorAll('input').forEach(i=>i.oninput=()=>{W[i.dataset.k]=Number(i.value);localStorage.setItem('ai-bench-weights',JSON.stringify(W));weights();rank();sync()}); }
+function cases(){ const out=[]; for(const c of DATA.cases){ let h=`<h2>${c.id}</h2><div class="grid"><div class="cell"><img src="${c.input}"><small>Input (video crop)</small></div>`;
+    if(c.reference) h+=`<div class="cell"><img src="${c.reference}"><small>Reference (by hand)</small></div>`;
     for(const m of DATA.models){ const key=c.id+'|'+m, res=DATA.results[key], j=DATA.judge[key]; if(!res){continue}
       if(!res.ok){h+=`<div class="cell"><small>${m}</small><small class="no">${(res.error||'').slice(0,160)}</small></div>`;continue}
       const t=(v,l)=>v===undefined?'':`<span class="${v?'ok':'no'}">${l}${v?' ✓':' ✗'}</span> `;
       const st=[1,2,3,4,5].map(n=>`<button data-k="${key}" data-n="${n}" class="${(stars[key]||0)>=n?'on':''}">★</button>`).join('');
-      h+=`<div class="cell"><img src="${res.file}" loading="lazy"><small><b>${m}</b> · ${res.seconds}s ${res.cost?'· $'+res.cost.toFixed(3):''}</small>`+(j&&!j.error?`<small>${t(j.number_correct,'Nr')}${t(j.text_correct,'Text')}${t(j.view_correct,'Ansicht')}${t(j.full_body,'Körper')}</small><small>Farben ${j.kit_colours_ok} · Person ${j.identity} · Foto ${j.photoreal} · Fehler ${j.artifacts}</small><small>${j.note||''}</small>`:'')+`<div class="stars">${st}</div></div>`; }
+      h+=`<div class="cell"><img src="${res.file}" loading="lazy"><small><b>${m}</b> · ${res.seconds}s ${res.cost?'· $'+res.cost.toFixed(3):''}</small>`+(j&&!j.error?`<small>${t(j.number_correct,'No.')}${t(j.text_correct,'Text')}${t(j.view_correct,'View')}${t(j.full_body,'Body')}</small><small>Colours ${j.kit_colours_ok} · Person ${j.identity} · Photo ${j.photoreal} · Errors ${j.artifacts}</small><small>${j.note||''}</small>`:'')+`<div class="stars">${st}</div></div>`; }
     out.push(h+'</div>'); }
   const el=document.getElementById('cases'); el.innerHTML=out.join('');
-  el.querySelectorAll('.stars button').forEach(b=>b.onclick=()=>{const k=b.dataset.k,n=Number(b.dataset.n); stars[k]=(stars[k]===n?0:n); localStorage.setItem('ki-bench-stars-'+DATA.id,JSON.stringify(stars)); cases(); rank(); sync()}); }
-function sync(){ fetch('/sterne',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({stars,weights:W})}).catch(()=>{}); }
-weights(); rank(); cases(); sync();
+  el.querySelectorAll('.stars button').forEach(b=>b.onclick=()=>{const k=b.dataset.k,n=Number(b.dataset.n); stars[k]=(stars[k]===n?0:n); localStorage.setItem('ai-bench-stars-'+DATA.id,JSON.stringify(stars)); cases(); rank(); sync()}); }
+function sync(){ fetch('/stars',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({stars,weights:W})}).catch(()=>{}); }
+function show(){ weights(); rank(); cases(); }
+show();
+// What the server holds counts where this browser has nothing of its own; the page writes only after a change, so opening it can never empty stars.json.
+fetch('stars.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{ if(!d) return;
+  if(!Object.keys(stars).length && d.stars) Object.assign(stars, d.stars);
+  if(!Object.keys(saved).length && d.weights) Object.assign(W, d.weights);
+  show(); }).catch(()=>{});
 </script></body></html>"""
 
 
 def cmd_costs(a):
-    folder = Path(a.ordner)
-    path = folder / "kosten.jsonl"
+    folder = Path(a.folder)
+    path = folder / "costs.jsonl"
     if not path.exists():
-        sys.exit("No costs recorded yet (kosten.jsonl is missing).")
+        sys.exit("No costs recorded yet (costs.jsonl is missing).")
     rows = [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
     by_model, by_case, judge_total = {}, {}, 0.0
     for r in rows:
-        if r["kind"] == "urteil":
+        if r["kind"] == "verdict":
             judge_total += r["cost"]
             continue
         m = by_model.setdefault(r["model"], {"n": 0, "cost": 0.0, "sec": 0.0, "est": 0})
@@ -458,37 +464,37 @@ def cmd_costs(a):
 
 
 def cmd_report(a):
-    folder = Path(a.ordner)
+    folder = Path(a.folder)
     cases = json.loads((folder / "cases.json").read_text())
     results = json.loads((folder / "results.json").read_text()) if (folder / "results.json").exists() else {}
     judge = json.loads((folder / "judge.json").read_text()) if (folder / "judge.json").exists() else {}
     models = sorted({k.split("|")[1] for k in results})
     data = {"id": folder.name, "cases": cases, "results": results, "judge": judge, "models": models}
-    (folder / "bericht.html").write_text(REPORT.replace("__DATA__", json.dumps(data, ensure_ascii=False)))
-    print(f"-> {folder / 'bericht.html'}")
+    (folder / "report.html").write_text(REPORT.replace("__DATA__", json.dumps(data, ensure_ascii=False)))
+    print(f"-> {folder / 'report.html'}")
 
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("modelle")
-    p = sub.add_parser("vorbereiten")
-    p.add_argument("ordner")
-    p.add_argument("--kandidaten")
-    p.add_argument("--faelle")
-    p.add_argument("--eigene", action="append")
-    p = sub.add_parser("lauf")
-    p.add_argument("ordner")
-    p.add_argument("--modelle")
-    p.add_argument("--faelle", help="only these cases (comma-separated IDs from cases.json)")
-    p.add_argument("--probe", action="store_true")
-    p.add_argument("--max-kosten", type=float, default=MAX_COST_USD, dest="max_kosten", help="abort when the cost of this run reaches this sum (USD)")
-    p = sub.add_parser("urteil")
-    p.add_argument("ordner")
-    p.add_argument("--richter", default=JUDGE)
-    p = sub.add_parser("kosten")
-    p.add_argument("ordner")
-    p = sub.add_parser("bericht")
-    p.add_argument("ordner")
+    sub.add_parser("models")
+    p = sub.add_parser("prepare")
+    p.add_argument("folder")
+    p.add_argument("--candidates")
+    p.add_argument("--cases")
+    p.add_argument("--custom", action="append")
+    p = sub.add_parser("run")
+    p.add_argument("folder")
+    p.add_argument("--models")
+    p.add_argument("--cases", help="only these cases (comma-separated IDs from cases.json)")
+    p.add_argument("--dry-run", action="store_true")
+    p.add_argument("--max-cost", type=float, default=MAX_COST_USD, dest="max_cost", help="abort when the cost of this run reaches this sum (USD)")
+    p = sub.add_parser("judge")
+    p.add_argument("folder")
+    p.add_argument("--judge", default=JUDGE)
+    p = sub.add_parser("costs")
+    p.add_argument("folder")
+    p = sub.add_parser("report")
+    p.add_argument("folder")
     a = ap.parse_args()
-    {"modelle": cmd_models, "vorbereiten": cmd_prepare, "lauf": cmd_run, "urteil": cmd_judge, "kosten": cmd_costs, "bericht": cmd_report}[a.cmd](a)
+    {"models": cmd_models, "prepare": cmd_prepare, "run": cmd_run, "judge": cmd_judge, "costs": cmd_costs, "report": cmd_report}[a.cmd](a)

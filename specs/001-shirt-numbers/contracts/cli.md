@@ -5,7 +5,7 @@ All invocations from the root directory of the repo, Python from `.venv`. Paths 
 ## Train the recogniser (once, not part of the scene time)
 
 ```text
-.venv/bin/python tools/jersey_reader.py train [--out models/jersey-digits.pt] [--negatives DETEKTIONEN.json ...] [--seed 0]
+.venv/bin/python tools/jersey_reader.py train [--output models/jersey-digits.pt] [--negatives DETECTIONS.json ...] [--seed 0]
 ```
 
 - Generates synthetic crops (tools/jersey_synth.py) and trains the network.
@@ -18,10 +18,10 @@ All invocations from the root directory of the repo, Python from `.venv`. Paths 
 ## Read the numbers of a scene (single check)
 
 ```text
-.venv/bin/python tools/jersey_reader.py read SZENENVIDEO DETEKTIONEN.json KAMERA.json [--crops ORDNER]
+.venv/bin/python tools/jersey_reader.py read SCENEVIDEO DETECTIONS.json CAMERA.json [--crops FOLDER]
 ```
 
-- Readings of all own tracks to `{DETEKTIONEN}.numbers.npz` (see [numbers-cache.md](numbers-cache.md)).
+- Readings of all own tracks to `{DETECTIONS}.numbers.npz` (see [numbers-cache.md](numbers-cache.md)).
 - `--crops`: writes crops for checking; the folder MUST lie under `data/work/`, otherwise the call aborts
   (FR-009).
 - Prints the best number and confidence per track.
@@ -29,25 +29,25 @@ All invocations from the root directory of the repo, Python from `.venv`. Paths 
 ## Evaluate a scene without Veo (existing, extended)
 
 ```text
-.venv/bin/python tools/veo_scene.py - KAMERA.json - VIDEO START_S DETEKTIONEN.json BASIS_SPIEL AUSGABE_SPIEL [--kader KADER.json]
+.venv/bin/python tools/veo_scene.py - CAMERA.json - VIDEO START_S DETECTIONS.json BASE_MATCH OUTPUT_MATCH [--squad SQUAD.json]
 ```
 
 - Reads the numbers itself if the cache is missing or older than video, detections or model.
-- `--kader`: optional, see [squad-list.md](squad-list.md).
+- `--squad`: optional, see [squad-list.md](squad-list.md).
 - Without `models/jersey-digits.pt`: runs as before, all players without a number, notice on the console.
 - Writes entities per [viewer-entities.md](viewer-entities.md).
 
 ## Measure against a reference (for checking only)
 
 > **Superseded by feature 003.** `tools/jersey_eval.py` now measures against the own reference and is called as
-> `jersey_eval.py DETEKTIONEN.json KAMERA.json [--veo VEO_ORDNER VEO_ALIGN.json START_S] [--bericht B.json] [--lesezeit S]`;
+> `jersey_eval.py DETECTIONS.json CAMERA.json [--veo VEO_DIR VEO_ALIGN.json START_S] [--report REPORT.json] [--read-seconds S]`;
 > its report is described in [specs/003-own-reference/contracts/eval-report.md](../../003-own-reference/contracts/eval-report.md).
 > What follows describes the tool as this feature built it; the command no longer runs as written.
 
 ```text
-.venv/bin/python tools/jersey_eval.py AUSGABE_SPIEL DETEKTIONEN.json KAMERA.json VEO_ORDNER VEO_ALIGN.json START_S [--bericht BERICHT.json] [--lesezeit S]
+.venv/bin/python tools/jersey_eval.py OUTPUT_MATCH DETECTIONS.json CAMERA.json VEO_DIR VEO_ALIGN.json START_S [--report REPORT.json] [--read-seconds S]
 ```
 
-- Reads the finished scene and Veo data; never writes to `AUSGABE_SPIEL`.
+- Reads the finished scene and Veo data; never writes to `OUTPUT_MATCH`.
 - Output on the console and optionally as JSON (see [eval-report.md](eval-report.md)); the report MUST lie
   under `data/work/`.

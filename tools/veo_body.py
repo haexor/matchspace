@@ -10,8 +10,8 @@ Does not run in the project venv but in its own environment (see docs/body-model
 (facebook/sam-3d-body-dinov3, SAM License) have to be unlocked at Hugging Face. Everything runs locally; no images leave the machine.
 
 Usage (in the venv of the body model):
-    python tools/veo_body.py SZENE_ORDNER KAMERA.json VIDEO DETEKTIONEN.json.body.npz [--code models/sam-3d-body] [--von N --bis M] [--min-hoehe 50]
-SZENE_ORDNER is the finished scene (paths of the players); VIDEO the scene section in which frame n of the scene lies at n * 29.97 / 25.
+    python tools/veo_body.py SCENE_DIR CAMERA.json VIDEO DETECTIONS.json.body.npz [--code models/sam-3d-body] [--from N --to M] [--min-height 50]
+SCENE_DIR is the finished scene (paths of the players); VIDEO the scene section in which frame n of the scene lies at n * 29.97 / 25.
 
 Output (npz), one row per person and frame:
     ids (E,)     identifiers of the figures (meta.entities)  player (n,)  index into it      frame (n,)  scene frame      lens (n,)  0 left, 1 right
@@ -110,10 +110,10 @@ if __name__ == "__main__":
     ap.add_argument("scene")
     ap.add_argument("camera")
     ap.add_argument("video")
-    ap.add_argument("out")
+    ap.add_argument("output")
     ap.add_argument("--code", default="models/sam-3d-body")
-    ap.add_argument("--von", type=int, default=0)
-    ap.add_argument("--bis", type=int, default=None)
-    ap.add_argument("--min-hoehe", type=int, default=MIN_HEIGHT)
+    ap.add_argument("--from", dest="start", type=int, default=0)
+    ap.add_argument("--to", dest="end", type=int, default=None)
+    ap.add_argument("--min-height", type=int, default=MIN_HEIGHT)
     a = ap.parse_args()
-    main(a.scene, a.camera, a.video, a.out, a.code, a.von, a.bis, a.min_hoehe)
+    main(a.scene, a.camera, a.video, a.output, a.code, a.start, a.end, a.min_height)

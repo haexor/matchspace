@@ -41,7 +41,7 @@ async function load() {
   data = await (await fetch('/spots')).json();
   $('scene').textContent = data.scene;
   if (!data.spots.length) { $('message').textContent = 'Keine strittigen Stellen in dieser Szene.'; return; }
-  const asked = parseInt(new URLSearchParams(location.search).get('stelle'), 10);   // ?stelle=6 opens spot 6
+  const asked = parseInt(new URLSearchParams(location.search).get('spot'), 10);   // ?spot=6 opens spot 6
   const first = data.spots.findIndex((s) => !data.answers[s.id]);
   show(asked >= 1 && asked <= data.spots.length ? asked - 1 : first >= 0 ? first : 0);
   requestAnimationFrame(loop);
@@ -65,7 +65,7 @@ function list() {
     ol.append(li);
   });
   ol.children[index]?.scrollIntoView({ block: 'nearest' });
-  history.replaceState(null, '', `?stelle=${index + 1}`);
+  history.replaceState(null, '', `?spot=${index + 1}`);
   document.title = `Stelle ${index + 1} von ${data.spots.length} – ${data.scene}`;
   const given = Object.values(data.answers);
   const auto = given.filter((a) => a.source === 'auto').length;

@@ -41,7 +41,7 @@ camera calibration at Veo's camera position. With own cameras there is no Veo da
    - Veo appears only with `--veo`, as a second column and as a list of contradictions.
    - Without `--veo`, no Veo code is loaded.
 6. **Operation entirely without Veo**:
-   - An own match description (`spiel.json`, without personal names) replaces the Veo base match.
+   - An own match description (`match.json`, without personal names) replaces the Veo base match.
    - The calibration starts from a grid of possible camera positions instead of at Veo's camera position or Veo's corners.
    - A check run with an audit hook proves that no Veo file is opened.
 7. **Lens data remain an input**: Focal length, distortion and position of the lenses are properties of the camera and

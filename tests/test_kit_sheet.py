@@ -23,8 +23,8 @@ class PromptTest(unittest.TestCase):
         self.assertNotIn("player number", p)
 
     def test_back_text_comes_from_the_team_only(self):
-        self.assertIn('"SV Eichen"', kit_sheet.prompt_for({**TEAM, "backText": ["SV Eichen"]}))
-        self.assertNotIn("SV Eichen", kit_sheet.prompt_for(TEAM))
+        self.assertIn('"SV Oaks"', kit_sheet.prompt_for({**TEAM, "backText": ["SV Oaks"]}))
+        self.assertNotIn("SV Oaks", kit_sheet.prompt_for(TEAM))
 
     def test_no_undershirt_gloves_or_boots_on_the_team_sheet(self):
         self.assertIn("Do not draw any undershirt, gloves or boots", kit_sheet.prompt_for(TEAM))

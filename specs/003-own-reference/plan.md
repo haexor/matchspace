@@ -29,10 +29,10 @@ The measurement should no longer take Veo as the truth, and operation should run
 **Primary Dependencies**: existing: NumPy, SciPy, OpenCV; new only the standard library (`http.server`). No new
 library, no new model.
 
-**Storage**: local under `data/work/<aufnahme>/` (`<aufnahme>` = recording):
+**Storage**: local under `data/work/<recording>/` (`<recording>` = recording):
 - `{det}.identity.json`: the evaluation's assignment;
 - `{det}.reference.json`: spots and answers;
-- `spiel.json`: match description;
+- `match.json`: match description;
 - reports.
 
 Own match folder under `web/data/<spiel>/` (`<spiel>` = match; not checked in).

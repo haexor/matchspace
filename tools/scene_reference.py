@@ -6,7 +6,7 @@ aspect ratio 16:9. The frames follow the pace of the scene (25 Hz), so that fram
 stays local next to the scene data (web/data/ is not in the repository); meta.json holds `reference` with file name and time reference.
 
 Usage:
-    .venv/bin/python tools/scene_reference.py SZENE_ORDNER KAMERA.json VIDEO [--breite 1280] [--rand 90]
+    .venv/bin/python tools/scene_reference.py SCENE_DIR CAMERA.json VIDEO [--width 1280] [--margin 90]
 VIDEO is the scene clip (start = scene start).
 """
 import argparse
@@ -84,17 +84,17 @@ def main():
     ap.add_argument("scene")
     ap.add_argument("camera")
     ap.add_argument("video")
-    ap.add_argument("--breite", type=int, default=1280)
-    ap.add_argument("--rand", type=int, default=90)
+    ap.add_argument("--width", type=int, default=1280)
+    ap.add_argument("--margin", type=int, default=90)
     a = ap.parse_args()
     scene = Path(a.scene)
     meta, tracks = load_scene(scene)
     cam = veo_camera.load(a.camera)
-    lens, x0, y0, w, h = region(meta, tracks, cam, a.rand)
+    lens, x0, y0, w, h = region(meta, tracks, cam, a.margin)
     out = scene / "original.mp4"
-    render(a.video, out, lens, (x0, y0, w, h), meta["frames"], a.breite)
+    render(a.video, out, lens, (x0, y0, w, h), meta["frames"], a.width)
     meta["reference"] = {"file": out.name, "startFrame": 0, "fps": meta["fps"],
-                         "note": "Originalausschnitt, nur lokal; Bild n gehört zu Szenenbild n"}
+                         "note": "Original crop, local only; frame n belongs to scene frame n"}
     (scene / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1))
     print(f"-> {out} (lens {LENSES[lens]}, crop {w}x{h} at {x0},{y0})")
 

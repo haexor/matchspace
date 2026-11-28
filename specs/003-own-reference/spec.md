@@ -142,8 +142,8 @@ result matches the previous one, and the clock in the viewer shows the correct m
   are merged into one spot.
 - **Person without a box:** A player is visible in the clip but not detected (occluded, lying on the ground). This
   counts as a missed detection, not as a wrong identity.
-- **Unknown persons:** Without a legible number, a person gets a neutral label (such as "Wir A", "Gegner C", i.e. own A,
-  opponent C) that is valid only within the scene.
+- **Unknown persons:** Without a legible number, a person gets a neutral label (such as "Own A", "Opponent C")
+  that is valid only within the scene.
 - **Error at an inconspicuous spot:** A track changes person without any reason for "disputed". The check spots
   estimate how often this happens; individual such errors can remain undetected.
 - **Goalkeeper and referee:** are marked as roles of their own.
@@ -248,7 +248,7 @@ result matches the previous one, and the clock in the viewer shows the correct m
   the evaluation's assignment counts as the reference. The measurement therefore cannot see errors at inconspicuous
   spots completely; the check spots estimate their extent. This is a deliberate trade-off: little manual work in
   exchange for a reference that follows the own evaluation at inconspicuous spots.
-- **Neutral labels:** Persons without a legible number are called "Wir A", "Gegner B" etc. only within the scene.
+- **Neutral labels:** Persons without a legible number are called "Own A", "Opponent B" etc. only within the scene.
   No names are recorded.
 - **Lens data of the Veo camera:** Focal length, distortion and position of the two lenses are properties of the
   camera and come with the recording. They remain an input for Veo recordings. Own cameras need an own lens

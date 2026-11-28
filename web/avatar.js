@@ -1,7 +1,7 @@
 // Body model: a movable human model that follows the 20 joints of a player.
 //
 // Model: models/player/player.glb, built from "Universal Base Characters" by Quaternius (CC0, see
-// models/player/LIZENZ.txt). It is an adult, very muscular body; here it is reshaped once on loading
+// models/player/LICENSE.txt). It is an adult, very muscular body; here it is reshaped once on loading
 // into a slimmer teenager and dressed (shirt, shorts, socks, boots as a layer applied to
 // the surface). The model only supplies the shape. The colours come, where available, per player from the
 // video (looks.png of the scene, tools/veo_looks.py); otherwise from the team colours.

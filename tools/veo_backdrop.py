@@ -10,10 +10,10 @@ position the image is exact. From other positions it is a flat backdrop: whateve
 is not seen by the camera, so there is no backdrop there.
 
 Usage:
-    .venv/bin/python tools/veo_backdrop.py KAMERA.json VIDEO_ODER_HINTERGRUNDBILD SPIELORDNER [SPIELORDNER ...]
+    .venv/bin/python tools/veo_backdrop.py CAMERA.json VIDEO_OR_BACKGROUND_IMAGE MATCH_DIR [MATCH_DIR ...]
 
 The match folder already needs the aerial view (tools/veo_ground.py): the surfaces stand at its edge.
-Writes SPIELORDNER/backdrop_far.webp, backdrop_left.webp, backdrop_right.webp (with transparency:
+Writes MATCH_DIR/backdrop_far.webp, backdrop_left.webp, backdrop_right.webp (with transparency:
 sky is see-through) and enters them in meta.json under pitch.backdrop:
     {"sky": "#rrggbb", "walls": [{"file", "from": [x, y], "to": [x, y], "base": z, "height": h, "open": "from"|"to"}, ...]}
 from/to in pitch coordinates (metres), seen from the pitch from left to right; the image runs
@@ -149,8 +149,8 @@ def main(camera_path, source, *match_dirs):
         meta["pitch"]["backdrop"] = {
             "sky": "#%02x%02x%02x" % tuple(int(round(c)) for c in sky[::-1]),
             "walls": walls,
-            "note": "Umgebung aus dem Veo-Panorama auf senkrechten Flächen am Rand des Luftbilds (tools/veo_backdrop.py); "
-                    "nur vom Kamerastandort aus genau, sonst flache Kulisse",
+            "note": "Surroundings from the Veo panorama on vertical surfaces at the edge of the aerial image (tools/veo_backdrop.py); "
+                    "accurate only from the camera position, otherwise a flat backdrop",
         }
         meta["pitch"]["texture"]["fade"] = FADE
         (match_dir / "meta.json").write_text(json.dumps(meta, indent=2, ensure_ascii=False) + "\n")

@@ -10,9 +10,9 @@ Browser and graphics:
   - The Playwright client must match the browsers: pip install playwright==<playwright-driver.version> (see the atom's README).
 
 Usage:
-    python tools/viewer_shot.py SZENE AUSGABE.png [--zeit 3.2] [--spieler own-6] [--modus follow|free|fp] [--zoom 0] [--ohne-ui]
-                                [--breite 1200] [--hoehe 800] [--original]
-SZENE is the folder under web/data/ (for example veo-szene-nah-eigen). The original video under the scene stays off, except with --original.
+    python tools/viewer_shot.py SCENE OUTPUT.png [--time 3.2] [--player own-6] [--mode follow|free|fp] [--zoom 0] [--no-ui]
+                                [--width 1200] [--height 800] [--original]
+SCENE is the folder under web/data/ (for example veo-scene-close-own). The original video under the scene stays off, except with --original.
 """
 import argparse
 import functools
@@ -64,17 +64,17 @@ def serve(directory):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("szene")
-    ap.add_argument("ausgabe")
-    ap.add_argument("--zeit", type=float)
-    ap.add_argument("--spieler")
-    ap.add_argument("--modus", choices=["free", "follow", "fp"])
+    ap.add_argument("scene")
+    ap.add_argument("output")
+    ap.add_argument("--time", type=float)
+    ap.add_argument("--player")
+    ap.add_argument("--mode", choices=["free", "follow", "fp"])
     ap.add_argument("--zoom", type=int, default=0, help="mouse wheel steps forward")
-    ap.add_argument("--ohne-ui", action="store_true")
+    ap.add_argument("--no-ui", action="store_true")
     ap.add_argument("--original", action="store_true")
-    ap.add_argument("--breite", type=int, default=1200)
-    ap.add_argument("--hoehe", type=int, default=800)
-    ap.add_argument("--warten", type=float, default=3.0, help="seconds after loading until the screenshot")
+    ap.add_argument("--width", type=int, default=1200)
+    ap.add_argument("--height", type=int, default=800)
+    ap.add_argument("--wait", type=float, default=3.0, help="seconds after loading until the screenshot")
     a = ap.parse_args()
     from playwright.sync_api import sync_playwright
     server = serve(WEB)
@@ -82,25 +82,25 @@ def main():
     problems = []
     with sync_playwright() as p:
         browser = p.chromium.launch(args=args, env=env)
-        page = browser.new_page(viewport={"width": a.breite, "height": a.hoehe})
+        page = browser.new_page(viewport={"width": a.width, "height": a.height})
         page.on("console", lambda m: problems.append(f"{m.type}: {m.text[:200]}") if m.type == "error" else None)
         page.on("pageerror", lambda e: problems.append(f"Page error: {str(e)[:300]}"))
-        page.goto(viewer_url(server.server_address[1], a.szene, a.zeit, a.spieler, a.modus, not a.ohne_ui, a.original))
+        page.goto(viewer_url(server.server_address[1], a.scene, a.time, a.player, a.mode, not a.no_ui, a.original))
         try:
             page.wait_for_function(LOADING, timeout=120000)
         except Exception as err:   # noqa: BLE001 - a timeout is a message here, not an abort
             problems.append(f"Scene not loaded: {str(err)[:120]}")
-        page.wait_for_timeout(int(a.warten * 1000))
+        page.wait_for_timeout(int(a.wait * 1000))
         if a.zoom:
-            page.mouse.move(a.breite / 2, a.hoehe / 2)
+            page.mouse.move(a.width / 2, a.height / 2)
             for _ in range(a.zoom):
                 page.mouse.wheel(0, -300)
                 page.wait_for_timeout(120)
             page.wait_for_timeout(1500)
-        page.screenshot(path=a.ausgabe)
+        page.screenshot(path=a.output)
         browser.close()
     server.shutdown()
-    print(f"-> {a.ausgabe}")
+    print(f"-> {a.output}")
     for line in problems[:10]:
         print(line)
     if problems:

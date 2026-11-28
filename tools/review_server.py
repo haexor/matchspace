@@ -6,7 +6,7 @@ scene video (with range requests for seeking) and the spots; every answer is sav
 (temporary file, then rename). Frames never leave the machine.
 
 Usage:
-    .venv/bin/python tools/review_server.py SZENENVIDEO DETEKTIONEN.json [--port 8766]
+    .venv/bin/python tools/review_server.py SCENEVIDEO DETECTIONS.json [--port 8766]
 """
 import argparse
 import json
@@ -65,25 +65,25 @@ class Review:
     def check(self, body: dict) -> ref.Answer:
         spot = next((s for s in self.spots if s.id == body.get("spot")), None)
         if spot is None:
-            raise AnswerError("unbekannte Stelle")
+            raise AnswerError("unknown spot")
         choice = body.get("choice")
         if choice not in CHOICES:
-            raise AnswerError(f"Antwort muss eine von {', '.join(CHOICES)} sein")
+            raise AnswerError(f"Answer must be one of {', '.join(CHOICES)}")
         before = {p.letter for p in spot.before}
         after = {p.letter for p in spot.after}
         mapping = body.get("mapping") or {}
         if choice == "mapped":
             if set(mapping) != after or any(v not in before | {"other", "unclear"} for v in mapping.values()):
-                raise AnswerError("Zuordnung muss jeden Buchstaben nachher einem davor, „other“ oder „unclear“ geben")
+                raise AnswerError("Assignment must map every letter after to one before, “other” or “unclear”")
         if choice == "swapped" and len(spot.before) != 2:
-            raise AnswerError("„vertauscht“ geht nur bei zwei Beteiligten")
+            raise AnswerError("“swapped” only works with two participants")
         numbers = body.get("numbers") or {}
         for letter, number in numbers.items():
             if letter not in before | after or not isinstance(number, int) or isinstance(number, bool) or not 1 <= number <= 99:
-                raise AnswerError("Nummern: Buchstabe der Stelle und ganze Zahl 1–99")
+                raise AnswerError("Numbers: letter of the spot and whole number 1–99")
         repeat = body.get("repeat", False)
         if not isinstance(repeat, bool):   # bool("false") would store a first answer as a repeat
-            raise AnswerError("repeat muss true oder false sein")
+            raise AnswerError("repeat must be true or false")
         anchors = {p.letter: p.anchor for p in spot.before + spot.after}
         return ref.Answer(spot.id, choice, dict(mapping) if choice == "mapped" else {}, dict(numbers), anchors,
                           datetime.now(timezone.utc).isoformat(timespec="seconds"), repeat)
@@ -130,7 +130,7 @@ def handler(review: Review):
 
         def do_GET(self):
             if not self.addressed_here():
-                return self.send(403, b"nur vom eigenen Rechner", "text/plain; charset=utf-8")
+                return self.send(403, b"only from the own computer", "text/plain; charset=utf-8")
             path = self.path.split("?")[0]
             if path in STATIC:
                 name, kind = STATIC[path]
@@ -139,7 +139,7 @@ def handler(review: Review):
                 return self.json(200, review.state())
             if path == "/video":
                 return self.video()
-            self.send(404, b"nicht gefunden", "text/plain; charset=utf-8")
+            self.send(404, b"not found", "text/plain; charset=utf-8")
 
         def video(self):
             size = review.video.stat().st_size
@@ -170,18 +170,18 @@ def handler(review: Review):
 
         def do_POST(self):
             if not self.addressed_here():
-                return self.send(403, b"nur vom eigenen Rechner", "text/plain; charset=utf-8")
+                return self.send(403, b"only from the own computer", "text/plain; charset=utf-8")
             if self.path != "/answer":
-                return self.send(404, b"nicht gefunden", "text/plain; charset=utf-8")
+                return self.send(404, b"not found", "text/plain; charset=utf-8")
             origin = self.headers.get("Origin")
             if origin and origin not in self.own_origins():
-                return self.json(403, {"ok": False, "error": "fremder Ursprung"})
+                return self.json(403, {"ok": False, "error": "foreign origin"})
             if self.headers.get_content_type() != "application/json":
-                return self.json(415, {"ok": False, "error": "Content-Type muss application/json sein"})
+                return self.json(415, {"ok": False, "error": "Content-Type must be application/json"})
             try:
                 length = int(self.headers.get("Content-Length", "0"))
                 if length < 0 or length > MAX_ANSWER_BYTES:
-                    return self.json(413, {"ok": False, "error": "Antwort ist zu groß"})
+                    return self.json(413, {"ok": False, "error": "Answer is too large"})
                 body = json.loads(self.rfile.read(length) or b"{}")
                 return self.json(200, review.answer(body))
             except (AnswerError, json.JSONDecodeError, AttributeError, TypeError, ValueError) as error:
@@ -197,10 +197,10 @@ def make_server(review: Review, port: int = 8766) -> ThreadingHTTPServer:
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("video")
-    ap.add_argument("det")
+    ap.add_argument("detections")
     ap.add_argument("--port", type=int, default=8766)
     args = ap.parse_args(argv)
-    review = Review(args.video, args.det)
+    review = Review(args.video, args.detections)
     server = make_server(review, args.port)
     print(f"{len(review.spots)} spots, {review.open()} open. Open in the browser: http://127.0.0.1:{server.server_port}/ "
           "(stop with Ctrl+C; every answer is saved immediately)", flush=True)

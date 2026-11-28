@@ -58,7 +58,7 @@ export function createBallTrail({ scene, sample, ballIndex, fps, enabled = true 
       let fade = known[i] ? 1 - i / SEGMENTS : 0;
       fade = Math.pow(fade, 1.25) * Math.min(1, i / RAMP);
       dir.subVectors(pts[prev], pts[next]);
-      const speed = dir.length() / (((next - prev) * span) / SEGMENTS / fps);   // m/s an dieser Stelle
+      const speed = dir.length() / (((next - prev) * span) / SEGMENTS / fps);   // m/s at this point
       const k = Math.min(1, Math.max(0, (speed - SPEED_MIN) / (SPEED_FULL - SPEED_MIN)));
       fade *= k * k * (3 - 2 * k);
       if (dir.lengthSq() < 1e-8) dir.set(1, 0, 0);

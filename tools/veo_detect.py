@@ -2,7 +2,7 @@
 """Detects people in a Veo panorama (two lens images stacked on top of each other).
 
 Usage:
-    .venv/bin/python tools/veo_detect.py VIDEO AUSGABE.json [BILDER_PRO_SEKUNDE]
+    .venv/bin/python tools/veo_detect.py VIDEO OUTPUT.json [FRAMES_PER_SECOND]
 
 Output: for each processed frame the time in the clip and the boxes per lens
 (x1, y1, x2, y2, confidence) in pixels of the respective lens image.

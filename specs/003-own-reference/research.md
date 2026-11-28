@@ -184,12 +184,12 @@ Per line (the far lines have coarser pixels in depth):
 
 ## R7 Own match description
 
-- **Decision**: `spiel.json` per recording, local under `data/work/<aufnahme>/`:
+- **Decision**: `match.json` per recording, local under `data/work/<recording>/`:
 
   ```json
   {"name": "U15, 2026-11-01",
-   "teams": {"own": {"name": "Wir", "color": "#d7263d"}, "opponent": {"name": "Gegner", "color": "#1f9d55"},
-             "referee": {"name": "Schiedsrichter", "color": "#f2c200"}},
+   "teams": {"own": {"name": "Own", "color": "#d7263d"}, "opponent": {"name": "Opponent", "color": "#1f9d55"},
+             "referee": {"name": "Referee", "color": "#f2c200"}},
    "periods": [{"id": 1, "videoStartS": 126, "clockStartS": 0}, {"id": 2, "videoStartS": 3434, "clockStartS": 2400}]}
   ```
 
@@ -215,7 +215,7 @@ Per line (the far lines have coarser pixels in depth):
 - **Calibration without a Veo start**: The start from the grid (48 positions) yields for the home match of
   2026-11-01 the same camera as before: 0.000 m position, 0.000° rotation, line error the same (median 0.30 px, 90%
   under 0.97 px), 17 s computing time.
-- **Own match folder** `web/data/spiel-2026-11-01`: created from `spiel.json` and the camera. Aerial image and
+- **Own match folder** `web/data/match-2026-11-01`: created from `match.json` and the camera. Aerial image and
   backdrop were computed in the check run; only the panorama video was released. Duration 13 s.
 - **Scenes without Veo** (check run with the Veo base match and `data/raw/veo/` blocked): Both scenes run through
   without opening a Veo file.
@@ -223,7 +223,7 @@ Per line (the far lines have coarser pixels in depth):
     722 `640d9142…`). Clock, teams, players and numbers are the same.
   - With the newly calibrated camera (differences around 1e-10), positions deviate by at most 3 cm, only 0.2% of
     the player frames by more than 1 cm. Players and numbers are the same.
-- **Confirmed** (user, 2026-11-23): The kick-off times in `spiel.json` (126 s and 3434 s) came from Veo and are
+- **Confirmed** (user, 2026-11-23): The kick-off times in `match.json` (126 s and 3434 s) came from Veo and are
   correct. The panorama in the raw data only starts at second 600, so I could not check them myself.
 
 ## R9 Tests

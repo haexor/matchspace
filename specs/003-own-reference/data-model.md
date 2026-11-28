@@ -2,7 +2,7 @@
 
 **Feature**: [spec.md](spec.md) | **Plan**: [plan.md](plan.md)
 
-All files live locally under `data/work/<aufnahme>/` next to the detections and are not checked in. None of them
+All files live locally under `data/work/<recording>/` next to the detections and are not checked in. None of them
 contains images or names.
 
 ## Assignment of the evaluation (`{det}.identity.json`)
@@ -77,7 +77,7 @@ not count.
 | `truth` | [x, y] | point of the line under the foot (m) |
 | `errors` | {source: [depth, across]} | m; sources `scene`, `box`, `feet`, `veo` |
 
-## Match description (`spiel.json`)
+## Match description (`match.json`)
 
 | Field | Type | Rule |
 |------|-----|-------|

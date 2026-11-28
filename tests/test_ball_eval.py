@@ -31,42 +31,42 @@ class MatchTest(unittest.TestCase):
 class EvaluateTest(unittest.TestCase):
     def test_perfect_detection(self):
         r = ev.evaluate([contact(10), contact(50)], ref((10, "pass"), (50, "pass")), 30.0)
-        self.assertEqual((r["gefunden"], r["erfunden"]), (2, 0))
-        self.assertEqual(r["zeitfehlerMittelBilder"], 0.0)
-        self.assertEqual(r["artRichtigAnteil"], 1.0)
+        self.assertEqual((r["found"], r["invented"]), (2, 0))
+        self.assertEqual(r["timeErrorMeanFrames"], 0.0)
+        self.assertEqual(r["kindCorrectShare"], 1.0)
         self.assertTrue(all(ev.meets_targets(r).values()))
 
     def test_time_error_and_sign(self):
         r = ev.evaluate([contact(12), contact(52)], ref((10, "pass"), (50, "pass")), 30.0)
-        self.assertEqual(r["zeitfehlerMittelBilder"], 2.0)
-        self.assertEqual(r["zeitfehlerVorzeichenBilder"], 2.0)
+        self.assertEqual(r["timeErrorMeanFrames"], 2.0)
+        self.assertEqual(r["timeErrorSignedFrames"], 2.0)
 
     def test_invented_and_missed(self):
         r = ev.evaluate([contact(10), contact(200)], ref((10, "pass"), (80, "shot")), 30.0)
-        self.assertEqual(r["erfunden"], 1)
-        self.assertEqual(r["verpasst"], [80])
-        self.assertEqual(r["gefundenAnteil"], 0.5)
-        self.assertFalse(ev.meets_targets(r)["gefunden>=80%"])
+        self.assertEqual(r["invented"], 1)
+        self.assertEqual(r["missed"], [80])
+        self.assertEqual(r["foundShare"], 0.5)
+        self.assertFalse(ev.meets_targets(r)["found>=80%"])
 
     def test_unseen_stretch_counts_neither_way(self):
         r = ev.evaluate([contact(100)], ref((10, "pass"), (100, "pass"), unseen=[(90, 110)]), 30.0)
-        self.assertEqual(r["referenz"], 1)
-        self.assertEqual(r["erkannt"], 0)
-        self.assertEqual(r["erfunden"], 0)
+        self.assertEqual(r["reference"], 1)
+        self.assertEqual(r["detected"], 0)
+        self.assertEqual(r["invented"], 0)
 
     def test_kind_mismatch_is_counted(self):
         r = ev.evaluate([contact(10, "shot")], ref((10, "pass")), 30.0)
-        self.assertEqual(r["artRichtigAnteil"], 0.0)
+        self.assertEqual(r["kindCorrectShare"], 0.0)
 
     def test_empty_reference_gives_none_not_a_crash(self):
         r = ev.evaluate([contact(10)], ref(), 30.0)
-        self.assertIsNone(r["gefundenAnteil"])
-        self.assertEqual(r["erfunden"], 1)
+        self.assertIsNone(r["foundShare"])
+        self.assertEqual(r["invented"], 1)
 
     def test_sure_invented_share(self):
         r = ev.evaluate([contact(10, confidence=0.9), contact(100, confidence=0.9), contact(200, confidence=0.2)],
                         ref((10, "pass")), 30.0)
-        self.assertEqual(r["erfundenSicherAnteil"], 0.5)
+        self.assertEqual(r["inventedSureShare"], 0.5)
 
 
 class HeightTest(unittest.TestCase):

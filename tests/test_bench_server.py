@@ -17,7 +17,7 @@ class BenchServerTest(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.folder = Path(tmp.name)
-        (self.folder / "bericht.html").write_text("report")
+        (self.folder / "report.html").write_text("report")
         self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), bench_server.handler(self.folder))
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
         self.addCleanup(self.server.server_close)
@@ -33,19 +33,19 @@ class BenchServerTest(unittest.TestCase):
         return e.exception.code
 
     def test_serves_the_report_and_stores_the_stars(self):
-        self.assertEqual(self.call("/bericht.html").read(), b"report")
-        self.assertEqual(self.call("/sterne", json.dumps({"a|b": 4}).encode()).status, 204)
-        self.assertEqual(json.loads((self.folder / "sterne.json").read_text()), {"a|b": 4})
+        self.assertEqual(self.call("/report.html").read(), b"report")
+        self.assertEqual(self.call("/stars", json.dumps({"a|b": 4}).encode()).status, 204)
+        self.assertEqual(json.loads((self.folder / "stars.json").read_text()), {"a|b": 4})
 
     def test_a_request_under_a_foreign_host_name_gets_nothing(self):
-        self.assertEqual(self.code_of("/bericht.html", headers={"Host": "evil.example"}), 403)
-        self.assertEqual(self.code_of("/sterne", b"{}", {"Host": "evil.example"}), 403)
-        self.assertFalse((self.folder / "sterne.json").exists())
+        self.assertEqual(self.code_of("/report.html", headers={"Host": "evil.example"}), 403)
+        self.assertEqual(self.code_of("/stars", b"{}", {"Host": "evil.example"}), 403)
+        self.assertFalse((self.folder / "stars.json").exists())
 
     def test_stars_that_are_no_json_or_too_big_are_refused(self):
-        self.assertEqual(self.code_of("/sterne", b"not json"), 400)
-        self.assertEqual(self.code_of("/sterne", b"[" + b"1," * bench_server.MAX_STARS_BYTES + b"1]"), 413)
-        self.assertFalse((self.folder / "sterne.json").exists())
+        self.assertEqual(self.code_of("/stars", b"not json"), 400)
+        self.assertEqual(self.code_of("/stars", b"[" + b"1," * bench_server.MAX_STARS_BYTES + b"1]"), 413)
+        self.assertFalse((self.folder / "stars.json").exists())
 
 
 if __name__ == "__main__":

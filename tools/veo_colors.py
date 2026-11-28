@@ -3,7 +3,7 @@
 This allows detections to be assigned to the right team and spectators to be filtered out.
 
 Usage:
-    .venv/bin/python tools/veo_colors.py VIDEO DETEKTIONEN.json
+    .venv/bin/python tools/veo_colors.py VIDEO DETECTIONS.json
 
 Writes a sixth value per box: 0 red, 1 green, 2 yellow, -1 other.
 """

@@ -153,7 +153,7 @@ same, only the second report has `veo` with a contradiction list.
   - **Without Veo**: If `--veo` is missing, `veo_tracks` is not imported (test via `sys.modules`).
 - [X] T015 [US2] `tools/jersey_eval.py` per [contracts/eval-report.md](contracts/eval-report.md) and
   [contracts/cli.md](contracts/cli.md):
-  - new invocation form `DETEKTIONEN.json KAMERA.json [--veo …]`;
+  - new invocation form `DETECTIONS.json CAMERA.json [--veo …]`;
   - measurement per detection;
   - `depth_offset` and `shift_depth` are dropped; the tests from feature 002 for them are replaced by the new ones.
 - [X] T016 [US2] Measure 705 and 722 without and with `--veo` (research.md R15; coverage thin, see there).
@@ -213,14 +213,14 @@ and the clock is correct.
   - An explicitly released file may be read.
   - Output folders with `veo-` in the name are not affected.
 - [X] T023 [US4] `tools/own_match.py` per [contracts/match-description.md](contracts/match-description.md).
-  - Also create `data/work/veo-2026-11-01/spiel.json`.
+  - Also create `data/work/veo-2026-11-01/match.json`.
   - The user has confirmed the kick-off times (126 s and 3434 s).
 - [X] T024 [US4] `tools/veo_scene.py`:
   - In operation without Veo read only match periods, clock, pitch, teams and source from the match folder, no
     movement data.
   - Determine the period via the last kick-off before the scene.
 - [X] T025 [US4] `tools/no_veo_check.py` per [contracts/cli.md](contracts/cli.md) (`sys.addaudithook`,
-  `--verbiete`, `--erlaube`, runs the tool with `runpy`).
+  `--forbid`, `--allow`, runs the tool with `runpy`).
 - [X] T026 [US4] `tools/veo_camera.py`:
   - **Start**: from a grid of camera positions (height 4–15 m, 2–20 m behind the touchline, along the line, view
     toward the centre); the best by hand-point error.
@@ -229,7 +229,7 @@ and the clock is correct.
   - Commit `feat(camera): calibrate without Veo start values`.
 - [X] T027 [US4] Comparison run:
   - Create the own match folder (`own_match.py`, `veo_ground.py`, `veo_backdrop.py`).
-  - Evaluate both scenes under `no_veo_check.py --verbiete web/data/veo-2026-11-01`.
+  - Evaluate both scenes under `no_veo_check.py --forbid web/data/veo-2026-11-01`.
   - Compare `tracks.bin` with the run against the Veo base match (same checksum); compare the clock in `meta.json`.
   - Commit `feat(scene): run scenes from an own match description`.
 
@@ -244,7 +244,7 @@ and the clock is correct.
   - lens data of the camera remain an input;
   - deliberate trade-off "only disputed spots".
 - [X] T029 [P] `README.md`:
-  - **Flow**: marking, measuring, position check, operation without Veo, `spiel.json`.
+  - **Flow**: marking, measuring, position check, operation without Veo, `match.json`.
   - **Outdated statements**: reassess measured values "against Veo"; remove the note on Veo start values and clock.
 - [X] T030 Checks:
   - unit tests green;

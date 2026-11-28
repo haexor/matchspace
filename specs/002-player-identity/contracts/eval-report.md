@@ -1,7 +1,7 @@
 # Contract: Measurement Report (extension of feature 001)
 
 > **Superseded by feature 003.** `tools/jersey_eval.py` now measures against the own reference and is called as
-> `jersey_eval.py DETEKTIONEN.json KAMERA.json [--veo VEO_ORDNER VEO_ALIGN.json START_S] [--bericht B.json] [--lesezeit S]`;
+> `jersey_eval.py DETECTIONS.json CAMERA.json [--veo VEO_DIR VEO_ALIGN.json START_S] [--report REPORT.json] [--read-seconds S]`;
 > its report is described in [specs/003-own-reference/contracts/eval-report.md](../../003-own-reference/contracts/eval-report.md).
 > What follows describes the report as this feature built it; `depthOffsetM` no longer exists.
 

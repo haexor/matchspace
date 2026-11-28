@@ -344,14 +344,14 @@ def _record(det_path, identities: dict, events: list[dict], ranked: dict, fps: f
 
 def player_entity(key: tuple[str, int], keeper: bool, name_index: int) -> dict:
     """Player for the viewer (specs/001-shirt-numbers/contracts/viewer-entities.md): with a number only number,
-    without a number the track name as label (S…, goalkeeper TW). Numbers 1–99 and internal names from OWN_ID do not
+    without a number the track name as label (T…, goalkeeper GK). Numbers 1–99 and internal names from OWN_ID do not
     overlap."""
     team, number = key
     entity = {"id": f"{team}-{number}", "kind": "player", "team": team}
     if number < OWN_ID:
         entity["number"] = number
     else:
-        entity["label"] = "TW" if keeper else f"S{name_index}"
+        entity["label"] = "GK" if keeper else f"T{name_index}"
     if keeper:
         entity["role"] = "goalkeeper"
     return entity

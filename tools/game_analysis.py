@@ -15,7 +15,7 @@ touches the ball within INVOLVE_S. If fewer than two opponents are seen, there i
 Free shooting lane: from the ball the angular range of the goal (width 7.32 m) that no opponent blocks is determined (body width BLOCK_M as a disc).
 The result is the free share and the centre of the largest gap. An opponent who is not between ball and goal line blocks nothing.
 
-Usage:  .venv/bin/python tools/game_analysis.py SZENE_ORDNER [--angriff own=+1,opponent=-1]   (writes analysis.json into the folder)
+Usage:  .venv/bin/python tools/game_analysis.py SCENE_DIR [--attack own=+1,opponent=-1]   (writes analysis.json into the folder)
 """
 import argparse
 import json
@@ -161,7 +161,7 @@ def analyse(scene: Scene, attack: dict) -> dict:
             lane["unused"] = bool(c["kind"] != "shot" and lane["free"] >= 0.5 and lane["keeperSeen"])   # without a goalkeeper seen no statement
             row["shotLane"] = lane
         rows.append(row)
-    return {"attack": attack, "rows": rows, "note": "Hüftposition statt vorderstem Körperteil; Urteile mit `close` sind knapp und nicht entschieden."}
+    return {"attack": attack, "rows": rows, "note": "Hip position instead of the foremost body part; verdicts marked `close` are narrow and not decided."}
 
 
 def parse_attack(text: str) -> dict:
@@ -171,12 +171,12 @@ def parse_attack(text: str) -> dict:
 def main(argv) -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("scene")
-    ap.add_argument("--angriff", help="e.g. own=+1,opponent=-1 (otherwise from meta.json periods[].attack)")
+    ap.add_argument("--attack", help="e.g. own=+1,opponent=-1 (otherwise from meta.json periods[].attack)")
     args = ap.parse_args(argv)
     scene = load(args.scene)
-    attack = parse_attack(args.angriff) if args.angriff else (scene.meta["periods"][0].get("attack") or {})
+    attack = parse_attack(args.attack) if args.attack else (scene.meta["periods"][0].get("attack") or {})
     if not attack:
-        sys.exit("Attacking direction unknown: give --angriff own=+1,opponent=-1 (+1 = goal at +x). Without it no statement.")
+        sys.exit("Attacking direction unknown: give --attack own=+1,opponent=-1 (+1 = goal at +x). Without it no statement.")
     result = analyse(scene, attack)
     (Path(args.scene) / "analysis.json").write_text(json.dumps(result, ensure_ascii=False, indent=1))
     for r in result["rows"]:

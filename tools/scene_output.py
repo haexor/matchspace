@@ -84,6 +84,15 @@ def carry_ball(run, game, result) -> list:
     return [{"fromFrame": int(a), "toFrame": int(b), "player": names[p]} for a, b, p in found]
 
 
+def scene_source(base_name: str, start: float, no_veo: bool) -> dict:
+    """The `source` block of a scene's meta.json. `ownTracking` tells readers which players file belongs to the scene (tools/veo_looks.py); the notes are text for people and no code may decide anything from them."""
+    notes = ("Positions and tracks measured from the panorama (own tracking, without Veo), shirt numbers read from the video itself (tools/jersey_reader.py), unreadable ones stay unknown. " if no_veo else
+             "Positions measured from the panorama (foot point on the ground), shirt numbers and gaps from Veo. ")
+    return {"name": f"{base_name}, scene from video second {start:.0f}",
+            "notes": notes + "Body pose fitted in the camera image to the detected keypoints (one viewpoint); depth, occluded joints and gaps follow a natural motion in step with the strides.",
+            **({"ownTracking": True} if no_veo else {})}
+
+
 def write_scene(run, game, result) -> None:
     """Writes tracks.bin, poses/, meta.json and the images of the pitch to game.out_dir, the 2D keypoints per player
     (for tools/veo_looks.py, stay local with the raw data) next to the detections, and prints the report."""
@@ -130,17 +139,13 @@ def write_scene(run, game, result) -> None:
     meta.update({
         "frames": total,
         "periods": [{"id": game.period["id"], "startFrame": 0, "endFrame": total - 1, "clockStartS": game.clock_start}],
-        "source": {"name": f"{base['source']['name']}, Szene ab Videosekunde {run.start:.0f}",
-                   "notes": ("Positionen und Spuren aus dem Panorama gemessen (eigenes Tracking, ohne Veo), Rückennummern selbst aus dem Video gelesen (tools/jersey_reader.py), unlesbare bleiben unbekannt. " if run.no_veo else
-                             "Positionen aus dem Panorama gemessen (Fußpunkt am Boden), Rückennummern und Lücken aus Veo. ") +
-                            "Körperhaltung im Kamerabild an die erkannten Gelenkpunkte angepasst (ein Blickwinkel); "
-                            "Tiefe, verdeckte Gelenke und Lücken folgen einer natürlichen Bewegung im Takt der Schritte."},
+        "source": scene_source(base["source"]["name"], run.start, run.no_veo),
         "poses": {
             "synthetic": False,
             "estimatedShare": round(result.estimated / max(1, result.present_total), 3),
-            "source": "2D-Gelenkpunkte (ViTPose) je Spieler, daran angepasstes Skelett (tools/pose_fit.py) mit natürlicher "
-                      "Bewegung als Vorlage (tools/motion_clips.py), begrenzt durch tools/pose_limits.py. "
-                      "Tiefe erschlossen, Füße auf den Boden gesetzt.",
+            "source": "2D keypoints (ViTPose) per player, skeleton fitted to them (tools/pose_fit.py) with natural "
+                      "motion as the template (tools/motion_clips.py), bounded by tools/pose_limits.py. "
+                      "Depth inferred, feet set on the ground.",
             "path": "poses/{chunk}.bin", "chunkFrames": CHUNK_FRAMES, "chunks": chunks, "dtype": "int16le",
             "layout": "frame, player, joint, [x, y, z]", "relativeTo": "track", "scale": POSE_SCALE, "missing": MISSING,
             "skeleton": {"joints": [{"name": a, "radius": r, "part": part} for a, r, part in JOINTS],

@@ -9,8 +9,8 @@ For every frame of the scene each spot is placed into the calibrated camera imag
 It is visible if it faces the camera and no body (its own or another) lies in front of it
 (depth buffer from all players). So that grass does not end up in the shirt, each body part is shifted per frame by the
 offset to its detected keypoints, and pixels that look like the empty pitch
-(including grass in the shadow of a player) do not count. Averaging runs over all frames in two passes (the second without outliers; with --ausrichtung each further pass shifts each
-body part per frame onto the mean so far, with --guete the nearest, most frontal frames count more per spot);
+(including grass in the shadow of a player) do not count. Averaging runs over all frames in two passes (the second without outliers; with --alignment each further pass shifts each
+body part per frame onto the mean so far, with --quality the nearest, most frontal frames count more per spot);
 as the player turns, the back fills in gradually too. What was never seen comes from the
 mirrored side, then (torso, shorts, socks only) from the team mean at that spot, otherwise from the mean of the player's row (goalkeeper and referee on their own).
 Players who were not visible in the video carry the mean tile of their team.
@@ -18,10 +18,10 @@ Players who were not visible in the video carry the mean tile of their team.
 Limits: players are roughly 50 to 120 pixels tall in the video, the texture is correspondingly coarse; faces and
 shirt numbers cannot be made out. Light and shadow of the match day are baked into the colours.
 
-Usage (after tools/veo_scene.py, which writes DETEKTIONEN.json.players.npz):
-    .venv/bin/python tools/veo_looks.py SZENENVIDEO DETEKTIONEN.json KAMERA.json HINTERGRUND.png SZENENORDNER [PRÜFBILD.jpg] [--guete P] [--ausrichtung N] [--maske] [--ansichten N]
+Usage (after tools/veo_scene.py, which writes DETECTIONS.json.players.npz):
+    .venv/bin/python tools/veo_looks.py SCENEVIDEO DETECTIONS.json CAMERA.json BACKGROUND.png SCENE_DIR [CHECK_IMAGE.jpg] [--quality P] [--alignment N] [--mask] [--views N]
 
-Writes SZENENORDNER/looks.png and the "looks" entry in meta.json. web/avatar.js computes the same coordinates
+Writes SCENE_DIR/looks.png and the "looks" entry in meta.json. web/avatar.js computes the same coordinates
 for every point of the body model from the rest pose and reads the colour there.
 """
 import argparse
@@ -406,7 +406,7 @@ def load_scene(video, det_path, camera_path, background_path, scene_dir, mesh_pa
     cam = veo_camera.load(camera_path)
     det = json.loads(Path(det_path).read_text())
     meta, _, pos, present, (joints, names, slots, _) = check_motion.load(scene_dir)
-    own_tracking = "eigenes Tracking" in meta.get("source", {}).get("notes", "")   # scene without Veo (tools/veo_scene.py with "-")
+    own_tracking = bool(meta.get("source", {}).get("ownTracking"))   # scene without Veo (tools/veo_scene.py with "-")
     views = np.load(f"{det_path}.players{'_own' if own_tracking else ''}.npz")
     n = {name: i for i, name in enumerate(names)}
     entities = meta["entities"]
@@ -750,9 +750,9 @@ def main(video, det_path, camera_path, background_path, scene_dir, check_path=No
         "segments": [{"name": name, "rect": list(rect), "t": list(t)} for name, rect, t, _ in SEGMENTS],
         "headShare": HEAD_SHARE, "footLift": FOOT_LIFT,
         "seen": {p["id"]: round(float(seen[k][used].mean()), 2) for k, p in enumerate(players)},
-        "source": "Farben je Spieler aus dem Video (tools/veo_looks.py): Körperoberfläche mit der gerechneten Haltung ins "
-                  "Kamerabild gelegt, über alle Bilder gemittelt; nie gesehene Stellen von der Gegenseite, bei Trikot/Hose/Stutzen "
-                  "aus der Mannschaft und sonst aus der eigenen Zeile.",
+        "source": "Colours per player from the video (tools/veo_looks.py): body surface placed into the camera image with the "
+                  "computed pose, averaged over all frames; spots never seen come from the opposite side, for shirt/shorts/socks "
+                  "from the team and otherwise from the player's own row.",
     }
     meta_path.write_text(json.dumps(full, indent=2, ensure_ascii=False) + "\n")
     print(f"-> {scene_dir / 'looks.png'} ({atlas.shape[1]} × {atlas.shape[0]}), {time.time() - began:.0f} s")
@@ -766,26 +766,26 @@ def main(video, det_path, camera_path, background_path, scene_dir, check_path=No
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    for name in ("video", "detektionen", "kamera", "hintergrund", "szenenordner"):
+    for name in ("video", "detections", "camera", "background", "scene"):
         ap.add_argument(name)
-    ap.add_argument("pruefbild", nargs="?", help="write check image (jpg) and raw data (.npz)")
-    ap.add_argument("--guete", type=float, default=0.0, metavar="P",
+    ap.add_argument("check_image", nargs="?", help="write check image (jpg) and raw data (.npz)")
+    ap.add_argument("--quality", type=float, default=0.0, metavar="P",
                     help="quality weight: per spot the nearest, most frontal frames count (quality / best quality of the spot) to the power P; 0 = simple mean (default). "
                          "Larger = sharper but grainier (measured: 6 brings edges and grain, 2 to 3 are milder)")
-    ap.add_argument("--maske", action="store_true",
+    ap.add_argument("--mask", action="store_true",
                     help="count only pixels that lie in the person mask of the player (models/yolo11x-seg.pt, computed once per frame and player): "
                          "in a duel many spots lie on the opponent and stain the texture (red patches on the green player)")
-    ap.add_argument("--ansichten", type=int, default=0, metavar="N",
+    ap.add_argument("--views", type=int, default=0, metavar="N",
                     help="texture from contiguous frames per view instead of the mean of all frames: N angle ranges per body part (4 recommended), "
                          "each from the frame with the best quality (near, frontal). Sharper: digits and lettering become legible. 0 = mean (default)")
-    ap.add_argument("--ausrichtung", type=int, default=0, metavar="N",
+    ap.add_argument("--alignment", type=int, default=0, metavar="N",
                     help="N passes in which each body part is shifted per frame onto the mean so far (each pass takes about one more run over the frames); 0 = keypoints only (default)")
-    ap.add_argument("--drehung", type=int, default=0, metavar="N",
+    ap.add_argument("--rotation", type=int, default=0, metavar="N",
                     help="N rounds in which, per frame, the rotation of the torso about its axis (up to ±40°) at which it best matches the mean is searched; "
                          "the pose from the keypoints is off there by 15 to 30°. 0 = pose unchanged (default)")
-    ap.add_argument("--netz", metavar="PKL", help="surface of the viewer mesh (tools/avatar_bake.py) instead of the simplified cylinders: the video frames are placed on the same "
+    ap.add_argument("--mesh", metavar="PKL", help="surface of the viewer mesh (tools/avatar_bake.py) instead of the simplified cylinders: the video frames are placed on the same "
                     "points at which the viewer reads the texture")
-    ap.add_argument("--tiefe", type=int, default=VIEW_DEPTH, metavar="N",
-                    help="with --ansichten: this many frames per body part and view fill gaps of the best frame (1 = only the best frame, gaps from the mean)")
+    ap.add_argument("--depth", type=int, default=VIEW_DEPTH, metavar="N",
+                    help="with --views: this many frames per body part and view fill gaps of the best frame (1 = only the best frame, gaps from the mean)")
     a = ap.parse_args()
-    main(a.video, a.detektionen, a.kamera, a.hintergrund, a.szenenordner, a.pruefbild, quality_power=a.guete, align_rounds=a.ausrichtung, masks=a.maske, views=a.ansichten, turn=a.drehung, mesh_path=a.netz, view_depth=a.tiefe)
+    main(a.video, a.detections, a.camera, a.background, a.scene, a.check_image, quality_power=a.quality, align_rounds=a.alignment, masks=a.mask, views=a.views, turn=a.rotation, mesh_path=a.mesh, view_depth=a.depth)

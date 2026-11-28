@@ -6,8 +6,8 @@ different one (the avatar mesh). Every deviation between the two bodies distorts
 computes the mesh in every frame exactly as the viewer draws it, and veo_looks.py takes the colours from this surface.
 
 Usage:
-    .venv/bin/python tools/avatar_bake.py SZENE AUSGABE.pkl [--von 0] [--bis N]
-SZENE is the folder under web/data/ (for example veo-szene-nah-eigen).
+    .venv/bin/python tools/avatar_bake.py SCENE OUTPUT.pkl [--from 0] [--to N]
+SCENE is the folder under web/data/ (for example veo-scene-close-own).
 """
 import argparse
 import os
@@ -52,10 +52,10 @@ FRAME = """async (f) => {
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("szene")
-    ap.add_argument("ausgabe")
-    ap.add_argument("--von", type=int, default=0)
-    ap.add_argument("--bis", type=int, default=None)
+    ap.add_argument("scene")
+    ap.add_argument("output")
+    ap.add_argument("--from", type=int, default=0, dest="start")
+    ap.add_argument("--to", type=int, default=None, dest="end")
     a = ap.parse_args()
     from playwright.sync_api import sync_playwright
     server = viewer_shot.serve(viewer_shot.WEB)
@@ -65,25 +65,25 @@ def main():
         browser = p.chromium.launch(args=args, env=env)
         page = browser.new_page(viewport={"width": 640, "height": 400})
         page.on("pageerror", lambda e: print("Page error:", str(e)[:200]))
-        page.goto(f"http://127.0.0.1:{server.server_address[1]}/?match={a.szene}&ui=0&ref=0&bake=1&mode=free&t={a.von / 25}")
+        page.goto(f"http://127.0.0.1:{server.server_address[1]}/?match={a.scene}&ui=0&ref=0&bake=1&mode=free&t={a.start / 25}")
         page.wait_for_function(viewer_shot.LOADING, timeout=120000)
         page.wait_for_function("window.__bake && window.__bake.avatars.size > 0", timeout=120000)
         page.wait_for_timeout(2000)
         static = page.evaluate(STATIC)
         fps = page.evaluate("document.getElementById('seek').max")
-        last = int(fps) if a.bis is None else a.bis
+        last = int(fps) if a.end is None else a.end
         frames = {}
-        for f in range(a.von, last + 1):
+        for f in range(a.start, last + 1):
             frames[f] = page.evaluate(FRAME, f)
             if f % 50 == 0:
                 print(f"  Frame {f}: {len(frames[f])} figures [{time.time() - began:.0f} s]", flush=True)
         browser.close()
     server.shutdown()
-    with open(a.ausgabe, "wb") as out:
+    with open(a.output, "wb") as out:
         pickle.dump({"static": {k: np.array(v) if k != "bones" else v for k, v in static.items()},
                      "frames": {f: {k: {m: np.array(x, np.float64) for m, x in d.items()} for k, d in fr.items()} for f, fr in frames.items()}},
                     out, protocol=4)
-    print(f"-> {a.ausgabe} ({len(frames)} frames), {time.time() - began:.0f} s")
+    print(f"-> {a.output} ({len(frames)} frames), {time.time() - began:.0f} s")
 
 
 if __name__ == "__main__":

@@ -9,9 +9,9 @@ fence, where the backdrop from tools/veo_backdrop.py stands. On the far side the
 blurry, because the camera delivers only a few pixels per metre there.
 
 Usage:
-    .venv/bin/python tools/veo_ground.py KAMERA.json VIDEO SPIELORDNER [SPIELORDNER ...]
+    .venv/bin/python tools/veo_ground.py CAMERA.json VIDEO MATCH_DIR [MATCH_DIR ...]
 
-Writes SPIELORDNER/ground.jpg and enters the image in meta.json under pitch.texture
+Writes MATCH_DIR/ground.jpg and enters the image in meta.json under pitch.texture
 (margin: margin per side in metres; left/right are the pitch ends, far the far touchline, near the camera side).
 """
 import json
@@ -98,7 +98,7 @@ def main(camera_path, video, *match_dirs):
         meta = json.loads((match_dir / "meta.json").read_text())
         fade = (meta["pitch"].get("texture") or {}).get("fade")  # set by tools/veo_backdrop.py
         meta["pitch"]["texture"] = {"file": "ground.jpg", "margin": MARGIN,
-                                    "note": "Luftbild aus dem Veo-Panorama, Median über die Zeit (tools/veo_ground.py)"}
+                                    "note": "Aerial image from the Veo panorama, median over time (tools/veo_ground.py)"}
         if fade:
             meta["pitch"]["texture"]["fade"] = fade
         (match_dir / "meta.json").write_text(json.dumps(meta, indent=2, ensure_ascii=False) + "\n")
