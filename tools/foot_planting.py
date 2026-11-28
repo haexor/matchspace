@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Stehende Füße am Boden festhalten (Hilfsmodul zu tools/pose_limits.py).
+"""Hold standing feet on the ground (helper module for tools/pose_limits.py).
 
-Ein Fuß, der aufsteht, bleibt an seiner Stelle auf dem Rasen, bis er abhebt (kein Rutschen); das Bein wird dazu neu
-gestellt. Wo die Vorlage gerade keinen Gang zeigt (Stand, Schleichen), macht die Figur einzelne Schritte, statt mit
-festgehaltenen Füßen über den Rasen zu gleiten oder das Bein zu überdehnen.
+A foot that is planted stays in its place on the grass until it lifts off (no sliding); the leg is repositioned to
+fit. Where the prior currently shows no gait (standing, creeping), the figure takes individual steps instead of gliding
+over the grass with held feet or overstretching the leg.
 
-  contacts:   Bilder, in denen ein Fuß steht (Knöchel tief und langsamer als der Körper);
-  body_pace:  Tempo des Körpers, daraus ob die Vorlage einen Gang zeigt;
-  step_plan:  Schritte, wo kein Gang zu sehen ist;
-  plant_feet: Gelenke einer Figur mit festgehaltenen Füßen, samt Rutschmaß vorher und nachher.
-Achsen: x, y waagerecht, z hoch; Positionen relativ zum Becken.
+  contacts:   frames in which a foot is standing (ankle low and slower than the body);
+  body_pace:  speed of the body, from which it follows whether the prior shows a gait;
+  step_plan:  steps where no gait is visible;
+  plant_feet: joints of a figure with held feet, including the slip measure before and after.
+Axes: x, y horizontal, z up; positions relative to the pelvis.
 """
 import math
 import sys
@@ -20,17 +20,17 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).parent))
 from pose_limits import CLEARANCE, DEG, I, dot, runs, unit  # noqa: E402
 
-CONTACT_ON, CONTACT_OFF = 0.105, 0.14   # Knöchelhöhe (m), unter der ein Fuß aufsetzt bzw. über der er abhebt
-# Ein stehender Fuß ruht auf dem Rasen, ein schwingender ist etwa doppelt so schnell wie der Körper.
-# Grenzen für das Tempo des Fußes über dem Rasen: Anteil des Körpertempos plus fester Betrag (m/s).
+CONTACT_ON, CONTACT_OFF = 0.105, 0.14   # ankle height (m) below which a foot touches down or above which it lifts off
+# A standing foot rests on the grass, a swinging one is about twice as fast as the body.
+# Limits for the speed of the foot over the grass: share of the body speed plus a fixed amount (m/s).
 SLOW_ON, SLOW_OFF = (0.5, 0.3), (0.9, 0.5)
-MAX_SLIP = 0.4                         # m: so weit darf ein stehender Fuß von seiner geschätzten Lage abweichen
-STILL_PACE = 0.5                        # m/s: darunter zeigt die Vorlage keinen Gang (tools/motion_clips.STANDING); dort einzelne Schritte
-STEP_REACH = 0.22                       # m: so weit darf sich der Körper von einem stehenden Fuß entfernen, dann tritt er nach
-STEP_TAKES = 0.35                       # s: Dauer eines solchen Schritts
-STEP_LIFT = 0.08                        # m: so hoch hebt sich der Fuß dabei
-MIN_CONTACT = 3                         # Bilder
-FADE = 5                                # Bilder, über die eine Korrektur vor und nach dem Aufsetzen ausläuft
+MAX_SLIP = 0.4                         # m: a standing foot may deviate this far from its estimated position
+STILL_PACE = 0.5                        # m/s: below this the prior shows no gait (tools/motion_clips.STANDING); individual steps there
+STEP_REACH = 0.22                       # m: the body may move this far from a standing foot, then it steps after
+STEP_TAKES = 0.35                       # s: duration of such a step
+STEP_LIFT = 0.08                        # m: the foot lifts this high in doing so
+MIN_CONTACT = 3                         # frames
+FADE = 5                                # frames over which a correction fades out before and after touching down
 
 
 def _speed(xy, fps, span=1):
@@ -42,9 +42,9 @@ def _speed(xy, fps, span=1):
 
 
 def contacts(ankle, body, fps):
-    """Bilder, in denen ein Fuß steht: Knöchel tief und über dem Rasen deutlich langsamer als der Körper.
+    """Frames in which a foot is standing: ankle low and clearly slower than the body over the grass.
 
-    ankle: (n, 3) im Feld, body: (n, 2) Bodenposition des Spielers."""
+    ankle: (n, 3) in the pitch, body: (n, 2) ground position of the player."""
     foot, pace = _speed(ankle[:, :2], fps), _speed(body, fps, 3)
     on = (ankle[:, 2] < CONTACT_ON) & (foot < SLOW_ON[0] * pace + SLOW_ON[1])
     keep = (ankle[:, 2] < CONTACT_OFF) & (foot < SLOW_OFF[0] * pace + SLOW_OFF[1])
@@ -52,14 +52,14 @@ def contacts(ankle, body, fps):
     for t in range(len(ankle)):
         state = bool(on[t] or (state and keep[t]))
         out[t] = state
-    for a, b in runs(~out):  # kurze Aussetzer von ein, zwei Bildern mitten im Stand schließen
+    for a, b in runs(~out):  # close short dropouts of one or two frames in the middle of a stand
         if 0 < a and b < len(out) and b - a <= 2 and keep[a:b].all():
             out[a:b] = True
     return out
 
 
 def _lock_intervals(xy, a, b, out):
-    """Teilt ein Stück Bodenkontakt so, dass der Fuß je Teilstück höchstens MAX_SLIP versetzt werden muss."""
+    """Splits a piece of ground contact so that the foot has to be displaced at most MAX_SLIP per sub-piece."""
     if b - a < MIN_CONTACT:
         return
     mid = (a + b) // 2
@@ -71,7 +71,7 @@ def _lock_intervals(xy, a, b, out):
 
 
 def body_pace(positions, fps):
-    """Tempo (m/s) wie in tools/pose_fit.heading_speed: über ±0,4 s gemessen und nachgeglättet."""
+    """Speed (m/s) as in tools/pose_fit.heading_speed: measured over ±0.4 s and smoothed afterwards."""
     span = max(1, round(0.4 * fps))
     T = len(positions)
     out, smooth = np.zeros(T), 0.0
@@ -84,17 +84,17 @@ def body_pace(positions, fps):
 
 
 def step_plan(natural, fps, still):
-    """Schritte im Stand und beim Schleichen: Wo die Vorlage keinen Gang zeigt (still), stehen die Füße fest.
-    Entfernt sich der Körper mehr als STEP_REACH von einem Fuß, hebt die Figur ihn an und setzt ihn neben die
-    Stelle, an die er gehört, etwas in Bewegungsrichtung voraus; immer nur ein Fuß zugleich.
+    """Steps when standing and creeping: where the prior shows no gait (still), the feet are fixed.
+    If the body moves more than STEP_REACH from a foot, the figure lifts it and sets it down next to the
+    spot where it belongs, slightly ahead in the direction of movement; only one foot at a time.
 
-    natural: {Seite: (n, 2)} Lage der Knöchel ohne Festhalten. Rückgabe: {Seite: (n, 2) Lage, (n,) Anhebung}."""
+    natural: {side: (n, 2)} position of the ankles without holding. Returns: {side: (n, 2) position, (n,) lift}."""
     n = len(still)
     took = max(2, round(STEP_TAKES * fps))
     out = {side: (natural[side].copy(), np.zeros(n)) for side in "lr"}
     for a, b in runs(still, 2):
         plant = {side: natural[side][a].copy() for side in "lr"}
-        swing = None                                     # (Seite, Beginn, Ende, von, nach)
+        swing = None                                     # (side, start, end, from, to)
         for t in range(a, b):
             if swing is None:
                 error = {side: np.linalg.norm(natural[side][t] - plant[side]) for side in "lr"}
@@ -119,14 +119,14 @@ def step_plan(natural, fps, still):
 
 
 def plant_feet(joints, positions, fps, lengths, skip=None):
-    """Hält stehende Füße an ihrer Stelle auf dem Rasen fest und stellt das Bein passend (Knie neu berechnet).
+    """Holds standing feet in their place on the grass and positions the leg to fit (knee recomputed).
 
-    Wo die Vorlage gerade keinen Gang zeigt (Stand, Schleichen unter 0,5 m/s), macht die Figur einzelne
-    Schritte (step_plan), statt mit festgehaltenen Füßen über den Rasen zu gleiten oder das Bein zu überdehnen.
+    Where the prior currently shows no gait (standing, creeping below 0.5 m/s), the figure takes individual
+    steps (step_plan) instead of gliding over the grass with held feet or overstretching the leg.
 
-    joints: (T, 20, 3) relativ zur Bodenposition, positions: (T, 2); skip: Bilder, in denen
-    nichts festgehalten wird (Spieler am Boden). Rückgabe: neue Gelenke und das
-    mittlere Rutschen stehender Füße vorher und nachher (m/s) samt Zahl der Bilder mit Bodenkontakt."""
+    joints: (T, 20, 3) relative to the ground position, positions: (T, 2); skip: frames in which
+    nothing is held (player on the ground). Returns: new joints and the
+    mean slipping of standing feet before and after (m/s) plus the number of frames with ground contact."""
     out = joints.copy()
     before, after, count = 0.0, 0.0, 0
     for a, b in runs(~np.isnan(joints[:, 0, 0]) & ~np.isnan(positions[:, 0]), 4):
@@ -157,10 +157,10 @@ def plant_feet(joints, positions, fps, lengths, skip=None):
             lift[side][still] = plan[side][1][still]
             stands[side] = (stands[side] & ~still) | (still & (plan[side][1] == 0))
             known = np.flatnonzero(~np.isnan(offset[:, 0]))
-            if not len(known):          # nie Bodenkontakt in diesem Stück: Bein bleibt, wie es ist
+            if not len(known):          # never ground contact in this piece: the leg stays as it is
                 offset[:] = 0.0
                 continue
-            for i, j in zip(known[:-1], known[1:]):  # Schwungphase: weich von einer Korrektur zur nächsten
+            for i, j in zip(known[:-1], known[1:]):  # swing phase: smoothly from one correction to the next
                 if j - i > 1:
                     w = (np.arange(i + 1, j) - i) / (j - i)
                     w = (w * w * (3 - 2 * w))[:, None]
@@ -183,7 +183,7 @@ def plant_feet(joints, positions, fps, lengths, skip=None):
             reach = np.clip(dist, abs(l1 - l2) + 1e-3, l1 + l2 - 1e-3)
             along = (l1 ** 2 - l2 ** 2 + reach ** 2) / (2 * reach)
             side_len = np.sqrt(np.maximum(l1 ** 2 - along ** 2, 0))
-            # Das Knie liegt vor der Linie Hüfte-Knöchel (es beugt nur nach hinten), höchstens 45° zur Seite gedreht.
+            # The knee lies in front of the line hip-ankle (it bends only backwards), rotated at most 45° to the side.
             across = world[:, I["lHip"]] - world[:, I["rHip"]]
             across = unit(across - dot(across, dn) * dn)
             front = -np.cross(across, dn)
@@ -197,7 +197,7 @@ def plant_feet(joints, positions, fps, lengths, skip=None):
             moved = new_ankle - world[:, ankle]
 
             stand = stands[side]
-            both = stand[1:] & stand[:-1]  # aufeinanderfolgende Bilder, in denen der Fuß steht
+            both = stand[1:] & stand[:-1]  # consecutive frames in which the foot is standing
 
             def slip(points):
                 return float((np.linalg.norm(points[1:, :2] - points[:-1, :2], axis=1) * fps)[both].sum())
@@ -208,5 +208,5 @@ def plant_feet(joints, positions, fps, lengths, skip=None):
                 out[a:b, I[name]] = joints[a:b, I[name]] + moved
             out[a:b, knee] = new_knee - np.column_stack([positions[a:b], np.zeros(n)])
         low = (out[a:b, :, 2] - CLEARANCE).min(axis=1)
-        out[a:b, :, 2] -= np.minimum(low, 0)[:, None]  # ein gestrecktes Bein darf nichts unter den Rasen drücken
+        out[a:b, :, 2] -= np.minimum(low, 0)[:, None]  # a stretched leg must not push anything below the grass
     return out, before, after, count

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Kleiner Webserver für den Bild-KI-Bericht (tools/photo_ai_bench.py bericht): liefert den Ordner aus und nimmt die Sterne aus dem Bericht an (POST /sterne
--> sterne.json im Ordner), damit sie nicht nur im Browser liegen. Aufruf: python tools/bench_server.py ORDNER [--port 8778]"""
+"""Small web server for the image AI report (tools/photo_ai_bench.py bericht): serves the folder and accepts the stars from the report (POST /sterne
+-> sterne.json in the folder) so they do not live only in the browser. Usage: python tools/bench_server.py ORDNER [--port 8778]"""
 import argparse
 import functools
 import http.server

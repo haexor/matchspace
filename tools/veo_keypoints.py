@@ -1,24 +1,24 @@
 #!/usr/bin/env python3
-"""Schätzt 2D-Gelenkpunkte für jede erkannte Person einer Szene (ViTPose, 17 COCO-Punkte).
+"""Estimates 2D keypoints for every detected person of a scene (ViTPose, 17 COCO points).
 
-Die Spieler sind im Veo-Panorama nur rund 55 Pixel hoch. ViTPose arbeitet je Person auf einem
-vergrößerten Ausschnitt und liefert dort deutlich vollständigere Punkte als ein Modell, das
-das ganze Bild auf einmal ansieht. Das Ergebnis hängt nur an den Boxen aus tools/veo_detect.py,
-nicht an der Zuordnung zu Spielern, und wird deshalb einmal je Szene gerechnet.
+The players are only about 55 pixels tall in the Veo panorama. ViTPose works per person on an
+enlarged crop and delivers clearly more complete points there than a model that looks at
+the whole image at once. The result depends only on the boxes from tools/veo_detect.py,
+not on the assignment to players, and is therefore computed once per scene.
 
-Mit --kamera werden nur Personen gerechnet, deren Fußpunkt auf dem Platz oder höchstens --rand
-Meter daneben liegt (Zuschauer und Bank fallen weg, das ist rund die Hälfte aller Boxen). Die
-übrigen Boxen bekommen leere Punkte. Ausschnitte und Auswertung der Heatmaps laufen auf der
-Grafikkarte und über mehrere Bilder gebündelt.
+With --kamera only people are processed whose foot point lies on the pitch or at most --rand
+metres beside it (spectators and bench drop out, that is about half of all boxes). The
+remaining boxes get empty points. Crops and evaluation of the heatmaps run on the
+GPU and batched over several frames.
 
-Aufruf:
+Usage:
     .venv/bin/python tools/veo_keypoints.py VIDEO DETEKTIONEN.json [--kamera KAMERA.json] [--rand 2.0]
                                             [--modell models/vitpose-plus-base] [--ausgabe DATEI.npz]
 
-Ausgabe (Standard: DETEKTIONEN.json.keypoints.npz):
-    kp      (N, 17, 3)  x, y in Pixeln der Linse, Sicherheit 0..1; alles 0 bei ausgelassenen Boxen
-    colour  (N,)        Farbklasse des Rumpfs wie tools/veo_colors.py, -1 keine, -2 nicht bestimmbar
-    index   (Bilder, 2, 2)  je Bild und Linse: erste und letzte+1 Zeile in kp, Reihenfolge wie die Boxen
+Output (default: DETEKTIONEN.json.keypoints.npz):
+    kp      (N, 17, 3)  x, y in pixels of the lens, confidence 0..1; all 0 for skipped boxes
+    colour  (N,)        colour class of the torso as in tools/veo_colors.py, -1 none, -2 not determinable
+    index   (frames, 2, 2)  per frame and lens: first and last+1 row in kp, order as the boxes
 """
 import argparse
 import json
@@ -34,18 +34,18 @@ import veo_camera  # noqa: E402
 from veo_colors import RANGES  # noqa: E402
 import video_io  # noqa: E402
 
-MODEL_DIR = "models/vitpose-plus-base"   # usyd-community/vitpose-plus-base, Apache-2.0; rund fünfmal langsamer und kaum anders: vitpose-plus-huge
+MODEL_DIR = "models/vitpose-plus-base"   # usyd-community/vitpose-plus-base, Apache-2.0; about five times slower and hardly different: vitpose-plus-huge
 LENSES = ("left", "right")
 TORSO_CONF = 0.3
-BATCH = 96            # Personen je Durchlauf des Netzes
-INPUT = (192, 256)    # Breite, Höhe des Ausschnitts, den das Netz sieht
-PADDING = 1.25        # Rand um die Box
+BATCH = 96            # people per pass of the network
+INPUT = (192, 256)    # width, height of the crop the network sees
+PADDING = 1.25        # margin around the box
 
 
 def torso_colour(image, kp):
-    """Farbklasse des Trikots aus dem Viereck Schultern-Hüften; None, wenn nicht bestimmbar.
+    """Colour class of the shirt from the quadrilateral shoulders-hips; None if not determinable.
 
-    image: Bild (BGR), kp: (17, 3) Gelenkpunkte in Koordinaten dieses Bilds."""
+    image: image (BGR), kp: (17, 3) keypoints in coordinates of this image."""
     if (kp[[5, 6, 11, 12], 2] < TORSO_CONF).any():
         return None
     quad = kp[[5, 6, 12, 11], :2]
@@ -67,10 +67,10 @@ def torso_colour(image, kp):
 
 
 class Estimator:
-    """ViTPose auf Boxen eines Bilds; boxes: (n, 4) x1, y1, x2, y2. Rückgabe (n, 17, 3).
+    """ViTPose on the boxes of a frame; boxes: (n, 4) x1, y1, x2, y2. Returns (n, 17, 3).
 
-    Rechnet wie die Vor- und Nachverarbeitung von transformers (Ausschnitt ohne Versatz nach
-    Huang et al., Lage im Heatmap nach Zhang et al.), aber auf der Grafikkarte."""
+    Computes like the pre- and post-processing of transformers (unbiased crop after
+    Huang et al., position in the heatmap after Zhang et al.), but on the GPU."""
 
     def __init__(self, model_dir=None):
         import torch
@@ -83,7 +83,7 @@ class Estimator:
         self.taps = taps / taps.sum()
 
     def regions(self, boxes):
-        """Mitte und Größe des Ausschnitts je Box: Seitenverhältnis des Netzes, dazu Rand."""
+        """Centre and size of the crop per box: aspect ratio of the network, plus margin."""
         boxes = np.asarray(boxes, np.float32).reshape(-1, 4)
         centre = (boxes[:, :2] + boxes[:, 2:]) / 2
         w, h = boxes[:, 2] - boxes[:, 0], boxes[:, 3] - boxes[:, 1]
@@ -92,7 +92,7 @@ class Estimator:
         return centre, size
 
     def crops(self, image, centre, size):
-        """image: (H, W, 3) uint8 BGR auf der Grafikkarte -> normierte Ausschnitte (n, 3, 256, 192)."""
+        """image: (H, W, 3) uint8 BGR on the GPU -> normalised crops (n, 3, 256, 192)."""
         torch = self.torch
         h, w = image.shape[:2]
         c, s = torch.as_tensor(centre, device="cuda"), torch.as_tensor(size, device="cuda")
@@ -106,7 +106,7 @@ class Estimator:
         return ((out - self.mean) / self.std).half()
 
     def locate(self, heat, centre, size):
-        """Heatmaps (n, 17, H, W) -> Punkte im Bild (n, 17, 3)."""
+        """Heatmaps (n, 17, H, W) -> points in the image (n, 17, 3)."""
         torch = self.torch
         n, k, h, w = heat.shape
         heat = heat.float()
@@ -150,7 +150,7 @@ class Estimator:
 
 
 def on_pitch(cam, lens, boxes, margin):
-    """Liegt der Fußpunkt der Box auf dem Platz oder höchstens margin Meter daneben?"""
+    """Is the foot point of the box on the pitch or at most margin metres beside it?"""
     if cam is None or not len(boxes):
         return np.ones(len(boxes), bool)
     ground, _ = veo_camera.to_ground(cam, lens, np.column_stack([(boxes[:, 0] + boxes[:, 2]) / 2, boxes[:, 3]]))
@@ -169,7 +169,7 @@ def main(video, det_path, camera_path=None, margin=2.0, model_dir=None, out_path
     index = np.zeros((len(frames), 2, 2), np.int64)
     total = sum(len(fr[lens]) for fr in frames for lens in LENSES)
     kp, colour = np.zeros((total, 17, 3), np.float32), np.full(total, -2, np.int8)
-    pending, waiting, count, done, began = [], 0, 0, 0, time.time()   # pending: (Zeilen in kp, Ausschnitte, Mitte, Größe, Bild)
+    pending, waiting, count, done, began = [], 0, 0, 0, time.time()   # pending: (rows in kp, crops, centre, size, image)
 
     def flush():
         nonlocal pending, waiting, done
@@ -207,20 +207,20 @@ def main(video, det_path, camera_path=None, margin=2.0, model_dir=None, out_path
         if waiting >= BATCH:
             flush()
         if fi % 25 == 0:
-            print(f"{fi + 1}/{len(frames)} Bilder, {done} Personen", end="\r", flush=True)
+            print(f"{fi + 1}/{len(frames)} frames, {done} people", end="\r", flush=True)
     flush()
     np.savez_compressed(out_path, kp=kp[:count], colour=colour[:count], index=index)
     seconds = time.time() - began
-    print(f"\n{done} von {count} Personen in {len(frames)} Bildern gerechnet ({seconds:.0f} s, {done / max(seconds, 1e-9):.0f} Personen/s) -> {out_path}")
+    print(f"\n{done} of {count} people processed in {len(frames)} frames ({seconds:.0f} s, {done / max(seconds, 1e-9):.0f} people/s) -> {out_path}")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("video")
     parser.add_argument("detektionen")
-    parser.add_argument("--kamera", help="Kameradatei aus veo_camera.py: nur Personen auf dem Platz rechnen")
-    parser.add_argument("--rand", type=float, default=2.0, help="so viele Meter neben dem Platz zählen noch dazu")
-    parser.add_argument("--modell", help=f"Ordner mit den ViTPose-Gewichten (Standard {MODEL_DIR})")
+    parser.add_argument("--kamera", help="camera file from veo_camera.py: only process people on the pitch")
+    parser.add_argument("--rand", type=float, default=2.0, help="this many metres beside the pitch still count")
+    parser.add_argument("--modell", help=f"folder with the ViTPose weights (default {MODEL_DIR})")
     parser.add_argument("--ausgabe")
     args = parser.parse_args()
     main(args.video, args.detektionen, args.kamera, args.rand, args.modell, args.ausgabe)

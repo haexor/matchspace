@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Rückenschrift einer Mannschaft aus dem Video gewinnen: Alle Spieler eines Vereins tragen denselben Aufdruck über der Nummer.
+"""Obtain a team's back lettering from the video: all players of a club wear the same print above the number.
 
-Ein einzelnes Bild gibt davon nur einen unleserlichen Fleck (Schrift 3 px stark). Hier wird die Rückenpartie (Schulterlinie bis etwa Rückenmitte) aus vielen
-Bildern vieler Spieler einer Mannschaft entzerrt (Schultern und Hüfte aus der Haltung), aufeinander ausgerichtet (ECC, nur Verschiebung) und gemittelt.
-Ergebnis je Mannschaft: ORDNER/TEAM_ruecken.png (Mittel), TEAM_einzeln.png (Beitragsbilder) und TEAM.json (Anzahl Bilder, Güte).
+A single frame gives only an illegible smudge of it (lettering 3 px thick). Here the back region (shoulder line to about mid-back) is rectified from many
+frames of many players of a team (shoulders and hips from the pose), aligned to one another (ECC, translation only) and averaged.
+Result per team: ORDNER/TEAM_ruecken.png (mean), TEAM_einzeln.png (contributing images) and TEAM.json (number of frames, quality).
 
-Aufruf:
+Usage:
     .venv/bin/python tools/team_text.py AUSGABEORDNER --szene VIDEO DET.json KAMERA.json HINTERGRUND.png SZENENORDNER [--szene ...] [--bilder 60]
 """
 import argparse
@@ -22,23 +22,23 @@ import veo_camera  # noqa: E402
 import veo_looks as vl  # noqa: E402
 import video_io  # noqa: E402
 
-CANVAS = (320, 240)          # Breite, Höhe der entzerrten Rückenpartie
-S_RANGE = (-0.85, 0.85)      # in halben Schulterbreiten um die Rückenmitte
-T_RANGE = (-0.12, 0.62)      # von der Schulterlinie nach unten, in Rumpflängen (Schulter–Hüfte)
+CANVAS = (320, 240)          # width, height of the rectified back region
+S_RANGE = (-0.85, 0.85)      # in half shoulder widths around the back centre
+T_RANGE = (-0.12, 0.62)      # downwards from the shoulder line, in torso lengths (shoulder–hip)
 MIN_FACING = 0.88
-MIN_GAP = 12                 # Bilder Abstand zwischen zwei Beiträgen desselben Spielers
+MIN_GAP = 12                 # frames of distance between two contributions of the same player
 
 
 def patch(frame_lens, cam, lens_name, world, n):
-    """Entzerrte Rückenpartie (CANVAS) für eine Figur in einem Bild; None, wenn Punkte fehlen."""
+    """Rectified back region (CANVAS) for a figure in a frame; None if points are missing."""
     pts = np.array([world[n[k]] for k in ("lShoulder", "rShoulder", "lHip", "rHip")])
     uv = veo_camera.project(cam, lens_name, pts)
     if np.isnan(uv).any():
         return None
     ls, rs, lh, rh = uv
     sm, hm = (ls + rs) / 2, (lh + rh) / 2
-    side, down = (rs - ls) / 2, hm - sm     # Bildrichtung nach rechts: von hinten liegt Spieler-links im Bild links
-    # Zielpunkt (x, y) der Leinwand -> Bildpunkt: sm + s·side + t·down
+    side, down = (rs - ls) / 2, hm - sm     # image direction to the right: seen from behind, the player's left lies on the left of the image
+    # target point (x, y) of the canvas -> image point: sm + s·side + t·down
     W, H = CANVAS
     s0, s1 = S_RANGE
     t0, t1 = T_RANGE
@@ -49,13 +49,13 @@ def patch(frame_lens, cam, lens_name, world, n):
 
 
 def feature(img):
-    """Für die Ausrichtung: Helligkeit ohne Grundfarbe des Trikots (Aufdruck gegen Stoff)."""
+    """For the alignment: brightness without the base colour of the shirt (print against fabric)."""
     g = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY).astype(np.float32)
     return g - cv2.GaussianBlur(g, (0, 0), 12)
 
 
 def align_stack(patches, rounds=3):
-    """Alle Beiträge auf ein gemeinsames Mittel ausrichten (nur Verschiebung), ungeeignete verwerfen. -> (Mittelbild, Beiträge, Gewichte)."""
+    """Align all contributions to a common mean (translation only), discard unsuitable ones. -> (mean image, contributions, weights)."""
     feats = [feature(p) for p in patches]
     ref = np.median(feats, axis=0)
     aligned, weights = list(patches), np.ones(len(patches))
@@ -79,7 +79,7 @@ def align_stack(patches, rounds=3):
 
 
 def collect(video, det_path, camera_path, background_path, scene_dir, count):
-    """Entzerrte Rückenpartien aus einer Szene: {Mannschaft: [(Beitrag, Spieler, Bild)]}, die besten `count` je Mannschaft, nicht zu viele von einem Spieler."""
+    """Rectified back regions from one scene: {team: [(contribution, player, frame)]}, the best `count` per team, not too many from one player."""
     sc = vl.load_scene(video, det_path, camera_path, background_path, scene_dir)
     cap = video_io.open_video(sc["video"])
     H, n = sc["H"], sc["n"]
@@ -94,9 +94,9 @@ def collect(video, det_path, camera_path, background_path, scene_dir, count):
         for score, player, c in items:
             if len(got) >= count:
                 break
-            if per_player.get(player["id"], 0) >= max(3, count // 6):   # nicht ein Spieler allein
+            if per_player.get(player["id"], 0) >= max(3, count // 6):   # not one player alone
                 continue
-            if any(pid == player["id"] and abs(fr - c[1]) < MIN_GAP for pid, fr in used):   # Nachbarbilder bringen nichts Neues
+            if any(pid == player["id"] and abs(fr - c[1]) < MIN_GAP for pid, fr in used):   # neighbouring frames add nothing new
                 continue
             f, li = c[1], c[2]
             cap.set(cv2.CAP_PROP_POS_FRAMES, min(int(round(f * sc["ratio"])), len(sc["det"]["frames"]) - 1))
@@ -114,18 +114,18 @@ def collect(video, det_path, camera_path, background_path, scene_dir, count):
 
 
 def main(scenes, out_dir, count):
-    """scenes: Liste (video, det, kamera, hintergrund, szenenordner). Beiträge aller Szenen werden je Mannschaft gemeinsam ausgerichtet und gemittelt."""
+    """scenes: list (video, det, camera, background, scene folder). Contributions of all scenes are aligned and averaged together per team."""
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     pooled = {}
     for spec in scenes:
         got = collect(*spec, count)
         for team, items in got.items():
-            print(f"  {Path(str(spec[4])).name}: {team}: {len(items)} Beiträge (Höhe im Bild {', '.join(str(round(i[3])) for i in items[:3])} ... px)", flush=True)
+            print(f"  {Path(str(spec[4])).name}: {team}: {len(items)} contributions (height in the frame {', '.join(str(round(i[3])) for i in items[:3])} ... px)", flush=True)
             pooled.setdefault(team, []).extend(items)
     for team, items in pooled.items():
         if len(items) < 5:
-            print(f"{team}: nur {len(items)} brauchbare Bilder, übersprungen")
+            print(f"{team}: only {len(items)} usable frames, skipped")
             continue
         patches = [i[0] for i in items]
         mean, aligned, weights = align_stack(patches)
@@ -134,13 +134,13 @@ def main(scenes, out_dir, count):
         cv2.imwrite(str(out_dir / f"{team}_einzeln.png"), np.hstack([patches[i] for i in order] + [mean]))
         players = sorted({i[1] for i in items})
         (out_dir / f"{team}.json").write_text(json.dumps({"images": len(patches), "sources": players, "weights": [round(float(w), 3) for w in weights]}, indent=1))
-        print(f"{team}: {len(patches)} Bilder aus {len(players)} Quellen -> {out_dir / (team + '_ruecken.png')}")
+        print(f"{team}: {len(patches)} frames from {len(players)} sources -> {out_dir / (team + '_ruecken.png')}")
 
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("ausgabe")
-    ap.add_argument("--szene", nargs=5, action="append", metavar=("VIDEO", "DET", "KAMERA", "HINTERGRUND", "SZENENORDNER"), required=True, help="mehrfach: alle Szenen zusammen")
-    ap.add_argument("--bilder", type=int, default=60, help="Beiträge je Mannschaft und Szene")
+    ap.add_argument("--szene", nargs=5, action="append", metavar=("VIDEO", "DET", "KAMERA", "HINTERGRUND", "SZENENORDNER"), required=True, help="repeatable: all scenes together")
+    ap.add_argument("--bilder", type=int, default=60, help="contributions per team and scene")
     a = ap.parse_args()
     main(a.szene, a.ausgabe, a.bilder)

@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Ballspur mit Höhe: bindet die Physik (tools/ball_physics.py) an Kamera und Kontakte (tools/ball_events.py).
+"""Ball track with height: connects the physics (tools/ball_physics.py) to camera and contacts (tools/ball_events.py).
 
-Zwischen zwei Kontakten wird je ein Stück Spur an die Sehstrahlen durch die Ballpixel angepasst: Flug mit Höhe oder Rollen am Boden.
-Lücken innerhalb eines Stücks (Ball nicht zu sehen) füllt die angepasste Bahn und sind als erschlossen gekennzeichnet; vor und nach
-einem Stück reicht die Bahn bis zum Kontakt. Wo zu wenig Spur für eine Anpassung da ist oder weder Rollen noch Flug plausibel sind, bleibt die Lage leer (Kennung „unbekannt“):
-Die Lage am Boden wäre bei einem Ball in der Luft stark verzerrt.
+Between two contacts, one piece of track each is fitted to the viewing rays through the ball pixels: flight with height or rolling on the ground.
+Gaps within a piece (ball not visible) are filled by the fitted path and marked as inferred; before and after
+a piece the path extends to the contact. Where there is too little track for a fit or neither rolling nor flight is plausible, the position stays empty (identifier "unknown"):
+the ground position would be heavily distorted for a ball in the air.
 
-Aufruf:  .venv/bin/python tools/ball_motion.py KAMERA.json DETEKTIONEN.json   (liest DETEKTIONEN.json.ball.npz, schreibt .ball3d.npz)
+Usage:  .venv/bin/python tools/ball_motion.py KAMERA.json DETEKTIONEN.json   (reads DETEKTIONEN.json.ball.npz, writes .ball3d.npz)
 """
 import sys
 from dataclasses import dataclass, field, replace
@@ -20,26 +20,26 @@ import ball_physics  # noqa: E402
 import veo_camera  # noqa: E402
 
 LENSES = ("left", "right")
-GROUND, FLIGHT = 1, 2      # kind je Bild; 0 = unbekannt
-EXTEND = 6                 # Bilder, die eine angepasste Bahn über die letzte Beobachtung hinaus weitergeführt wird (Ausholen bis zum Kontakt)
-JUMP_M = 1.5              # m: größte Lücke zwischen zwei Stücken am Kontakt
-MARGIN = 1                 # Bilder rund um einen Kontakt, die nicht in die Anpassung eingehen (der Fuß verdeckt den Ball)
-REACH_TOL = 0.10           # m: so nah am Sehstrahl darf ein Beobachtung liegen, damit der Flug sie noch mit abdeckt (Abwurf, Landung)
-MERGE_RMS = 0.02           # m: erklärt ein einziger Flug die Spur beidseits eines „Kontakts“ so genau, war es keiner
+GROUND, FLIGHT = 1, 2      # kind per frame; 0 = unknown
+EXTEND = 6                 # frames by which a fitted path is continued beyond the last observation (backswing up to the contact)
+JUMP_M = 1.5              # m: largest gap between two pieces at the contact
+MARGIN = 1                 # frames around a contact that do not go into the fit (the foot hides the ball)
+REACH_TOL = 0.10           # m: an observation may be this close to the viewing ray for the flight to still cover it (release, landing)
+MERGE_RMS = 0.02           # m: if a single flight explains the track on both sides of a "contact" this accurately, it was not one
 
 
 @dataclass
 class Motion:
-    xyz: np.ndarray        # (n, 3) Lage in Metern, Höhe = Mittelpunkt des Balls über dem Rasen
-    kind: np.ndarray       # (n,) 0 unbekannt, 1 Boden, 2 Flug
-    inferred: np.ndarray   # (n,) True, wo der Ball nicht gesehen und aus der Bahn erschlossen wurde
-    z_sigma: np.ndarray    # (n,) Unsicherheit der Höhe in m (0 am Boden)
+    xyz: np.ndarray        # (n, 3) position in metres, height = centre of the ball above the grass
+    kind: np.ndarray       # (n,) 0 unknown, 1 ground, 2 flight
+    inferred: np.ndarray   # (n,) True where the ball was not seen and was inferred from the path
+    z_sigma: np.ndarray    # (n,) uncertainty of the height in m (0 on the ground)
     segments: list
-    contacts: list = field(default_factory=list)   # Kontakte, die übrig blieben
+    contacts: list = field(default_factory=list)   # contacts that remained
 
 
 def observations(cam, pix: np.ndarray) -> tuple:
-    """Je Bild mit Fund: Ursprung, Richtung und Entfernung des Sehstrahls (NaN ohne Fund)."""
+    """Per frame with a find: origin, direction and range of the viewing ray (NaN without a find)."""
     n = len(pix)
     origin, direction, rng = np.full((n, 3), np.nan), np.full((n, 3), np.nan), np.full(n, np.nan)
     for li in (0, 1):
@@ -53,9 +53,9 @@ def observations(cam, pix: np.ndarray) -> tuple:
 
 
 def angular_track(cam, pix: np.ndarray) -> np.ndarray:
-    """Ballspur in Winkeln um die Kamera, mal Entfernung (am Boden angenommen) in Meter umgerechnet: (n, 2), NaN ohne Fund.
-    Anders als die Lage am Boden bleibt ein Flug darin glatt (die Verzerrung durch die Höhe ändert sich nur langsam), und
-    die Naht der beiden Linsenbilder macht keinen Sprung. Darin werden Kontakte gesucht."""
+    """Ball track in angles around the camera, converted to metres by multiplying with the range (assumed on the ground): (n, 2), NaN without a find.
+    Unlike the ground position, a flight stays smooth in it (the distortion from the height changes only slowly), and
+    the seam of the two lens images makes no jump. Contacts are searched for in it."""
     _, direction, rng = observations(cam, pix)
     az = np.arctan2(direction[:, 0], direction[:, 1])
     el = np.arcsin(np.clip(direction[:, 2], -1, 1))
@@ -63,9 +63,9 @@ def angular_track(cam, pix: np.ndarray) -> np.ndarray:
 
 
 def drop_discontinuous(pieces: list, fps: float, jump: float = JUMP_M) -> int:
-    """Benachbarte Stücke (ein Kontakt dazwischen) müssen am Übergang zusammenpassen: Der Ball ist beim Kontakt an einem Ort. Passen
-    sie um mehr als `jump` Meter nicht zusammen, fliegt das unsicherere Stück raus (Rollen vor Flug, sonst der größere Restfehler).
-    Rückgabe: Zahl entfernter Stücke."""
+    """Adjacent pieces (a contact in between) must match at the transition: the ball is in one place at the contact. If
+    they do not match by more than `jump` metres, the more uncertain piece is dropped (rolling before flight, otherwise the larger residual error).
+    Returns: number of removed pieces."""
     removed = 0
     i = 0
     while i < len(pieces) - 1:
@@ -76,7 +76,7 @@ def drop_discontinuous(pieces: list, fps: float, jump: float = JUMP_M) -> int:
                 if a["seg"].kind == b["seg"].kind:
                     worse = a if a["seg"].rms >= b["seg"].rms else b
                 else:
-                    worse = a if a["seg"].kind == "ground" else b   # ein Flug erklärt sich selbst, Rollen am Boden weicht
+                    worse = a if a["seg"].kind == "ground" else b   # a flight explains itself, rolling on the ground yields
                 pieces.remove(worse)
                 removed += 1
                 i = max(0, i - 1)
@@ -86,10 +86,10 @@ def drop_discontinuous(pieces: list, fps: float, jump: float = JUMP_M) -> int:
 
 
 def prune_flight_contacts(origin, direction, rng, found: np.ndarray, contacts: list, fps: float) -> list:
-    """Entfernt Kontakte, die keine sind: Die Suche nach Kontakten (tools/ball_events.py) arbeitet auf der Spur im Bild, und ein
-    Flug ändert dort seine scheinbare Geschwindigkeit (Höhe, Entfernung), ohne dass ihn jemand berührt. Ein echter Kontakt
-    knickt die Bahn: Eine einzige Wurfparabel über die Spur davor und danach passt dann nicht. Passt sie dagegen auf MERGE_RMS genau
-    (und ist sie als Flug plausibel), fliegt der Ball durch und der Kontakt fällt weg. Der Reihe nach, die sicheren zuletzt."""
+    """Removes contacts that are not contacts: the search for contacts (tools/ball_events.py) works on the track in the frame, and a
+    flight changes its apparent velocity there (height, distance) without anyone touching it. A real contact
+    bends the path: a single projectile parabola over the track before and after then does not fit. If it does fit to within MERGE_RMS
+    (and is plausible as a flight), the ball flies through and the contact is dropped. One after the other, the sure ones last."""
     n = len(found)
     kept = sorted(contacts, key=lambda c: c.frame)
     for c in sorted(contacts, key=lambda c: c.confidence):
@@ -106,9 +106,9 @@ def prune_flight_contacts(origin, direction, rng, found: np.ndarray, contacts: l
 
 
 def reach(fit, origin, direction, found: np.ndarray, frm: int, limit: int, fps: float, tol: float = REACH_TOL) -> int:
-    """Wie weit ein angepasster Flug von Bild `frm` aus in Richtung `limit` (ausschließlich) noch zur Spur passt: das letzte Bild,
-    dessen Fund höchstens `tol` Meter vom Flug entfernt am Sehstrahl liegt, ohne dass ein schlechterer Fund dazwischen liegt.
-    Dort beginnt der Wurf, wo der Ball die Hand verlässt (davor liegt der Ball in der Hand und folgt keiner Parabel)."""
+    """How far a fitted flight still matches the track, starting from frame `frm` towards `limit` (exclusive): the last frame
+    whose find lies at most `tol` metres from the flight on the viewing ray, without a worse find in between.
+    There the throw begins, where the ball leaves the hand (before that the ball is in the hand and follows no parabola)."""
     step = 1 if limit > frm else -1
     last = frm
     for f in range(frm + step, limit, step):
@@ -122,9 +122,9 @@ def reach(fit, origin, direction, found: np.ndarray, frm: int, limit: int, fps: 
 
 
 def fill_raw(xyz, kind, inferred, z_sigma, origin, direction, rng, found: np.ndarray, fps: float) -> int:
-    """Erkennungen, die in keinem angepassten Stück liegen (zu wenige Beobachtungen am Stück, Gedränge), als Lage am Boden übernehmen, wenn sie
-    zum letzten bekannten Ort passen (höchstens RAW_MAX_SPEED und RAW_MAX_S entfernt). Sonst blieb der Ball dort unbekannt und die Ausgabe überbrückte
-    geradeaus bis zum nächsten bekannten Ort, auch wo der Ball im Video gar nicht weiterzog. Schreibt in xyz/kind/inferred; Rückgabe: Zahl übernommener Bilder."""
+    """Take detections that lie in no fitted piece (too few observations in the piece, crowding) as a ground position if they
+    fit the last known place (at most RAW_MAX_SPEED and RAW_MAX_S away). Otherwise the ball stayed unknown there and the output bridged
+    straight to the next known place, even where the ball did not move on in the video at all. Writes into xyz/kind/inferred; returns: number of frames taken."""
     taken, last, last_f = 0, None, None
     run = []   # frames taken since the last fitted one
     for f in range(len(found)):
@@ -161,7 +161,7 @@ def build(cam, pix: np.ndarray, contacts: list, fps: float) -> Motion:
     cuts = [0] + sorted(c.frame for c in contacts) + [n]
     pieces = []
     for i, (a, b) in enumerate(zip(cuts[:-1], cuts[1:])):
-        before = cuts[i - 1] if i > 1 else -1      # Kontakt vor dem davor: so weit darf ein Flug zurückreichen
+        before = cuts[i - 1] if i > 1 else -1      # contact before the previous one: a flight may reach back this far
         lo, hi = (a + MARGIN if a else 0), (b - MARGIN if b < n else n)
         idx = np.flatnonzero(found[lo:hi]) + lo
         if len(idx) < ball_physics.MIN_OBS:
@@ -170,12 +170,12 @@ def build(cam, pix: np.ndarray, contacts: list, fps: float) -> Motion:
         for seg in ball_physics.segment_track(origin[idx], direction[idx], t, rng[idx], idx):
             if seg.fit is None or seg.kind == "unknown":
                 continue
-            first = max(a if seg.start == idx[0] else seg.start, seg.start - EXTEND)   # bis zum Kontakt, aber nicht weit ins Leere
+            first = max(a if seg.start == idx[0] else seg.start, seg.start - EXTEND)   # up to the contact, but not far into nothing
             last = min(b if seg.stop == idx[-1] + 1 else seg.stop, seg.stop + EXTEND)
             if seg.kind == "flight":
                 first = min(first, reach(seg.fit, origin, direction, found, seg.start, before, fps))
                 last = max(last, reach(seg.fit, origin, direction, found, seg.stop - 1, b, fps) + 1)
-                if first < lo and a:     # der Kontakt davor war der Abwurf, der Flug beginnt früher: den Kontakt dorthin legen
+                if first < lo and a:     # the contact before was the release, the flight begins earlier: move the contact there
                     moved = [c for c in contacts if c.frame == a]
                     for c in moved:
                         c.frame, c.time = int(first), first / fps
@@ -197,15 +197,15 @@ def build(cam, pix: np.ndarray, contacts: list, fps: float) -> Motion:
 
 @dataclass
 class OutputTrack:
-    xy: np.ndarray         # (total, 2) Lage; NaN, wo die Bahn nichts sagt
-    z: np.ndarray          # (total,) Höhe der Ballunterseite über dem Rasen in Metern (0 am Boden)
-    inferred: np.ndarray   # (total,) erschlossen statt gesehen
-    flight: np.ndarray     # (total,) Flug
-    contacts: np.ndarray   # Ausgabebilder der Kontakte
+    xy: np.ndarray         # (total, 2) position; NaN where the path says nothing
+    z: np.ndarray          # (total,) height of the underside of the ball above the grass in metres (0 on the ground)
+    inferred: np.ndarray   # (total,) inferred instead of seen
+    flight: np.ndarray     # (total,) flight
+    contacts: np.ndarray   # output frames of the contacts
 
 
 def sample(values: np.ndarray, total: int, ratio: float) -> np.ndarray:
-    """Werte (n, ...) auf total Bilder im Takt der Ausgabe: gemittelt, wo beide Nachbarn gültig sind, sonst das nächste; NaN, wo das nächste Quellbild leer ist."""
+    """Values (n, ...) onto total frames at the rate of the output: averaged where both neighbours are valid, otherwise the nearest; NaN where the nearest source frame is empty."""
     src = np.arange(total) * ratio
     a = np.minimum(src.astype(int), len(values) - 1)
     b = np.minimum(a + 1, len(values) - 1)
@@ -213,12 +213,12 @@ def sample(values: np.ndarray, total: int, ratio: float) -> np.ndarray:
     w = (src - a).reshape(shape)
     ok = ~np.isnan(values).reshape(len(values), -1).any(axis=1)
     va, vb = ok[a].reshape(shape), ok[b].reshape(shape)
-    near = np.where(src - a < 0.5, a, b)   # ist das nächste Quellbild leer, bleibt das Ausgabebild leer: keine Lage erfinden
+    near = np.where(src - a < 0.5, a, b)   # if the nearest source frame is empty, the output frame stays empty: do not invent a position
     return np.where(ok[near].reshape(shape), np.where(va & vb, values[a] + (values[b] - values[a]) * w, values[near]), np.nan)
 
 
 def output_track(path, total: int, ratio: float) -> OutputTrack:
-    """Liest `.ball3d.npz` (tools/ball_motion.py) im Takt der Ausgabe."""
+    """Reads `.ball3d.npz` (tools/ball_motion.py) at the rate of the output."""
     z = np.load(path)
     xyz = sample(z["xyz"], total, ratio)
     near = np.minimum(np.round(np.arange(total) * ratio).astype(int), len(z["kind"]) - 1)
@@ -227,26 +227,26 @@ def output_track(path, total: int, ratio: float) -> OutputTrack:
                        z["kind"][near] == FLIGHT, contacts[(contacts >= 0) & (contacts < total)])
 
 
-RAW_MAX_SPEED = 15.0       # m/s: so schnell darf sich eine nicht angepasste Erkennung vom letzten bekannten Ort entfernt haben, um als Ort am Boden zu gelten
-RAW_MAX_S = 0.6            # s: so lange darf der letzte bekannte Ort zurückliegen
-GAP_MAX_SPEED = 22.0       # m/s: schneller kann der Ball eine ungesehene Lücke nicht durchquert haben (Pass eines U15-Spielers)
-GAP_MAX_S = 0.8            # s: so lange Lücken werden überbrückt, längere nicht: Wo der Ball länger nicht zu sehen war, weiß man nicht, wohin er flog (ein Hochschlag über das Feld, ein Abpraller), und ein gerader Weg wäre erfunden
-HOLD_S = 1.0               # s: am Anfang und Ende der Szene hält der Ball so lange die nächste bekannte Lage, danach ist er unbekannt
-ARC_MAX_S = 1.2            # s: bis zu dieser Dauer wird eine schnelle Lücke zwischen Bodenlagen als Flug mit Bogen überbrückt (Scheitel g·T²/8)
-ARC_MIN_SPEED = 7.0        # m/s: langsamer rollt der Ball
-AIR_MAX_S = 3.5            # s: so lange darf ein Flug durch eine Lücke gerechnet werden (Scheitel 15 m: obere Grenze für einen Schlag im Jugendfußball)
-AIR_MIN_Z = 0.25           # m: Höhe, ab der ein Bild als Flug gilt
-AIR_FIT_FRAMES = 8         # Bilder vor und hinter der Lücke, aus denen die Parabel stammt
-AIR_MIN_FIT = 4            # so viele Flugbilder braucht eine Seite mindestens
-AIR_RMS = 0.30            # m: Restfehler, bis zu dem eine Parabel beide Seiten einer Lücke erklärt
-AIR_LAND_ERR = 2.5         # m: so weit darf die Rechnung vom gesehenen Ort am anderen Ende der Lücke abweichen
-AIR_ROLL_SPEED = 5.0       # m/s: Rollen nach der Landung bis zur nächsten Lage (Zuschlag zur erlaubten Abweichung)
-CONTACT_XY = 0.8           # m: so nah (am Boden gemessen) muss der Ball einem Spieler kommen, damit der Flug dort enden kann (Ball ±0,5 m in der Tiefe, Spieler ±0,3 m)
-CONTACT_Z = 2.4            # m: bis zu dieser Höhe über dem Boden kann ein Spieler den Ball mit Kopf, Brust oder Fuß treffen (Kopf 1,75 m plus Sprung); darüber fliegt er über ihn hinweg
+RAW_MAX_SPEED = 15.0       # m/s: a detection not fitted may have moved this fast from the last known place and still count as a ground place
+RAW_MAX_S = 0.6            # s: the last known place may be this long ago
+GAP_MAX_SPEED = 22.0       # m/s: the ball cannot have crossed an unseen gap faster than this (pass by an U15 player)
+GAP_MAX_S = 0.8            # s: gaps this long are bridged, longer ones are not: where the ball was not visible for longer, one does not know where it went (a high clearance over the pitch, a rebound), and a straight path would be invented
+HOLD_S = 1.0               # s: at the start and end of the scene the ball holds the next known position for this long, after that it is unknown
+ARC_MAX_S = 1.2            # s: up to this duration a fast gap between ground positions is bridged as a flight with an arc (apex g·T²/8)
+ARC_MIN_SPEED = 7.0        # m/s: slower than this the ball rolls
+AIR_MAX_S = 3.5            # s: a flight may be computed through a gap for this long (apex 15 m: upper limit for a kick in youth football)
+AIR_MIN_Z = 0.25           # m: height from which a frame counts as flight
+AIR_FIT_FRAMES = 8         # frames before and after the gap from which the parabola is taken
+AIR_MIN_FIT = 4            # this many flight frames a side needs at least
+AIR_RMS = 0.30            # m: residual error up to which a parabola explains both sides of a gap
+AIR_LAND_ERR = 2.5         # m: how far the computation may deviate from the seen place at the other end of the gap
+AIR_ROLL_SPEED = 5.0       # m/s: rolling after landing up to the next position (allowance on top of the permitted deviation)
+CONTACT_XY = 0.8           # m: the ball must come this close (measured on the ground) to a player for the flight to be able to end there (ball ±0.5 m in depth, player ±0.3 m)
+CONTACT_Z = 2.4            # m: up to this height above the ground a player can hit the ball with head, chest or foot (head 1.75 m plus jump); above it the ball flies over them
 
 
 def _air_side(xy: np.ndarray, z: np.ndarray, start: int, step: int) -> list:
-    """Bilder im Flug (Höhe ≥ AIR_MIN_Z) lückenlos ab `start` in Richtung `step`, höchstens AIR_FIT_FRAMES; zeitlich geordnet."""
+    """Frames in flight (height ≥ AIR_MIN_Z) without a break from `start` in direction `step`, at most AIR_FIT_FRAMES; ordered by time."""
     out, f = [], start
     while 0 <= f < len(xy) and len(out) < AIR_FIT_FRAMES and not np.isnan(xy[f, 0]) and z[f] >= AIR_MIN_Z:
         out.append(f)
@@ -255,7 +255,7 @@ def _air_side(xy: np.ndarray, z: np.ndarray, start: int, step: int) -> list:
 
 
 def _air_fit(frames: list, xy: np.ndarray, z: np.ndarray, fps: float) -> tuple:
-    """Wurfparabel (feste Schwerkraft) durch die Lagen: p0 (3,) bei Zeit des ersten Bildes, v (3,), Restfehler. Höhe = Mittelpunkt des Balls."""
+    """Projectile parabola (fixed gravity) through the positions: p0 (3,) at the time of the first frame, v (3,), residual error. Height = centre of the ball."""
     t = (np.array(frames) - frames[0]) / fps
     pts = np.column_stack([xy[frames], z[frames] + ball_physics.RADIUS])
     y = pts + 0.5 * ball_physics.G * (t ** 2)[:, None] * np.array([0.0, 0.0, 1.0])
@@ -269,9 +269,9 @@ def _air_at(p0, v, t) -> np.ndarray:
 
 
 def _first_contact(frames, p0, v, f0, fps, players, origin: int):
-    """Erstes Bild in `frames` (in Laufrichtung des Flugs), in dem der Ball nach der Parabel (p0, v bei Bild f0) einem Spieler nahe genug kommt
-    (CONTACT_XY am Boden, Höhe bis CONTACT_Z), sonst None. Wer beim gesehenen Bild `origin` schon so nah war (der Schütze), zählt erst, wenn der Ball sich
-    von ihm entfernt hat und wiederkommt. Nach der Landung (Höhe unter dem Boden) endet die Parabel."""
+    """First frame in `frames` (in the running direction of the flight) in which the ball, following the parabola (p0, v at frame f0), comes close enough to a player
+    (CONTACT_XY on the ground, height up to CONTACT_Z), otherwise None. Whoever was already that close at the seen frame `origin` (the kicker) only counts once the ball has moved
+    away from them and comes back. After landing (height below the ground) the parabola ends."""
     R = ball_physics.RADIUS
     d0 = np.linalg.norm(players[origin] - xy_of(p0, v, f0, origin, fps), axis=1)
     armed = np.where(np.isnan(d0), False, d0 >= CONTACT_XY)
@@ -293,7 +293,7 @@ def xy_of(p0, v, f0, f, fps) -> np.ndarray:
 
 
 def _close_rest(xy: np.ndarray, z: np.ndarray, a: int, b: int, fps: float) -> None:
-    """Rest einer Lücke [a, b) zwischen den bekannten Lagen a-1 und b: gerade verbinden, wenn das Tempo glaubwürdig ist (der Ball nach einem Kopfball), sonst unbekannt."""
+    """Rest of a gap [a, b) between the known positions a-1 and b: connect in a straight line if the speed is credible (the ball after a header), otherwise unknown."""
     if b <= a:
         return
     T = (b - (a - 1)) / fps
@@ -307,10 +307,10 @@ def _close_rest(xy: np.ndarray, z: np.ndarray, a: int, b: int, fps: float) -> No
 
 
 def _air_contacts(xy, z, A, B, fps, players, before, after) -> bool:
-    """Passt die Parabel nicht zum anderen Ende der Lücke, hat sich der Flug unterwegs geändert: Ein Spieler hat den Ball getroffen (ein hoher Ball wird per
-    Kopf angenommen und woanders weitergespielt). Die Lücke füllt dann der Flug bis zum ersten Spieler, den die Parabel trifft (vom Anfang her, aus dem
-    Gesehenen davor) und, rückwärts, vom Ende her bis zum letzten Spieler davor; was dazwischen liegt, wird gerade verbunden oder bleibt unbekannt.
-    Trifft die Parabel keinen Spieler, gibt es keinen Beleg für ihr Ende: False."""
+    """If the parabola does not match the other end of the gap, the flight changed on the way: a player hit the ball (a high ball is controlled with the
+    head and played on elsewhere). The gap is then filled by the flight up to the first player the parabola hits (from the start, from the
+    seen part before) and, backwards, from the end up to the last player before; what lies in between is connected in a straight line or stays unknown.
+    If the parabola hits no player, there is no evidence for its end: False."""
     if players is None:
         return False
     R = ball_physics.RADIUS
@@ -327,7 +327,7 @@ def _air_contacts(xy, z, A, B, fps, players, before, after) -> bool:
         return False
     if forward is not None and backward is not None and forward[0] >= backward[0]:
         return False
-    first_open, last_open = A + 1, B           # [first_open, last_open): was noch offen ist
+    first_open, last_open = A + 1, B           # [first_open, last_open): what is still open
     if forward is not None:
         c, p0, v, f0 = forward
         n = np.arange(A + 1, c + 1)
@@ -345,10 +345,10 @@ def _air_contacts(xy, z, A, B, fps, players, before, after) -> bool:
 
 
 def air_bridge(xy: np.ndarray, z: np.ndarray, A: int, B: int, fps: float, players=None) -> bool:
-    """Flug durch die Lücke (A, B) rechnen, wenn ihn das Gesehene davor und/oder danach bestimmt, und die Lücke damit füllen (Rückgabe True).
-    Beide Seiten im Flug: eine Parabel muss beide erklären (Restfehler AIR_RMS). Nur eine Seite im Flug (Schuss, dessen Beginn man sah, oder dessen Landung):
-    die Parabel muss am Boden dort ankommen oder dort herkommen, wo die andere Seite liegt (AIR_LAND_ERR). Sonst bleibt die Lücke leer: Ohne Beleg
-    gibt es keine Bahn. Mit `players` (T, P, 2): Passt die Parabel nicht, gilt der Flug bis zu einem Spieler, den sie trifft (_air_contacts)."""
+    """Compute a flight through the gap (A, B) if the seen part before and/or after determines it, and fill the gap with it (returns True).
+    Both sides in flight: one parabola must explain both (residual error AIR_RMS). Only one side in flight (a shot whose start was seen, or whose landing was):
+    the parabola must arrive on the ground where the other side lies, or come from there (AIR_LAND_ERR). Otherwise the gap stays empty: without evidence
+    there is no path. With `players` (T, P, 2): if the parabola does not fit, the flight holds up to a player it hits (_air_contacts)."""
     T = (B - A) / fps
     if T > AIR_MAX_S:
         return False
@@ -361,9 +361,9 @@ def air_bridge(xy: np.ndarray, z: np.ndarray, A: int, B: int, fps: float, player
         p0, v, rms = _air_fit(frames, xy, z, fps)
         if rms > AIR_RMS:
             return _air_contacts(xy, z, A, B, fps, players, before, after)
-        # Eine nach unten geöffnete Parabel hat ihr Minimum an einem Intervallrand.
-        # Sind beide Randlagen über dem Boden, bleibt sie damit in der ganzen Lücke
-        # physikalisch möglich; andernfalls wäre die Flugbahn unter dem Rasen.
+        # A downward-opening parabola has its minimum at an interval edge.
+        # If both edge positions are above the ground, it stays physically
+        # possible in the whole gap; otherwise the trajectory would be below the grass.
         edge_t = np.array([A, B]) / fps - frames[0] / fps
         if np.min(_air_at(p0, v, edge_t[:, None])[:, 2]) < R:
             return _air_contacts(xy, z, A, B, fps, players, before, after)
@@ -376,11 +376,11 @@ def air_bridge(xy: np.ndarray, z: np.ndarray, A: int, B: int, fps: float, player
         p0, v, rms = _air_fit(frames, xy, z, fps)
         if rms > AIR_RMS:
             return False
-        # Zeit (ab frames[0]), zu der der Mittelpunkt wieder auf Bodenhöhe ist: z0 + vz t - g t²/2 = R
+        # Time (from frames[0]) at which the centre is at ground height again: z0 + vz t - g t²/2 = R
         disc = v[2] ** 2 + 2 * g * (p0[2] - R)
         if disc < 0:
             return False
-        roots = ((v[2] - np.sqrt(disc)) / g, (v[2] + np.sqrt(disc)) / g)      # früher, später
+        roots = ((v[2] - np.sqrt(disc)) / g, (v[2] + np.sqrt(disc)) / g)      # earlier, later
         other = B if forward else A
         t_other = (other - frames[0]) / fps
         if forward:
@@ -410,9 +410,9 @@ def air_bridge(xy: np.ndarray, z: np.ndarray, A: int, B: int, fps: float, player
         t = (n - frames[0]) / fps
         pts = _air_at(p0, v, t[:, None])
         out_xy, out_z = pts[:, :2], np.maximum(pts[:, 2] - R, 0.0)
-        rolled = (t > t_ground) if forward else (t < t_ground)    # nach der Landung (oder vor dem Abschlag) bis zur anderen Seite am Boden entlang
+        rolled = (t > t_ground) if forward else (t < t_ground)    # after landing (or before the kick) along the ground up to the other side
         if rolled.any():
-            if rest > GAP_MAX_S:     # zwischen Landung und nächster Lage zu lange ungesehen: der Flug zählt, das Rollen danach nicht
+            if rest > GAP_MAX_S:     # unseen for too long between landing and the next position: the flight counts, the rolling after it does not
                 out_xy[rolled], out_z[rolled] = np.nan, np.nan
             else:
                 span = max(abs(t_other - t_ground), 1e-9)
@@ -424,14 +424,14 @@ def air_bridge(xy: np.ndarray, z: np.ndarray, A: int, B: int, fps: float, player
     return False
 
 
-RAW_HOLD_XY = 1.5          # m: so nah muss ein Spieler am letzten erkannten Ball sein (die Spielerlage ist hier noch die grobe Bahn, nicht die aus den Gelenken verfeinerte)
-RAW_HOLD_REACH = 25        # Bilder (1 s): so weit zählt die nächste bekannte Lage eines Spielers, wenn seine Bahn dort eine Lücke hat
-RAW_HOLD_GAP = 5           # Bilder (0,2 s): länger offen nach einem Ball am Spieler bleibt unbekannt
-RAW_CHAIN_MIN = 3          # so viele zusammenpassende Erkennungen braucht eine Lage am Boden nach einer offenen Lücke
+RAW_HOLD_XY = 1.5          # m: a player must be this close to the last detected ball (the player position here is still the rough path, not the one refined from the joints)
+RAW_HOLD_REACH = 25        # frames (1 s): how far a player's next known position counts if his path has a gap there
+RAW_HOLD_GAP = 5           # frames (0.2 s): longer open after a ball at a player stays unknown
+RAW_CHAIN_MIN = 3          # this many matching detections a ground position needs after an open gap
 
 
 def _player_near(players: np.ndarray, f: int, point: np.ndarray, reach: int = RAW_HOLD_REACH) -> float:
-    """Kleinster Abstand eines Spielers zu `point` bei Bild f; wo die Bahn eines Spielers dort eine Lücke hat, gilt seine nächste bekannte Lage innerhalb von `reach` Bildern."""
+    """Smallest distance of a player to `point` at frame f; where a player's path has a gap there, his next known position within `reach` frames counts."""
     best = np.inf
     for p in range(players.shape[1]):
         col = players[max(0, f - reach):f + reach + 1, p]
@@ -443,18 +443,18 @@ def _player_near(players: np.ndarray, f: int, point: np.ndarray, reach: int = RA
 
 
 def rescue_raw(xy: np.ndarray, z: np.ndarray, raw: np.ndarray, fps: float, players=None) -> int:
-    """Erkennungen in Lücken, die die Regeln offen ließen, als Lage am Boden übernehmen, wenn sie vom letzten bekannten Ort aus eine mögliche Bahn bilden:
-    nach einem gerechneten Flug liegt der Ball oft schon wieder gut sichtbar am Boden, aber die Rohspur kannte den Landeort nicht (der Flug entsteht erst
-    hier) und hat die Erkennungen deshalb nicht angeschlossen. Eine Kette von mindestens RAW_CHAIN_MIN Erkennungen, die vom bekannten Ort aus (am Boden)
-    jeweils höchstens RAW_MAX_SPEED schnell und RAW_MAX_S voneinander entfernt sind; einzelne Ausreißer fallen heraus. Die Stücke dazwischen und danach schließen
-    die üblichen Lückenregeln, außer hinter der letzten Erkennung, wenn dort ein Spieler am Ball steht (RAW_HOLD_GAP): Wer den Ball aufnimmt oder mitnimmt, nimmt
-    ihn aus dem Bild; eine gerade Strecke bis zur nächsten gesehenen Lage wäre erfunden, der Ball bleibt unbekannt.
-    raw (T, 2): Lage am Boden je Ausgabebild, NaN wo nichts erkannt ist. Rückgabe: Zahl übernommener Bilder."""
+    """Take detections in gaps that the rules left open as a ground position if they form a possible path from the last known place:
+    after a computed flight the ball often lies clearly visible on the ground again, but the raw track did not know the landing place (the flight is only created
+    here) and therefore did not connect the detections. A chain of at least RAW_CHAIN_MIN detections that, starting from the known place (on the ground),
+    are each at most RAW_MAX_SPEED fast and RAW_MAX_S apart; single outliers drop out. The pieces in between and after are closed
+    by the usual gap rules, except behind the last detection if a player stands at the ball there (RAW_HOLD_GAP): whoever picks up or carries the ball takes
+    it out of the frame; a straight stretch to the next seen position would be invented, the ball stays unknown.
+    raw (T, 2): ground position per output frame, NaN where nothing is detected. Returns: number of frames taken."""
     n = len(xy)
     taken = 0
     f = 1
     while f < n:
-        if not np.isnan(xy[f, 0]) or np.isnan(xy[f - 1, 0]) or z[f - 1] > 0.5:     # nur am Boden, direkt hinter einer bekannten Lage
+        if not np.isnan(xy[f, 0]) or np.isnan(xy[f - 1, 0]) or z[f - 1] > 0.5:     # only on the ground, directly behind a known position
             f += 1
             continue
         b = f
@@ -468,32 +468,32 @@ def rescue_raw(xy: np.ndarray, z: np.ndarray, raw: np.ndarray, fps: float, playe
             if dt <= RAW_MAX_S and np.linalg.norm(raw[g] - xy[last]) / dt <= RAW_MAX_SPEED:
                 chain.append(g)
                 last = g
-                xy[g], z[g] = raw[g], 0.0      # vorläufig: der nächste prüft gegen diese Lage
+                xy[g], z[g] = raw[g], 0.0      # provisional: the next one checks against this position
         if len(chain) < RAW_CHAIN_MIN:
             for g in chain:
                 xy[g], z[g] = np.nan, np.nan
             f = b + 1
             continue
         taken += len(chain)
-        for g0, g1 in zip([f - 1] + chain, chain + [b]):          # Stücke zwischen den Lagen schließen (am Ende der Spur: nichts)
+        for g0, g1 in zip([f - 1] + chain, chain + [b]):          # close the pieces between the positions (at the end of the track: nothing)
             if g1 >= n:
                 continue
             if g1 == b and g0 == chain[-1] and players is not None and g1 - g0 > RAW_HOLD_GAP and \
                     _player_near(players, g0, xy[g0]) < RAW_HOLD_XY:
-                continue                                          # der Ball endete an einem Spieler und war danach nicht mehr zu sehen
+                continue                                          # the ball ended at a player and was not visible afterwards
             _close_rest(xy, z, g0 + 1, g1, fps)
         f = b + 1
     return taken
 
 
 def bridge(xy: np.ndarray, z: np.ndarray, fps: float, players=None, raw=None) -> tuple:
-    """Lücken der Ballspur (NaN) im Takt der Ausgabe schließen, ohne den Ball durch die Gegend zu schießen. Zwischen zwei bekannten Lagen
-    legt der Ball eine gerade Strecke zurück, solange das Tempo glaubwürdig ist (höchstens GAP_MAX_SPEED und GAP_MAX_S); ein schneller kurzer Weg
-    zwischen Bodenlagen ist ein Flug mit Bogen. Ist das Tempo unmöglich, war der Ball nicht zu verfolgen: Die Lücke bleibt leer (der Ball ist
-    dann unbekannt, nicht an einem erfundenen Ort). Anfang und Ende halten die nächste Lage nur kurz (HOLD_S).
-    players (T, P, 2): Lagen der Spieler im selben Takt; mit ihnen endet ein gerechneter Flug, wo er einen Spieler trifft (Kopfball, Annahme).
-    raw (T, 2): Lage am Boden je erkanntem Bild; Erkennungen, die nach den Regeln eine mögliche Bahn vom bekannten Ort bilden, füllen offene Lücken (rescue_raw).
-    Rückgabe: Lage (n, 2) und Höhe (n,) über dem Boden, NaN in offenen Lücken."""
+    """Close gaps in the ball track (NaN) at the rate of the output, without shooting the ball around. Between two known positions
+    the ball covers a straight stretch as long as the speed is credible (at most GAP_MAX_SPEED and GAP_MAX_S); a fast short path
+    between ground positions is a flight with an arc. If the speed is impossible, the ball could not be followed: the gap stays empty (the ball is
+    then unknown, not at an invented place). Start and end hold the next position only briefly (HOLD_S).
+    players (T, P, 2): positions of the players at the same rate; with them a computed flight ends where it hits a player (header, control).
+    raw (T, 2): ground position per detected frame; detections that, by the rules, form a possible path from the known place fill open gaps (rescue_raw).
+    Returns: position (n, 2) and height (n,) above the ground, NaN in open gaps."""
     xy, z = xy.copy(), z.copy()
     known = ~np.isnan(xy[:, 0])
     n = len(xy)
@@ -510,7 +510,7 @@ def bridge(xy: np.ndarray, z: np.ndarray, fps: float, players=None, raw=None) ->
             runs.append((start, f))
             start = None
     for a, b in runs:
-        if a == 0 or b == n:                        # Anfang oder Ende: die nächste Lage nur kurz halten, sonst unbekannt
+        if a == 0 or b == n:                        # start or end: hold the next position only briefly, otherwise unknown
             src = b if a == 0 else a - 1
             held = slice(max(a, b - hold), b) if a == 0 else slice(a, min(b, a + hold))
             xy[a:b], z[a:b] = np.nan, np.nan
@@ -519,7 +519,7 @@ def bridge(xy: np.ndarray, z: np.ndarray, fps: float, players=None, raw=None) ->
         A, B = a - 1, b
         T = (B - A) / fps
         v = float(np.linalg.norm(xy[B] - xy[A])) / T
-        if T > GAP_MAX_S and air_bridge(xy, z, A, B, fps, players):    # lange Lücke: nur ein gerechneter Flug, den das Gesehene bestimmt
+        if T > GAP_MAX_S and air_bridge(xy, z, A, B, fps, players):    # long gap: only a computed flight that the seen part determines
             continue
         if v > GAP_MAX_SPEED or T > GAP_MAX_S:
             xy[a:b], z[a:b] = np.nan, np.nan
@@ -542,11 +542,11 @@ def main(camera_path, det_path) -> None:
     m = build(cam, pix, contacts, fps)
     np.savez_compressed(f"{det_path}.ball3d.npz", xyz=m.xyz, kind=m.kind, inferred=m.inferred, z_sigma=m.z_sigma, fps=fps,
                         contacts=np.array([[c.frame, c.speed_in, c.speed_out, c.jump, c.confidence] for c in m.contacts]))
-    print(f"{len(m.contacts)} Kontakte (von {len(contacts)} Kandidaten); Stücke (von, bis, Art, Restfehler m, Höhenunsicherheit m, größte Höhe m):")
+    print(f"{len(m.contacts)} contacts (of {len(contacts)} candidates); pieces (from, to, kind, residual error m, height uncertainty m, greatest height m):")
     for s in m.segments:
         if s[2] == "flight":
             print("  ", s)
-    print(f"Flug in {(m.kind == FLIGHT).sum()} Bildern, Boden in {(m.kind == GROUND).sum()}, erschlossen {m.inferred.sum()}")
+    print(f"Flight in {(m.kind == FLIGHT).sum()} frames, ground in {(m.kind == GROUND).sum()}, inferred {m.inferred.sum()}")
 
 
 if __name__ == "__main__":

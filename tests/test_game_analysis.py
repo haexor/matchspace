@@ -5,12 +5,12 @@ from pathlib import Path
 
 import numpy as np
 
-from tests import helpers  # noqa: F401  (macht tools/ importierbar)
+from tests import helpers  # noqa: F401  (makes tools/ importable)
 import game_analysis as ga
 
 
 def scene(positions, contacts=(), teams=None):
-    """positions: Name -> (x, y) für ein einziges Bild; Name 'ball' ist der Ball. Mannschaft aus dem Präfix (own-, opponent-)."""
+    """positions: name -> (x, y) for a single frame; the name 'ball' is the ball. Team from the prefix (own-, opponent-)."""
     names = list(positions)
     ents = [{"id": n, "kind": "ball" if n == "ball" else "player", "team": None if n == "ball" else n.split("-")[0]} for n in names]
     xy = np.array([[positions[n] for n in names]], float)
@@ -23,7 +23,7 @@ class OffsideTest(unittest.TestCase):
         return scene({"own-1": (10, 0), "own-2": (runner_x, 5), "opponent-1": (20, 0), "opponent-2": (30, -3), "opponent-3": (40, 3), "ball": (10, 0)})
 
     def test_attacker_beyond_second_last_defender_is_offside(self):
-        o = ga.offside_positions(self.base(36), 0, 0, +1)           # vorletzter Gegner bei x=30
+        o = ga.offside_positions(self.base(36), 0, 0, +1)           # second-last opponent at x=30
         runner = next(p for p in o["players"] if p["id"] == "own-2")
         self.assertTrue(runner["offside"])
         self.assertAlmostEqual(runner["margin"], 6.0)
@@ -71,7 +71,7 @@ class LaneTest(unittest.TestCase):
         self.assertAlmostEqual(lane["gapWidth"], 7.32, places=1)
 
     def test_defender_in_front_blocks_part_of_the_goal(self):
-        s = scene({"own-1": (30, 0), "opponent-1": (33, 0), "ball": (30, 0)})   # Gegner 3 m vor dem Ball
+        s = scene({"own-1": (30, 0), "opponent-1": (33, 0), "ball": (30, 0)})   # opponent 3 m in front of the ball
         lane = ga.free_lane(s, 0, 0, +1)
         self.assertLess(lane["free"], 0.7)
         self.assertGreater(lane["free"], 0.2)
@@ -129,7 +129,7 @@ class AnalyseTest(unittest.TestCase):
     def test_lane_is_unused_only_with_keeper_seen(self):
         pos = {"own-1": (30, 0), "opponent-1": (44, 0), "opponent-2": (20, 0), "ball": (30, 0)}
         c = [{"frame": 0, "kind": "pass", "player": "own-1"}]
-        self.assertTrue(ga.analyse(scene(pos, c), {"own": 1})["rows"][0]["shotLane"]["unused"])   # Torwart gesehen, Bahn größtenteils frei, kein Schuss
+        self.assertTrue(ga.analyse(scene(pos, c), {"own": 1})["rows"][0]["shotLane"]["unused"])   # goalkeeper seen, lane mostly free, no shot
         pos["opponent-1"] = (10, 0)
         self.assertFalse(ga.analyse(scene(pos, c), {"own": 1})["rows"][0]["shotLane"]["unused"])
 

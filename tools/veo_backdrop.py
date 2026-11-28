@@ -1,24 +1,24 @@
 #!/usr/bin/env python3
-"""Baut aus dem Veo-Panorama eine Kulisse: die echte Umgebung des Platzes als Fotos auf senkrechten Flächen.
+"""Builds a backdrop from the Veo panorama: the real surroundings of the pitch as photos on vertical surfaces.
 
-Hinter der Gegengeraden und hinter den Toren stehen im Video Zaun, Bäume und Gebäude. Der Viewer
-kennt nur den Boden; alles Aufrechte fehlt ihm. Dieses Werkzeug rechnet das Hintergrundbild (Median
-über die Zeit, also ohne Spieler) über das Kameramodell (tools/veo_camera.py) auf drei senkrechte
-Flächen am Rand des Luftbilds: Gegengerade, linkes und rechtes Platzende. Vom Standort der Kamera
-aus stimmt das Bild genau. Von anderen Standorten ist es eine flache Kulisse: Was vor der Fläche
-steht (Tore, Flutlichtmasten), ist auf sie aufgemalt und verschiebt sich nicht mit. Die Kameraseite
-sieht die Kamera nicht, dort gibt es keine Kulisse.
+Behind the far touchline and behind the goals the video shows fence, trees and buildings. The viewer
+only knows the ground; everything upright is missing. This tool projects the background image (median
+over time, i.e. without players) via the camera model (tools/veo_camera.py) onto three vertical
+surfaces at the edge of the aerial view: far touchline, left and right pitch end. From the camera
+position the image is exact. From other positions it is a flat backdrop: whatever stands in front of the surface
+(goals, floodlight masts) is painted onto it and does not move along. The camera side
+is not seen by the camera, so there is no backdrop there.
 
-Aufruf:
+Usage:
     .venv/bin/python tools/veo_backdrop.py KAMERA.json VIDEO_ODER_HINTERGRUNDBILD SPIELORDNER [SPIELORDNER ...]
 
-Der Spielordner braucht schon das Luftbild (tools/veo_ground.py): Die Flächen stehen an dessen Rand.
-Schreibt SPIELORDNER/backdrop_far.webp, backdrop_left.webp, backdrop_right.webp (mit Transparenz:
-Himmel ist durchsichtig) und trägt sie in meta.json unter pitch.backdrop ein:
+The match folder already needs the aerial view (tools/veo_ground.py): the surfaces stand at its edge.
+Writes SPIELORDNER/backdrop_far.webp, backdrop_left.webp, backdrop_right.webp (with transparency:
+sky is see-through) and enters them in meta.json under pitch.backdrop:
     {"sky": "#rrggbb", "walls": [{"file", "from": [x, y], "to": [x, y], "base": z, "height": h, "open": "from"|"to"}, ...]}
-from/to in Feldkoordinaten (Meter), vom Platz aus gesehen von links nach rechts; das Bild läuft
-waagerecht von from nach to, senkrecht von base bis base + height. open nennt ein Ende, an dem
-die Kulisse frei endet (zur Kameraseite hin); der Viewer blendet sie dort aus.
+from/to in pitch coordinates (metres), seen from the pitch from left to right; the image runs
+horizontally from from to to, vertically from base to base + height. open names an end at which
+the backdrop ends freely (towards the camera side); the viewer fades it out there.
 """
 import json
 import sys
@@ -30,13 +30,13 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).parent))
 import veo_camera  # noqa: E402
 
-HEIGHT = 24.0     # Meter, so hoch reicht die Kulisse höchstens
+HEIGHT = 24.0     # metres, the backdrop reaches at most this high
 PX_PER_M = 16
-FADE = {"left": 0.4, "right": 0.4, "far": 0.4, "near": 0.9}  # Übergang des Luftbilds in die Umgebung (Meter)
+FADE = {"left": 0.4, "right": 0.4, "far": 0.4, "near": 0.9}  # transition from the aerial view into the surroundings (metres)
 
 
 def sky_colour(image):
-    """Mittlere Farbe des Himmels: helle, wenig gesättigte Pixel im oberen Bilddrittel."""
+    """Mean colour of the sky: bright, weakly saturated pixels in the top third of the image."""
     top = image[:image.shape[0] // 3]
     hsv = cv2.cvtColor(top, cv2.COLOR_BGR2HSV)
     sky = top[(hsv[..., 2] > 170) & (hsv[..., 1] < 70)]
@@ -46,14 +46,14 @@ def sky_colour(image):
 
 
 def goal_patch(cam, start, end, w, h, side):
-    """Maske der Stelle, an der das Tor dieser Platzseite auf die Fläche gemalt ist (side: -1 links, 1 rechts).
+    """Mask of the spot where the goal of this pitch side is painted onto the surface (side: -1 left, 1 right).
 
-    Der Viewer stellt das Tor selbst räumlich dar; das aufgemalte stünde sonst als zweites Tor dahinter."""
+    The viewer renders the goal itself in 3D; the painted one would otherwise stand behind it as a second goal."""
     L = cam["pitch"]["length"]
     eye = cam["position"]
     x_wall = start[0]
     corners = np.array([[side * (L / 2 + dx), y, z] for dx in (0.0, 2.2) for y in (-4.1, 4.1) for z in (0.0, 2.9)])
-    t = (x_wall - eye[0]) / (corners[:, 0] - eye[0])            # Strahl Kamera -> Ecke bis zur Fläche verlängern
+    t = (x_wall - eye[0]) / (corners[:, 0] - eye[0])            # extend the ray camera -> corner to the surface
     hit = eye[None] + (corners - eye[None]) * t[:, None]
     u = (hit[:, 1] - start[1]) / (end[1] - start[1]) * w
     v = (1 - hit[:, 2] / HEIGHT) * h
@@ -63,7 +63,7 @@ def goal_patch(cam, start, end, w, h, side):
 
 
 def wall_image(cam, background, start, end, sky, goal=0):
-    """Bild einer senkrechten Fläche von start nach end. Rückgabe: Bild und seine Höhe in Metern."""
+    """Image of a vertical surface from start to end. Returns: image and its height in metres."""
     size = cam["lensSize"]
     start, end = np.asarray(start, float), np.asarray(end, float)
     w = int(round(np.linalg.norm(end - start) * PX_PER_M))
@@ -79,7 +79,7 @@ def wall_image(cam, background, start, end, sky, goal=0):
     for li, lens in enumerate(veo_camera.LENSES):
         uv = np.nan_to_num(veo_camera.project(cam, lens, grid), nan=-1e4)
         inside = (uv[:, 0] >= 0) & (uv[:, 0] <= size[0] - 1) & (uv[:, 1] >= 0) & (uv[:, 1] <= size[1] - 1)
-        # Gegenprobe: Am Rand des Bildfelds liefert das Kameramodell Pixel, die in Wahrheit woandershin blicken.
+        # Cross-check: at the edge of the image field the camera model yields pixels that actually look elsewhere.
         back = veo_camera.rays(cam, lens, uv[inside])
         back /= np.linalg.norm(back, axis=1, keepdims=True)
         inside[inside] = (back * toward[inside]).sum(axis=1) > np.cos(np.radians(1.0))
@@ -93,20 +93,20 @@ def wall_image(cam, background, start, end, sky, goal=0):
     out = (out / np.maximum(total, 1e-6)[..., None]).astype(np.uint8)
     if goal:
         out = cv2.inpaint(out, goal_patch(cam, start, end, w, h, goal) & (covered * 255).astype(np.uint8), 5, cv2.INPAINT_TELEA)
-    # Oberhalb dessen, was die Kamera sieht, ist nichts bekannt: Die Fläche endet knapp darüber. In dem
-    # Streifen läuft die oberste gesehene Zeile verwischt aus (der Viewer blendet ihn in den Himmel).
+    # Above what the camera sees nothing is known: the surface ends just above it. In that
+    # strip the topmost seen row fades out smeared (the viewer blends it into the sky).
     rows = np.flatnonzero(covered.mean(axis=1) >= 0.5)
     top = rows[0] if len(rows) else 0
-    first = np.argmax(covered, axis=0)                       # je Spalte die oberste gesehene Zeile
+    first = np.argmax(covered, axis=0)                       # per column the topmost seen row
     first[~covered.any(axis=0)] = h - 1
     fill = out[np.minimum(first + 2, h - 1), np.arange(w)]
     smear = cv2.blur(np.repeat(fill[None], h, axis=0), (41, 1))
     soft = cv2.GaussianBlur(covered.astype(np.float32), (0, 0), 2.5)[..., None]
     out = (out * soft + smear * (1 - soft)).astype(np.uint8)
-    # Himmel durchsichtig: helle, farbarme Flächen, die mit dem oberen Bildrand zusammenhängen. So steht nur die
-    # Silhouette von Bäumen und Häusern vor dem Himmel des Viewers.
+    # Sky see-through: bright, low-colour areas connected to the top image edge. This way only the
+    # silhouette of trees and houses stands in front of the viewer's sky.
     hsv = cv2.cvtColor(out, cv2.COLOR_BGR2HSV)
-    bright = (((hsv[..., 2] > 150) & (hsv[..., 1] < 75)) | ((hsv[..., 0] > 90) & (hsv[..., 0] < 130) & (hsv[..., 2] > 150))).astype(np.uint8)  # weiß oder himmelblau
+    bright = (((hsv[..., 2] > 150) & (hsv[..., 1] < 75)) | ((hsv[..., 0] > 90) & (hsv[..., 0] < 130) & (hsv[..., 2] > 150))).astype(np.uint8)  # white or sky blue
     bright[~covered] = 1
     count, label = cv2.connectedComponents(bright, connectivity=4)
     above = np.unique(label[0][bright[0] > 0])
@@ -132,7 +132,7 @@ def main(camera_path, source, *match_dirs):
         meta = json.loads((match_dir / "meta.json").read_text())
         texture = meta["pitch"].get("texture")
         if not texture:
-            sys.exit(f"{match_dir}: erst das Luftbild rechnen (tools/veo_ground.py)")
+            sys.exit(f"{match_dir}: compute the aerial view first (tools/veo_ground.py)")
         m = texture["margin"]
         m = m if isinstance(m, dict) else {k: m for k in ("left", "right", "near", "far")}
         x0, x1, y0, y1 = -L / 2 - m["left"], L / 2 + m["right"], -W / 2 - m["near"], W / 2 + m["far"]
@@ -141,11 +141,11 @@ def main(camera_path, source, *match_dirs):
             image, height = wall_image(cam, background, start, end, sky, goal)
             file = f"backdrop_{name}.webp"
             cv2.imwrite(str(match_dir / file), image, [cv2.IMWRITE_WEBP_QUALITY, 88])
-            (match_dir / f"backdrop_{name}.jpg").unlink(missing_ok=True)  # Stand vor der Umstellung auf WebP
+            (match_dir / f"backdrop_{name}.jpg").unlink(missing_ok=True)  # state from before the switch to WebP
             walls.append({"file": file, "from": [round(v, 3) for v in start], "to": [round(v, 3) for v in end], "base": 0.0, "height": round(height, 2)})
             if opening:
                 walls[-1]["open"] = opening
-            print(f"{match_dir / file}: {image.shape[1]}×{image.shape[0]}, {height:.1f} m hoch")
+            print(f"{match_dir / file}: {image.shape[1]}×{image.shape[0]}, {height:.1f} m high")
         meta["pitch"]["backdrop"] = {
             "sky": "#%02x%02x%02x" % tuple(int(round(c)) for c in sky[::-1]),
             "walls": walls,

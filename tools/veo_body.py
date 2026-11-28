@@ -1,22 +1,22 @@
 #!/usr/bin/env python3
-"""Liest den ganzen Körper jedes Spielers im Video: 3D-Gelenke, Hände, Füße, Kopfrichtung (SAM 3D Body, MHR-Körper).
+"""Reads the whole body of every player in the video: 3D joints, hands, feet, head direction (SAM 3D Body, MHR body).
 
-Die Schablone aus tools/pose_fit.py (Laufzyklus plus 17 Bildpunkte) gibt keine mögliche Körperhaltung her, wenn sich Spieler überdecken oder drehen:
-Füße im Boden, vertauschte Arme, falsche Kopfrichtung. Ein Körpermodell, das aus einem Bildausschnitt eine ganze, anatomisch mögliche Haltung
-schätzt, liefert genau diese Teile. Es läuft je Person auf einem Ausschnitt; die Box kommt aus der Bahn des Spielers (nicht aus der Erkennung),
-damit sich auch zwei Spieler im Zweikampf trennen, bei denen der Detektor nur eine Box liefert.
+The template from tools/pose_fit.py (run cycle plus 17 image points) does not yield a possible pose when players overlap or turn:
+feet in the ground, swapped arms, wrong head direction. A body model that estimates a whole, anatomically possible pose
+from an image crop delivers exactly these parts. It runs per person on a crop; the box comes from the player's path (not from the detection),
+so that even two players in a duel can be separated where the detector delivers only one box.
 
-Läuft nicht im Projekt-venv, sondern in einer eigenen Umgebung (siehe docs/body-model.md): Das Modell braucht eigene Abhängigkeiten, und die Gewichte
-(facebook/sam-3d-body-dinov3, SAM License) sind bei Hugging Face freizuschalten. Alles läuft lokal; es gehen keine Bilder hinaus.
+Does not run in the project venv but in its own environment (see docs/body-model.md): the model needs its own dependencies, and the weights
+(facebook/sam-3d-body-dinov3, SAM License) have to be unlocked at Hugging Face. Everything runs locally; no images leave the machine.
 
-Aufruf (im venv des Körpermodells):
+Usage (in the venv of the body model):
     python tools/veo_body.py SZENE_ORDNER KAMERA.json VIDEO DETEKTIONEN.json.body.npz [--code models/sam-3d-body] [--von N --bis M] [--min-hoehe 50]
-SZENE_ORDNER ist die fertige Szene (Bahnen der Spieler); VIDEO der Szenenabschnitt, in dem Bild n der Szene bei n * 29,97 / 25 liegt.
+SZENE_ORDNER is the finished scene (paths of the players); VIDEO the scene section in which frame n of the scene lies at n * 29.97 / 25.
 
-Ausgabe (npz), eine Zeile je Person und Bild:
-    ids (E,)     Kennungen der Figuren (meta.entities)  player (n,)  Index darin      frame (n,)  Szenenbild      lens (n,)  0 links, 1 rechts
-    box (n, 4)   Pixel der Linse                     kp3d (n, 70, 3)  MHR70 in Metern, Kamerakoordinaten des Ausschnitts
-    kp2d (n, 70, 2)  Pixel der Linse                 cam_t (n, 3)  Verschiebung des Modells in den Ausschnitt   focal (n,)  Brennweite in Pixeln
+Output (npz), one row per person and frame:
+    ids (E,)     identifiers of the figures (meta.entities)  player (n,)  index into it      frame (n,)  scene frame      lens (n,)  0 left, 1 right
+    box (n, 4)   pixels of the lens                     kp3d (n, 70, 3)  MHR70 in metres, camera coordinates of the crop
+    kp2d (n, 70, 2)  pixels of the lens                 cam_t (n, 3)  shift of the model into the crop   focal (n,)  focal length in pixels
 """
 import argparse
 import os
@@ -33,14 +33,14 @@ from scene_overlay import LENSES, VIDEO_FPS, load_scene  # noqa: E402
 import video_io  # noqa: E402
 
 REPO = "facebook/sam-3d-body-dinov3"
-HEAD = 1.6               # m: Höhe für die Box über dem Fußpunkt
-BOX_H, BOX_W = 1.05, 1.1  # Faktor auf die Bildhöhe des Spielers: Höhe und Breite der Box (breit genug für Ausfallschritte)
-MIN_HEIGHT = 50          # Pixel: kleiner ist der Spieler für das Modell zu grob
+HEAD = 1.6               # m: height for the box above the foot point
+BOX_H, BOX_W = 1.05, 1.1  # factor on the player's image height: height and width of the box (wide enough for lunges)
+MIN_HEIGHT = 50          # pixels: a smaller player is too coarse for the model
 LENS_W, LENS_H = 2048, 1024
 
 
 def player_boxes(cam, tracks, f, players):
-    """Je Spieler mit Position im Bild f: (Index, Linse, Box in Pixeln der Linse). Die Box kommt aus der Bahn."""
+    """Per player with a position in frame f: (index, lens, box in pixels of the lens). The box comes from the path."""
     out = []
     for e in players:
         p = tracks[f, e]
@@ -81,7 +81,7 @@ def main(scene, camera, video, out_path, code, first, last, min_height):
         cap.set(cv2.CAP_PROP_POS_FRAMES, int(round(f * ratio)))
         ok, image = cap.read()
         if not ok:
-            print(f"Videobild für Szenenbild {f} nicht lesbar: Die Bilder {f} bis {last - 1} bleiben ohne Körperlesung.", flush=True)
+            print(f"Video frame for scene frame {f} not readable: frames {f} to {last - 1} stay without a body reading.", flush=True)
             break
         half = image.shape[0] // 2
         todo = [b for b in player_boxes(cam, tracks, f, players) if b[3] >= min_height]
@@ -92,13 +92,13 @@ def main(scene, camera, video, out_path, code, first, last, min_height):
             lens = cv2.cvtColor(image[li * half:(li + 1) * half], cv2.COLOR_BGR2RGB)
             res = est.process_one_image(lens, bboxes=np.array([b[2] for b in mine], np.float32))
             if len(res) != len(mine):   # else zip() below would give readings to the wrong players
-                sys.exit(f"Bild {f}: {len(res)} Körper für {len(mine)} Boxen")
+                sys.exit(f"Frame {f}: {len(res)} bodies for {len(mine)} boxes")
             for (e, _, box, _), r in zip(mine, res):
                 for key, value in (("player", e), ("frame", f), ("lens", li), ("box", box), ("kp3d", r["pred_keypoints_3d"]),
                                    ("kp2d", r["pred_keypoints_2d"]), ("cam_t", r["pred_cam_t"]), ("focal", float(r["focal_length"]))):
                     rows[key].append(value)
         if (f + 1) % 10 == 0 or f == last - 1:
-            print(f"{f + 1}/{last} Bilder, {len(rows['player'])} Personen, {time.time() - began:.0f} s", flush=True)
+            print(f"{f + 1}/{last} frames, {len(rows['player'])} people, {time.time() - began:.0f} s", flush=True)
             save(out_path, meta, rows)
     cap.release()
     save(out_path, meta, rows)   # also the frames read since the last tenth one when the video ended early

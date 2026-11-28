@@ -2,7 +2,7 @@ import unittest
 
 import numpy as np
 
-from tests import helpers  # noqa: F401  (macht tools/ importierbar)
+from tests import helpers  # noqa: F401  (makes tools/ importable)
 import scene_boxes as sb
 
 
@@ -11,7 +11,7 @@ def box(x, y=100.0, w=20.0, h=60.0, colour=0):
 
 
 def frames(rows):
-    """rows: je Bild eine Liste von Boxen der linken Linse."""
+    """rows: per frame a list of boxes of the left lens."""
     return [{"left": r, "right": []} for r in rows]
 
 
@@ -20,7 +20,7 @@ class PostureTest(unittest.TestCase):
         height = np.array([1.8, 1.2, 0.5])
         down, low = sb.posture(height, np.array([20.0, 20.0, 20.0]), np.array([60.0, 60.0, 60.0]), 1.75)
         self.assertEqual(down.tolist(), [False, False, True])
-        self.assertEqual(low.tolist(), [False, True, True])         # liegend heißt auch tief
+        self.assertEqual(low.tolist(), [False, True, True])         # lying also means low
 
     def test_a_wide_box_of_medium_height_counts_as_lying(self):
         down, _ = sb.posture(np.array([0.9]), np.array([90.0]), np.array([60.0]), 1.75)

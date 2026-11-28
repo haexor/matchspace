@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Bestimmt, wie Veos Positionsangaben auf dem echten Platz liegen.
+"""Determines how Veo's position data lies on the real pitch.
 
-Veo gibt Positionen als Anteil (0..1) eines Vierecks aus vier angeklickten Ecken an. Hier
-wird die Abbildung dieser Anteile auf den echten Boden bestimmt (Homographie), dazu der
-Zeitversatz zwischen Positionsdaten und Video. Grundlage sind Paare aus Veo-Position und
-erkannter Person: Der Fußpunkt der Box wird über das Kameramodell (tools/veo_camera.py)
-auf den Boden gerechnet. Zugeordnet wird getrennt nach Trikotfarbe, schrittweise enger.
+Veo gives positions as a share (0..1) of a quadrilateral made of four clicked corners. Here
+the mapping of these shares onto the real ground is determined (homography), plus the
+time offset between position data and video. The basis are pairs of Veo position and
+detected person: the foot point of the box is projected onto the ground via the camera model (tools/veo_camera.py).
+Assignment is done separately by shirt colour, with the gate narrowing step by step.
 
-Start: Veos vier Ecken aus camera_alignment.json, über unser Kameramodell auf den Boden gerechnet.
+Start: Veo's four corners from camera_alignment.json, projected onto the ground via our camera model.
 
-Aufruf:
+Usage:
     .venv/bin/python tools/veo_align.py VEO_ORDNER KAMERA.json AUSGABE.json START_S:DETEKTIONEN.json [...]
 """
 import json
@@ -29,7 +29,7 @@ IDENTITY = np.eye(3)
 
 
 def veo_corners(veo_dir, cam):
-    """Veos angeklickte Ecken auf dem echten Boden: Anteil (x, y) -> Meter."""
+    """Veo's clicked corners on the real ground: share (x, y) -> metres."""
     stacked = json.loads((Path(veo_dir) / "camera_alignment.json").read_text())["selected_corners"]["corners_stacked"]
     size = cam["lensSize"]
     out = {}
@@ -43,7 +43,7 @@ def veo_corners(veo_dir, cam):
 
 
 def collect(clips, tracks, H, cam, gate, offset=0.0):
-    """Paare (Veo-Anteil, Bodenpunkt der Box) über alle Bilder; dazu die Zahl sichtbarer Veo-Positionen."""
+    """Pairs (Veo share, ground point of the box) over all frames; plus the number of visible Veo positions."""
     L, W = cam["pitch"]["length"], cam["pitch"]["width"]
     frac, ground, total = [], [], 0
     for start, det in clips:
@@ -71,7 +71,7 @@ def collect(clips, tracks, H, cam, gate, offset=0.0):
 def main(veo_dir, camera_path, out_path, *clip_args):
     cam = veo_camera.load(camera_path)
     export = veo_tracks.load_export(veo_dir)
-    tracks = veo_tracks.build_tracks(export, IDENTITY)  # Positionen bleiben hier Veo-Anteile
+    tracks = veo_tracks.build_tracks(export, IDENTITY)  # positions remain Veo shares here
     clips = []
     for arg in clip_args:
         start, path = arg.split(":", 1)
@@ -79,11 +79,11 @@ def main(veo_dir, camera_path, out_path, *clip_args):
 
     corners = veo_corners(veo_dir, cam)
     L, W = cam["pitch"]["length"], cam["pitch"]["width"]
-    print("Veos angeklickte Ecken liegen auf dem echten Platz bei (echte Ecke, Abstand):")
+    print("Veo's clicked corners lie on the real pitch at (real corner, distance):")
     for (fx, fy), point in corners.items():
         real = np.array([(fx - 0.5) * L, (fy - 0.5) * W])
-        print(f"  {'nah' if fy == 0 else 'fern'} {'links' if fx == 0 else 'rechts'}: {point[0]:+.1f} / {point[1]:+.1f} m  "
-              f"(echt {real[0]:+.1f} / {real[1]:+.1f}, {np.linalg.norm(point - real):.1f} m daneben)")
+        print(f"  {'near' if fy == 0 else 'far'} {'left' if fx == 0 else 'right'}: {point[0]:+.1f} / {point[1]:+.1f} m  "
+              f"(real {real[0]:+.1f} / {real[1]:+.1f}, {np.linalg.norm(point - real):.1f} m off)")
     H = cv2.getPerspectiveTransform(np.array(list(corners), np.float32), np.array(list(corners.values()), np.float32)).astype(float)
 
     def fit(H, frac, ground):
@@ -95,13 +95,13 @@ def main(veo_dir, camera_path, out_path, *clip_args):
         frac, ground, _ = collect(clips, tracks, H, cam, gate)
         H = fit(H, frac, ground)
 
-    # Zeitversatz: der Versatz, bei dem die meisten Positionen eine Erkennung in 1 m Umkreis haben
+    # time offset: the offset at which most positions have a detection within 1 m
     rates = {}
     for offset in np.arange(-1.2, 1.21, 0.2):
         frac, _, total = collect(clips, tracks, H, cam, 1.0, offset)
         rates[round(float(offset), 1)] = len(frac) / max(1, total)
     offset = max(rates, key=rates.get)
-    print("Anteil zugeordneter Positionen je Zeitversatz (s):", {k: round(v, 3) for k, v in rates.items()})
+    print("Share of assigned positions per time offset (s):", {k: round(v, 3) for k, v in rates.items()})
     for gate in (1.5, 1.5):
         frac, ground, _ = collect(clips, tracks, H, cam, gate, offset)
         H = fit(H, frac, ground)
@@ -114,10 +114,10 @@ def main(veo_dir, camera_path, out_path, *clip_args):
               "veoFrame": {"corners": frame[:4].tolist(), "centre": frame[4].tolist()},
               "note": "H bildet Veo-Anteile (x, y) auf Meter ab; Zeit im Video = Veo-Zeit - timeOffsetS"}
     Path(out_path).write_text(json.dumps(result, indent=1))
-    print(f"{len(err)} von {total} Veo-Positionen haben eine Erkennung im Umkreis von 3 m ({len(err) / total:.0%}); "
-          f"Abstand Median {np.median(err):.2f} m, 90 % unter {np.percentile(err, 90):.2f} m; Zeitversatz {offset:+.1f} s")
-    print(f"Veos Feld auf dem echten Platz: {np.linalg.norm(frame[1] - frame[0]):.1f} m (nah) und {np.linalg.norm(frame[3] - frame[2]):.1f} m (fern) lang, "
-          f"{np.linalg.norm(frame[2] - frame[0]):.1f} m (links) und {np.linalg.norm(frame[3] - frame[1]):.1f} m (rechts) breit; Veo rechnet mit 105 × 65,4 m")
+    print(f"{len(err)} of {total} Veo positions have a detection within 3 m ({len(err) / total:.0%}); "
+          f"distance median {np.median(err):.2f} m, 90 % below {np.percentile(err, 90):.2f} m; time offset {offset:+.1f} s")
+    print(f"Veo's field on the real pitch: {np.linalg.norm(frame[1] - frame[0]):.1f} m (near) and {np.linalg.norm(frame[3] - frame[2]):.1f} m (far) long, "
+          f"{np.linalg.norm(frame[2] - frame[0]):.1f} m (left) and {np.linalg.norm(frame[3] - frame[1]):.1f} m (right) wide; Veo assumes 105 × 65.4 m")
     print(f"-> {out_path}")
 
 

@@ -1,13 +1,13 @@
-"""Arme und Hände nicht durch den eigenen Rumpf (Hilfsmodul für tools/scene_poses.py).
+"""Arms and hands not through the player's own trunk (helper module for tools/scene_poses.py).
 
-Aus dem Video gelesene Haltungen kennen den Rumpf nur als Linie: Hände vor dem Bauch, hinter dem Rücken oder an der Hüfte liegen darin oft im Rumpf. Der
-Avatar zeigt dann den Unterarm mitten durch das Trikot (Zacken, dunkle Flammen an Saum und Hüfte). Hier wird der Rumpf als Ellipsenzylinder um die Linie
-Becken–Hals gelegt (Maße aus dem Avatarnetz), jeder Arm bekommt seine Dicke, und Ellbogen und Handgelenk werden nach außen gedreht, bis nichts mehr im Rumpf
-liegt. Knochenlängen bleiben, nur die Richtung ändert sich, und nur so viel wie nötig.
+Poses read from the video know the trunk only as a line: hands in front of the belly, behind the back or at the hip often lie inside it. The
+avatar then shows the forearm straight through the shirt (spikes, dark flames at the hem and hip). Here the trunk is placed as an elliptic cylinder around the line
+pelvis–neck (dimensions from the avatar mesh), each arm gets its thickness, and elbow and wrist are rotated outwards until nothing lies
+inside the trunk any more. Bone lengths stay, only the direction changes, and only as much as necessary.
 
-Achsen wie in tools/pose_limits.py: Haltungen (T, 20, 3) in der Reihenfolge synth_poses.NAMES, z hoch.
+Axes as in tools/pose_limits.py: poses (T, 20, 3) in the order synth_poses.NAMES, z up.
 
-tools/scene_poses.py wendet es beim Aufbau einer Szene an. Für eine fertige Szene, die ohne diesen Schritt gebaut wurde (ohne die Haltungen neu zu rechnen):
+tools/scene_poses.py applies it when building a scene. For a finished scene that was built without this step (without recomputing the poses):
     .venv/bin/python tools/pose_selfcontact.py SZENENORDNER AUSGABEORDNER
 """
 import argparse
@@ -20,20 +20,20 @@ import numpy as np
 from synth_poses import NAMES
 
 I = {n: i for i, n in enumerate(NAMES)}
-TORSO_REF = 0.57              # m: Becken bis Hals beim Avatarnetz; Maße unten gelten dafür und werden mit der Rumpflänge des Spielers skaliert
-HALF_WIDTH = 0.135            # m: halbe Rumpfbreite (Taille, Brust)
-HIP_HALF_WIDTH = 0.18         # m: halbe Breite im Hüftbereich (Oberschenkel stehen seitlich heraus)
-HIP_ZONE = 0.12               # m: bis zu dieser Höhe über dem Becken gilt die Hüftbreite
-HALF_DEPTH = 0.10             # m: halbe Rumpftiefe
-CENTRE = 0.01                 # m: Mitte des Rumpfs liegt so viel vor der Linie Becken–Hals
-TOP = 0.42                    # m: darüber ist es die Schulter, der Arm setzt dort an
-UPPER_RADIUS = 0.05           # m: Dicke von Oberarm samt Ärmel
-FORE_RADIUS = 0.04            # m: Dicke von Unterarm und Hand
-HAND = 0.5                    # Handlänge als Anteil des Unterarms: die Hand ragt über das Handgelenk hinaus
-UPPER = (0.35, 0.65, 1.0)     # Messpunkte entlang des Oberarms (Anteil der Länge ab der Schulter)
+TORSO_REF = 0.57              # m: pelvis to neck on the avatar mesh; the dimensions below apply to it and are scaled with the player's trunk length
+HALF_WIDTH = 0.135            # m: half trunk width (waist, chest)
+HIP_HALF_WIDTH = 0.18         # m: half width in the hip area (thighs stick out sideways)
+HIP_ZONE = 0.12               # m: up to this height above the pelvis the hip width applies
+HALF_DEPTH = 0.10             # m: half trunk depth
+CENTRE = 0.01                 # m: the centre of the trunk lies this far in front of the line pelvis–neck
+TOP = 0.42                    # m: above this it is the shoulder, the arm attaches there
+UPPER_RADIUS = 0.05           # m: thickness of upper arm including sleeve
+FORE_RADIUS = 0.04            # m: thickness of forearm and hand
+HAND = 0.5                    # hand length as a share of the forearm: the hand extends beyond the wrist
+UPPER = (0.35, 0.65, 1.0)     # sample points along the upper arm (share of the length from the shoulder)
 FORE = (0.25, 0.5, 0.75, 1.0, 1.0 + HAND)
 PASSES = 6
-MAX_STEP = 0.15               # m: so weit rückt ein Gelenk je Durchgang höchstens
+MAX_STEP = 0.15               # m: a joint moves at most this far per pass
 
 
 def unit(v):
@@ -41,7 +41,7 @@ def unit(v):
 
 
 def frame(p):
-    """Rumpfachsen je Bild: (oben, links, vorn, Skalierung) aus Becken, Hals und Hüftlinie; p: (T, 20, 3)."""
+    """Trunk axes per frame: (up, left, forward, scale) from pelvis, neck and hip line; p: (T, 20, 3)."""
     up = unit(p[:, I["neck"]] - p[:, I["pelvis"]])
     left = p[:, I["lHip"]] - p[:, I["rHip"]]
     left = unit(left - (left * up).sum(-1, keepdims=True) * up)
@@ -51,21 +51,21 @@ def frame(p):
 
 
 def locate(points, p, axes):
-    """Punkte (T, 3) im Rumpfsystem: (links, vorn − Mitte, Höhe) in Metern des Avatarnetzes (durch die Rumpfskalierung geteilt)."""
+    """Points (T, 3) in the trunk system: (left, forward − centre, height) in metres of the avatar mesh (divided by the trunk scale)."""
     up, left, fwd, scale = axes
     r = points - p[:, I["pelvis"]]
     return np.stack([(r * left).sum(-1), (r * fwd).sum(-1), (r * up).sum(-1)], axis=-1) / scale[:, None] - np.array([0, CENTRE, 0])
 
 
 def inside(local, radius):
-    """Eindringtiefe in den Rumpf (m, 0 = außerhalb) und Richtung nach außen (links, vorn) je Punkt; local: (T, 3) aus `locate`."""
+    """Penetration depth into the trunk (m, 0 = outside) and direction outwards (left, forward) per point; local: (T, 3) from `locate`."""
     lat, dep, h = local[:, 0], local[:, 1], local[:, 2]
     a = np.where(h < HIP_ZONE, HIP_HALF_WIDTH, HALF_WIDTH) + radius
     b = HALF_DEPTH + radius
     q = (lat / a) ** 2 + (dep / b) ** 2
     active = (h >= 0.0) & (h <= TOP) & (q < 1.0)
     radial = np.hypot(lat, dep)
-    # Punkt auf der Mittellinie: Richtung unbestimmt, nach der Seite der größeren Breite schieben
+    # Point on the centre line: direction undefined, push towards the side of the greater width
     out = np.stack([np.where(radial > 1e-6, lat, 1.0), np.where(radial > 1e-6, dep, 0.0)], axis=-1)
     out = out / np.maximum(np.linalg.norm(out, axis=-1, keepdims=True), 1e-9)
     depth = np.where(active, radial * (1.0 / np.sqrt(np.maximum(q, 1e-9)) - 1.0), 0.0)
@@ -73,7 +73,7 @@ def inside(local, radius):
 
 
 def penetration(p):
-    """Größte Eindringtiefe in den Rumpf je Bild und Arm: (T, 2) in m (links, rechts). NaN-Bilder ergeben 0."""
+    """Greatest penetration depth into the trunk per frame and arm: (T, 2) in m (left, right). NaN frames give 0."""
     axes = frame(p)
     depth = np.zeros((len(p), 2))
     for k, side in enumerate("lr"):
@@ -86,7 +86,7 @@ def penetration(p):
 
 
 def keep_arms_out(p, passes=PASSES):
-    """Haltungen (T, 20, 3) mit Armen außerhalb des Rumpfs; NaN-Bilder bleiben. Verändert p nicht, gibt eine Kopie zurück."""
+    """Poses (T, 20, 3) with arms outside the trunk; NaN frames are kept. Does not modify p, returns a copy."""
     out = p.copy()
     ok = ~np.isnan(p[:, I["neck"], 0])
     if not ok.any():
@@ -122,7 +122,7 @@ def keep_arms_out(p, passes=PASSES):
 
 
 def fix_scene(scene, out):
-    """Haltungsdateien einer fertigen Szene (Viewer-Format) mit `keep_arms_out` überarbeiten; Rest der Szene wird kopiert. Rückgabe: (Bilder davor, danach) mit Arm im Rumpf."""
+    """Rework the pose files of a finished scene (viewer format) with `keep_arms_out`; the rest of the scene is copied. Returns: (frames before, after) with an arm in the trunk."""
     scene, out = Path(scene), Path(out)
     meta = json.loads((scene / "meta.json").read_text())
     poses = meta["poses"]
@@ -159,4 +159,4 @@ if __name__ == "__main__":
     ap.add_argument("ausgabe")
     a = ap.parse_args()
     before, after = fix_scene(a.szene, a.ausgabe)
-    print(f"Spieler-Bilder mit Arm mehr als 3 cm im Rumpf: {before} -> {after}  ({a.ausgabe})")
+    print(f"Player frames with an arm more than 3 cm inside the trunk: {before} -> {after}  ({a.ausgabe})")

@@ -3,7 +3,7 @@ from unittest import mock
 
 import numpy as np
 
-from tests import helpers  # noqa: F401  (macht tools/ importierbar)
+from tests import helpers  # noqa: F401  (makes tools/ importable)
 import veo_ball as vb
 
 FPS = 30.0
@@ -14,7 +14,7 @@ def at_ground(x, y):
 
 
 def hits(frames, u=500.0, v=300.0):
-    """Feste Treffer in den angegebenen Bildern: Kandidaten je Bild als [Linse, u, v, Sicherheit]."""
+    """Fixed hits in the given frames: candidates per frame as [lens, u, v, confidence]."""
     n = max(frames) + 1
     out = [[] for _ in range(n)]
     for f in frames:
@@ -24,7 +24,7 @@ def hits(frames, u=500.0, v=300.0):
 
 class SplitStaticTest(unittest.TestCase):
     def test_static_spot_is_dropped_and_returned(self):
-        cands = hits(range(0, 150, 10))   # 15 Treffer über 5 s am selben Pixel
+        cands = hits(range(0, 150, 10))   # 15 hits over 5 s at the same pixel
         kept, dropped, count = vb.split_static(cands, FPS)
         self.assertEqual(count, 1)
         self.assertTrue(all(not k for k in kept))
@@ -51,7 +51,7 @@ class RestFillTest(unittest.TestCase):
     def test_ball_resting_after_chain_end_is_filled(self):
         n = 150
         pos = np.full((n, 2), np.nan)
-        pos[:40] = (10.0, -20.0)                       # bewegte Spur endet an der Ruhestelle
+        pos[:40] = (10.0, -20.0)                       # moving track ends at the resting spot
         dropped = hits(range(40, 140, 5)) + [[] for _ in range(n - 140)]
         filled, pix = self.run_fill(pos, dropped)
         self.assertGreater(filled, 90)
@@ -70,7 +70,7 @@ class RestFillTest(unittest.TestCase):
     def test_reserve_ball_far_from_chain_is_ignored(self):
         n = 150
         pos = np.full((n, 2), np.nan)
-        pos[:40] = (-5.0, -10.0)                       # Spur endet weit weg von der festen Stelle
+        pos[:40] = (-5.0, -10.0)                       # track ends far away from the fixed spot
         dropped = hits(range(40, 140, 5)) + [[] for _ in range(n - 140)]
         filled, _ = self.run_fill(pos, dropped)
         self.assertEqual(filled, 0)
@@ -80,7 +80,7 @@ class RestFillTest(unittest.TestCase):
         n = 150
         pos = np.full((n, 2), np.nan)
         pos[:40] = (10.0, -20.0)
-        pos[100:] = (-6.0, 3.0)                        # Spur setzt an anderer Stelle fort, die festen Treffer reichen bis dahin
+        pos[100:] = (-6.0, 3.0)                        # track resumes at another place, the fixed hits reach up to there
         dropped = hits(range(40, 100, 5)) + [[] for _ in range(n - 100)]
         filled, _ = self.run_fill(pos, dropped)
         self.assertEqual(filled, 0)
@@ -97,7 +97,7 @@ class RestFillTest(unittest.TestCase):
         dropped = hits(list(range(20, 60, 5)) + list(range(150, 190, 5))) + [[] for _ in range(n - 186)]
         dropped = dropped[:n] + [[] for _ in range(max(0, n - len(dropped)))]
         filled, _ = self.run_fill(pos, dropped)
-        self.assertTrue(np.isnan(pos[120, 0]))         # in der langen Pause nichts erfunden
+        self.assertTrue(np.isnan(pos[120, 0]))         # nothing invented in the long pause
         self.assertGreater(filled, 30)
 
     def test_filled_frames_do_not_overwrite_found_ball(self):

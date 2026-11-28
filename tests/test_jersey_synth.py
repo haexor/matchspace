@@ -4,7 +4,7 @@ from unittest import mock
 
 import numpy as np
 
-from tests import helpers  # noqa: F401  (macht tools/ importierbar)
+from tests import helpers  # noqa: F401  (makes tools/ importable)
 import jersey_synth
 
 

@@ -2,7 +2,7 @@ import unittest
 
 import numpy as np
 
-from tests import helpers  # noqa: F401  (macht tools/ importierbar)
+from tests import helpers  # noqa: F401  (makes tools/ importable)
 import auto_answer as aa
 import reference as ref
 
@@ -22,7 +22,7 @@ def spot(kinds=("occlusion",), before=("a", "b"), after=("a", "b"), sid="s1"):
 
 
 def field(a_before, a_after, b_before, b_after, n=6):
-    """Merkmalsfeld und Zeilen: je Spieler n Erkennungen vor Bild 100 und n danach."""
+    """Feature array and rows: per player n detections before frame 100 and n after."""
     emb, rows = [], {"a": {}, "b": {}}
     for name, (before, after) in (("a", (a_before, a_after)), ("b", (b_before, b_after))):
         for k in range(n):
@@ -38,7 +38,7 @@ class DecideTest(unittest.TestCase):
         self.assertEqual(aa.decide(spot(), rows, emb), {"A": "A", "B": "B"})
 
     def test_clear_swap_is_answered_as_swapped(self):
-        rows, emb = field(RED, BLUE, BLUE, RED)           # a sieht nachher aus wie b vorher und umgekehrt
+        rows, emb = field(RED, BLUE, BLUE, RED)           # a looks like b did before, and vice versa
         self.assertEqual(aa.decide(spot(), rows, emb), {"A": "B", "B": "A"})
 
     def test_similar_looks_stay_open(self):
@@ -57,7 +57,7 @@ class DecideTest(unittest.TestCase):
         self.assertIsNone(aa.decide(spot(), rows, emb))
 
     def test_two_boxes_on_the_same_person_stay_open(self):
-        rows, emb = field(RED, BLUE, BLUE, BLUE)          # beide nachher sehen aus wie b vorher
+        rows, emb = field(RED, BLUE, BLUE, BLUE)          # both look like b did before
         self.assertIsNone(aa.decide(spot(), rows, emb))
 
 
@@ -73,7 +73,7 @@ class AnswersTest(unittest.TestCase):
         s = spot()
         data = ref.to_json("x", "stamp", [s], [a], 1)
         self.assertEqual(ref.from_json(data)[1][0].source, "auto")
-        old = dict(data["answers"][0]); del old["source"]               # Dateien aus der Zeit davor
+        old = dict(data["answers"][0]); del old["source"]               # files from the time before
         self.assertEqual(ref.from_json({**data, "answers": [old]})[1][0].source, "hand")
 
 

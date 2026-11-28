@@ -2,7 +2,7 @@ import unittest
 
 import numpy as np
 
-from tests import helpers  # noqa: F401  (macht tools/ importierbar)
+from tests import helpers  # noqa: F401  (makes tools/ importable)
 import scene_quality as sq
 
 
@@ -11,7 +11,7 @@ import scene_quality as sq
 class QualityTest(unittest.TestCase):
     def test_ball_jumps_counts_impossible_steps(self):
         xy = np.zeros((6, 2, 2))
-        xy[:, 1] = [[0, 0], [0.4, 0], [0.8, 0], [30.0, 0], [30.4, 0], [30.8, 0]]    # 29 m in einem Bild bei 25 Hz
+        xy[:, 1] = [[0, 0], [0.4, 0], [0.8, 0], [30.0, 0], [30.4, 0], [30.8, 0]]    # 29 m in one frame at 25 Hz
         self.assertEqual(sq.ball_jumps(xy, 1, 25.0), 1)
 
     def test_missing_ball_is_not_a_jump(self):

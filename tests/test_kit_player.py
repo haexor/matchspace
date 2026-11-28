@@ -1,16 +1,16 @@
-"""Was ein Spieler zusätzlich trägt (tools/kit_player.py): Unterhemd, Handschuhe, Schuhfarbe aus den Kacheln seiner Textur."""
+"""What a player wears in addition (tools/kit_player.py): base layer, gloves, boot colour from the tiles of his texture."""
 import unittest
 
 import numpy as np
 
-from tests import helpers  # noqa: F401  (macht tools/ importierbar)
+from tests import helpers  # noqa: F401  (makes tools/ importable)
 import kit_player
 
 SKIN = np.array([200.0, 140.0, 110.0], np.float32)        # RGB
 
 
 def arm_tile(sleeve_rgb=None, hand_rgb=None):
-    """Unterarmkachel (BGR, 128 Zeilen): oben Ärmel oder Haut, unten das Handende."""
+    """Forearm tile (BGR, 128 rows): sleeve or skin at the top, the hand end at the bottom."""
     t = np.zeros((128, 64, 3), np.uint8)
     t[:] = (sleeve_rgb if sleeve_rgb is not None else SKIN)[::-1]
     t[int(0.75 * 128):] = (hand_rgb if hand_rgb is not None else SKIN)[::-1]
@@ -18,7 +18,7 @@ def arm_tile(sleeve_rgb=None, hand_rgb=None):
 
 
 def foot_tile(rgb):
-    t = np.full((64, 64, 3), 245, np.uint8)               # heller Rand der Schuhkachel
+    t = np.full((64, 64, 3), 245, np.uint8)               # light border of the boot tile
     t[10:54, 10:54] = np.asarray(rgb, np.uint8)[::-1]
     return t
 
@@ -60,7 +60,7 @@ class VariantTest(unittest.TestCase):
         self.assertIsNone(v["gloves"])
 
     def test_a_bright_non_skin_sleeve_is_no_base_layer(self):
-        v = kit_player.variant_of([arm_tile(np.array([60.0, 160.0, 60.0]))] * 2, FEET, SKIN)      # helles Grün: Rasenmischung oder Ärmel des Trikots, kein dunkles Unterhemd
+        v = kit_player.variant_of([arm_tile(np.array([60.0, 160.0, 60.0]))] * 2, FEET, SKIN)      # light green: grass mixture or sleeve of the shirt, no dark base layer
         self.assertIsNone(v["baseLayer"])
 
     def test_without_skin_colour_nothing_is_decided(self):

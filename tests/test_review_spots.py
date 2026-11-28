@@ -4,7 +4,7 @@ import unittest
 from dataclasses import asdict
 from pathlib import Path
 
-from tests import helpers  # noqa: F401  (macht tools/ importierbar)
+from tests import helpers  # noqa: F401  (makes tools/ importable)
 import reference as ref
 import review_spots as rs
 
@@ -14,8 +14,8 @@ PITCH = (90.0, 55.0)
 
 
 def scene(**players):
-    """players: Name -> (Mannschaft, Bilder, Linse, Box(f) -> [x1,y1,x2,y2], Lage(f) -> (x, y)).
-    Rückgabe: Zuordnung, Boxen und Lagen wie aus review_spots.load_scene."""
+    """players: name -> (team, frames, lens, box(f) -> [x1,y1,x2,y2], position(f) -> (x, y)).
+    Returns: assignment, boxes and positions as from review_spots.load_scene."""
     ident = {"fps": FPS, "players": {}, "events": [], "numbers": {}}
     boxes, ground = {}, {}
     for k, (name, (team, frames, lens, box, where)) in enumerate(players.items()):
@@ -37,7 +37,7 @@ def at(x, y=0.0):
 
 class OcclusionTest(unittest.TestCase):
     def test_overlap_above_threshold_is_a_spot(self):
-        moving = lambda f: [200 - f, 100, 220 - f, 160]        # noqa: E731  läuft bei Bild ~100 über a
+        moving = lambda f: [200 - f, 100, 220 - f, 160]        # noqa: E731  runs over a at frame ~100
         ident, boxes, ground = scene(a=("own", range(N), 0, fixed(100), at(0)), b=("opponent", range(N), 0, moving, at(0)))
         spots = rs.find_spots(ident, boxes, ground, PITCH, N)
         occ = [s for s in spots if "occlusion" in s.kinds]
@@ -48,7 +48,7 @@ class OcclusionTest(unittest.TestCase):
         self.assertGreaterEqual(occ[0].end, occ[0].frame + 15)
 
     def test_small_overlap_or_other_lens_is_no_spot(self):
-        touch = lambda f: [117, 100, 137, 160]                  # noqa: E731  15 % der Box
+        touch = lambda f: [117, 100, 137, 160]                  # noqa: E731  15 % of the box
         ident, boxes, ground = scene(a=("own", range(N), 0, fixed(100), at(0)), b=("own", range(N), 0, touch, at(5)))
         self.assertEqual([s for s in rs.find_spots(ident, boxes, ground, PITCH, N) if "occlusion" in s.kinds], [])
         ident, boxes, ground = scene(a=("own", range(N), 0, fixed(100), at(0)), b=("own", range(N), 1, fixed(100), at(5)))
@@ -61,14 +61,14 @@ class EndTest(unittest.TestCase):
                                      c=("own", range(160, N), 0, fixed(110), at(1)))
         spots = rs.find_spots(ident, boxes, ground, PITCH, N)
         ends = [s for s in spots if {"end", "start"} & set(s.kinds)]
-        self.assertEqual(len(ends), 1)                          # Ende von a und Beginn von c: eine Stelle
+        self.assertEqual(len(ends), 1)                          # end of a and start of c: one spot
         self.assertEqual([p.player for p in ends[0].before], ["a"])
         self.assertEqual([p.player for p in ends[0].after], ["c"])
         self.assertEqual(ends[0].proposal, {ends[0].after[0].letter: None})
 
     def test_end_without_anyone_taking_over_is_no_spot(self):
         ident, boxes, ground = scene(a=("own", range(0, 150), 0, fixed(100), at(0)),
-                                     b=("own", range(0, N), 0, fixed(400), at(2)))      # läuft einfach weiter
+                                     b=("own", range(0, N), 0, fixed(400), at(2)))      # simply keeps running
         self.assertEqual(rs.find_spots(ident, boxes, ground, PITCH, N), [])
 
     def test_end_at_the_touchline_or_scene_edge_is_no_spot(self):
@@ -136,7 +136,7 @@ class CropTest(unittest.TestCase):
                 self.assertTrue(x <= b[0] and b[2] <= x + w and y <= b[1] and b[3] <= y + h)
 
     def test_crop_has_fixed_aspect_and_stays_in_the_lens(self):
-        near_edge = lambda f: [2020, 900, 2040, 1000]            # noqa: E731  am Rand des Linsenbilds
+        near_edge = lambda f: [2020, 900, 2040, 1000]            # noqa: E731  at the edge of the lens image
         ident, boxes, ground = scene(a=("own", range(0, 150), 0, near_edge, at(0)), c=("own", range(160, N), 0, near_edge, at(1)))
         for s in rs.find_spots(ident, boxes, ground, PITCH, N):
             x, y, w, h = s.crop
@@ -151,7 +151,7 @@ class CrowdTest(unittest.TestCase):
         starts = {f"s{i}": ("own", range(160, N), 0, fixed(110 + 40 * i), at(i + 0.5)) for i in range(3)}
         ident, boxes, ground = scene(**ends, **starts)
         spots = rs.find_spots(ident, boxes, ground, PITCH, N)
-        self.assertGreater(len(spots), 1)                        # sechs Beteiligte: mehrere Fragen
+        self.assertGreater(len(spots), 1)                        # six participants: several questions
         for s in spots:
             self.assertLessEqual(len({p.player for p in s.before + s.after}), rs.MAX_PLAYERS)
 

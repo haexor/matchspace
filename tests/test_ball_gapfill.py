@@ -2,14 +2,14 @@ import unittest
 
 import numpy as np
 
-from tests import helpers  # noqa: F401  (macht tools/ importierbar)
+from tests import helpers  # noqa: F401  (makes tools/ importable)
 import ball_gapfill as g
 
 NAN = np.nan
 
 
 def track(n, known, start=(0, 100.0, 200.0), step=(4.0, 0.0)):
-    """Spur, die sich pro Bild um step bewegt; nur die Bilder in known sind gesetzt."""
+    """Track that moves by step per frame; only the frames in known are set."""
     pix = np.full((n, 3), NAN)
     for f in known:
         pix[f] = (start[0], start[1] + step[0] * f, start[2] + step[1] * f)
@@ -49,7 +49,7 @@ class ExpectedTest(unittest.TestCase):
         pix = track(20, [2])
         pix[10] = (1, 300.0, 300.0)
         known = ~np.isnan(pix[:, 0])
-        lens, u, _, _ = g.expected(pix, known, 4)   # näher am linken Fund: von dort aus, nicht Mitte
+        lens, u, _, _ = g.expected(pix, known, 4)   # closer to the left find: from there, not the midpoint
         self.assertEqual(lens, 0)
 
 
@@ -76,9 +76,9 @@ class CropBoxTest(unittest.TestCase):
 
 class FillTest(unittest.TestCase):
     def run_fill(self, pix, truth, miss=()):
-        """Detektor, der den Ball an der wahren Stelle des Bildes findet (außer in miss)."""
+        """Detector that finds the ball at the true spot of the frame (except in miss)."""
         def cut(todo):
-            return [t[0] for t in todo]   # statt Bild: nur die Bildnummer durchreichen
+            return [t[0] for t in todo]   # instead of an image: just pass on the frame number
 
         def detect(crops):
             out = []
@@ -100,7 +100,7 @@ class FillTest(unittest.TestCase):
 
     def test_gap_grows_in_rounds_from_both_sides(self):
         full = track(60, range(60))
-        pix = track(60, [5, 45])   # Lücke länger als REACH: braucht mehrere Runden
+        pix = track(60, [5, 45])   # gap longer than REACH: needs several rounds
         added = self.run_fill(pix, {f: full[f, 1:] for f in range(60)})
         self.assertGreater(added.sum(), 30)
 

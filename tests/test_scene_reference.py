@@ -12,7 +12,7 @@ class FakeCam:
 
 class RegionTest(unittest.TestCase):
     def setUp(self):
-        # Kamera ersetzt: Weltpunkt (x, y, z) -> linke Linse, Pixel (100 * x + 1000, 500 - 100 * z - 10 * y)
+        # camera replaced: world point (x, y, z) -> left lens, pixel (100 * x + 1000, 500 - 100 * z - 10 * y)
         self._project = ref.veo_camera.project
         ref.veo_camera.project = lambda cam, lens, pts: np.array(
             [[100 * p[0] + 1000, 500 - 100 * p[2] - 10 * p[1]] if lens == "left" else [np.nan, np.nan] for p in pts])

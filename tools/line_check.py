@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
-"""Lage am Boden ohne Veo prüfen: Steht ein Fuß auf einer Platzlinie, ist seine wahre Lage bekannt.
+"""Check the ground position without Veo: if a foot stands on a pitch line, its true position is known.
 
-Linienstelle (specs/003-eigene-referenz/research.md R5): Das stehende Fußgelenk (das untere, über 3 Bilder ruhig)
-liegt im Bild höchstens NEAR_PX neben einer Linie des Normplatzes, und die Linie ist dort im Hintergrundbild
-wirklich hell. Die wahre Lage ist der Punkt der Linie unter dem Fuß. Je Quelle wird der Abstand dazu in der Tiefe
-(Blickrichtung der Kamera, positiv = weiter weg) und quer dazu gemessen:
-  - scene: Lage der fertigen Szene (tracks.bin);
-  - box: Mitte der Boxunterkante am Boden (wie das Tracking);
-  - feet: Bodenpunkt aus den Gelenkpunkten (scene_positions.feet_on_ground, wie die fertige Szene ihn misst);
-  - veo: nächster Veo-Spieler, nur mit --veo (zweite Meinung).
-Körpermitte und stehender Fuß liegen bis rund 0,3 m auseinander; das mittelt sich über viele Stellen aus, ein fester
-Versatz bleibt sichtbar.
+Line spot (specs/003-own-reference/research.md R5): the standing ankle (the lower one, still over 3 frames)
+lies in the image at most NEAR_PX from a line of the standard pitch, and the line is really bright there in the
+background image. The true position is the point of the line under the foot. For each source the distance from it is measured in depth
+(viewing direction of the camera, positive = further away) and across it:
+  - scene: position in the finished scene (tracks.bin);
+  - box: middle of the box's bottom edge on the ground (as in the tracking);
+  - feet: ground point from the keypoints (scene_positions.feet_on_ground, as the finished scene measures it);
+  - veo: nearest Veo player, only with --veo (second opinion).
+Body centre and standing foot are up to about 0.3 m apart; this averages out over many spots, a constant
+offset stays visible.
 
-Aufruf:
+Usage:
     .venv/bin/python tools/line_check.py SZENENVIDEO DETEKTIONEN.json KAMERA.json SZENE_ORDNER [--veo VEO_ORDNER VEO_ALIGN.json START_S] [--bericht B.json]
 """
 import argparse
@@ -28,12 +28,12 @@ from scipy.spatial import cKDTree
 sys.path.insert(0, str(Path(__file__).parent))
 import veo_camera  # noqa: E402
 
-NEAR_PX = 1.5        # px: so nah muss das Fußgelenk an der Linie liegen
-STILL_PX = 2.0       # px: so wenig darf es sich zum Bild davor und danach bewegen
-MIN_CONF = 0.5       # Mindestsicherheit der Gelenkpunkte
-ANKLE_HEIGHT = 0.07  # m: Höhe des Fußgelenks über dem Boden (wie scene_positions.feet_on_ground)
-PER_SECOND = 3       # höchstens so viele Stellen je Spieler und Sekunde
-BRIGHT = 12.0        # Linie muss im Hintergrundbild so viel heller sein als ihre Umgebung
+NEAR_PX = 1.5        # px: the ankle must be this close to the line
+STILL_PX = 2.0       # px: it may move this little relative to the frame before and after
+MIN_CONF = 0.5       # minimum confidence of the keypoints
+ANKLE_HEIGHT = 0.07  # m: height of the ankle above the ground (as in scene_positions.feet_on_ground)
+PER_SECOND = 3       # at most this many spots per player and second
+BRIGHT = 12.0        # the line must be this much brighter than its surroundings in the background image
 SOURCES = ("scene", "box", "feet", "veo")
 
 
@@ -48,7 +48,7 @@ class LineSpot:
 
 
 def line_index(cam, length: float, width: float) -> dict:
-    """Je Linse: Suchbaum der Linienpunkte im Bild (in Knöchelhöhe projiziert), Liniennamen, Bodenpunkte."""
+    """Per lens: search tree of the line points in the image (projected at ankle height), line names, ground points."""
     out = {}
     lines = veo_camera.model_lines(length, width, step=0.02)
     for li, lens in enumerate(veo_camera.LENSES):
@@ -66,14 +66,14 @@ def line_index(cam, length: float, width: float) -> dict:
 
 
 def on_line(index: Mapping, lens: int, uv) -> tuple[str, np.ndarray, float]:
-    """Nächste Linie zu einem Bildpunkt: Name, Bodenpunkt, Abstand im Bild (px)."""
+    """Nearest line to an image point: name, ground point, distance in the image (px)."""
     tree, names, world = index[lens]
     d, i = tree.query(np.asarray(uv, float))
     return str(names[i]), world[i], float(d)
 
 
 def still(before, now, after) -> bool:
-    """Steht der Fuß? Bewegung zum Bild davor und danach höchstens STILL_PX."""
+    """Is the foot standing? Movement relative to the frame before and after at most STILL_PX."""
     if before is None or after is None:
         return False
     now = np.asarray(now, float)
@@ -81,7 +81,7 @@ def still(before, now, after) -> bool:
 
 
 def visible(bright: np.ndarray, uv) -> bool:
-    """Ist die Linie an dieser Stelle im Hintergrundbild zu sehen (heller als die Umgebung)?"""
+    """Is the line visible at this spot in the background image (brighter than the surroundings)?"""
     u, v = int(round(uv[0])), int(round(uv[1]))
     if not (2 <= v < bright.shape[0] - 2 and 2 <= u < bright.shape[1] - 2):
         return False
@@ -90,7 +90,7 @@ def visible(bright: np.ndarray, uv) -> bool:
 
 
 def thin(spots: Sequence[LineSpot], fps: float) -> list[LineSpot]:
-    """Höchstens PER_SECOND Stellen je Spieler und Sekunde, damit wenige Spieler das Ergebnis nicht beherrschen."""
+    """At most PER_SECOND spots per player and second, so a few players do not dominate the result."""
     count: dict = {}
     out = []
     for s in sorted(spots, key=lambda s: s.frame):
@@ -102,7 +102,7 @@ def thin(spots: Sequence[LineSpot], fps: float) -> list[LineSpot]:
 
 
 def depth_across(point, truth, eye) -> tuple[float, float]:
-    """Abstand point - truth in Blickrichtung der Kamera (positiv = weiter weg) und quer dazu (m)."""
+    """Distance point - truth in the camera's viewing direction (positive = further away) and across it (m)."""
     ray = np.asarray(truth, float) - eye
     ray /= np.linalg.norm(ray)
     d = np.asarray(point, float) - truth
@@ -110,7 +110,7 @@ def depth_across(point, truth, eye) -> tuple[float, float]:
 
 
 def summary(errors: Sequence[Mapping[str, tuple[float, float]]]) -> dict:
-    """Median und Streuung (25.–75. Perzentil) des Tiefenfehlers, Median des Querfehlers, je Quelle."""
+    """Median and spread (25th–75th percentile) of the depth error, median of the cross error, per source."""
     out = {}
     for src in SOURCES:
         vals = np.array([e[src] for e in errors if src in e and np.isfinite(e[src]).all()], float).reshape(-1, 2)
@@ -123,7 +123,7 @@ def summary(errors: Sequence[Mapping[str, tuple[float, float]]]) -> dict:
 
 def find(identity: Mapping, kp: np.ndarray, kp_index: np.ndarray, index: Mapping, bright: Sequence[np.ndarray] | np.ndarray,
          fps: float) -> list[LineSpot]:
-    """Linienstellen aller Spieler: unteres Fußgelenk ruhig, auf einer Linie, Linie sichtbar."""
+    """Line spots of all players: lower ankle still, on a line, line visible."""
     spots = []
     for name, p in identity["players"].items():
         dets = [tuple(d) for d in p["detections"]]
@@ -132,7 +132,7 @@ def find(identity: Mapping, kp: np.ndarray, kp_index: np.ndarray, index: Mapping
             row = kp[kp_index[f, lens, 0] + box]
             ok = row[[15, 16], 2] >= MIN_CONF
             if ok.any():
-                k = 15 + int(np.argmax(np.where(ok, row[[15, 16], 1], -np.inf)))   # das untere steht
+                k = 15 + int(np.argmax(np.where(ok, row[[15, 16], 1], -np.inf)))   # the lower one is standing
                 ankles[f] = (lens, box, row[k, :2])
         for f, (lens, box, uv) in ankles.items():
             prev, nxt = ankles.get(f - 1), ankles.get(f + 1)
@@ -193,10 +193,10 @@ def main(argv: list[str] | None = None) -> None:
         errors.append(e)
     result = {"spots": len(spots), "lines": dict(sorted(((l, sum(1 for s in spots if s.line == l)) for l in {s.line for s in spots}),
                                                           key=lambda kv: -kv[1])), "sources": summary(errors)}
-    print(f"{len(spots)} Linienstellen ({', '.join(f'{k} {v}' for k, v in result['lines'].items())})")
+    print(f"{len(spots)} line spots ({', '.join(f'{k} {v}' for k, v in result['lines'].items())})")
     for src, v in result["sources"].items():
-        print(f"  {src:6s} {v['spots']:4d} Stellen: Tiefe Median {v['depthMedian']:+.2f} m (Streuung {v['depthIqr']:.2f} m), "
-              f"quer Median {v['acrossMedian']:.2f} m")
+        print(f"  {src:6s} {v['spots']:4d} spots: depth median {v['depthMedian']:+.2f} m (spread {v['depthIqr']:.2f} m), "
+              f"across median {v['acrossMedian']:.2f} m")
     if report_path:
         old = json.loads(report_path.read_text()) if report_path.exists() else {}
         old["lines"] = result

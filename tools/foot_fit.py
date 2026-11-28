@@ -1,26 +1,26 @@
-"""Füße aus dem Bild: Fußpunkte (Zehe, Ferse) aus tools/veo_feet.py in die Haltung einsetzen (Hilfsmodul).
+"""Feet from the image: insert foot points (toe, heel) from tools/veo_feet.py into the pose (helper module).
 
-Bisher standen Ferse und Fußspitze nach der Laufrichtung und zeigten oft quer zum echten Schuh. RTMPose (Halpe26) liest beide im Bild. Hier wird daraus
-die Fußstellung im Raum: Der Fuß hat feste Längen (Knöchel zu Ferse, Ferse zu Zehe). Ein Bildpunkt legt nur den Sehstrahl fest; die Tiefe ergibt sich aus
-der Länge: Der gesuchte Punkt liegt dort, wo der Strahl die Kugel um den Knöchel (Ferse) bzw. um die Ferse (Zehe) schneidet. Von zwei Schnittpunkten
-gilt der näher an der bisherigen Stellung. Trifft der Strahl die Kugel nicht, wird der Punkt am nächsten Punkt der Kugel gesetzt. Die Sohle geht nicht unter den
-Rasen (Mittelpunkt von Ferse und Zehe mindestens einen Kugelradius hoch); dafür dreht sich der Fuß um den Knöchel, die Längen bleiben. Wo kein sicherer Bildpunkt vorliegt, bleibt die bisherige Stellung; Übergänge werden geglättet.
+So far heel and toe pointed along the running direction and often pointed across the real boot. RTMPose (Halpe26) reads both in the image. From this the
+foot position in space is derived here: the foot has fixed lengths (ankle to heel, heel to toe). An image point only fixes the viewing ray; the depth follows from
+the length: the point sought lies where the ray intersects the sphere around the ankle (heel) or around the heel (toe). Of two intersection points
+the one closer to the previous position is used. If the ray misses the sphere, the point is set at the nearest point of the sphere. The sole does not go below the
+grass (centre of heel and toe at least one sphere radius high); for this the foot rotates about the ankle, the lengths stay. Where there is no reliable image point, the previous position stays; transitions are smoothed.
 
-Außerdem: Die 17 COCO-Punkte von RTMPose und ViTPose werden zusammengeführt (merge_keypoints): Bei den Beinen zählt RTMPose mehr.
+In addition: the 17 COCO points of RTMPose and ViTPose are merged (merge_keypoints): for the legs RTMPose counts more.
 """
 import numpy as np
 
-CONF = 0.3                        # darunter gilt ein Punkt als nicht gesehen
-LEG_JOINTS = (13, 14, 15, 16)     # Knie und Knöchel: RTMPose liegt dort genauer
-LEG_WEIGHT = 2.0                  # Gewicht von RTMPose gegenüber ViTPose bei den Beinen
+CONF = 0.3                        # below this a point counts as not seen
+LEG_JOINTS = (13, 14, 15, 16)     # knee and ankle: RTMPose is more accurate there
+LEG_WEIGHT = 2.0                  # weight of RTMPose against ViTPose for the legs
 RTM = {"lBigToe": 20, "rBigToe": 21, "lSmallToe": 22, "rSmallToe": 23, "lHeel": 24, "rHeel": 25}
-SMOOTH = 2                        # Bilder je Seite beim Glätten der Fußvektoren
-SOLE = {"Heel": 0.04, "Toe": 0.035}   # m: Höhe des Mittelpunkts über der Sohle (Kugelradius im Skelett); darunter steckt der Schuh im Rasen
+SMOOTH = 2                        # frames per side when smoothing the foot vectors
+SOLE = {"Heel": 0.04, "Toe": 0.035}   # m: height of the centre above the sole (sphere radius in the skeleton); below it the boot is stuck in the grass
 
 
 def merge_keypoints(vit: np.ndarray, rtm: np.ndarray) -> np.ndarray:
-    """Führt zwei Schätzungen der 17 COCO-Punkte (n, 17, 3: x, y, Sicherheit) zusammen. Beide sicher: nach Sicherheit gemittelt, bei den Beinen
-    zählt RTMPose doppelt; nur eine sicher: diese; keine sicher: ViTPose unverändert."""
+    """Merges two estimates of the 17 COCO points (n, 17, 3: x, y, confidence). Both confident: averaged by confidence, for the legs
+    RTMPose counts double; only one confident: that one; neither confident: ViTPose unchanged."""
     out = np.array(vit, float)
     r = np.asarray(rtm, float)[:, :17]
     cv, cr = out[..., 2], r[..., 2]
@@ -36,8 +36,8 @@ def merge_keypoints(vit: np.ndarray, rtm: np.ndarray) -> np.ndarray:
 
 
 def foot_points(kp26: np.ndarray) -> np.ndarray:
-    """(n, 26, 3) -> (n, 4, 3): linke Zehe, rechte Zehe, linke Ferse, rechte Ferse (x, y, Sicherheit). Die Zehe ist die Mitte von großer und kleiner
-    Zehe, wo beide sicher sind, sonst die sichere; nicht gesehen: Sicherheit 0."""
+    """(n, 26, 3) -> (n, 4, 3): left toe, right toe, left heel, right heel (x, y, confidence). The toe is the middle of big and small
+    toe where both are confident, otherwise the confident one; not seen: confidence 0."""
     kp26 = np.asarray(kp26, float)
     out = np.zeros((len(kp26), 4, 3))
     for k, side in enumerate("lr"):
@@ -52,8 +52,8 @@ def foot_points(kp26: np.ndarray) -> np.ndarray:
 
 
 def sphere_point(origin, direction, centre, radius, prior):
-    """Punkt auf der Kugel (centre, radius), der auf dem Strahl origin + t * direction liegt; von zwei Schnittpunkten der näher an prior.
-    Verfehlt der Strahl die Kugel, der Punkt der Kugel, der dem Strahl am nächsten liegt."""
+    """Point on the sphere (centre, radius) that lies on the ray origin + t * direction; of two intersection points the one closer to prior.
+    If the ray misses the sphere, the point of the sphere that lies closest to the ray."""
     d = direction / np.linalg.norm(direction)
     oc = origin - centre
     b = float(oc @ d)
@@ -68,8 +68,8 @@ def sphere_point(origin, direction, centre, radius, prior):
 
 
 def lift_to_sole(point, base, length, zmin):
-    """Setzt `point` (Ferse oder Zehe) so, dass er mindestens zmin hoch liegt, ohne die Länge des Knochens zu `base` zu ändern: Der Knochen dreht
-    sich um `base` nach oben (die Richtung in der Waagerechten bleibt). Reicht die Länge nicht bis zmin, bleibt nur die Höhe begrenzt."""
+    """Sets `point` (heel or toe) so that it lies at least zmin high, without changing the length of the bone to `base`: the bone rotates
+    upwards about `base` (the direction in the horizontal stays). If the length does not reach zmin, only the height is limited."""
     if point[2] >= zmin:
         return point
     dz = zmin - base[2]
@@ -81,7 +81,7 @@ def lift_to_sole(point, base, length, zmin):
 
 
 def smooth_vectors(v: np.ndarray, valid: np.ndarray, half: int = SMOOTH) -> np.ndarray:
-    """Gleitender Mittelwert über gültige Nachbarn (n, 3); ungültige Bilder bleiben NaN."""
+    """Moving average over valid neighbours (n, 3); invalid frames stay NaN."""
     out = np.full_like(v, np.nan)
     for i in np.flatnonzero(valid):
         lo, hi = max(0, i - half), min(len(v), i + half + 1)
@@ -91,9 +91,9 @@ def smooth_vectors(v: np.ndarray, valid: np.ndarray, half: int = SMOOTH) -> np.n
 
 
 def apply(joints: np.ndarray, pos: np.ndarray, foot2d: np.ndarray, lens: np.ndarray, cam: dict, names: list, rays) -> tuple:
-    """Fußstellung aus den Bildpunkten. joints (n, 20, 3): Gelenke relativ zur Lage pos (n, 2), Höhe absolut; foot2d (n, 4, 3) wie foot_points
-    (Pixel der Linse lens (n,), NaN ohne Erkennung); names: Gelenknamen; rays(cam, linsenname, pixel) -> Richtungen (veo_camera.rays).
-    Rückgabe: (neue joints, Zahl der Bilder je Fuß, die aus dem Bild gesetzt wurden)."""
+    """Foot position from the image points. joints (n, 20, 3): joints relative to the position pos (n, 2), height absolute; foot2d (n, 4, 3) as foot_points
+    (pixels of the lens lens (n,), NaN without detection); names: joint names; rays(cam, lens name, pixel) -> directions (veo_camera.rays).
+    Returns: (new joints, number of frames per foot that were set from the image)."""
     out = joints.copy()
     I = {n: i for i, n in enumerate(names)}
     changed = 0
@@ -117,7 +117,7 @@ def apply(joints: np.ndarray, pos: np.ndarray, foot2d: np.ndarray, lens: np.ndar
                 base = new_heel[i] if not np.isnan(new_heel[i]).any() else joints[i, heel] + shift[i]
                 d = rays(cam, name, [t2[:2]])[0]
                 new_toe[i] = sphere_point(eye, d, base, r_t[i], joints[i, toe] + shift[i])
-        # Fußvektoren (Knöchel -> Ferse, Ferse -> Zehe) glätten, dann einsetzen; nichts unter den Rasen
+        # Smooth the foot vectors (ankle -> heel, heel -> toe), then insert them; nothing below the grass
         vh, vt = new_heel - A, new_toe - np.where(np.isnan(new_heel), joints[:, heel] + shift, new_heel)
         vh_s, vt_s = smooth_vectors(vh, ~np.isnan(vh).any(axis=1)), smooth_vectors(vt, ~np.isnan(vt).any(axis=1))
         for i in range(len(pos)):

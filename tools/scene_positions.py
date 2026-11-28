@@ -1,9 +1,9 @@
-"""Spielstand der Szene und Positionen der Spieler (Basisspiel und Stufe „Eigene Position“ von tools/veo_scene.py).
+"""State of the match in the scene and positions of the players (base match and the "own position" stage of tools/veo_scene.py).
 
-Mit Veo liefert das Basisspiel Veo-Positionen (25 Hz), die hier durch die eigene Messung ersetzt werden. Ohne Veo genügt ein
-eigener Spielordner (tools/own_match.py): nur Spielabschnitte, Uhr, Platz, Mannschaften; Bewegungsdaten werden nicht gelesen.
-Eigene Position ist der Fußpunkt am Boden. Veo füllt die Lücken, verschoben um den zuletzt gemessenen Unterschied, damit
-nichts springt.
+With Veo the base match supplies Veo positions (25 Hz), which are replaced here by the own measurement. Without Veo an
+own match folder (tools/own_match.py) suffices: only match periods, clock, pitch, teams; movement data is not read.
+Own position is the foot point on the ground. Veo fills the gaps, shifted by the last measured difference, so
+that nothing jumps.
 """
 import json
 import sys
@@ -26,13 +26,13 @@ from scene_util import resample, running_median, segments  # noqa: E402
 
 OUT_FPS = 25
 DEFAULT_HEIGHT = 1.70
-DEPTH_CALM = 36000.0  # Gewicht der Ruhe in Blickrichtung: Schwankungen des Abstands schneller als rund 0,3 Hz gelten als Rauschen
+DEPTH_CALM = 36000.0  # weight of calm along the viewing direction: fluctuations of the distance faster than about 0.3 Hz count as noise
 
 
 @dataclass
 class Game:
-    """Spielstand der Szene im Takt der Ausgabe. xy: Lage je Ausgabebild und Figur (total, Figuren, 2); data: Rohwerte des
-    Basisspiels (Bahnen int16); slots: Figuren, die Spieler sind; entity_of: Kennung -> Figur; ball: Figur des Balls oder None."""
+    """State of the match in the scene at the pace of the output. xy: position per output frame and figure (total, figures, 2); data: raw values of the
+    base match (paths int16); slots: figures that are players; entity_of: ID -> figure; ball: figure of the ball or None."""
     base: dict
     base_dir: Path
     out_dir: Path
@@ -47,15 +47,15 @@ class Game:
     entity_of: dict
     ball: int | None
     ball_source: str
-    ball_track: object = None   # tools/ball_motion.OutputTrack: Ball mit Höhe und Kontakten, wenn `.ball3d.npz` vorliegt
-    ball_inputs: tuple | None = None   # (Lage, Höhe, Erkennungen) der Ballspur vor dem Überbrücken: wird mit den verfeinerten Spielerlagen noch einmal überbrückt
+    ball_track: object = None   # tools/ball_motion.OutputTrack: ball with height and contacts, if `.ball3d.npz` exists
+    ball_inputs: tuple | None = None   # (position, height, detections) of the ball track before bridging: is bridged once more with the refined player positions
 
 
 def feet_on_ground(cam, eye, kp, lens, height):
-    """Bodenpunkt unter dem Becken aus Gelenkpunkten (n, 17, 3); NaN, wo Hüften oder Knöchel nicht sicher erkannt sind.
+    """Ground point under the pelvis from keypoints (n, 17, 3); NaN where hips or ankles are not reliably detected.
 
-    Ein Fuß in der Luft erscheint weiter weg, als er ist. Der Abstand zur Kamera kommt deshalb vom näheren
-    der beiden Knöchel (der steht), der andere zählt höchstens 0,2 m mit."""
+    A foot in the air appears further away than it is. The distance to the camera therefore comes from the nearer
+    of the two ankles (the standing one), the other counts at most 0.2 m."""
     out = np.full((len(kp), 2), np.nan)
     ankle_height, hip_height = 0.07 * height / 1.70, 0.51 * height
     for li, name in enumerate(LENSES):
@@ -71,12 +71,12 @@ def feet_on_ground(cam, eye, kp, lens, height):
 
 
 def smooth_track(pos, eye, sideways=True):
-    """Glättet eine Bahn (n, 2), in Blickrichtung der Kamera viel stärker als quer dazu.
+    """Smooths a path (n, 2), much more strongly along the camera's viewing direction than across it.
 
-    Ein Pixel im Bild sind quer zur Blickrichtung wenige Zentimeter, in die Tiefe aber rund 0,3 m: Der Abstand
-    zur Kamera ist viel ungenauer gemessen als die seitliche Lage. In Blickrichtung gilt deshalb die ruhigste
-    Bahn, die zu den Messungen passt (gleichmäßiges Tempo bleibt erhalten, Beschleunigungen werden über gut
-    eine Sekunde verteilt); sonst käme aus dem Messrauschen ein Hin und Her, in das sich die Figur legen müsste."""
+    One pixel in the image is a few centimetres across the viewing direction, but about 0.3 m in depth: the distance
+    to the camera is measured much less precisely than the lateral position. Along the viewing direction the calmest
+    path that fits the measurements therefore applies (steady speed is preserved, accelerations are spread over a good
+    second); otherwise the measurement noise would produce a back and forth that the figure would have to follow."""
     if len(pos) < 9:
         return pos
     rel = pos - eye[:2]
@@ -88,9 +88,9 @@ def smooth_track(pos, eye, sideways=True):
 
 
 def load_game(run, observed, base_dir, out_dir) -> Game:
-    """Spielstand der Szene aus dem Basisspiel. Mit Veo: Veo-Positionen. Ohne Veo: Spieler sind die eigenen Spuren, ihre Lage
-    die eigene Spur (Lücken gerade verbunden); dazu der Ball. Vom Basisspiel bleiben dann nur Platz, Kulisse, Mannschaftsnamen
-    und Uhr."""
+    """State of the match in the scene from the base match. With Veo: Veo positions. Without Veo: players are the own tracks, their position
+    the own track (gaps joined straight); plus the ball. Of the base match then only pitch, backdrop, team names
+    and clock remain."""
     n, fps, det_path = run.n, run.fps, run.det_path
     where, obs, keepers = observed.where, observed.obs, observed.keepers
     base_dir, out_dir = Path(base_dir), Path(out_dir)
@@ -128,24 +128,24 @@ def load_game(run, observed, base_dir, out_dir) -> Game:
     entity_of = {e["id"]: i for i, e in enumerate(base["entities"])}
     ball = next((i for i, e in enumerate(base["entities"]) if e["kind"] == "ball"), None)
     ball_source = "Veo"
-    if ball is not None and Path(f"{det_path}.ball.npz").exists():   # eigener Ball aus dem Video (tools/veo_ball.py) statt Veos
+    if ball is not None and Path(f"{det_path}.ball.npz").exists():   # own ball from the video (tools/veo_ball.py) instead of Veo's
         xy[:, ball] = own_ball(resample(np.load(f"{det_path}.ball.npz")["pos"], total, ratio), BALL_GAP * OUT_FPS)
         ball_source = "Video"
     track, ball_inputs = None, None
-    if ball is not None and Path(f"{det_path}.ball3d.npz").exists():   # Ball mit Höhe aus der Physik (tools/ball_motion.py)
+    if ball is not None and Path(f"{det_path}.ball3d.npz").exists():   # ball with height from the physics (tools/ball_motion.py)
         track = ball_motion.output_track(f"{det_path}.ball3d.npz", total, ratio)
         raw = None
-        if Path(f"{det_path}.ball.npz").exists():    # Erkennungen am Boden, je Ausgabebild die nächste (nicht gemittelt: Lücken bleiben Lücken)
+        if Path(f"{det_path}.ball.npz").exists():    # detections on the ground, the nearest per output frame (not averaged: gaps stay gaps)
             seen = np.load(f"{det_path}.ball.npz")["pos"]
             raw = seen[np.minimum(np.rint(np.arange(total) * ratio).astype(int), len(seen) - 1)]
         ball_inputs = (track.xy, track.z.copy(), raw)
-        xy[:, ball], track.z = ball_motion.bridge(track.xy, track.z, OUT_FPS, xy[:, slots], raw)   # nur die Bahn der Physik: die Bodenlage der Rohspur wäre im Flug verzerrt
+        xy[:, ball], track.z = ball_motion.bridge(track.xy, track.z, OUT_FPS, xy[:, slots], raw)   # only the path from the physics: the ground position of the raw track would be distorted in flight
     return Game(base, base_dir, out_dir, period, clock_start, total, ratio, tscale, data, xy, slots, entity_of, ball, ball_source, track, ball_inputs)
 
 
 def rebridge_ball(game: Game) -> None:
-    """Ballbahn noch einmal überbrücken, jetzt mit den verfeinerten Spielerlagen: Die Regeln, die an einem Spieler enden (Flug trifft einen Spieler, Ball endet an
-    einem, der ihn aufnimmt), brauchen ihre Lage auf rund einen Meter; die grobe Bahn aus dem Laden war dafür oft zu weit weg."""
+    """Bridge the ball path once more, now with the refined player positions: the rules that end at a player (flight hits a player, ball ends at
+    one who picks it up) need their position to within about a metre; the rough path from loading was often too far off for that."""
     if game.ball_inputs is None:
         return
     xy0, z0, raw = game.ball_inputs
@@ -153,8 +153,8 @@ def rebridge_ball(game: Game) -> None:
 
 
 def measure_positions(run, observed, joints, floor, game: Game) -> None:
-    """Eigene Position: Fußpunkt am Boden, aus den Gelenkpunkten verfeinert, am Boden das Becken; Veo füllt die Lücken,
-    verschoben um den zuletzt gemessenen Unterschied. Schreibt in game.xy."""
+    """Own position: foot point on the ground, refined from the keypoints, the pelvis when on the ground; Veo fills the gaps,
+    shifted by the last measured difference. Writes to game.xy."""
     cam_pos, cam, obs = run.cam_pos, run.cam, observed.obs
     kp2d, boxed, body = joints.kp2d, joints.boxed, joints.body
     xy, total, ratio, entity_of, slots = game.xy, game.total, game.ratio, game.entity_of, game.slots
@@ -164,14 +164,14 @@ def measure_positions(run, observed, joints, floor, game: Game) -> None:
         if entity is None or np.isnan(b[:, 5]).all():
             continue
         point = b[:, 5:7].copy()
-        # Genauer als die Unterkante der Box (die oft einen Nachbarn mit umfasst) sind die Gelenkpunkte: seitliche Lage
-        # aus der Hüftmitte, Abstand zur Kamera aus dem Fuß, der auf dem Rasen steht.
+        # More accurate than the bottom edge of the box (which often includes a neighbour) are the keypoints: lateral position
+        # from the hip centre, distance to the camera from the foot that stands on the grass.
         if key in kp2d:
             feet = feet_on_ground(cam, cam_pos, kp2d[key], b[:, 0], body.get(key, DEFAULT_HEIGHT))
             better = boxed[key] & ~np.isnan(feet[:, 0]) & (np.linalg.norm(feet - point, axis=1) < 3.0)
             point[better] = feet[better]
             refined += int(better.sum())
-        if key in floor:  # am Boden zählt das Becken, nicht die Unterkante der Box
+        if key in floor:  # on the ground the pelvis counts, not the bottom edge of the box
             lying = ~np.isnan(floor[key][:, 0, 0])
             point[lying] = floor[key][lying, 0, :2]
         own = resample(point, total, ratio)
@@ -198,11 +198,11 @@ def measure_positions(run, observed, joints, floor, game: Game) -> None:
     for i in slots:
         if not any(entity_of.get(f"{k[0]}-{k[1]}") == i for k in measured_share):
             xy[:, i] = track_limits.clean(xy[:, i], OUT_FPS)
-    print(f"Position in {refined} Bildern aus den Gelenkpunkten statt aus der Box bestimmt", flush=True)
+    print(f"Position determined from the keypoints instead of the box in {refined} frames", flush=True)
     if own_speed:
         v, o = np.concatenate(veo_speed), np.concatenate(own_speed)
-        print(f"Tempo über 0,4 s gemittelt, {len(measured_share)} Spieler: höchstes laut Veo {np.nanmax(v) * 3.6:.1f} km/h, "
-              f"aus eigenen Positionen {np.nanmax(o) * 3.6:.1f} km/h; 99. Perzentil {np.nanpercentile(v, 99) * 3.6:.1f} und {np.nanpercentile(o, 99) * 3.6:.1f} km/h", flush=True)
+        print(f"Speed averaged over 0.4 s, {len(measured_share)} players: highest according to Veo {np.nanmax(v) * 3.6:.1f} km/h, "
+              f"from own positions {np.nanmax(o) * 3.6:.1f} km/h; 99th percentile {np.nanpercentile(v, 99) * 3.6:.1f} and {np.nanpercentile(o, 99) * 3.6:.1f} km/h", flush=True)
     rebridge_ball(game)
     game.out_dir.mkdir(parents=True, exist_ok=True)
-    run.clock("Positionen")
+    run.clock("Positions")

@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
-"""Spielwerte und Spielbewertung je Spieler aus den gemessenen Bahnen einer Szene (oder eines ganzen Spiels).
+"""Match values and match rating per player from the measured paths of a scene (or of a whole match).
 
-Aus den Bahnen (tracks.bin, nur Positionen) und den Ballkontakten (meta.json `ballContacts`) werden je Spieler gemessen: Laufstrecke, Höchsttempo, Sprints, Ballkontakte.
-Daraus entstehen zwei Dinge, beide nur aus Messwerten, nichts wird geschätzt oder eingetragen:
-- Werte für das Spielerprofil (web/profile.js), soweit sie sich messen lassen: Tempo (aus dem Höchsttempo), Beschleunigung (aus der größten Beschleunigung), Ausdauer
-  (aus der Laufstrecke je Minute im Vergleich zu den anderen). Alles andere (Dribbling, Zweikampf, Schuss, Passspiel) bleibt bei der Voreinstellung, bis es sich messen lässt.
-- Eine Spielbewertung von 1 bis 10: wie viel ein Spieler in diesem Spiel im Vergleich zu den anderen geleistet hat (Mittel aus den Abständen zum Durchschnitt aller
-  Spieler in jeder gemessenen Größe, 6 = Durchschnitt). Sie braucht genug Spieler (MIN_PEERS) und genug gesehene Zeit (MIN_SECONDS); sonst bleibt sie leer.
+From the paths (tracks.bin, positions only) and the ball contacts (meta.json `ballContacts`) the following is measured per player: distance covered, top speed, sprints, ball contacts.
+From this two things arise, both only from measured values, nothing is estimated or entered:
+- Values for the player profile (web/profile.js), as far as they can be measured: pace (from the top speed), acceleration (from the greatest acceleration), stamina
+  (from the distance covered per minute compared with the others). Everything else (dribbling, duels, shooting, passing) stays at the default until it can be measured.
+- A match rating from 1 to 10: how much a player has achieved in this match compared with the others (mean of the distances from the average of all
+  players in each measured quantity, 6 = average). It needs enough players (MIN_PEERS) and enough time seen (MIN_SECONDS); otherwise it stays empty.
 
-Eine kurze Szene (Sekunden) sagt über Ausdauer und Bewertung kaum etwas: Die Werte sind für ganze Spiele gedacht und werden bei zu wenig Zeit nicht ausgegeben.
+A short scene (seconds) says little about stamina and rating: the values are meant for whole matches and are not output when there is too little time.
 
-Aufruf:
+Usage:
     .venv/bin/python tools/player_rating.py SZENENORDNER [--schreiben]
---schreiben legt `profile` (ratings, match) je Spieler in meta.json ab; der Viewer (web/spielen.html) liest die Werte von dort.
+--schreiben stores `profile` (ratings, match) per player in meta.json; the viewer (web/spielen.html) reads the values from there.
 """
 import argparse
 import json
@@ -20,20 +20,20 @@ from pathlib import Path
 
 import numpy as np
 
-SMOOTH_S = 0.5            # s: Fenster, über das die Geschwindigkeit geglättet wird (Spurrauschen)
-SPRINT_MS = 5.5           # m/s: ab hier zählt ein Lauf als Sprint ...
-SPRINT_MIN_S = 1.0        # ... wenn er mindestens so lange dauert
-ACCEL_WINDOW_S = 1.0      # s: Fenster, über das die Beschleunigung gemessen wird
-MIN_SECONDS = 30.0        # s gesehene Zeit, ab der Ausdauer und Bewertung etwas aussagen
-MIN_PEERS = 4             # Spieler mit genug Daten, ab denen ein Vergleich möglich ist
-PACE_RANGE = (4.6, 8.8)   # m/s: Höchsttempo, das Wert 0 und 99 entspricht (gleich wie physicsOf in web/profile.js)
-ACCEL_RANGE = (2.0, 5.5)  # m/s²: größte Beschleunigung, die Wert 0 und 99 entspricht
-STAMINA_AROUND = 70       # Ausdauerwert für die mittlere Laufstrecke je Minute; jede Standardabweichung mehr: +15
-WEIGHTS = {"distancePerMin": 1.0, "topSpeed": 1.0, "sprintsPerMin": 0.7, "touchesPerMin": 0.8}   # Gewichte der Größen in der Bewertung
+SMOOTH_S = 0.5            # s: window over which the speed is smoothed (track noise)
+SPRINT_MS = 5.5           # m/s: from here a run counts as a sprint ...
+SPRINT_MIN_S = 1.0        # ... if it lasts at least this long
+ACCEL_WINDOW_S = 1.0      # s: window over which the acceleration is measured
+MIN_SECONDS = 30.0        # s of time seen from which stamina and rating say something
+MIN_PEERS = 4             # players with enough data from which a comparison is possible
+PACE_RANGE = (4.6, 8.8)   # m/s: top speed corresponding to value 0 and 99 (same as physicsOf in web/profile.js)
+ACCEL_RANGE = (2.0, 5.5)  # m/s²: greatest acceleration corresponding to value 0 and 99
+STAMINA_AROUND = 70       # stamina value for the mean distance covered per minute; each standard deviation more: +15
+WEIGHTS = {"distancePerMin": 1.0, "topSpeed": 1.0, "sprintsPerMin": 0.7, "touchesPerMin": 0.8}   # weights of the quantities in the rating
 
 
 def smooth(v, n):
-    """Gleitendes Mittel über n Bilder (NaN-fest: nur gültige Werte)."""
+    """Moving average over n frames (NaN-safe: only valid values)."""
     if n <= 1:
         return v
     ok = ~np.isnan(v)
@@ -51,13 +51,13 @@ def smooth(v, n):
 
 
 def speeds(xy, fps):
-    """Geschwindigkeit (m/s) je Bild aus einer Spur (frames, 2); NaN, wo die Spur fehlt."""
+    """Speed (m/s) per frame from a track (frames, 2); NaN where the track is missing."""
     step = np.linalg.norm(np.diff(xy, axis=0), axis=1) * fps
     return smooth(np.concatenate([step, [np.nan]]), max(1, round(SMOOTH_S * fps)))
 
 
 def sprint_count(v, fps):
-    """Zahl der Sprints: zusammenhängende Läufe über SPRINT_MS von mindestens SPRINT_MIN_S."""
+    """Number of sprints: contiguous runs above SPRINT_MS of at least SPRINT_MIN_S."""
     fast = np.nan_to_num(v, nan=0.0) > SPRINT_MS
     count, run = 0, 0
     for f in list(fast) + [False]:
@@ -71,7 +71,7 @@ def sprint_count(v, fps):
 
 
 def stats_of(xy, fps, touches=0):
-    """Messwerte eines Spielers aus seiner Spur (frames, 2). seconds = gesehene Zeit; Größen je Minute nur mit genug Zeit, sonst None."""
+    """Measured values of a player from his track (frames, 2). seconds = time seen; quantities per minute only with enough time, otherwise None."""
     seen = ~np.isnan(xy[:, 0])
     seconds = float(seen.sum()) / fps
     v = speeds(xy, fps)
@@ -79,7 +79,7 @@ def stats_of(xy, fps, touches=0):
         return {"seconds": seconds, "distance": 0.0, "topSpeed": None, "maxAccel": None, "sprints": 0, "touches": touches}
     both = seen[:-1] & seen[1:]
     distance = float(np.nansum(np.where(both, np.linalg.norm(np.diff(xy, axis=0), axis=1), 0.0)))
-    # Höchsttempo: 98. Perzentil der geglätteten Geschwindigkeit (ein einzelner Sprung der Spur zählt nicht)
+    # top speed: 98th percentile of the smoothed speed (a single jump of the track does not count)
     top = float(np.nanpercentile(v, 98))
     window = max(2, round(ACCEL_WINDOW_S * fps))
     accel = (v[window:] - v[:-window]) * fps / window if len(v) > window else np.array([np.nan])
@@ -88,7 +88,7 @@ def stats_of(xy, fps, touches=0):
 
 
 def per_minute(s):
-    """Größen je Minute oder None, wenn zu wenig Zeit gesehen wurde."""
+    """Quantities per minute or None if too little time was seen."""
     if s["seconds"] < MIN_SECONDS:
         return None
     m = s["seconds"] / 60.0
@@ -100,7 +100,7 @@ def scale(x, lo, hi):
 
 
 def ratings_of(stats, peers):
-    """Profilwerte (0 bis 99) aus den Messwerten eines Spielers; nur, was sich messen lässt. peers: Liste der Größen je Minute der Vergleichsspieler (None-frei)."""
+    """Profile values (0 to 99) from the measured values of a player; only what can be measured. peers: list of the quantities per minute of the comparison players (free of None)."""
     out = {}
     if stats["topSpeed"] is not None and stats["seconds"] >= MIN_SECONDS:
         out["pace"] = scale(stats["topSpeed"], *PACE_RANGE)
@@ -116,7 +116,7 @@ def ratings_of(stats, peers):
 
 
 def match_rating(stats, peers):
-    """Spielbewertung 1 bis 10 gegenüber den anderen: gewichtetes Mittel der Abstände zum Durchschnitt (in Standardabweichungen), 6 = Durchschnitt. None ohne genug Daten."""
+    """Match rating 1 to 10 relative to the others: weighted mean of the distances from the average (in standard deviations), 6 = average. None without enough data."""
     pm = per_minute(stats)
     if pm is None or len(peers) < MIN_PEERS:
         return None
@@ -136,7 +136,7 @@ def match_rating(stats, peers):
 
 
 def analyse(scene_dir):
-    """Messwerte, Profilwerte und Bewertung für jeden Spieler der Szene: {id: {stats, ratings, match}}."""
+    """Measured values, profile values and rating for each player of the scene: {id: {stats, ratings, match}}."""
     d = Path(scene_dir)
     meta = json.loads((d / "meta.json").read_text())
     t = meta["tracks"]
@@ -162,7 +162,7 @@ def main(a):
     for pid, r in result.items():
         s = r["stats"]
         top = f"{s['topSpeed'] * 3.6:.1f} km/h" if s["topSpeed"] else "–"
-        print(f"{pid:16s} {s['seconds']:6.1f} s  {s['distance']:7.1f} m  Höchsttempo {top:>10s}  Sprints {s['sprints']:2d}  Kontakte {s['touches']:2d}  Werte {r['ratings']}  Bewertung {r['match']}")
+        print(f"{pid:16s} {s['seconds']:6.1f} s  {s['distance']:7.1f} m  Top speed {top:>10s}  Sprints {s['sprints']:2d}  Contacts {s['touches']:2d}  Values {r['ratings']}  Rating {r['match']}")
     if a.schreiben:
         for e in meta["entities"]:
             if e["id"] in result:
@@ -171,7 +171,7 @@ def main(a):
                                                                   "topSpeed": None if r["stats"]["topSpeed"] is None else round(r["stats"]["topSpeed"], 2),
                                                                   "sprints": r["stats"]["sprints"], "touches": r["stats"]["touches"]}}
         (Path(a.szene) / "meta.json").write_text(json.dumps(meta, indent=2, ensure_ascii=False) + "\n")
-        print("-> meta.json (profile je Spieler)")
+        print("-> meta.json (profile per player)")
 
 
 if __name__ == "__main__":

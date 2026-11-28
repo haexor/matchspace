@@ -2,14 +2,14 @@ import unittest
 
 import numpy as np
 
-from tests import helpers  # noqa: F401  (macht tools/ importierbar)
+from tests import helpers  # noqa: F401  (makes tools/ importable)
 import ball_events as be
 
 FPS = 30.0
 
 
 def simulate(kicks, n, start=(0.0, 0.0), decel=1.0):
-    """Ball mit Reibung; kicks: {Bild: neue Geschwindigkeit (vx, vy) in m/s}. Rückgabe Lagen (n, 2)."""
+    """Ball with friction; kicks: {frame: new velocity (vx, vy) in m/s}. Returns positions (n, 2)."""
     pos = np.zeros((n, 2))
     p, v = np.array(start, float), np.zeros(2)
     for f in range(n):
@@ -71,7 +71,7 @@ class ContactsTest(unittest.TestCase):
 
     def test_one_sided_track_gives_no_contact(self):
         pos = simulate({10: (8.0, 0.0)}, 60)
-        pos[:10] = np.nan                               # vor dem Kontakt nichts gesehen
+        pos[:10] = np.nan                               # nothing seen before the contact
         self.assertEqual(be.find_contacts(pos, FPS), [])
 
     def test_two_kicks_closer_than_gap_are_one_event(self):
@@ -99,7 +99,7 @@ class AssignTest(unittest.TestCase):
         pos = simulate({10: (8.0, 0.0)}, 40)
         c = be.find_contacts(pos, FPS)
         feet = np.full((40, 2, 2), np.nan)
-        feet[:, 0] = (0.2, 0.0)      # nah am Ball bei Bild 10
+        feet[:, 0] = (0.2, 0.0)      # close to the ball at frame 10
         feet[:, 1] = (5.0, 5.0)
         got = be.assign(c, feet, ["a", "b"])
         self.assertEqual(got[0].player, "a")

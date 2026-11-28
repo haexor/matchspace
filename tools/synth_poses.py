@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Erzeugt Körperhaltungen allein aus den Laufwegen eines Spiels, ohne Videoanalyse.
+"""Generates poses solely from the paths of a match, without video analysis.
 
-Jede Figur bekommt eine natürliche Bewegung passend zu Tempo und Laufrichtung: Stehen, Gehen,
-Laufen aus aufgezeichneten Bewegungen eines Menschen (tools/motion_clips.py). Das ist ein
-Platzhalter für Spiele, zu denen es nur Positionen gibt. Schüsse, Zweikämpfe, Sprünge oder
-Paraden zeigt er nicht.
+Each figure gets a natural movement matching speed and running direction: standing, walking,
+running from recorded movements of a human (tools/motion_clips.py). This is a
+placeholder for matches for which only positions exist. It does not show shots, duels, jumps or
+saves.
 
-Aufruf:
+Usage:
     .venv/bin/python tools/synth_poses.py web/data/game1 [MINUTEN]
 """
 import json
@@ -15,11 +15,11 @@ import sys
 from pathlib import Path
 
 CHUNK_FRAMES = 1500
-POSE_SCALE = 0.001  # 1 Einheit = 1 mm, relativ zur Spielerposition am Boden
+POSE_SCALE = 0.001  # 1 unit = 1 mm, relative to the player's position on the ground
 MISSING = -32768
 
 JOINTS = [
-    # Name, Kugelradius in m, Körperteil (bestimmt die Farbe)
+    # name, sphere radius in m, body part (determines the colour)
     ("pelvis", 0.10, "shorts"), ("neck", 0.06, "shirt"), ("head", 0.11, "skin"), ("nose", 0.025, "skin"),
     ("lShoulder", 0.06, "shirt"), ("rShoulder", 0.06, "shirt"),
     ("lElbow", 0.042, "skin"), ("rElbow", 0.042, "skin"),
@@ -32,7 +32,7 @@ JOINTS = [
 ]
 NAMES = [j[0] for j in JOINTS]
 BONES = [
-    # von, nach, Radius in m, Körperteil
+    # from, to, radius in m, body part
     ("pelvis", "neck", 0.13, "shirt"), ("lShoulder", "rShoulder", 0.06, "shirt"),
     ("lHip", "rHip", 0.085, "shorts"), ("neck", "head", 0.045, "skin"),
     ("lShoulder", "lElbow", 0.045, "shirt"), ("rShoulder", "rElbow", 0.045, "shirt"),
@@ -78,12 +78,12 @@ def main(match_dir, minutes=None):
         lengths = pose_limits.bone_lengths(1.62 + 0.17 * ((slot * 7919) % 11) / 10)
         d, _ = pose_fit.natural_motion(pos, ball_xy, fps, lengths, start_phase=slot * 1.7)
         d = pose_limits.limit_directions(pose_limits.limit_turn(d, fps))
-        d, pos = pose_limits.balance_depth(d, lengths, pos, None, fps)   # in Beschleunigung und Kurve hineinlegen
+        d, pos = pose_limits.balance_depth(d, lengths, pos, None, fps)   # lean into acceleration and curve
         d = pose_limits.limit_directions(d)
         joints, *_ = foot_planting.plant_feet(pose_limits.build(d, lengths), pos, fps, lengths)
-        joints = pose_limits.build(pose_limits.limit_directions(pose_limits.directions_of(joints)), lengths)   # Festhalten der Füße darf nichts überdehnen
+        joints = pose_limits.build(pose_limits.limit_directions(pose_limits.directions_of(joints)), lengths)   # holding the feet in place must not overstretch anything
         out[:frames, slot][present] = np.clip(np.round(joints[present] / POSE_SCALE), -32767, 32767).astype(np.int16)
-        print(f"\r{slot + 1}/{len(players)} Figuren", end="", flush=True)
+        print(f"\r{slot + 1}/{len(players)} figures", end="", flush=True)
     print()
     out_dir = match_dir / "poses"
     out_dir.mkdir(exist_ok=True)
@@ -111,7 +111,7 @@ def main(match_dir, minutes=None):
         },
     }
     meta_path.write_text(json.dumps(meta, indent=2, ensure_ascii=False) + "\n")
-    print(f"{chunks} Pose-Dateien -> {out_dir}")
+    print(f"{chunks} pose files -> {out_dir}")
 
 
 if __name__ == "__main__":

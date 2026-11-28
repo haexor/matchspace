@@ -1,36 +1,36 @@
-"""Lokale Nachsuche des Balls in den Lücken der Ballspur.
+"""Local follow-up search for the ball in the gaps of the ball track.
 
-Die Suche über das ganze Linsenbild (tools/veo_ball.py) übersieht den Ball häufig: am Fuß halb verdeckt, vor Spielern,
-im Flug unscharf. In einem kleinen Ausschnitt um die erwartete Stelle findet derselbe Detektor ihn dagegen oft doch
-(Probe an 80 Lückenbildern: die Hälfte, alle sichtbar der echte Ball). Hier wird deshalb von jedem gefundenen Bild aus
-Bild für Bild weitergesucht: erwartete Stelle aus Nachbarn (Mitte zwischen zwei Funden oder letzte Geschwindigkeit),
-Ausschnitt dort, nächster Treffer innerhalb eines Suchradius zählt. Runde für Runde wachsen die Funde in die Lücken.
+The search over the whole lens image (tools/veo_ball.py) often misses the ball: half hidden at the foot, in front of players,
+blurred in flight. In a small crop around the expected spot, however, the same detector often does find it
+(sample of 80 gap frames: half, all visibly the real ball). Therefore, starting from every found frame, the search continues
+frame by frame: expected spot from neighbours (midpoint between two finds or last velocity),
+crop there, the nearest hit within a search radius counts. Round by round the finds grow into the gaps.
 
-Nur eigene Messungen, keine Veo-Daten. Was so gefunden wurde, trägt in `source` die Kennung 3 (siehe veo_ball.py).
+Own measurements only, no Veo data. What is found this way carries the identifier 3 in `source` (see veo_ball.py).
 """
 import numpy as np
 
-CROP = 130              # Pixel: halbe Kantenlänge des Ausschnitts
-CONF = 0.05             # niedrigere Schwelle als die Suche über das ganze Bild: der Ort ist hier schon bekannt
-BASE_RADIUS = 30.0      # Pixel Suchradius direkt am Fund
-GROW_RADIUS = 10.0      # Pixel mehr je Bild Abstand vom nächsten Fund
+CROP = 130              # pixels: half the edge length of the crop
+CONF = 0.05             # lower threshold than the search over the whole frame: the location is already known here
+BASE_RADIUS = 30.0      # pixels search radius directly at a find
+GROW_RADIUS = 10.0      # pixels more per frame of distance from the nearest find
 MAX_RADIUS = 120.0
-SPAN = 60               # Bilder: so weit darf die Mitte zwischen zwei Funden reichen
-REACH = 8               # Bilder je Runde in die Lücke hinein
+SPAN = 60               # frames: how far the midpoint between two finds may reach
+REACH = 8               # frames per round into the gap
 ROUNDS = 8
-AVOID_PX = 6.0          # Pixel: so nah an einer festen Stelle (Markierung, Reserveball) zählt ein Treffer nicht
-VEL_FRAMES = 3          # Geschwindigkeit aus Funden höchstens so weit davor
+AVOID_PX = 6.0          # pixels: this close to a fixed spot (marking, spare ball) a hit does not count
+VEL_FRAMES = 3          # velocity from finds at most this far before
 
 
 def anchors(known: np.ndarray, f: int) -> tuple:
-    """Nächster Fund vor und nach Bild f (oder None)."""
+    """Nearest find before and after frame f (or None)."""
     before = np.flatnonzero(known[:f])
     after = np.flatnonzero(known[f + 1:])
     return (int(before[-1]) if len(before) else None, int(after[0]) + f + 1 if len(after) else None)
 
 
 def expected(pix: np.ndarray, known: np.ndarray, f: int):
-    """Erwartete Stelle (Linse, u, v) und Suchradius für das Lückenbild f; None, wenn nichts Brauchbares in der Nähe ist."""
+    """Expected spot (lens, u, v) and search radius for gap frame f; None if there is nothing usable nearby."""
     a, b = anchors(known, f)
     near = [x for x in (a, b) if x is not None and abs(x - f) <= REACH]
     if not near:
@@ -42,7 +42,7 @@ def expected(pix: np.ndarray, known: np.ndarray, f: int):
         return int(pix[a, 0]), *(pix[a, 1:] * (1 - t) + pix[b, 1:] * t), radius
     x = a if (a is not None and (b is None or f - a <= b - f)) else b
     lens, p = int(pix[x, 0]), pix[x, 1:].copy()
-    step = 1 if x == a else -1   # Geschwindigkeit aus dem Fund davor (oder danach), vom Rand der Lücke weg
+    step = 1 if x == a else -1   # velocity from the find before (or after), away from the edge of the gap
     y = x - step
     if 0 <= y < len(known) and known[y] and abs(y - x) <= VEL_FRAMES and pix[y, 0] == lens:
         p = p + (pix[x, 1:] - pix[y, 1:]) * (f - x) / (x - y)
@@ -50,13 +50,13 @@ def expected(pix: np.ndarray, known: np.ndarray, f: int):
 
 
 def crop_box(u: float, v: float, width: int, height: int) -> tuple:
-    """Ausschnitt (x0, y0) mit 2*CROP Kantenlänge, in das Linsenbild geschoben."""
+    """Crop (x0, y0) with edge length 2*CROP, shifted into the lens image."""
     return int(np.clip(u - CROP, 0, max(0, width - 2 * CROP))), int(np.clip(v - CROP, 0, max(0, height - 2 * CROP)))
 
 
 def pick(hits: list, u: float, v: float, radius: float, avoid=(), lens=0):
-    """Treffer (u, v, Sicherheit) nächster zur erwarteten Stelle innerhalb des Radius; Treffer auf festen Stellen (avoid:
-    (Linse, u, v)) zählen nicht."""
+    """Hit (u, v, confidence) nearest to the expected spot within the radius; hits on fixed spots (avoid:
+    (lens, u, v)) do not count."""
     best = None
     for hu, hv, conf in hits:
         if any(a[0] == lens and abs(a[1] - hu) <= AVOID_PX and abs(a[2] - hv) <= AVOID_PX for a in avoid):
@@ -68,7 +68,7 @@ def pick(hits: list, u: float, v: float, radius: float, avoid=(), lens=0):
 
 
 def search_round(pix, known, width, height):
-    """Je Lückenbild nah an einem Fund: (Bild, Linse, u, v, Radius, x0, y0)."""
+    """For each gap frame near a find: (frame, lens, u, v, radius, x0, y0)."""
     todo = []
     for f in np.flatnonzero(~known):
         e = expected(pix, known, int(f))
@@ -82,10 +82,10 @@ def search_round(pix, known, width, height):
 
 def fill(cut_crops, detect_crops, pix: np.ndarray, width: int = 2048, height: int = 1024, rounds: int = ROUNDS,
          avoid=()) -> np.ndarray:
-    """Füllt Lücken von pix (n, 3 = Linse, u, v; NaN = kein Fund) durch lokale Suche.
-    cut_crops(todo) -> Ausschnitte (2*CROP Kantenlänge) zu den Einträgen (Bild, Linse, ..., x0, y0) von todo;
-    detect_crops(ausschnitte) -> je Ausschnitt Treffer [(u, v, Sicherheit)] in dessen Koordinaten.
-    Rückgabe: Maske der neu gefundenen Bilder; pix wird an Ort und Stelle ergänzt."""
+    """Fills gaps of pix (n, 3 = lens, u, v; NaN = no find) by local search.
+    cut_crops(todo) -> crops (edge length 2*CROP) for the entries (frame, lens, ..., x0, y0) of todo;
+    detect_crops(crops) -> per crop hits [(u, v, confidence)] in its coordinates.
+    Returns: mask of the newly found frames; pix is filled in place."""
     known = ~np.isnan(pix[:, 0])
     added = np.zeros(len(pix), bool)
     for _ in range(rounds):

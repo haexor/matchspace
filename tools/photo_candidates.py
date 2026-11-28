@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
-"""Je Spieler die besten Videobilder für eine Rück-, Vorder- und Seitenansicht heraussuchen und zuschneiden (Eingabe für die Bild-KI, tools/photo_ai.py).
+"""Pick and crop the best video frames per player for a back, front and side view (input for the image AI, tools/photo_ai.py).
 
-Gewählt wird aus den Daten der Szene (Haltung, Kamera), ohne die Bilder zu dekodieren; nur die Gewinner werden aus dem Video geholt:
-  - Ansicht: Wie frontal zeigt der Rumpf in die gewünschte Richtung (Rücken, Brust, links, rechts) zur Kamera? (Mindestens `MIN_FACING`.)
-  - Größe: Höhe des Spielers im Bild in Pixeln (mehr Pixel, mehr Information).
-  - Freistand: Der Umriss des Spielers darf sich kaum mit dem anderer Figuren überlappen (sonst steckt eine fremde Farbe im Ausschnitt).
-  - Vollständig: Kopf und Füße liegen im Bild.
-Aus den besten Kandidaten gewinnt das schärfste Bild (Varianz des Laplace-Filters im Rumpfbereich).
+The choice is made from the scene data (pose, camera), without decoding the frames; only the winners are fetched from the video:
+  - View: how frontally does the torso point towards the camera in the desired direction (back, chest, left, right)? (At least `MIN_FACING`.)
+  - Size: height of the player in the frame in pixels (more pixels, more information).
+  - Clear of others: the player's outline must hardly overlap with that of other figures (otherwise a foreign colour ends up in the crop).
+  - Complete: head and feet are inside the frame.
+Among the best candidates the sharpest frame wins (variance of the Laplacian filter in the torso area).
 
-Aufruf:
+Usage:
     .venv/bin/python tools/photo_candidates.py VIDEO DETEKTIONEN.json KAMERA.json HINTERGRUND.png SZENENORDNER AUSGABEORDNER [--spieler own-6 ...]
-Schreibt AUSGABEORDNER/SPIELER/ANSICHT.png, AUSGABEORDNER/index.json und eine Übersicht AUSGABEORDNER/uebersicht.png.
+Writes AUSGABEORDNER/SPIELER/ANSICHT.png, AUSGABEORDNER/index.json and an overview AUSGABEORDNER/uebersicht.png.
 """
 import argparse
 import json
@@ -26,15 +26,15 @@ import veo_looks as vl  # noqa: E402
 import video_io  # noqa: E402
 
 VIEWS = ("hinten", "vorn", "links", "rechts")
-MIN_FACING = 0.8          # cos des Winkels zwischen Blickrichtung zum Spieler und der gewünschten Seite des Rumpfs (≈ 37°)
-MIN_HEIGHT = 60           # Pixel: kleinere Spieler liefern zu wenig
-MAX_OVERLAP = 0.04        # Anteil des Spielerrahmens, den andere Figuren überdecken dürfen
-PAD = 0.18                # Rand um den Spieler (Anteil der Höhe)
-SHARP_TOP = 6             # so viele beste Bilder je Ansicht werden auf Schärfe verglichen
+MIN_FACING = 0.8          # cos of the angle between the viewing direction to the player and the desired side of the torso (≈ 37°)
+MIN_HEIGHT = 60           # pixels: smaller players yield too little
+MAX_OVERLAP = 0.04        # share of the player's box that other figures may cover
+PAD = 0.18                # margin around the player (share of the height)
+SHARP_TOP = 6             # this many best frames per view are compared for sharpness
 
 
 def box(cam, lens_name, world, n, W, H):
-    """Rahmen (x0, y0, x1, y1) einer Figur im Bild und ihre Höhe; None, wenn Kopf oder Füße außerhalb liegen. world: (20, 3)."""
+    """Box (x0, y0, x1, y1) of a figure in the frame and its height; None if head or feet lie outside. world: (20, 3)."""
     names = ["head", "nose", "lAnkle", "rAnkle", "lShoulder", "rShoulder", "lHip", "rHip", "lWrist", "rWrist", "lKnee", "rKnee"]
     pts = np.array([world[n[k]] for k in names if k in n])
     uv = veo_camera.project(cam, lens_name, pts)
@@ -48,7 +48,7 @@ def box(cam, lens_name, world, n, W, H):
 
 
 def candidates(sc, player):
-    """Je Ansicht eine nach Güte sortierte Liste (Güte, Bild, Linse, Rahmen) für einen Spieler."""
+    """Per view a list sorted by quality (quality, frame, lens, box) for one player."""
     n, cam, W, H = sc["n"], sc["cam"], sc["W"], sc["H"]
     out = {v: [] for v in VIEWS}
     others = sc["players"] + sc["others"]
@@ -71,7 +71,7 @@ def candidates(sc, player):
         centre = cam["lenses"][lens_name]["centre"]
         view = vl.unit(centre - (hip + sh) / 2)
         facing = {"vorn": float(front @ view), "hinten": float(-front @ view), "links": float(left @ view), "rechts": float(-left @ view)}
-        # Überlappung mit anderen Figuren im selben Bild
+        # overlap with other figures in the same frame
         overlap = 0.0
         area = (rect[2] - rect[0]) * (rect[3] - rect[1])
         for o in others:
@@ -95,7 +95,7 @@ def candidates(sc, player):
 
 def main(video, det_path, camera_path, background_path, scene_dir, out_dir, only, min_height=None, min_facing=None):
     global MIN_HEIGHT, MIN_FACING
-    MIN_HEIGHT = MIN_HEIGHT if min_height is None else min_height       # kleinere Schwellen: auch ferne Spieler bekommen einen Ausschnitt (die KI macht daraus eine scharfe Ansicht)
+    MIN_HEIGHT = MIN_HEIGHT if min_height is None else min_height       # smaller thresholds: distant players also get a crop (the AI turns it into a sharp view)
     MIN_FACING = MIN_FACING if min_facing is None else min_facing
     sc = vl.load_scene(video, det_path, camera_path, background_path, scene_dir)
     out_dir = Path(out_dir)
@@ -108,7 +108,7 @@ def main(video, det_path, camera_path, background_path, scene_dir, out_dir, only
         cap.set(cv2.CAP_PROP_POS_FRAMES, want)
         ok, image = cap.read()
         if not ok:
-            sys.exit(f"Videobild {want} nicht lesbar: {sc['video']}")
+            sys.exit(f"Video frame {want} not readable: {sc['video']}")
         lens = image[li * H:(li + 1) * H]
         w, h = rect[2] - rect[0], rect[3] - rect[1]
         x0, y0 = int(max(rect[0] - PAD * h, 0)), int(max(rect[1] - PAD * h, 0))
@@ -143,10 +143,10 @@ def main(video, det_path, camera_path, background_path, scene_dir, out_dir, only
             cv2.imwrite(str(folder / f"{v}.png"), img)
             entry["views"][v] = {"frame": c[1], "lens": c[2], "facing": round(c[4], 2), "height_px": round(c[5]), "sharpness": round(sharp, 1), "box": [int(x) for x in box_]}
             tile = cv2.resize(img, (int(img.shape[1] * 200 / img.shape[0]), 200), interpolation=cv2.INTER_CUBIC)
-            cv2.putText(tile, f"{player['id']} {v} B{c[1]}", (3, 14), cv2.FONT_HERSHEY_SIMPLEX, 0.4, (255, 255, 255), 1, cv2.LINE_AA)
+            cv2.putText(tile, f"{player['id']} {v} F{c[1]}", (3, 14), cv2.FONT_HERSHEY_SIMPLEX, 0.4, (255, 255, 255), 1, cv2.LINE_AA)
             tiles.append(tile)
         index[player["id"]] = entry
-        have = ", ".join(f"{v} B{e['frame']} ({e['height_px']} px)" for v, e in entry["views"].items()) or "keine brauchbare Ansicht"
+        have = ", ".join(f"{v} F{e['frame']} ({e['height_px']} px)" for v, e in entry["views"].items()) or "no usable view"
         print(f"{player['id']}: {have}", flush=True)
         sheet_rows.append(np.hstack(tiles))
     cap.release()
@@ -163,7 +163,7 @@ if __name__ == "__main__":
     for name in ("video", "detektionen", "kamera", "hintergrund", "szenenordner", "ausgabe"):
         ap.add_argument(name)
     ap.add_argument("--spieler", nargs="*")
-    ap.add_argument("--min-hoehe", type=int, dest="min_hoehe", help=f"kleinste Spielerhöhe im Bild in Pixeln (Standard {MIN_HEIGHT})")
-    ap.add_argument("--min-frontal", type=float, dest="min_frontal", help=f"kleinste Frontalität (cos, Standard {MIN_FACING})")
+    ap.add_argument("--min-hoehe", type=int, dest="min_hoehe", help=f"smallest player height in the frame in pixels (default {MIN_HEIGHT})")
+    ap.add_argument("--min-frontal", type=float, dest="min_frontal", help=f"smallest frontality (cos, default {MIN_FACING})")
     a = ap.parse_args()
     main(a.video, a.detektionen, a.kamera, a.hintergrund, a.szenenordner, a.ausgabe, set(a.spieler or []), a.min_hoehe, a.min_frontal)

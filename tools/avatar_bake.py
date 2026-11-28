@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Liest aus dem Viewer das echte Körpernetz der Figuren aus: das Netz in der Grundhaltung (einmal) und je Bild die Knochenmatrizen jeder Figur.
+"""Reads the real body mesh of the figures out of the viewer: the mesh in the rest pose (once) and, per frame, the bone matrices of each figure.
 
-Warum: tools/veo_looks.py legt die Videobilder bisher auf einen vereinfachten Körper (elliptische Zylinder) und der Viewer zeigt die Textur auf einem
-anderen (dem Avatar-Netz). Jede Abweichung der beiden Körper verzerrt den Aufdruck. Mit den Knochenmatrizen aus dem Viewer rechnet tools/avatar_mesh.py
-das Netz in jedem Bild genau so, wie der Viewer es zeichnet, und veo_looks.py nimmt die Farben von dieser Oberfläche.
+Why: so far tools/veo_looks.py has laid the video frames onto a simplified body (elliptic cylinders) and the viewer shows the texture on a
+different one (the avatar mesh). Every deviation between the two bodies distorts the print. With the bone matrices from the viewer, tools/avatar_mesh.py
+computes the mesh in every frame exactly as the viewer draws it, and veo_looks.py takes the colours from this surface.
 
-Aufruf:
+Usage:
     .venv/bin/python tools/avatar_bake.py SZENE AUSGABE.pkl [--von 0] [--bis N]
-SZENE ist der Ordner unter web/data/ (zum Beispiel veo-szene-nah-eigen).
+SZENE is the folder under web/data/ (for example veo-szene-nah-eigen).
 """
 import argparse
 import os
@@ -64,7 +64,7 @@ def main():
     with sync_playwright() as p:
         browser = p.chromium.launch(args=args, env=env)
         page = browser.new_page(viewport={"width": 640, "height": 400})
-        page.on("pageerror", lambda e: print("Seitenfehler:", str(e)[:200]))
+        page.on("pageerror", lambda e: print("Page error:", str(e)[:200]))
         page.goto(f"http://127.0.0.1:{server.server_address[1]}/?match={a.szene}&ui=0&ref=0&bake=1&mode=free&t={a.von / 25}")
         page.wait_for_function(viewer_shot.LOADING, timeout=120000)
         page.wait_for_function("window.__bake && window.__bake.avatars.size > 0", timeout=120000)
@@ -76,14 +76,14 @@ def main():
         for f in range(a.von, last + 1):
             frames[f] = page.evaluate(FRAME, f)
             if f % 50 == 0:
-                print(f"  Bild {f}: {len(frames[f])} Figuren [{time.time() - began:.0f} s]", flush=True)
+                print(f"  Frame {f}: {len(frames[f])} figures [{time.time() - began:.0f} s]", flush=True)
         browser.close()
     server.shutdown()
     with open(a.ausgabe, "wb") as out:
         pickle.dump({"static": {k: np.array(v) if k != "bones" else v for k, v in static.items()},
                      "frames": {f: {k: {m: np.array(x, np.float64) for m, x in d.items()} for k, d in fr.items()} for f, fr in frames.items()}},
                     out, protocol=4)
-    print(f"-> {a.ausgabe} ({len(frames)} Bilder), {time.time() - began:.0f} s")
+    print(f"-> {a.ausgabe} ({len(frames)} frames), {time.time() - began:.0f} s")
 
 
 if __name__ == "__main__":

@@ -2,12 +2,12 @@ import unittest
 
 import numpy as np
 
-from tests import helpers  # noqa: F401  (macht tools/ importierbar)
+from tests import helpers  # noqa: F401  (makes tools/ importable)
 import appearance
 
 
 def scene_of(groups: int, per: int, dim: int = 24, seed: int = 0):
-    """Merkmale mit großem gemeinsamen Anteil (Trikot) und kleinem Anteil je Gruppe, dazu Rauschen."""
+    """Features with a large common part (shirt) and a small part per group, plus noise."""
     rng = np.random.default_rng(seed)
     common = rng.normal(size=dim) * 4
     own = rng.normal(size=(groups, dim))
@@ -22,13 +22,13 @@ def scene_of(groups: int, per: int, dim: int = 24, seed: int = 0):
     emb /= np.linalg.norm(emb, axis=1, keepdims=True)
     scene = appearance.SceneLooks(np.arange(n, dtype=np.int32) % per, np.zeros(n, np.int8), np.arange(n, dtype=np.int32),
                                   emb, np.ones(n, np.float32))
-    # frames: Bild k, Linse 0, Boxnummer = Zeilennummer; die Zeile je Erkennung steht in where
+    # frames: frame k, lens 0, box number = row number; the row per detection is in where
     where = {(int(f), 0, int(b)): i for i, (f, b) in enumerate(zip(scene.frame, scene.box))}
     return scene, where, frames
 
 
 def separation(scene, frames, groups: int, per: int) -> float:
-    """Mittlerer Kosinus gleicher Gruppe minus mittlerer Kosinus verschiedener Gruppen."""
+    """Mean cosine of the same group minus mean cosine of different groups."""
     e = scene.embedding.astype(np.float32).reshape(groups, per, -1)
     same = np.mean([float((e[g, 0:per // 2].mean(0) / np.linalg.norm(e[g, 0:per // 2].mean(0)))
                           @ (e[g, per // 2:].mean(0) / np.linalg.norm(e[g, per // 2:].mean(0)))) for g in range(groups)])
@@ -49,7 +49,7 @@ class FingerprintTest(unittest.TestCase):
     def test_too_few_long_groups_keep_the_features(self):
         scene, where, frames = scene_of(3, 60)
         self.assertIs(appearance.learn_fingerprint(scene, where, frames), scene)
-        scene, where, frames = scene_of(6, 10)          # alle zu kurz
+        scene, where, frames = scene_of(6, 10)          # all too short
         self.assertIs(appearance.learn_fingerprint(scene, where, frames), scene)
 
 

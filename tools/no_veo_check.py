@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Prüflauf „ohne Veo“: führt ein Werkzeug aus und bricht ab, sobald es Veo-Daten öffnet.
+"""Check run "without Veo": runs a tool and aborts as soon as it opens Veo data.
 
-Ein Python-Audit-Hook (sys.addaudithook) prüft jedes Öffnen von Dateien und Ordnern. Verboten sind data/raw/veo/
-und die mit --verbiete angegebenen Ordner (etwa das Veo-Basisspiel). Einzelne Dateien der Aufnahme selbst lassen
-sich mit --erlaube freigeben. Ordner, die nur im Namen „veo“ tragen (Szenenausgaben), sind nicht betroffen.
-Grenze: Was Bibliotheken in C öffnen (etwa OpenCV ein Video), sieht der Hook nicht; deshalb werden auch die
-Argumente des Werkzeugs geprüft.
+A Python audit hook (sys.addaudithook) checks every opening of files and folders. Forbidden are data/raw/veo/
+and the folders given with --verbiete (e.g. the Veo base match). Individual files of the recording itself can
+be released with --erlaube. Folders that merely have "veo" in their name (scene outputs) are not affected.
+Limit: what libraries open in C (e.g. OpenCV a video) is not seen by the hook; therefore the tool's
+arguments are checked as well.
 
-Aufruf:
+Usage:
     .venv/bin/python tools/no_veo_check.py [--verbiete ORDNER …] [--erlaube DATEI …] WERKZEUG.py [ARGUMENTE …]
 """
 import os
@@ -20,7 +20,7 @@ DEFAULT = [REPO / "data" / "raw" / "veo"]
 
 
 class VeoAccess(PermissionError):
-    """Ein Werkzeug hat im Betrieb ohne Veo Veo-Daten geöffnet."""
+    """A tool opened Veo data while running without Veo."""
 
 
 def parse(argv: list[str]) -> tuple[list[Path], set[Path], list[str]]:
@@ -47,17 +47,17 @@ def main() -> None:
     forbidden, allowed, argv = parse(sys.argv[1:])
     for arg in argv[1:]:
         if blocked(arg, forbidden, allowed):
-            raise VeoAccess(f"Veo-Daten als Argument: {arg}")
+            raise VeoAccess(f"Veo data as argument: {arg}")
 
     def hook(event, args):
         if event in ("open", "os.listdir", "os.scandir") and args and isinstance(args[0], (str, bytes, os.PathLike)):
             if blocked(args[0], forbidden, allowed):
-                raise VeoAccess(f"Zugriff auf Veo-Daten im Betrieb ohne Veo: {os.fsdecode(args[0])}")
+                raise VeoAccess(f"Access to Veo data while running without Veo: {os.fsdecode(args[0])}")
     sys.addaudithook(hook)
     sys.argv = argv
     sys.path.insert(0, str(Path(argv[0]).resolve().parent))
     runpy.run_path(argv[0], run_name="__main__")
-    print("Prüflauf ohne Veo: keine Veo-Datei geöffnet", file=sys.stderr)
+    print("Check run without Veo: no Veo file opened", file=sys.stderr)
 
 
 if __name__ == "__main__":

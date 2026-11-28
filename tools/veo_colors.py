@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Ergänzt jede erkannte Person um eine Trikotfarbe (Farbton des Oberkörpers).
-Damit lassen sich Erkennungen der richtigen Mannschaft zuordnen und Zuschauer aussortieren.
+"""Adds a shirt colour (hue of the upper body) to every detected person.
+This allows detections to be assigned to the right team and spectators to be filtered out.
 
-Aufruf:
+Usage:
     .venv/bin/python tools/veo_colors.py VIDEO DETEKTIONEN.json
 
-Schreibt je Box einen sechsten Wert: 0 rot, 1 grün, 2 gelb, -1 sonstiges.
+Writes a sixth value per box: 0 red, 1 green, 2 yellow, -1 other.
 """
 import json
 import sys
@@ -15,7 +15,7 @@ import numpy as np
 
 import video_io
 
-RANGES = {0: [(0, 9), (171, 180)], 1: [(40, 88)], 2: [(18, 34)]}  # OpenCV-Farbton 0..180
+RANGES = {0: [(0, 9), (171, 180)], 1: [(40, 88)], 2: [(18, 34)]}  # OpenCV hue 0..180
 
 
 def classify(image, box):
@@ -53,7 +53,7 @@ def main(video, det_path):
                     counts[box[5]] = counts.get(box[5], 0) + 1
         index += 1
     json.dump(det, open(det_path, "w"))
-    print("Boxen je Farbe (0 rot, 1 grün, 2 gelb, -1 sonst):", dict(sorted(counts.items())))
+    print("Boxes per colour (0 red, 1 green, 2 yellow, -1 other):", dict(sorted(counts.items())))
 
 
 if __name__ == "__main__":

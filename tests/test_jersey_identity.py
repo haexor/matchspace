@@ -5,14 +5,14 @@ from pathlib import Path
 
 import numpy as np
 
-from tests import helpers  # noqa: F401  (macht tools/ importierbar)
+from tests import helpers  # noqa: F401  (makes tools/ importable)
 import jersey_identity as ji
 
 FPS = 25.0
 
 
 def probs(**weights):
-    """Wahrscheinlichkeiten über 100 Klassen: probs(n15=0.9) setzt Nummer 15, Rest gleich verteilt, keine = n0."""
+    """Probabilities over 100 classes: probs(n15=0.9) sets number 15, the rest evenly distributed, none = n0."""
     p = np.zeros(ji.CLASSES)
     for key, value in weights.items():
         p[int(key[1:])] = value
@@ -25,7 +25,7 @@ def readings(track, frames, **weights):
     return [ji.Reading(track, f, probs(**weights), 1.0) for f in frames]
 
 
-SPREAD = [0, 30, 60, 90, 120, 150]   # sechs Fenster über 6 s
+SPREAD = [0, 30, 60, 90, 120, 150]   # six windows over 6 s
 
 
 class VoteTest(unittest.TestCase):
@@ -44,11 +44,11 @@ class VoteTest(unittest.TestCase):
         self.assertIsNone(ji.vote(r, {"own-1001": "own"}, FPS)["own-1001"].number)
 
     def test_one_window_is_not_enough(self):
-        r = readings("own-1001", range(0, 8), n15=0.95)        # alle in einem 0,4-s-Fenster
+        r = readings("own-1001", range(0, 8), n15=0.95)        # all in one 0.4 s window
         self.assertIsNone(ji.vote(r, {"own-1001": "own"}, FPS)["own-1001"].number)
 
     def test_windows_close_together_are_not_enough(self):
-        r = readings("own-1001", [0, 10, 20], n15=0.95)        # drei Fenster, aber nur 0,8 s
+        r = readings("own-1001", [0, 10, 20], n15=0.95)        # three windows, but only 0.8 s
         result = ji.vote(r, {"own-1001": "own"}, FPS)["own-1001"]
         self.assertEqual(result.windows, 3)
         self.assertIsNone(result.number)
@@ -58,10 +58,10 @@ class VoteTest(unittest.TestCase):
         self.assertIsNone(ji.vote(r, {"own-1001": "own"}, FPS)["own-1001"].number)
 
     def test_many_sure_readings_count_even_when_unsure_windows_lean_the_other_way(self):
-        # sechs Fenster mit 15 sicher, danach sechs Fenster, in denen 75 knapp vor 15 liegt (halb verdeckter Rücken)
+        # six windows with 15 sure, then six windows in which 75 lies just ahead of 15 (half-covered back)
         r = readings("opponent-1005", SPREAD, n15=0.9) + readings("opponent-1005", [180, 210, 240, 270, 300, 330], n75=0.45, n15=0.38)
         result = ji.vote(r, {"opponent-1005": "opponent"}, FPS)["opponent-1005"]
-        self.assertLess(result.agreement, ji.MIN_AGREEMENT)       # nach der Mehrheit der Fenster allein bliebe sie unbekannt
+        self.assertLess(result.agreement, ji.MIN_AGREEMENT)       # by the majority of windows alone it would stay unknown
         self.assertEqual(result.number, 15)
 
     def test_sure_readings_of_another_number_block_the_evidence_path(self):
@@ -132,7 +132,7 @@ class SquadTest(unittest.TestCase):
 
 
 def tn(track, team, number, confidence=0.95):
-    """Fertiges Abstimmungsergebnis mit gestützter Nummer."""
+    """Finished vote result with a supported number."""
     return ji.TrackNumber(track, team, [(number, confidence), (number % 99 + 1, 1 - confidence)], 5, 3.0, 1.0)
 
 
@@ -141,7 +141,7 @@ def span(a, b):
 
 
 def walk(spans, ends):
-    """Lage je Bild: gerade von der ersten zur letzten Lage."""
+    """Position per frame: straight from the first to the last position."""
     out = {}
     for t, frames in spans.items():
         fs = sorted(frames)
@@ -190,7 +190,7 @@ class InterleavedTest(unittest.TestCase):
     def test_interleaved_pieces_close_together_merge(self):
         votes = {"a": tn("a", "own", 9), "b": tn("b", "own", 9)}
         a = {f: point(0.05 * f) for f in list(range(0, 50)) + list(range(100, 150))}
-        b = {f: point(0.05 * f + 0.3) for f in range(55, 95)}       # liegt in der Lücke von a
+        b = {f: point(0.05 * f + 0.3) for f in range(55, 95)}       # lies in the gap of a
         players = ji.merge_by_number({"a": 9, "b": 9}, votes, {"a": a, "b": b}, {"a": "own", "b": "own"}, FPS)
         self.assertEqual(len(players), 1)
 
@@ -198,7 +198,7 @@ class InterleavedTest(unittest.TestCase):
 class HandOverTest(unittest.TestCase):
     def test_short_overlap_is_a_hand_over(self):
         votes = {"a": tn("a", "own", 7), "b": tn("b", "own", 7)}
-        spans = {"a": span(0, 100), "b": span(95, 200)}            # 6 Bilder gleichzeitig: Übergabe
+        spans = {"a": span(0, 100), "b": span(95, 200)}            # 6 frames at the same time: handover
         self.assertEqual(ji.assign(votes, spans, FPS), {"a": 7, "b": 7})
 
 
@@ -208,7 +208,7 @@ class MergeTest(unittest.TestCase):
 
     def test_same_number_reachable_gap_becomes_one_player(self):
         votes = {"a": tn("a", "own", 15), "b": tn("b", "own", 15)}
-        spans = {"a": span(0, 100), "b": span(150, 300)}                 # 2 s Lücke
+        spans = {"a": span(0, 100), "b": span(150, 300)}                 # 2 s gap
         ends = {"a": (point(0), point(10)), "b": (point(14), point(20))}   # 4 m in 2 s
         players = ji.merge_by_number({"a": 15, "b": 15}, votes, walk(spans, ends), self.teams, FPS)
         self.assertEqual(len(players), 1)
@@ -217,7 +217,7 @@ class MergeTest(unittest.TestCase):
 
     def test_too_fast_is_not_merged(self):
         votes = {"a": tn("a", "own", 15, 0.99), "b": tn("b", "own", 15, 0.93)}
-        spans = {"a": span(0, 100), "b": span(125, 300)}                 # 1 s Lücke
+        spans = {"a": span(0, 100), "b": span(125, 300)}                 # 1 s gap
         ends = {"a": (point(0), point(0)), "b": (point(30), point(30))}    # 30 m in 1 s
         players = {p.id: p for p in ji.merge_by_number({"a": 15, "b": 15}, votes, walk(spans, ends), self.teams, FPS)}
         self.assertEqual(players["a"].number, 15)
@@ -238,7 +238,7 @@ class MergeTest(unittest.TestCase):
         spans = {"a": span(0, 100), "c": span(150, 200)}
         ends = {"a": (point(0), point(5)), "c": (point(7), point(9))}
         numbers = ji.assign(votes, spans, FPS)
-        self.assertEqual(numbers, {"a": 15, "c": None})              # allein reicht es nicht für eine Nummer
+        self.assertEqual(numbers, {"a": 15, "c": None})              # alone it is not enough for a number
         players = ji.merge_by_number(numbers, votes, walk(spans, ends), self.teams, FPS)
         self.assertEqual([(p.tracks, p.number) for p in players], [(["a", "c"], 15)])
 
@@ -249,7 +249,7 @@ class MergeTest(unittest.TestCase):
 
     def test_weak_fragment_overlapping_stays_apart(self):
         votes = {"a": tn("a", "own", 15), "c": self.weak("c", 15)}
-        spans = {"a": span(0, 100), "c": span(80, 200)}   # 0,8 s gleichzeitig
+        spans = {"a": span(0, 100), "c": span(80, 200)}   # 0.8 s at the same time
         ends = {"a": (point(0), point(5)), "c": (point(5), point(9))}
         players = ji.merge_by_number({"a": 15, "c": None}, votes, walk(spans, ends), self.teams, FPS)
         self.assertEqual(len(players), 2)
@@ -262,7 +262,7 @@ class MergeTest(unittest.TestCase):
 
 
 class PlayerVoteTest(unittest.TestCase):
-    """Nummern je Spieler: Die Lesungen aller Stücke eines Spielers stimmen gemeinsam ab (Szenario P3/1)."""
+    """Numbers per player: the readings of all pieces of a player vote together (scenario P3/1)."""
 
     def setUp(self):
         import jersey_reader
@@ -270,7 +270,7 @@ class PlayerVoteTest(unittest.TestCase):
         self.pieces = {"a": range(0, 25), "b": range(50, 75), "c": range(100, 125)}
         frames, box = [], []
         for k, fs in enumerate(self.pieces.values()):
-            for f in (fs[0], fs[-1]):        # je Stück zwei Fenster
+            for f in (fs[0], fs[-1]):        # two windows per piece
                 frames.append(f)
                 box.append(k)
         n = len(frames)

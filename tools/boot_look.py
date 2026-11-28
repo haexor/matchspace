@@ -1,22 +1,22 @@
-"""Saubere Fußkacheln: Schuhfarbe aus dem Video, ohne Rasen und Socke (Hilfsmodul für tools/jersey_decal.py).
+"""Clean foot tiles: boot colour from the video, without grass and sock (helper module for tools/jersey_decal.py).
 
-Der Schuh ist im Video nur wenige Pixel groß. Die Fußkachel einer Videotextur (tools/veo_looks.py) ist deshalb ein Mosaik aus Schuh, Socke und
-Rasen, und der Schuh verschwimmt mit dem Boden. Hier wird die Farbe des Schuhs bestimmt (die häufigste Farbe unter allen Texeln, die weder Rasen noch
-Sockenfarbe sind) und die Kachel in dieser Farbe neu gemalt; Hell und Dunkel (Licht, Schnürung, Naht) bleiben aus dem Video erhalten, geglättet.
-Ist kein Schuh auszumachen (zu wenige Texel), bleibt die Kachel, wie sie ist.
+The boot is only a few pixels in size in the video. The foot tile of a video texture (tools/veo_looks.py) is therefore a mosaic of boot, sock and
+grass, and the boot blurs into the ground. Here the boot's colour is determined (the most frequent colour among all texels that are neither grass nor
+sock colour) and the tile is repainted in that colour; light and dark (light, lacing, seam) are kept from the video, smoothed.
+If no boot can be made out (too few texels), the tile stays as it is.
 """
 import cv2
 import numpy as np
 
-GRASS_HUE = (30, 95)        # OpenCV-Farbton 0..180
-GRASS_SAT = 45              # Sättigung 0..255, ab der Grün als Rasen gilt
-SOCK_DIST = 45.0            # Abstand zur Sockenfarbe (BGR), unter dem ein Texel Socke ist
-MIN_BOOT = 24               # so viele Schuh-Texel braucht eine 16 × 16-Kachel mindestens
-SHADE = (0.6, 1.35)         # Grenzen des übernommenen Hell/Dunkel (Faktor auf die Schuhfarbe)
+GRASS_HUE = (30, 95)        # OpenCV hue 0..180
+GRASS_SAT = 45              # saturation 0..255 from which green counts as grass
+SOCK_DIST = 45.0            # distance to the sock colour (BGR) below which a texel is sock
+MIN_BOOT = 24               # a 16 × 16 tile needs at least this many boot texels
+SHADE = (0.6, 1.35)         # limits of the light/dark that is taken over (factor on the boot colour)
 
 
 def boot_colour(tile, sock):
-    """Schuhfarbe (BGR) und Zahl der Schuh-Texel in einer Fußkachel (h, w, 3); sock: Farbe der Socke (BGR). (None, 0), wenn keine auszumachen ist."""
+    """Boot colour (BGR) and number of boot texels in a foot tile (h, w, 3); sock: colour of the sock (BGR). (None, 0) if none can be made out."""
     px = tile.reshape(-1, 3).astype(np.float32)
     hsv = cv2.cvtColor(tile.astype(np.uint8), cv2.COLOR_BGR2HSV).reshape(-1, 3)
     grass = (hsv[:, 0] >= GRASS_HUE[0]) & (hsv[:, 0] <= GRASS_HUE[1]) & (hsv[:, 1] >= GRASS_SAT)
@@ -31,8 +31,8 @@ def boot_colour(tile, sock):
 
 
 def shared_colour(tile_l, tile_r, sock):
-    """Gemeinsame Schuhfarbe beider Füße (beide Schuhe eines Spielers sind gleich, einer ist im Video oft besser zu sehen): die deutlichere Farbe, also die
-    mit dem größeren Farbabstand zwischen den Kanälen; bei gleichem Abstand die mit mehr Schuh-Texeln. None, wenn an keinem Fuß ein Schuh auszumachen ist."""
+    """Shared boot colour of both feet (both boots of a player are the same, and one is often easier to see in the video): the more distinct colour, i.e. the
+    one with the larger colour distance between the channels; with equal distance the one with more boot texels. None if no boot can be made out on either foot."""
     (cl, nl), (cr, nr) = boot_colour(tile_l, sock), boot_colour(tile_r, sock)
     if cl is None or cr is None:
         return cl if cr is None else cr
@@ -43,7 +43,7 @@ def shared_colour(tile_l, tile_r, sock):
 
 
 def clean_foot(tile, sock, colour=None):
-    """Neu gemalte Fußkachel (gleiche Form) oder dieselbe Kachel, wenn kein Schuh auszumachen war. colour: Schuhfarbe (BGR); sonst aus der Kachel."""
+    """Repainted foot tile (same shape) or the same tile if no boot could be made out. colour: boot colour (BGR); otherwise taken from the tile."""
     if colour is None:
         colour, _ = boot_colour(tile, sock)
     if colour is None:

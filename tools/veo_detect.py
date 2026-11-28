@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Erkennt Personen in einem Veo-Panorama (zwei Linsenbilder übereinander).
+"""Detects people in a Veo panorama (two lens images stacked on top of each other).
 
-Aufruf:
+Usage:
     .venv/bin/python tools/veo_detect.py VIDEO AUSGABE.json [BILDER_PRO_SEKUNDE]
 
-Ausgabe: je ausgewertetem Bild die Zeit im Clip und die Boxen je Linse
-(x1, y1, x2, y2, Sicherheit) in Pixeln des jeweiligen Linsenbilds.
+Output: for each processed frame the time in the clip and the boxes per lens
+(x1, y1, x2, y2, confidence) in pixels of the respective lens image.
 """
 import json
 import sys
@@ -37,10 +37,10 @@ def main(video, out, rate="1"):
                 "right": [[round(v, 1) for v in box] for box in results[1].boxes.data[:, :5].tolist()],
             })
             if len(frames) % 20 == 0:
-                print(f"{len(frames)} Bilder, t={index / fps:.0f}s", flush=True)
+                print(f"{len(frames)} frames, t={index / fps:.0f}s", flush=True)
         index += 1
     json.dump({"video": video, "fps": fps, "lensSize": [int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)), half], "frames": frames}, open(out, "w"))
-    print(f"{len(frames)} Bilder -> {out}")
+    print(f"{len(frames)} frames -> {out}")
 
 
 if __name__ == "__main__":

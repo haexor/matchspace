@@ -2,7 +2,7 @@ import unittest
 
 import numpy as np
 
-from tests import helpers  # noqa: F401  (macht tools/ importierbar)
+from tests import helpers  # noqa: F401  (makes tools/ importable)
 import foot_planting as fp
 import pose_limits
 
@@ -13,10 +13,10 @@ class ContactsTest(unittest.TestCase):
     def test_a_low_slow_ankle_is_a_standing_foot(self):
         n = 40
         ankle = np.zeros((n, 3))
-        ankle[:, 0] = np.linspace(0, 8, n)                       # der Körper läuft mit 5 m/s ...
-        ankle[:, 2] = 0.05                                       # ... der Fuß liegt tief
+        ankle[:, 0] = np.linspace(0, 8, n)                       # the body runs at 5 m/s ...
+        ankle[:, 2] = 0.05                                       # ... the foot is low
         body = ankle[:, :2].copy()
-        ankle[:, 0] = 0.0                                        # ... und bleibt an derselben Stelle
+        ankle[:, 0] = 0.0                                        # ... and stays in the same place
         self.assertTrue(fp.contacts(ankle, body, FPS).all())
 
     def test_a_high_ankle_is_not_standing(self):
@@ -29,7 +29,7 @@ class ContactsTest(unittest.TestCase):
         n = 30
         ankle = np.zeros((n, 3))
         ankle[:, 2] = 0.05
-        ankle[14, 2] = 0.12                                      # ein Bild leicht angehoben: über CONTACT_ON, unter CONTACT_OFF
+        ankle[14, 2] = 0.12                                      # one frame slightly raised: above CONTACT_ON, below CONTACT_OFF
         self.assertTrue(fp.contacts(ankle, np.zeros((n, 2)), FPS).all())
 
 
@@ -60,8 +60,8 @@ class StepPlanTest(unittest.TestCase):
         natural = {s: np.array([[0.0, 0.1 if s == "l" else -0.1]]) + drift for s in "lr"}
         out = fp.step_plan(natural, FPS, np.ones(n, bool))
         lifted = (out["l"][1] > 0).astype(int) + (out["r"][1] > 0).astype(int)
-        self.assertGreater(lifted.max(), 0)                      # es wird gestiegen
-        self.assertEqual(lifted.max(), 1)                        # nie mit beiden Füßen zugleich
+        self.assertGreater(lifted.max(), 0)                      # a step is taken
+        self.assertEqual(lifted.max(), 1)                        # never with both feet at once
         self.assertLessEqual(out["l"][1].max(), fp.STEP_LIFT + 1e-9)
 
     def test_frames_with_a_gait_are_left_alone(self):

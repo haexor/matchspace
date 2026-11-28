@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
-"""Aus den Videoausschnitten je Spieler (tools/photo_candidates.py) mit einer Bild-KI scharfe Ansichten erzeugen (Rück-, Vorder-, Seitenansicht).
+"""Generate sharp views (back, front, side) with an image AI from the video crops per player (tools/photo_candidates.py).
 
-Das Modell kommt aus dem Vergleich in tools/photo_ai_bench.py (Standard: GPT Image 2.5 „sunburst“, Ersatz: Meta Muse). Der Prompt wird aus Fakten gebaut,
-nicht geraten: Rückennummer aus der Spieler-Kennung, Trikotfarben und Rückenschrift je Mannschaft aus teams.json (einmal je Verein eintragen, auch was vorn auf dem Trikot steht: `front`), Haare,
-Hautton und Statur aus dem Ausschnitt. Zwischengespeichert wird je Spieler, Ansicht, Modell und Eingabe: nur Neues kostet Geld, ein zweiter Lauf nichts.
+The model comes from the comparison in tools/photo_ai_bench.py (default: GPT Image 2.5 "sunburst", fallback: Meta Muse). The prompt is built from facts,
+not guessed: shirt number from the player ID, shirt colours and back lettering per team from teams.json (enter once per club, also what is on the front of the shirt: `front`), hair,
+skin tone and build from the crop. Results are cached per player, view, model and input: only new work costs money, a second run costs nothing.
 
-Aufruf (Schlüssel OPENROUTER_API_KEY aus der Umgebung oder .env im Projektordner):
-    python tools/photo_ai.py plan   KANDIDATEN TEAMS.json                       # Anzahl Bilder und Kosten, ohne Aufruf
-    python tools/photo_ai.py lauf   KANDIDATEN TEAMS.json --ausgabe ORDNER      # erzeugen (Standard: alle vier Ansichten)
+Usage (key OPENROUTER_API_KEY from the environment or .env in the project folder):
+    python tools/photo_ai.py plan   KANDIDATEN TEAMS.json                       # number of images and cost, without a call
+    python tools/photo_ai.py lauf   KANDIDATEN TEAMS.json --ausgabe ORDNER      # generate (default: all four views)
         [--ansichten hinten,vorn,links,rechts] [--spieler own-6 ...] [--modell M] [--ersatz M] [--max-kosten 3.0] [--trocken]
-KANDIDATEN ist der Ordner von photo_candidates.py (index.json, SPIELER/ANSICHT.png).
-Schreibt ORDNER/SPIELER/ANSICHT.png, ORDNER/index.json (Modell, Kosten, Prompt-Prüfsumme, Eingabe) und ORDNER/kosten.jsonl.
+KANDIDATEN is the folder from photo_candidates.py (index.json, SPIELER/ANSICHT.png).
+Writes ORDNER/SPIELER/ANSICHT.png, ORDNER/index.json (model, cost, prompt checksum, input) and ORDNER/kosten.jsonl.
 """
 import argparse
 import hashlib
@@ -31,14 +31,14 @@ MAX_COST = 3.0
 ALL_VIEWS = ("hinten", "vorn", "links", "rechts")
 SIDES = ("links", "rechts")
 REF_ORDER = {"hinten": ("vorn", "links", "rechts"), "vorn": ("hinten", "links", "rechts"),
-             "links": ("vorn", "hinten", "rechts"), "rechts": ("vorn", "hinten", "links")}   # welche fertigen Ansichten als Eingabe für eine fehlende dienen
+             "links": ("vorn", "hinten", "rechts"), "rechts": ("vorn", "hinten", "links")}   # which finished views serve as input for a missing one
 VIEW_NAME = {"hinten": "from behind", "vorn": "from the front", "links": "from his left side", "rechts": "from his right side"}
 BENCH_LEDGER = Path(__file__).resolve().parent.parent / "data/work/ki-bench/kosten.jsonl"
-SPREAD = 1.25          # Aufschlag für Wiederholungen bei Fehlern/Ablehnung in der Schätzung
+SPREAD = 1.25          # surcharge for retries after errors/rejection in the estimate
 
 
 def price_stats(model, known=None):
-    """(Ø, min, max) USD je Bild aus den bezahlten Läufen des Vergleichs; ohne Daten aus der Preisliste von OpenRouter, sonst None."""
+    """(avg, min, max) USD per image from the paid runs of the comparison; without data from the OpenRouter price list, otherwise None."""
     costs = []
     if BENCH_LEDGER.exists():
         for line in BENCH_LEDGER.read_text().splitlines():
@@ -57,11 +57,11 @@ def price_stats(model, known=None):
 
 def number_of(player):
     digits = "".join(c for c in player.split("-")[-1] if c.isdigit())
-    return digits if 0 < len(digits) <= 2 else "?"   # Kennungen ab 1000 sind keine Trikotnummern
+    return digits if 0 < len(digits) <= 2 else "?"   # IDs from 1000 on are not shirt numbers
 
 
 def jobs(cand_dir, teams, views, only, folder=None):
-    """Alle (Spieler, Ansicht)-Aufträge, für die es einen Ausschnitt gibt, samt Prompt und Prüfsumme."""
+    """All (player, view) jobs for which a crop exists, with prompt and checksum."""
     index = json.loads((Path(cand_dir) / "index.json").read_text())
     out = []
     for player, entry in index.items():
@@ -73,10 +73,10 @@ def jobs(cand_dir, teams, views, only, folder=None):
             if v not in entry["views"] or not src.exists():
                 continue
             if team is None:
-                sys.exit(f"Mannschaft {entry['team']!r} fehlt in teams.json (shirt, shorts, socks, backText, extra, front).")
+                sys.exit(f"Team {entry['team']!r} is missing in teams.json (shirt, shorts, socks, backText, extra, front).")
             case = {"id": f"{player}-{v}", "player": player, "team": entry["team"], "view": v, "number": number_of(player)}
             prompt = bench.prompt_for(case, team)
-            # Vorderansicht: die erzeugte Rückansicht desselben Spielers als zweites Bild, Seiten: Vorder- und Rückansicht, damit Haare, Gesicht und Statur zusammenpassen
+            # front view: the generated back view of the same player as a second image, sides: front and back view, so that hair, face and build match
             refs = []
             if folder and v == "vorn":
                 refs = [Path(folder) / player / "hinten.png"]
@@ -96,8 +96,8 @@ def jobs(cand_dir, teams, views, only, folder=None):
 
 
 def fill_jobs(cand_dir, teams, views, only, folder, stage):
-    """Ansichten, für die es keinen Videoausschnitt gibt, aus den fertigen Ansichten desselben Spielers erzeugen (statt sie aus dem Video zu füllen).
-    stage "front_back": fehlendes hinten/vorn; stage "side": links, wenn beide Seiten fehlen (die andere Seite wird gespiegelt, siehe mirror_sides)."""
+    """Generate views for which there is no video crop from the finished views of the same player (instead of filling them from the video).
+    stage "front_back": missing hinten/vorn; stage "side": links, if both sides are missing (the other side is mirrored, see mirror_sides)."""
     index = json.loads((Path(cand_dir) / "index.json").read_text())
     out = []
     for player, entry in index.items():
@@ -126,7 +126,7 @@ def fill_jobs(cand_dir, teams, views, only, folder, stage):
 
 
 def mirror_sides(folder, views, only=None):
-    """Fehlt von einem Spieler genau eine Seite, ist sie das gespiegelte Bild der anderen (kostenlos, gleiche Person). Gibt die gespiegelten Dateien zurück."""
+    """If exactly one side of a player is missing, it is the mirrored image of the other (free, same person). Returns the mirrored files."""
     folder = Path(folder)
     index_path = folder / "index.json"
     index = json.loads(index_path.read_text()) if index_path.exists() else {}
@@ -145,7 +145,7 @@ def mirror_sides(folder, views, only=None):
 
 
 def fill_estimate(cand_dir, views, only, folder):
-    """Wie viele Ansichten ohne Ausschnitt aus anderen Ansichten erzeugt werden müssen (ohne die gespiegelten) und wie viele gespiegelt werden."""
+    """How many views without a crop have to be generated from other views (not counting the mirrored ones) and how many are mirrored."""
     index = json.loads((Path(cand_dir) / "index.json").read_text())
     gen = mirror = 0
     for player, entry in index.items():
@@ -180,25 +180,25 @@ def cmd_plan(a, jobs_=None):
     new = [j for j in todo if not cached(index, j, models, folder)]
     players = sorted({j["case"]["player"] for j in todo})
     stats = price_stats(a.modell)
-    if not stats:   # kein Vergleichslauf vorhanden: Preisliste von OpenRouter (frei abrufbar)
+    if not stats:   # no comparison run available: OpenRouter price list (freely accessible)
         try:
             stats = price_stats(a.modell, {m["id"]: m for m in bench.image_models()})
         except (OSError, ValueError, LookupError) as err:   # no connection or an unexpected answer: the plan still stands, only without a price
-            print(f"Preisliste nicht abrufbar: {err}")
+            print(f"Price list not available: {err}")
             stats = None
-    print(f"{len(players)} Spieler mit Ausschnitt, {len(todo)} Ansichten ({', '.join(views)}), davon schon vorhanden {len(todo) - len(new)}, neu {len(new)}.")
+    print(f"{len(players)} players with a crop, {len(todo)} views ({', '.join(views)}), of which already present {len(todo) - len(new)}, new {len(new)}.")
     for t, v in sorted({(j['case']['team'], j['case']['view']) for j in todo}):
-        print(f"  {t:9s} {v:7s} {sum(1 for j in todo if j['case']['team'] == t and j['case']['view'] == v)} Bilder")
+        print(f"  {t:9s} {v:7s} {sum(1 for j in todo if j['case']['team'] == t and j['case']['view'] == v)} images")
     gen, mirror = fill_estimate(a.kandidaten, views, set(a.spieler or []), folder)
     if stats:
         avg, lo, hi = stats
         paid = len(new) + gen   # views generated from the player's other views cost the same as views from a crop
-        print(f"Preis {a.modell}: Ø {avg:.3f}, {lo:.3f}–{hi:.3f} USD je Bild (aus dem Vergleich). Neu: Ø {paid * avg * SPREAD:.2f} USD (mit {int((SPREAD - 1) * 100)} % Aufschlag für Wiederholungen), "
-              f"Obergrenze {max(paid * hi, paid * avg * SPREAD):.2f} USD.")
+        print(f"Price {a.modell}: avg {avg:.3f}, {lo:.3f}–{hi:.3f} USD per image (from the comparison). New: avg {paid * avg * SPREAD:.2f} USD (with {int((SPREAD - 1) * 100)} % surcharge for retries), "
+              f"upper limit {max(paid * hi, paid * avg * SPREAD):.2f} USD.")
     else:
-        print(f"Kein Preis für {a.modell} bekannt (python tools/photo_ai_bench.py modelle).")
+        print(f"No price known for {a.modell} (python tools/photo_ai_bench.py modelle).")
     if gen or mirror:
-        print(f"Ohne Ausschnitt: {gen} Ansichten werden aus den anderen Ansichten desselben Spielers erzeugt, {mirror} Seiten gespiegelt (kostenlos).")
+        print(f"Without a crop: {gen} views are generated from the other views of the same player, {mirror} sides mirrored (free).")
     cmd_plan.extra = gen
     return new
 
@@ -212,7 +212,7 @@ def cmd_lauf(a):
     new = cmd_plan(a)
     for name, team in json.loads(Path(a.teams).read_text()).items():
         if team.get("test"):
-            print(f"Hinweis: Mannschaft {name!r} hat test=true, ihre Rückenschrift ist erfunden (nur für Versuche).")
+            print(f"Note: team {name!r} has test=true, its back lettering is invented (for experiments only).")
     if a.trocken or (not new and not getattr(cmd_plan, "extra", 0) and not mirror_needed(a)):
         return
     folder = Path(a.ausgabe)
@@ -225,7 +225,7 @@ def cmd_lauf(a):
     cache_models = tuple(models)
     missing = [m for m in models if m not in known]
     if missing:
-        sys.exit(f"Unbekannt bei OpenRouter: {missing}")
+        sys.exit(f"Unknown to OpenRouter: {missing}")
     spent = 0.0
     estimates = {m: (price_stats(m, known) or (0.0, 0.0, 0.0))[2] for m in models}   # charged against the limit when a call's outcome stays unknown
 
@@ -234,7 +234,7 @@ def cmd_lauf(a):
         for job in batch:
             case, player, view = job["case"], job["case"]["player"], job["case"]["view"]
             if spent >= a.max_kosten:
-                print(f"Kostengrenze erreicht ({spent:.2f} von {a.max_kosten:.2f} USD), angehalten. Erneut starten (nur Fehlendes wird erzeugt) oder --max-kosten erhöhen.")
+                print(f"Cost limit reached ({spent:.2f} of {a.max_kosten:.2f} USD), stopped. Start again (only what is missing is generated) or raise --max-kosten.")
                 break
             inputs = ([job["src"]] if job["src"] else []) + list(job["refs"])
             url = bench.data_url(inputs[0], bench.INPUT_HEIGHT)
@@ -258,15 +258,15 @@ def cmd_lauf(a):
                     time.sleep(5)
                 if result["ok"]:
                     break
-                print(f"{case['id']}: {model} fehlgeschlagen ({result['error'][:100]})", flush=True)
+                print(f"{case['id']}: {model} failed ({result['error'][:100]})", flush=True)
                 if spent >= a.max_kosten:
                     break
             index.setdefault(player, {})[view] = result
             index_path.write_text(json.dumps(index, indent=1, ensure_ascii=False))
             if result["ok"]:
-                print(f"{case['id']}: {result['model']} ${result['cost']:.4f} (Summe ${spent:.3f})", flush=True)
-    # in Stufen, jede sieht die fertigen Bilder der vorigen: Rücken, Vorderseite (bekommt den Rücken), dann Ansichten ohne Ausschnitt aus den vorhandenen erzeugen,
-    # dann die Seiten (bekommen Vorder- und Rückseite), die fehlende Seite aus der anderen erzeugen bzw. spiegeln
+                print(f"{case['id']}: {result['model']} ${result['cost']:.4f} (total ${spent:.3f})", flush=True)
+    # in stages, each sees the finished images of the previous one: back, front (gets the back), then generate views without a crop from the existing ones,
+    # then the sides (get front and back), generate the missing side from the other or mirror it
     views = tuple(a.ansichten.split(","))
     only = set(a.spieler or [])
 
@@ -288,8 +288,8 @@ def cmd_lauf(a):
     index = json.loads(index_path.read_text()) if index_path.exists() else index
     mirrored = mirror_sides(folder, views, only)
     if mirrored:
-        print(f"{len(mirrored)} Seiten gespiegelt (kostenlos).")
-    print(f"-> {folder} (Kosten dieses Laufs ${spent:.3f})")
+        print(f"{len(mirrored)} sides mirrored (free).")
+    print(f"-> {folder} (cost of this run ${spent:.3f})")
 
 
 if __name__ == "__main__":
@@ -303,7 +303,7 @@ if __name__ == "__main__":
         p.add_argument("--ansichten", default=",".join(VIEWS))
         p.add_argument("--spieler", nargs="*")
         p.add_argument("--modell", default=MODEL)
-        p.add_argument("--ersatz", default=FALLBACK, help="zweites Modell, wenn das erste ablehnt oder ausfällt; leer = keins")
+        p.add_argument("--ersatz", default=FALLBACK, help="second model if the first rejects or fails; empty = none")
         p.add_argument("--max-kosten", type=float, default=MAX_COST)
         p.add_argument("--trocken", action="store_true")
         p.set_defaults(fn=fn)

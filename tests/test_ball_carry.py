@@ -2,7 +2,7 @@ import unittest
 
 import numpy as np
 
-from tests import helpers  # noqa: F401  (macht tools/ importierbar)
+from tests import helpers  # noqa: F401  (makes tools/ importable)
 import ball_carry as bc
 
 CAM = np.array([0.0, -30.0, 8.0])
@@ -14,7 +14,7 @@ def ray_to(point):
 
 
 def hands_at(pos, T):
-    """Ein Spieler, beide Handgelenke bei pos (±0,2 m), in T Bildern."""
+    """One player, both wrists at pos (±0.2 m), in T frames."""
     h = np.zeros((1, T, 2, 3))
     h[0, :, 0] = np.asarray(pos) + [-0.2, 0, 0]
     h[0, :, 1] = np.asarray(pos) + [0.2, 0, 0]
@@ -41,7 +41,7 @@ class RayTest(unittest.TestCase):
         self.assertEqual(bc.held_by(o, d, hands_at([5, 0, 0.3], 1)[:, 0])[0], -1)
 
     def test_ball_at_the_foot_is_not_in_the_hands(self):
-        o, d = ray_to([5, 0, 0.11])            # Ball am Boden, Hände ein Meter darüber
+        o, d = ray_to([5, 0, 0.11])            # ball on the ground, hands one metre above
         self.assertEqual(bc.held_by(o, d, hands_at([5, 0, 1.4], 1)[:, 0])[0], -1)
 
 
@@ -54,7 +54,7 @@ class RunsTest(unittest.TestCase):
     def test_gaps_inside_a_run_are_bridged(self):
         owner = np.full(40, -2)
         owner[5:10] = 0
-        owner[10:14] = -2                        # kein Strahl
+        owner[10:14] = -2                        # no ray
         owner[14:18] = 0
         self.assertEqual(bc.runs(owner), [(5, 18, 0)])
 
@@ -70,19 +70,19 @@ class RunsTest(unittest.TestCase):
         unknown[30:34] = True
         unknown[40:60] = True
         self.assertEqual(bc.extend([(12, 30, 0)], unknown, reach=12), [(0, 34, 0)])
-        self.assertEqual(bc.extend([(34, 40, 0)], unknown, reach=12), [(30, 52, 0)])      # davor die unbekannten 30-33, nach vorn höchstens EXTEND Bilder
+        self.assertEqual(bc.extend([(34, 40, 0)], unknown, reach=12), [(30, 52, 0)])      # before it the unknown 30-33, forwards at most EXTEND frames
 
 
 class CarryTest(unittest.TestCase):
     def test_throw_in_overhead_is_found_and_follows_the_hands(self):
         T = 40
         hands = hands_at([5, 0, 2.2], T)
-        hands[0, :, :, 1] += np.linspace(0, 0.8, T)[:, None]        # die Hände wandern
+        hands[0, :, :, 1] += np.linspace(0, 0.8, T)[:, None]        # the hands move
         origins, directions = np.zeros((T, 3)), np.zeros((T, 3))
         for f in range(T):
             origins[f], directions[f] = ray_to(hands[0, f].mean(axis=0))
         observed = np.ones(T, bool)
-        observed[20:24] = False                                       # Ball kurz nicht erkannt
+        observed[20:24] = False                                       # ball briefly not detected
         found, xyz = bc.carry(origins, directions, observed, hands, np.zeros(T, bool))
         self.assertEqual(found, [(0, 40, 0)])
         np.testing.assert_allclose(xyz[22, :2], hands[0, 22].mean(axis=0)[:2], atol=0.05)
@@ -105,10 +105,10 @@ class CarryTest(unittest.TestCase):
         hands = hands_at([5, 0, 2.0], T)
         origins, directions = np.zeros((T, 3)), np.zeros((T, 3))
         observed = np.zeros(T, bool)
-        for f in list(range(0, 10)) + list(range(40, 50)):      # nur in zwei Stücken erkannt
+        for f in list(range(0, 10)) + list(range(40, 50)):      # detected in two pieces only
             origins[f], directions[f] = ray_to(hands[0, f].mean(axis=0))
             observed[f] = True
-        track = np.tile([20.0, 5.0], (T, 1))                   # Spur zeigt einen Ball weit weg am Boden
+        track = np.tile([20.0, 5.0], (T, 1))                   # track shows a ball far away on the ground
         found, xyz = bc.carry(origins, directions, observed, hands, np.zeros(T, bool), track)
         self.assertEqual(len(found), 1)
         self.assertEqual(found[0][2], 0)
@@ -118,12 +118,12 @@ class CarryTest(unittest.TestCase):
         T = 30
         hands = hands_at([5, 0, 2.0], T)
         origins, directions = np.zeros((T, 3)), np.zeros((T, 3))
-        truth = np.array([5.0, 0.0, 2.35])                     # der Ball ist 0,35 m höher als die Handgelenke des Modells
+        truth = np.array([5.0, 0.0, 2.35])                     # the ball is 0.35 m higher than the model's wrists
         for f in range(T):
             origins[f], directions[f] = ray_to(truth)
         found, xyz = bc.carry(origins, directions, np.ones(T, bool), hands, np.zeros(T, bool))
         self.assertEqual(len(found), 1)
-        # auf dem Strahl durch den echten Ball, in der Tiefe der Hände: die Höhe stimmt besser als die der Handgelenke
+        # on the ray through the real ball, at the depth of the hands: the height is better than that of the wrists
         self.assertGreater(xyz[10, 2], 2.2)
         self.assertLess(np.linalg.norm(xyz[10] - truth), 0.15)
 

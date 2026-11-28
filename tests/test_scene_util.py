@@ -2,7 +2,7 @@ import unittest
 
 import numpy as np
 
-from tests import helpers  # noqa: F401  (macht tools/ importierbar)
+from tests import helpers  # noqa: F401  (makes tools/ importable)
 import scene_util as su
 
 
@@ -62,7 +62,7 @@ class ResampleTest(unittest.TestCase):
 
     def test_a_missing_neighbour_makes_the_result_missing(self):
         out = su.resample(np.array([0.0, np.nan, 4.0]), 3, 1.0)
-        self.assertTrue(np.isnan(out[0]) and np.isnan(out[1]))      # NaN bleibt NaN, auch am Rand eines Lochs
+        self.assertTrue(np.isnan(out[0]) and np.isnan(out[1]))      # NaN stays NaN, also at the edge of a hole
         self.assertEqual(out[2], 4.0)
 
     def test_clamps_at_the_end(self):

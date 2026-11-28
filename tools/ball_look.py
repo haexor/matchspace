@@ -1,15 +1,15 @@
-"""Sieht ein Treffer aus wie ein Ball? Der Spielball ist weiß (mit Muster), die häufigsten Fehltreffer nicht: orangene
-Markierungen, Hände, Schuhe, Linienstücke. Gemessen wird der Anteil heller, farbarmer Bildpunkte um den Treffer."""
+"""Does a hit look like a ball? The match ball is white (with a pattern), the most common false hits are not: orange
+markers, hands, boots, line pieces. What is measured is the share of bright, low-colour pixels around the hit."""
 import cv2
 import numpy as np
 
-RADIUS = 6          # Pixel: halbe Kantenlänge des geprüften Ausschnitts
-BRIGHT, GREY = 110, 80   # Helligkeit mindestens, Farbsättigung höchstens
-MIN_WHITE = 0.06    # darunter ist es kein Ball (an Bällen gemessen ab rund 0,16, an Fehltreffern bis 0,03)
+RADIUS = 6          # pixels: half the edge length of the checked crop
+BRIGHT, GREY = 110, 80   # brightness at least, colour saturation at most
+MIN_WHITE = 0.06    # below this it is not a ball (measured on balls from around 0.16 up, on false hits up to 0.03)
 
 
 def white_share(image: np.ndarray, u: float, v: float, r: int = RADIUS) -> float:
-    """Anteil heller, farbarmer Bildpunkte im Quadrat um (u, v); image: BGR-Linsenbild oder Ausschnitt."""
+    """Share of bright, low-colour pixels in the square around (u, v); image: BGR lens image or crop."""
     h, w = image.shape[:2]
     x0, x1, y0, y1 = max(0, int(u) - r), min(w, int(u) + r), max(0, int(v) - r), min(h, int(v) + r)
     if x1 <= x0 or y1 <= y0:

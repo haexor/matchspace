@@ -2,7 +2,7 @@ import unittest
 
 import numpy as np
 
-from tests import helpers  # noqa: F401  (macht tools/ importierbar)
+from tests import helpers  # noqa: F401  (makes tools/ importable)
 import jersey_eval
 import jersey_reader
 import reference as ref
@@ -72,7 +72,7 @@ BOX = [10, 10, 20, 40]
 
 
 def identity(numbers=None):
-    """a und b (wir) laufen 0–99, c (Gegner) 0–99; bei Bild 50 kreuzen sich a und b."""
+    """a and b (own team) run 0–99, c (opponent) 0–99; at frame 50 a and b cross."""
     numbers = numbers or {}
     return {"fps": FPS, "stamp": "x", "players": {
         name: {"team": team, "keeper": False, "number": numbers.get(name),
@@ -96,7 +96,7 @@ class ReferenceMetricsTest(unittest.TestCase):
         ident, spot = identity(), swap_spot()
         persons = ref.persons(ident, [spot], [answer("s1", "swapped")])
         m = jersey_eval.identity_metrics(jersey_eval.own_matched(ident, persons), FPS)
-        self.assertEqual(m["identitiesPerPerson"], 1.67)       # zwei Personen auf je zwei Spielern, c auf einem
+        self.assertEqual(m["identitiesPerPerson"], 1.67)       # two persons on two players each, c on one
         self.assertAlmostEqual(m["wrongTimeShare"], 100 / 300, places=4)
         self.assertEqual(m["switches"], 2)
 

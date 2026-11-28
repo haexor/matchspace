@@ -2,7 +2,7 @@ import unittest
 
 import numpy as np
 
-from tests import helpers  # noqa: F401  (macht tools/ importierbar)
+from tests import helpers  # noqa: F401  (makes tools/ importable)
 import detector_fusion as df
 
 FPS = 30.0
@@ -22,7 +22,7 @@ class ConfidenceTest(unittest.TestCase):
         out = df.filter_by_confidence(d, 0.3)
         self.assertEqual(out["frames"][0]["left"], [[0, 0, 10, 20, 0.6, 2]])
         self.assertEqual(out["frames"][0]["right"], [])
-        self.assertEqual(len(d["frames"][0]["left"]), 2, "das Original bleibt unverändert")
+        self.assertEqual(len(d["frames"][0]["left"]), 2, "the original stays unchanged")
 
     def test_keeps_a_box_exactly_at_the_threshold(self):
         out = df.filter_by_confidence(det([frame(left=[(0, 0, 1, 1, 0.3)])]), 0.3)
@@ -34,7 +34,7 @@ class TileTest(unittest.TestCase):
         starts = df.tile_origins(2048, 640, 0.25)
         self.assertEqual(starts[0], 0)
         self.assertEqual(starts[-1], 2048 - 640)
-        self.assertTrue(all(b - a <= 640 * 0.75 + 1 for a, b in zip(starts, starts[1:])), "Überlappung mindestens 25 %")
+        self.assertTrue(all(b - a <= 640 * 0.75 + 1 for a, b in zip(starts, starts[1:])), "overlap at least 25 %")
 
     def test_short_axis_gets_one_tile(self):
         self.assertEqual(df.tile_origins(500, 640, 0.25), [0])
@@ -82,7 +82,7 @@ class FuseTest(unittest.TestCase):
         a = det([frame(left=[(0, 0, 10, 20, 0.9), (0, 1, 10, 21, 0.9)])])
         b = det([frame(left=[(0, 0, 10, 20, 0.9)])])
         out = df.fuse_detections(a, b)["frames"][0]["left"]
-        self.assertEqual(len(out), 2, "die zweite Box von a hat keinen Partner und ist sicher genug")
+        self.assertEqual(len(out), 2, "the second box of a has no partner and is confident enough")
 
     def test_different_frame_counts_are_refused(self):
         with self.assertRaises(ValueError):
@@ -108,7 +108,7 @@ class BallMergeTest(unittest.TestCase):
 
     def test_rejects_a_point_the_ball_cannot_reach(self):
         primary = self.track([(0, 0), None, (0.2, 0)])
-        secondary = self.track([None, (30, 0), None])   # 30 m in einem Bild (1/30 s) wären über 900 m/s
+        secondary = self.track([None, (30, 0), None])   # 30 m in one frame (1/30 s) would be over 900 m/s
         merged, added = df.merge_ball_tracks(primary, secondary, FPS)
         self.assertEqual(added, 0)
         self.assertTrue(np.isnan(merged[1, 0]))

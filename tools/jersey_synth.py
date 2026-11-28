@@ -1,11 +1,11 @@
-"""Künstliche Rückenausschnitte zum Trainieren des Nummernlesers (tools/jersey_reader.py).
+"""Artificial back crops for training the number reader (tools/jersey_reader.py).
 
-Gezeichnet wird ein Trikotrücken in zufälligen Farben mit Nummer (1–99) oder ohne (Klasse 0), danach so
-verschlechtert wie im Videostrom eines Spielfelds: Spieler sind nur rund 55 Pixel hoch, der Rücken 18–40.
-Keine Fremddaten, keine Bilder echter Spieler: Das Ergebnis hängt weder von Veo noch von bestimmten
-Trikotfarben ab.
+A shirt back is drawn in random colours with a number (1–99) or without (class 0), then degraded the way
+it is in the video stream of a pitch: players are only about 55 pixels tall, the back 18–40.
+No third-party data, no images of real players: the result depends neither on Veo nor on particular
+shirt colours.
 
-Schriften kommen aus dem System (fc-match), damit kein Pfad im Code steht.
+Fonts come from the system (fc-match), so that no path appears in the code.
 """
 import functools
 import string
@@ -15,42 +15,42 @@ import cv2
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
-CROP_H, CROP_W = 40, 32       # Ausschnitt hochkant: Schulterlinie bis Hüfte
-CLASSES = 100                 # 0 = keine Nummer, n = Nummer n
+CROP_H, CROP_W = 40, 32       # crop in portrait format: shoulder line to hip
+CLASSES = 100                 # 0 = no number, n = number n
 NO_NUMBER = 0
-SCALE = 4                     # gezeichnet wird in vierfacher Größe, dann verkleinert
+SCALE = 4                     # drawn at four times the size, then shrunk
 FONT_NAMES = ("DejaVu Sans:bold", "DejaVu Sans:condensed:bold", "Liberation Sans:bold", "Noto Sans:bold",
               "Open Sans:condensed:bold", "Open Sans:condensed:extrabold")
-SMALL_HEIGHT = (20, 44)       # Höhe des Ausschnitts im Video in Pixeln: 1,2 × Schulter bis Hüfte (gelesen ab 18 px)
-NONE_SHARE = 0.2              # Anteil der Beispiele ohne Nummer in einem Stapel
-MIN_VISIBLE = 0.8             # weniger sichtbare Nummer (verdeckt, abgeschnitten) gilt als „keine Nummer“: nicht raten
-STRETCH = (0.45, 1.1)         # Breite der Ziffern: Trikotnummern sind oft schmal und hoch
+SMALL_HEIGHT = (20, 44)       # height of the crop in the video in pixels: 1.2 × shoulder to hip (read from 18 px)
+NONE_SHARE = 0.2              # share of examples without a number in a batch
+MIN_VISIBLE = 0.8             # less of the number visible (covered, cut off) counts as "no number": do not guess
+STRETCH = (0.45, 1.1)         # width of the digits: shirt numbers are often narrow and tall
 
 
 class FontNotFound(RuntimeError):
-    """Keine passende fette, serifenlose Schrift im System."""
+    """No suitable bold sans-serif font on the system."""
 
 
 @functools.cache
 def find_fonts() -> tuple[str, ...]:
-    """Dateien der Schriften aus FONT_NAMES, die fc-match wirklich findet (nicht nur einen Ersatz)."""
+    """Files of the fonts from FONT_NAMES that fc-match really finds (not just a substitute)."""
     found = []
     for name in FONT_NAMES:
         try:
             res = subprocess.run(["fc-match", "-f", "%{family[0]}|%{file}", name], capture_output=True, text=True,
                                  check=True, timeout=10)
         except (FileNotFoundError, subprocess.CalledProcessError, subprocess.TimeoutExpired) as err:
-            raise FontNotFound(f"fc-match nicht nutzbar: {err}") from err
+            raise FontNotFound(f"fc-match not usable: {err}") from err
         family, _, path = res.stdout.partition("|")
         if family and family.lower() in name.lower() and path not in found:
             found.append(path)
     if not found:
-        raise FontNotFound(f"keine der Schriften {FONT_NAMES} installiert")
+        raise FontNotFound(f"none of the fonts {FONT_NAMES} installed")
     return tuple(found)
 
 
 def normalise(gray: np.ndarray) -> np.ndarray:
-    """Kontrast je Ausschnitt strecken (2. bis 98. Perzentil auf 0–255): macht den Leser farbunabhängig."""
+    """Stretch the contrast per crop (2nd to 98th percentile to 0–255): makes the reader independent of colour."""
     lo, hi = np.percentile(gray, (2, 98))
     if hi - lo < 1:
         return np.zeros_like(gray, dtype=np.uint8)
@@ -67,7 +67,7 @@ def _luma(rgb: np.ndarray) -> float:
 
 
 def _kit(rng: np.random.Generator) -> tuple[np.ndarray, np.ndarray]:
-    """Trikot- und Schriftfarbe mit deutlichem Helligkeitsunterschied; meist helle Schrift auf dunklerem Stoff."""
+    """Shirt and lettering colour with a clear brightness difference; mostly light lettering on darker fabric."""
     while True:
         shirt = _colour(rng)
         ink = np.float32([245, 245, 245]) - rng.uniform(0, 40, 3) if rng.random() < 0.6 else _colour(rng)
@@ -79,7 +79,7 @@ def _kit(rng: np.random.Generator) -> tuple[np.ndarray, np.ndarray]:
 
 def _text_layer(text: str, font_path: str, height_px: float, stretch: float, stroke: int,
                 size: tuple[int, int], centre: tuple[float, float]) -> np.ndarray:
-    """Deckkraft (0–1) eines Textes, dessen Ziffern height_px hoch sind, um centre (x, y) zentriert."""
+    """Opacity (0–1) of a text whose digits are height_px tall, centred on centre (x, y)."""
     font = ImageFont.truetype(font_path, max(int(height_px * 1.35), 4))
     box = font.getbbox(text, stroke_width=stroke)
     tw, th = box[2] - box[0], box[3] - box[1]
@@ -99,9 +99,9 @@ def _text_layer(text: str, font_path: str, height_px: float, stretch: float, str
 
 
 def _one_with_flag(font: ImageFont.FreeTypeFont, stroke: int, flag: float) -> Image.Image:
-    """Eine „1“ wie auf vielen Trikots: senkrechter Strich mit großem schrägem Anstrich, ohne Fuß. flag: Länge des
-    Anstrichs als Anteil der Höhe. Die Systemschriften zeichnen die 1 anders; ohne diese Form liest das Netz
-    eine Trikot-1 als 7."""
+    """A "1" as on many shirts: vertical stroke with a large slanted flag, without a foot. flag: length of the
+    flag as a share of the height. The system fonts draw the 1 differently; without this shape the network reads
+    a shirt 1 as a 7."""
     box = font.getbbox("1", stroke_width=stroke)
     h = box[3] - box[1]
     stem = max(int(h * 0.16) + stroke, 2)
@@ -116,8 +116,8 @@ def _one_with_flag(font: ImageFont.FreeTypeFont, stroke: int, flag: float) -> Im
 
 def _number_layer(number: int, font_path: str, digit_h: float, stretch: float, stroke: int, gap: float,
                   size: tuple[int, int], centre: tuple[float, float], flag: float = 0.0) -> np.ndarray:
-    """Deckkraft einer Nummer, Ziffer für Ziffer gesetzt: Abstand gap (Anteil der Ziffernhöhe) frei wählbar;
-    flag > 0 zeichnet jede 1 als Trikot-1 mit Anstrich dieser Länge."""
+    """Opacity of a number, set digit by digit: spacing gap (share of the digit height) freely selectable;
+    flag > 0 draws each 1 as a shirt 1 with a flag of this length."""
     font = ImageFont.truetype(font_path, max(int(digit_h * 1.35), 4))
     glyphs = []
     for ch in str(number):
@@ -150,16 +150,16 @@ def _blend(img: np.ndarray, alpha: np.ndarray, colour: np.ndarray) -> np.ndarray
 
 
 def _render(number: int, rng: np.random.Generator) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Trikotrücken in SCALE-facher Größe (RGB, float32), dazu Deckkraft der Nummer und Maske der Verdeckung."""
+    """Shirt back at SCALE times the size (RGB, float32), plus the opacity of the number and the occlusion mask."""
     H, W = CROP_H * SCALE, CROP_W * SCALE
     fonts = find_fonts()
     shirt, ink = _kit(rng)
-    outside = np.float32([rng.uniform(30, 80), rng.uniform(80, 150), rng.uniform(20, 70)])   # meist Rasen
+    outside = np.float32([rng.uniform(30, 80), rng.uniform(80, 150), rng.uniform(20, 70)])   # mostly grass
     if rng.random() < 0.3:
         outside = _colour(rng)
     img = np.empty((H, W, 3), np.float32)
     img[:] = outside
-    # Rumpf als Trapez, Arme an den Seiten (Haut, Ärmel oder Trikot)
+    # torso as a trapezoid, arms at the sides (skin, sleeve or shirt)
     top_w, bottom_w = rng.uniform(0.75, 1.0) * W, rng.uniform(0.6, 0.85) * W
     cx = W / 2 + rng.uniform(-0.06, 0.06) * W
     body = np.zeros((H, W), np.uint8)
@@ -172,7 +172,7 @@ def _render(number: int, rng: np.random.Generator) -> tuple[np.ndarray, np.ndarr
             x = cx + side * (top_w / 2 + rng.uniform(-0.05, 0.08) * W)
             cv2.line(img, (int(x), int(rng.uniform(0, 0.2) * H)), (int(x + side * rng.uniform(-0.1, 0.1) * W), int(rng.uniform(0.5, 1.0) * H)),
                      arm.tolist(), int(rng.uniform(0.08, 0.16) * W))
-    # Aufdruck über der Nummer (Verein, Sponsor) oder Brust-Wappen
+    # print above the number (club, sponsor) or chest crest
     if rng.random() < 0.6:
         word = "".join(rng.choice(list(string.ascii_uppercase + "  "), rng.integers(3, 9)))
         layer = _text_layer(word.strip() or "SV", str(rng.choice(fonts)), rng.uniform(0.06, 0.11) * H,
@@ -186,15 +186,15 @@ def _render(number: int, rng: np.random.Generator) -> tuple[np.ndarray, np.ndarr
                                (cx + rng.uniform(-0.06, 0.06) * W, rng.uniform(0.5, 0.66) * H),
                                rng.uniform(0.2, 0.5) if rng.random() < 0.5 else 0.0)
         img = _blend(img, digits * rng.uniform(0.75, 1.0), ink)
-    elif rng.random() < 0.3:   # Vorderseite: kleines Wappen links oben
+    elif rng.random() < 0.3:   # front: small crest at the top left
         cv2.circle(img, (int(cx + rng.uniform(0.1, 0.25) * W), int(rng.uniform(0.2, 0.35) * H)),
                    int(rng.uniform(0.05, 0.1) * W), ink.tolist(), -1)
-    # Stofffalten: Helligkeitswellen auf dem Trikot
+    # fabric folds: brightness waves on the shirt
     yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
     k = rng.uniform(0.01, 0.05) * 4 / SCALE
     folds = 1 + rng.uniform(0, 0.15) * np.sin(k * (xx * np.cos(a := rng.uniform(0, np.pi)) + yy * np.sin(a)) + rng.uniform(0, 6.3))
     img *= folds[..., None] * rng.uniform(0.7, 1.15)
-    # Verdeckung durch einen Arm oder Mitspieler
+    # occlusion by an arm or a teammate
     cover = np.zeros((H, W), np.float32)
     if rng.random() < 0.25:
         colour = _colour(rng) if rng.random() < 0.5 else np.float32([rng.uniform(120, 230), rng.uniform(80, 180), rng.uniform(60, 150)])
@@ -207,11 +207,11 @@ def _render(number: int, rng: np.random.Generator) -> tuple[np.ndarray, np.ndarr
 
 
 def _jitter(img: np.ndarray, rng: np.random.Generator, visible: np.ndarray) -> tuple[np.ndarray, float]:
-    """Schräglage, Drehung und ungenaue Gelenkpunkte: leicht verzerrter, verschobener Bildausschnitt. Gibt dazu
-    zurück, wie viel der sichtbaren Nummer (visible) im Ausschnitt bleibt."""
+    """Tilt, rotation and imprecise keypoints: a slightly distorted, shifted image crop. Also returns
+    how much of the visible number (visible) remains in the crop."""
     H, W = img.shape[:2]
     src = np.float32([[0, 0], [W, 0], [W, H], [0, H]])
-    turn = rng.uniform(-0.25, 0.25)          # Drehung des Körpers: eine Seite schmaler
+    turn = rng.uniform(-0.25, 0.25)          # rotation of the body: one side narrower
     shift = rng.uniform(-0.1, 0.1, 2) * (W, H)
     scale = rng.uniform(0.85, 1.15)
     tilt = np.deg2rad(rng.uniform(-10, 10))
@@ -228,11 +228,11 @@ def _jitter(img: np.ndarray, rng: np.random.Generator, visible: np.ndarray) -> t
 
 
 def _degrade(img: np.ndarray, rng: np.random.Generator) -> np.ndarray:
-    """Auf Videogröße verkleinern, Unschärfe, Rauschen, Kompression; dann wie ein echter Ausschnitt vergrößern."""
+    """Shrink to video size, blur, noise, compression; then enlarge like a real crop."""
     h = int(rng.integers(*SMALL_HEIGHT))
     w = max(int(round(h * CROP_W / CROP_H)), 4)
     small = cv2.resize(img, (w * 2, h * 2), interpolation=cv2.INTER_AREA)
-    if rng.random() < 0.25:   # Bewegungsunschärfe
+    if rng.random() < 0.25:   # motion blur
         n = int(rng.integers(2, 5))
         kernel = np.zeros((n, n), np.float32)
         kernel[n // 2] = 1.0 / n
@@ -248,10 +248,10 @@ def _degrade(img: np.ndarray, rng: np.random.Generator) -> np.ndarray:
 
 
 def make_labelled(number: int, rng: np.random.Generator) -> tuple[np.ndarray, int]:
-    """Ein künstlicher Ausschnitt uint8[CROP_H, CROP_W] mit Nummer number (1–99) oder ohne (NO_NUMBER) und seine
-    Klasse: Ist weniger als MIN_VISIBLE der Nummer zu sehen (verdeckt, abgeschnitten), ist sie NO_NUMBER."""
+    """An artificial crop uint8[CROP_H, CROP_W] with number number (1–99) or without (NO_NUMBER) and its
+    class: if less than MIN_VISIBLE of the number is visible (covered, cut off), it is NO_NUMBER."""
     if not 0 <= number < CLASSES:
-        raise ValueError(f"Nummer {number} außerhalb 0–{CLASSES - 1}")
+        raise ValueError(f"Number {number} outside 0–{CLASSES - 1}")
     img, digits, cover = _render(number, rng)
     out, share = _jitter(img, rng, digits * (1 - cover))
     if number != NO_NUMBER:
@@ -261,12 +261,12 @@ def make_labelled(number: int, rng: np.random.Generator) -> tuple[np.ndarray, in
 
 
 def make_sample(number: int, rng: np.random.Generator) -> np.ndarray:
-    """Nur das Bild aus make_labelled."""
+    """Only the image from make_labelled."""
     return make_labelled(number, rng)[0]
 
 
 def batch(n: int, rng: np.random.Generator, none_share: float = NONE_SHARE) -> tuple[np.ndarray, np.ndarray]:
-    """n Ausschnitte mit Klassen; mindestens einer ohne Nummer."""
+    """n crops with classes; at least one without a number."""
     y = rng.integers(1, CLASSES, n)
     y[rng.random(n) < none_share] = NO_NUMBER
     y[0] = NO_NUMBER

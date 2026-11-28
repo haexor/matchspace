@@ -2,24 +2,24 @@ import unittest
 
 import numpy as np
 
-from tests import helpers  # noqa: F401  (macht tools/ importierbar)
+from tests import helpers  # noqa: F401  (makes tools/ importable)
 import looks_clean as lc
 
 
 def red_torso_with_blob():
-    """64 × 64 Rumpfkachel, rotes Trikot, heller Fleck über der Naht (der Rücken liegt am Rand)."""
+    """64 × 64 torso tile, red shirt, light blob across the seam (the back lies at the edge)."""
     t = np.zeros((64, 64, 3), np.uint8)
     t[:] = (20, 20, 170)
     rolled = np.roll(t, 32, axis=1)
     rolled[26:44, 24:40] = (210, 210, 215)
-    rolled[46:49, 22:42] = (120, 120, 190)      # Schmierstreifen darunter
+    rolled[46:49, 22:42] = (120, 120, 190)      # smear streak beneath it
     return np.roll(rolled, -32, axis=1)
 
 
 class PrintMaskTest(unittest.TestCase):
     def test_finds_blob_and_smear_across_the_seam(self):
         mask = lc.print_mask(red_torso_with_blob())
-        self.assertTrue(mask[30, 30] and mask[35, 24])        # in der gerollten Kachel
+        self.assertTrue(mask[30, 30] and mask[35, 24])        # in the rolled tile
         self.assertFalse(mask[5, 5])
 
     def test_plain_shirt_gives_none(self):

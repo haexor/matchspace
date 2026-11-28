@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
-"""Wandelt einen Veo-Export (Positionsdaten, Halbzeiten) in das MatchSpace-Track-Format um.
+"""Converts a Veo export (position data, halves) into the MatchSpace track format.
 
-Veo misst etwa 2,5-mal pro Sekunde. Die Bahnen werden auf 25 Hz hochgerechnet
-(glatte Kurve durch die Messpunkte), damit Bewegung und Posen flüssig laufen.
-Spuren mit erkannter Rückennummer werden je Mannschaft und Nummer zusammengeführt,
-Spuren ohne Nummer zu anonymen Spielern ("?") verkettet.
+Veo measures about 2.5 times per second. The paths are upsampled to 25 Hz
+(smooth curve through the measurement points) so that movement and poses run smoothly.
+Tracks with a detected shirt number are merged per team and number,
+tracks without a number are chained into anonymous players ("?").
 
-Veo gibt Positionen als Anteil eines Vierecks aus vier angeklickten Ecken an und nimmt
-105 m Platzlänge an. Mit VEO_ALIGN (tools/veo_align.py) und KAMERA (tools/veo_camera.py)
-werden die Positionen auf den echten, selbst ausgemessenen Platz umgerechnet. Ohne die
-beiden Dateien gelten Veos Maße; Strecken und Tempo sind dann nur so gut wie Veos Annahme.
+Veo gives positions as a share of a quadrilateral made of four clicked corners and assumes
+a pitch length of 105 m. With VEO_ALIGN (tools/veo_align.py) and KAMERA (tools/veo_camera.py)
+the positions are converted to the real, self-measured pitch. Without these
+two files Veo's dimensions apply; distances and speeds are then only as good as Veo's assumption.
 
-Aufruf:
+Usage:
     python3 tools/convert_veo.py data/raw/veo/DATUM/export.json web/data/NAME [VEO_ALIGN.json KAMERA.json]
 """
 import json
@@ -24,9 +24,9 @@ from pathlib import Path
 MISSING = -32768
 SCALE = 0.01
 FPS = 25
-MAX_GAP_S = 1.3      # längere Lücken bleiben Lücken
-STITCH_GAP_S = 20.0  # anonyme Spuren verketten: höchstens so lange Pause ...
-STITCH_SPEED = 8.0   # ... und höchstens dieses Tempo (m/s) dazwischen, plus 3 m
+MAX_GAP_S = 1.3      # longer gaps stay gaps
+STITCH_GAP_S = 20.0  # chaining anonymous tracks: at most this long a pause ...
+STITCH_SPEED = 8.0   # ... and at most this speed (m/s) in between, plus 3 m
 
 
 def main(export_path, out_dir, align_path=None, camera_path=None):
@@ -60,7 +60,7 @@ def main(export_path, out_dir, align_path=None, camera_path=None):
                 return i
         return None
 
-    # Welche Veo-Teamkennung (Feld 7) ist die eigene Mannschaft?
+    # Which Veo team ID (field 7) is our own team?
     votes = Counter()
     for t, objs in frames:
         pi = period_of(t)
@@ -72,14 +72,14 @@ def main(export_path, out_dir, align_path=None, camera_path=None):
                 votes[(o[7], left == (periods[pi]["own_side"] == "left"))] += 1
     own_team = max({k[0] for k in votes}, key=lambda team: votes[(team, True)] - votes[(team, False)])
 
-    # Spuren einsammeln: Veo-Spurnummer -> Messpunkte in Metern
+    # Collect tracks: Veo track number -> measurement points in metres
     tracks = defaultdict(lambda: {"pts": [], "jersey": Counter(), "team": Counter(), "gk": 0, "kind": None})
     ball = []
     for t, objs in frames:
         if period_of(t) is None:
             continue
         for o in objs:
-            # Veo: x von links nach rechts, y = 0 an der Kameraseite. MatchSpace: y zeigt von der Kamera weg.
+            # Veo: x from left to right, y = 0 at the camera side. MatchSpace: y points away from the camera.
             p = (t, *metres(o[2], o[3]))
             if o[1] == 6:
                 ball.append(p)
@@ -93,9 +93,9 @@ def main(export_path, out_dir, align_path=None, camera_path=None):
                     if o[4] >= 0:
                         tr["jersey"][int(o[4])] += 1
 
-    # Spuren zu Personen zusammenführen
-    people = {}  # Schlüssel -> {"pts": [...], Metadaten}
-    anon = defaultdict(list)  # Gruppe -> Liste anonymer Personen
+    # Merge tracks into persons
+    people = {}  # key -> {"pts": [...], metadata}
+    anon = defaultdict(list)  # group -> list of anonymous persons
 
     def group_of(tr):
         if tr["kind"] == "referee":
@@ -128,13 +128,13 @@ def main(export_path, out_dir, align_path=None, camera_path=None):
         listed.extend(sorted(anon[group], key=lambda p: -len(p["pts"])))
     listed.sort(key=lambda p: order[p["group"]])
 
-    # Zeitraster: nur die Halbzeiten, lückenlos hintereinander
+    # Time grid: only the halves, back to back without gaps
     meta_periods, starts, total = [], [], 0
     for i, p in enumerate(periods):
         t0, t1 = p["timeframe"]
         n = int((t1 - t0) * FPS) + 1
         starts.append((t0, t1, total))
-        nominal = round((t1 - t0) / 300) * 300  # Regelspielzeit der Halbzeit, auf 5 min gerundet
+        nominal = round((t1 - t0) / 300) * 300  # regulation time of the half, rounded to 5 min
         meta_periods.append({"id": i + 1, "startFrame": total, "endFrame": total + n - 1,
                              "videoStartS": t0, "clockStartS": i * nominal})
         total += n
@@ -175,7 +175,7 @@ def main(export_path, out_dir, align_path=None, camera_path=None):
                 dt = b[0] - a[0]
                 if dt <= 0 or dt > MAX_GAP_S:
                     continue
-                # Catmull-Rom: Tangenten aus den Nachbarpunkten, an Lücken aus dem Segment selbst
+                # Catmull-Rom: tangents from the neighbouring points, at gaps from the segment itself
                 prev = seg[k - 1] if k > 0 and a[0] - seg[k - 1][0] <= MAX_GAP_S else None
                 nxt = seg[k + 2] if k + 2 < len(seg) and seg[k + 2][0] - b[0] <= MAX_GAP_S else None
                 tan = []
@@ -228,7 +228,7 @@ def main(export_path, out_dir, align_path=None, camera_path=None):
     }
     (out_dir / "meta.json").write_text(json.dumps(meta, indent=2, ensure_ascii=False) + "\n")
     named = sum(1 for e in entities if e["kind"] == "player" and "label" not in e)
-    print(f"{total} Frames, {E} Objekte ({named} mit Rückennummer, {E - 1 - named} ohne/Schiedsrichter) -> {out_dir}")
+    print(f"{total} frames, {E} objects ({named} with a shirt number, {E - 1 - named} without/referee) -> {out_dir}")
 
 
 if __name__ == "__main__":

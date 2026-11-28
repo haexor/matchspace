@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
-"""Nur zum Prüfen: Wie gut sind Identität und Rückennummern einer Szene? Gemessen gegen die eigene Referenz.
+"""For checking only: how good are identity and shirt numbers of a scene? Measured against the own reference.
 
-Die Wahrheit ist die Zuordnung der Auswertung ({det}.identity.json), korrigiert an den strittigen Stellen, die der
-Nutzer im Markierwerkzeug entschieden hat ({det}.reference.json; tools/review_spots.py, tools/reference.py).
-Gemessen wird je Erkennung, nicht über die Lage der Szene (specs/003-eigene-referenz/contracts/eval-report.md):
-  - Identitäten je Person (in wie viele Spieler zerfällt sie), falsch zugeordnete Zeit, Personenwechsel ≥ 1 s;
-  - Nummern: richtig, falsch, unbekannt, für Personen mit vom Nutzer angegebener Nummer;
-  - Abdeckung: offene, unklare und verwaiste Stellen, Schätzung aus den Kontrollstellen, Wiederholungen.
-Veo ist nur zweite Meinung (--veo): dieselben Kennzahlen gegen Veo, Abgleich über die rohen Bodenpunkte (ohne
-Versatz), und eine Liste der Stellen, an denen Veo und die Referenz verschiedene Wechsel sehen. Schreibt nichts in
-die Szene.
+The truth is the assignment of the evaluation ({det}.identity.json), corrected at the disputed spots the
+user decided in the review tool ({det}.reference.json; tools/review_spots.py, tools/reference.py).
+Measured per detection, not via the position of the scene (specs/003-own-reference/contracts/eval-report.md):
+  - identities per person (into how many players it falls apart), wrongly assigned time, person switches ≥ 1 s;
+  - numbers: correct, wrong, unknown, for persons with a number given by the user;
+  - coverage: open, unclear and orphaned spots, estimate from the control spots, repeats.
+Veo is only a second opinion (--veo): the same metrics against Veo, matched via the raw ground points (without
+offset), and a list of the spots where Veo and the reference see different switches. Writes nothing into
+the scene.
 
-Aufruf:
+Usage:
     .venv/bin/python tools/jersey_eval.py DETEKTIONEN.json KAMERA.json [--veo VEO_ORDNER VEO_ALIGN.json START_S] [--bericht BERICHT.json] [--lesezeit S]
 """
 import argparse
@@ -29,12 +29,12 @@ import jersey_reader  # noqa: E402
 import reference as ref  # noqa: E402
 
 TEAMS = ("own", "opponent")
-NEAR_SWITCH_S = 1.0   # s: Wechsel laut Referenz und laut Veo, die so nah beieinander liegen, sind derselbe
+NEAR_SWITCH_S = 1.0   # s: switches according to the reference and according to Veo that lie this close together are the same one
 
 
 def duplicate_frames(present: Mapping[str, set[int]], numbers: Mapping[str, int | None],
                      teams: Mapping[str, str]) -> int:
-    """Bilder, in denen zwei Spieler einer Mannschaft dieselbe Nummer tragen."""
+    """Frames in which two players of a team wear the same number."""
     holders: dict[tuple[str, int], list[str]] = {}
     for name, number in numbers.items():
         if number is not None:
@@ -52,7 +52,7 @@ def _references(frames: Mapping[int, tuple | None]) -> list[tuple]:
 
 
 def wrong_time_share(matched: Mapping[str, Mapping[int, tuple | None]]) -> float:
-    """Anteil der zugeordneten Spieler-Bilder, deren Referenz nicht die Hauptperson des Spielers ist."""
+    """Share of the assigned player frames whose reference is not the player's main person."""
     total = wrong = 0
     for frames in matched.values():
         refs = _references(frames)
@@ -63,7 +63,7 @@ def wrong_time_share(matched: Mapping[str, Mapping[int, tuple | None]]) -> float
 
 
 def switches(matched: Mapping[str, Mapping[int, tuple | None]], fps: float) -> int:
-    """Wechsel der Referenzperson innerhalb eines Spielers; Abschnitte unter 1 s zählen nicht."""
+    """Switches of the reference person within a player; stretches under 1 s do not count."""
     count = 0
     for frames in matched.values():
         runs: list[list] = []
@@ -88,7 +88,7 @@ def load_scene(scene_dir: Path) -> tuple[dict, np.ndarray]:
 
 
 def reference(veo_dir: str, align_path: str):
-    import veo_tracks   # Veo nur hier, im Prüfwerkzeug
+    import veo_tracks   # Veo only here, in the checking tool
     align = json.loads(Path(align_path).read_text())
     tracks = veo_tracks.build_tracks(veo_tracks.load_export(veo_dir), align["H"])
 
@@ -99,7 +99,7 @@ def reference(veo_dir: str, align_path: str):
 
 
 def identity_metrics(matched: Mapping[str, Mapping[int, object]], fps: float) -> dict:
-    """Identitäten je Person (Spieler, die ihr mindestens 1 s folgen), falsch zugeordnete Zeit, Wechsel ≥ 1 s."""
+    """Identities per person (players that follow it for at least 1 s), wrongly assigned time, switches ≥ 1 s."""
     shared: dict = {}
     for name, frames in matched.items():
         for person, count in Counter(k for k in frames.values() if k is not None).items():
@@ -111,13 +111,13 @@ def identity_metrics(matched: Mapping[str, Mapping[int, object]], fps: float) ->
 
 
 def own_matched(identity: Mapping, persons: ref.Persons) -> dict[str, dict[int, object]]:
-    """Spieler der Auswertung -> {Bild: Person der Referenz oder None (unklar, offen)}."""
+    """Players of the evaluation -> {frame: person of the reference or None (unclear, open)}."""
     return {name: {d[0]: persons.of.get(tuple(d)) for d in p["detections"]}
             for name, p in identity["players"].items() if p["team"] in TEAMS}
 
 
 def number_report(identity: Mapping, matched: Mapping, persons: ref.Persons, fps: float) -> dict:
-    """Nummern gegen die Referenz: je Mannschaft Personen (≥ 1 s), davon mit Nutzernummer richtig, falsch, unbekannt."""
+    """Numbers against the reference: per team persons (≥ 1 s), of those with a user number correct, wrong, unknown."""
     cover: dict = {}
     for name, frames in matched.items():
         for person, count in Counter(k for k in frames.values() if k is not None).items():
@@ -149,7 +149,7 @@ def number_report(identity: Mapping, matched: Mapping, persons: ref.Persons, fps
 
 
 def coverage(spots: Sequence[ref.Spot], answers: Sequence[ref.Answer], persons: ref.Persons) -> dict:
-    """Wie vollständig die Referenz ist: Stellen, entschieden, unklar, offen, verwaist; Kontrollstellen; Wiederholungen."""
+    """How complete the reference is: spots, decided, unclear, open, orphaned; control spots; repeats."""
     ids = {s.id for s in spots}
     latest = {}
     for a in answers:
@@ -176,7 +176,7 @@ def coverage(spots: Sequence[ref.Spot], answers: Sequence[ref.Answer], persons: 
 
 
 def _changes(matched: Mapping[str, Mapping[int, object]], fps: float) -> list[tuple[int, str, object, object]]:
-    """Personenwechsel ≥ 1 s je Spieler: (Bild, Spieler, vorher, nachher)."""
+    """Person switches ≥ 1 s per player: (frame, player, before, after)."""
     out = []
     for name, frames in matched.items():
         runs: list[list] = []
@@ -194,7 +194,7 @@ def _changes(matched: Mapping[str, Mapping[int, object]], fps: float) -> list[tu
 
 
 def disagreements(own: Mapping, veo: Mapping, fps: float) -> list[dict]:
-    """Wechsel, die nur die Referenz oder nur Veo sieht (Bild, Spieler)."""
+    """Switches that only the reference or only Veo sees (frame, player)."""
     a, b = _changes(own, fps), _changes(veo, fps)
     out = []
     for mine, other, who in ((a, b, "reference"), (b, a, "veo")):
@@ -216,12 +216,12 @@ def main(argv: list[str] | None = None) -> None:
     report_path = jersey_reader.check_private_dir(args.bericht) if args.bericht else None
     for needed, made_by in ((Path(f"{args.det}.identity.json"), "tools/veo_scene.py"), (Path(f"{args.det}.reference.json"), "tools/review_spots.py")):
         if not needed.exists():
-            sys.exit(f"{needed} fehlt; erst {made_by} laufen lassen.")
+            sys.exit(f"{needed} is missing; run {made_by} first.")
     identity = json.loads(Path(f"{args.det}.identity.json").read_text())
     data = json.loads(Path(f"{args.det}.reference.json").read_text())
     spots, answers, _ = ref.from_json(data)
     if data.get("identityStamp") != identity.get("stamp"):
-        print("Hinweis: Die Stellen gehören zu einer älteren Auswertung; erst tools/review_spots.py laufen lassen.", flush=True)
+        print("Note: the spots belong to an older evaluation; run tools/review_spots.py first.", flush=True)
     fps = identity["fps"]
     persons = ref.persons(identity, spots, answers)
     matched = own_matched(identity, persons)
@@ -241,16 +241,16 @@ def main(argv: list[str] | None = None) -> None:
         veo = track_players.match_reference(positions, truth)
         report["veo"] = {**identity_metrics(veo, fps), "disagreements": disagreements(matched, veo, fps)}
     c, o = report["reference"], report["own"]
-    print(f"Referenz: {c['spots']} Stellen, entschieden {c['decided']} (automatisch {c['auto']}, von Hand {c['byHand']}), unklar {c['unclear']}, offen {c['open']}, verwaist {c['orphaned']}; "
-          f"Kontrolle {c['control']['errorsFound']} Fehler in {c['control']['answered']}; Wiederholung {c['repeat']['agree']} von {c['repeat']['spots']} gleich")
+    print(f"Reference: {c['spots']} spots, decided {c['decided']} (automatic {c['auto']}, by hand {c['byHand']}), unclear {c['unclear']}, open {c['open']}, orphaned {c['orphaned']}; "
+          f"control {c['control']['errorsFound']} errors in {c['control']['answered']}; repeat {c['repeat']['agree']} of {c['repeat']['spots']} the same")
     for team, t in o["teams"].items():
-        print(f"{team:9s} Personen {t['persons']:2d}; mit bekannter Nummer: richtig {t['correct']}, falsch {t['wrong']}, unbekannt {t['unknown']}")
-    print(f"eigene Referenz: Identitäten je Person {o['identitiesPerPerson']}, falsch zugeordnete Zeit {o['wrongTimeShare']:.1%}, "
-          f"Wechsel {o['switches']}; Spieler mit Nummer {o['playersWithNumber']}, davon falsch {len(o['wrongPlayers'])}")
+        print(f"{team:9s} persons {t['persons']:2d}; with known number: correct {t['correct']}, wrong {t['wrong']}, unknown {t['unknown']}")
+    print(f"own reference:  identities per person {o['identitiesPerPerson']}, wrongly assigned time {o['wrongTimeShare']:.1%}, "
+          f"switches {o['switches']}; players with number {o['playersWithNumber']}, of which wrong {len(o['wrongPlayers'])}")
     if "veo" in report:
         v = report["veo"]
-        print(f"laut Veo:        Identitäten je Person {v['identitiesPerPerson']}, falsch zugeordnete Zeit {v['wrongTimeShare']:.1%}, "
-              f"Wechsel {v['switches']}; Widersprüche {len(v['disagreements'])}")
+        print(f"per Veo:        identities per person {v['identitiesPerPerson']}, wrongly assigned time {v['wrongTimeShare']:.1%}, "
+              f"switches {v['switches']}; disagreements {len(v['disagreements'])}")
     if report_path:
         report_path.parent.mkdir(parents=True, exist_ok=True)
         report_path.write_text(json.dumps(report, indent=2, ensure_ascii=False, default=str) + "\n")

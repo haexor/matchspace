@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
-"""Hält Laufwege im Bereich dessen, was ein Mensch kann.
+"""Keeps paths within what a human can do.
 
-Zwei Schritte je Spieler:
+Two steps per player:
 
-1. Sprünge trennen. Wo eine Bahn schneller als 12 m/s wäre, hat die Quelle zwei Spieler vertauscht
-   oder sich vermessen. Dort wird die Bahn unterbrochen: Die Figur verschwindet kurz und erscheint
-   am neuen Ort, statt über den Platz zu fliegen. Reste unter einer halben Sekunde entfallen.
-2. Tempo und Beschleunigung begrenzen. Jedes Stück wird so wenig wie möglich geglättet, aber so
-   weit, dass es nie schneller als 8,7 m/s (31 km/h) und nie mit mehr als 8 m/s² unterwegs ist
-   (Beschleunigung über 0,4 s gemittelt). Wo die Messung das einhält, bleibt sie fast unverändert.
+1. Split jumps. Where a path would be faster than 12 m/s, the source has swapped two players
+   or mismeasured. The path is interrupted there: the figure disappears briefly and reappears
+   at the new place, instead of flying across the pitch. Remainders under half a second are dropped.
+2. Limit speed and acceleration. Each piece is smoothed as little as possible, but far enough
+   that it is never faster than 8.7 m/s (31 km/h) and never moving with more than 8 m/s²
+   (acceleration averaged over 0.4 s). Where the measurement already respects that, it stays almost unchanged.
 
-Aufruf (schreibt tracks.bin des Spiels neu; danach tools/synth_poses.py):
+Usage (rewrites the match's tracks.bin; then tools/synth_poses.py):
     .venv/bin/python tools/track_limits.py SPIELORDNER
 
-veo_scene.py nutzt physical() für die selbst gemessenen Positionen.
+veo_scene.py uses physical() for the self-measured positions.
 """
 import json
 import sys
@@ -23,11 +23,11 @@ import numpy as np
 from scipy.linalg import solveh_banded
 
 V_MAX = 8.7        # m/s
-A_MAX = 8.0        # m/s², über 2 * A_SPAN gemittelt
+A_MAX = 8.0        # m/s², averaged over 2 * A_SPAN
 A_SPAN = 0.2       # s
-TELEPORT = 12.0    # m/s: darüber ist es kein Lauf mehr
+TELEPORT = 12.0    # m/s: above this it is no longer running
 MIN_PIECE = 0.5    # s
-BASE = 2.0         # Grundglättung (Gewicht der zweiten Differenzen)
+BASE = 2.0         # base smoothing (weight of the second differences)
 
 
 def pieces(mask, minimum=1):
@@ -36,7 +36,7 @@ def pieces(mask, minimum=1):
 
 
 def acceleration(pos, fps):
-    """Beschleunigung (m/s²) je Bild, über ±A_SPAN gemittelt; so rechnet auch tools/check_motion.py."""
+    """Acceleration (m/s²) per frame, averaged over ±A_SPAN; tools/check_motion.py computes it the same way."""
     w = max(int(round(A_SPAN * fps)), 1)
     acc = np.zeros(len(pos))
     if len(pos) > 2 * w + 1:
@@ -46,7 +46,7 @@ def acceleration(pos, fps):
 
 
 def _solve(z, lam, mu):
-    """Minimiert Σ|x - z|² + Σ lam·|zweite Differenz|² + Σ mu·|erste Differenz|²."""
+    """Minimises Σ|x - z|² + Σ lam·|second difference|² + Σ mu·|first difference|²."""
     n = len(z)
     ab = np.zeros((3, n))
     ab[0] = 1.0
@@ -63,7 +63,7 @@ def _solve(z, lam, mu):
 
 
 def physical(pos, fps, v_max=V_MAX, a_max=A_MAX):
-    """Glättet ein lückenloses Bahnstück (n, 2) gerade so weit, dass Tempo und Beschleunigung möglich sind."""
+    """Smooths a gapless path piece (n, 2) just far enough that speed and acceleration are possible."""
     n = len(pos)
     if n < 6:
         return pos.copy()
@@ -86,14 +86,14 @@ def physical(pos, fps, v_max=V_MAX, a_max=A_MAX):
 
 
 def split_teleports(pos, fps):
-    """Unterbricht eine Bahn (n, 2; NaN = nicht da) an Stellen, an denen sie über TELEPORT schnell wäre."""
+    """Interrupts a path (n, 2; NaN = not there) at places where it would be faster than TELEPORT."""
     out = pos.copy()
     step = np.linalg.norm(np.diff(pos, axis=0), axis=1) * fps
     jump = np.zeros(len(pos), bool)
     with np.errstate(invalid="ignore"):
         bad = np.flatnonzero(step > TELEPORT)
     jump[bad] = jump[bad + 1] = True
-    jump = np.convolve(jump, np.ones(5), "same") > 0          # samt der Übergangsbilder daneben
+    jump = np.convolve(jump, np.ones(5), "same") > 0          # including the transition frames beside it
     out[jump] = np.nan
     for a, b in pieces(~np.isnan(out[:, 0])):
         if b - a < MIN_PIECE * fps:
@@ -102,7 +102,7 @@ def split_teleports(pos, fps):
 
 
 def clean(pos, fps):
-    """Beide Schritte für eine ganze Bahn mit Lücken."""
+    """Both steps for a whole path with gaps."""
     out = split_teleports(pos, fps)
     for a, b in pieces(~np.isnan(out[:, 0])):
         out[a:b] = physical(out[a:b], fps)
@@ -133,7 +133,7 @@ def main(folder):
         tracks[:, i, :2] = np.where(np.isnan(new), missing, np.round(new / scale))
         tracks[gone, i, 2] = missing
     tracks.tofile(folder / meta["tracks"]["file"])
-    print(f"{folder}: höchstes Tempo vorher {worst:.0f} m/s; {cut} Spieler-Bilder an Sprüngen entfernt, {moved} um mehr als 0,3 m verschoben")
+    print(f"{folder}: highest speed before {worst:.0f} m/s; {cut} player frames removed at jumps, {moved} shifted by more than 0.3 m")
 
 
 if __name__ == "__main__":

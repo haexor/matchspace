@@ -1,14 +1,14 @@
-"""Klare Stellen von der Auswertung selbst beantworten, damit der Nutzer nur noch Unklares sehen muss.
+"""Answer clear spots by the evaluation itself, so that the user only has to see the unclear ones.
 
-An einer Stelle mit mindestens zwei Beteiligten vorher gilt: Sieht jede Box nachher einer Box von vorher um mindestens
-MARGIN ähnlicher als allen anderen (Kosinus der gelernten Bildmerkmale, appearance.learn_fingerprint), ist die Zuordnung
-eindeutig und wird als Antwort mit Herkunft "auto" eingetragen. An manuell beantworteten Stellen ändert das nichts.
-Offen bleiben: Stellen mit einem Beteiligten vorher, Kontrollstellen, Nummernstellen und alle mit zu geringem Abstand.
-Gemessen an den ersten 29 Antworten von Hand traf das Aussehen bei Abstand ab 0,3 in 32 von 32 Fällen
-(specs/003-eigene-referenz/research.md R13). Hinweis: Dasselbe Merkmal entscheidet beim Verbinden mit; die Referenz
-ist an diesen Stellen deshalb keine unabhängige Prüfung des Aussehens.
+At a spot with at least two participants before it: if each box after looks at least MARGIN more similar to one
+box from before than to all the others (cosine of the learned image features, appearance.learn_fingerprint), the
+assignment is unambiguous and is entered as an answer with origin "auto". This changes nothing at manually answered spots.
+Remaining open: spots with one participant before, control spots, number spots and all with too small a margin.
+Measured on the first 29 answers by hand, the appearance was right at a margin of 0.3 or more in 32 of 32 cases
+(specs/003-own-reference/research.md R13). Note: the same feature also contributes to connecting; the reference
+at these spots is therefore not an independent check of the appearance.
 
-Reine Logik ohne Datei- und Netzzugriff.
+Pure logic without file or network access.
 """
 import datetime
 from collections.abc import Mapping, Sequence
@@ -17,9 +17,9 @@ import numpy as np
 
 import reference as ref
 
-MARGIN = 0.3                       # Abstand zwischen bester und zweitbester Box von vorher (Kosinus)
-MIN_IMAGES = 2                     # Erkennungen mit Merkmalen, ab denen eine Seite einer Stelle zählt
-SKIP = ("control", "number", "number-unsure")   # unabhängige Prüfung bzw. nur Nummer: nie automatisch
+MARGIN = 0.3                       # margin between the best and second-best box from before (cosine)
+MIN_IMAGES = 2                     # detections with features from which one side of a spot counts
+SKIP = ("control", "number", "number-unsure")   # independent check or number only: never automatic
 
 
 def _mean(rows: Sequence[int], embedding: np.ndarray) -> np.ndarray | None:
@@ -31,8 +31,8 @@ def _mean(rows: Sequence[int], embedding: np.ndarray) -> np.ndarray | None:
 
 
 def decide(spot: ref.Spot, rows: Mapping[str, Mapping[int, int]], embedding: np.ndarray, margin: float = MARGIN):
-    """Zuordnung Buchstabe nachher -> Buchstabe vorher oder None, wenn nicht eindeutig. rows: Spieler -> Bild -> Zeile
-    im Merkmalsfeld."""
+    """Assignment letter after -> letter before, or None if not unambiguous. rows: player -> frame -> row
+    in the feature array."""
     if any(k in SKIP for k in spot.kinds) or len(spot.before) < 2 or not spot.after:
         return None
     mine = lambda name, lo, hi: [i for f, i in rows.get(name, {}).items() if lo <= f < hi]   # noqa: E731
@@ -49,14 +49,14 @@ def decide(spot: ref.Spot, rows: Mapping[str, Mapping[int, int]], embedding: np.
         if sims[0][0] - sims[1][0] < margin:
             return None
         mapping[p.letter] = sims[0][1]
-    if len(set(mapping.values())) != len(mapping):   # zwei Boxen auf derselben Person: nicht eindeutig
+    if len(set(mapping.values())) != len(mapping):   # two boxes on the same person: not unambiguous
         return None
     return mapping
 
 
 def answers(spots: Sequence[ref.Spot], rows: Mapping[str, Mapping[int, int]], embedding: np.ndarray,
             decided: set[str] = frozenset(), margin: float = MARGIN) -> list[ref.Answer]:
-    """Automatische Antworten für alle klaren Stellen, außer den bereits von Hand entschiedenen (decided)."""
+    """Automatic answers for all clear spots, except those already decided by hand (decided)."""
     at = datetime.datetime.now().isoformat(timespec="seconds")
     out = []
     for s in spots:
