@@ -22,8 +22,9 @@ import cv2
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
-import photo_ai_bench as bench  # noqa: E402
-import veo_looks as vl  # noqa: E402
+import image_api as api  # noqa: E402
+import person_masks  # noqa: E402
+from looks_surface import SEGMENTS, TILE  # noqa: E402
 
 MIN_CONFIDENCE = 0.7
 HUES = [(15, "red"), (35, "orange"), (50, "yellow"), (95, "green"), (140, "light blue"), (165, "blue"), (200, "purple"), (235, "pink"), (255, "red")]   # hue 0..255 (OpenCV half-degrees * 255/180)
@@ -41,8 +42,8 @@ def colour_name(bgr):
 
 
 def segment_pixels(atlas, tx, ty, f, name, rows=(0.0, 1.0)):
-    seg = next(s for s in vl.SEGMENTS if s[0] == name)
-    x, y, w, h = (v * f for v in seg[1])
+    seg = next(s for s in SEGMENTS if s.name == name)
+    x, y, w, h = (v * f for v in seg.rect)
     px = atlas[ty + y + int(h * rows[0]):ty + y + int(h * rows[1]), tx + x:tx + x + w].reshape(-1, 3)
     return px[px.sum(axis=1) > 45]          # leave out unoccupied (black) texels
 
@@ -51,7 +52,7 @@ def colours(scene_dir):
     meta = json.loads((Path(scene_dir) / "meta.json").read_text())["looks"]
     atlas = cv2.imread(str(Path(scene_dir) / "looks.png"))
     cols, tile = meta["columns"], meta["tile"]
-    f = tile // vl.TILE
+    f = tile // TILE
     teams = {}
     for player, k in meta["players"].items():
         team = player.split("-")[0]
@@ -106,7 +107,7 @@ def black_sleeves(cand_dir, team):
 
 
 def vl_mask(im):
-    r = vl.segmenter().predict(im, imgsz=320, classes=[0], conf=0.3, retina_masks=True, verbose=False)[0]
+    r = person_masks.segmenter().predict(im, imgsz=320, classes=[0], conf=0.3, retina_masks=True, verbose=False)[0]
     if r.masks is None:
         return None
     return (r.masks.data.cpu().numpy() > 0.5).any(axis=0)
@@ -122,8 +123,8 @@ def read_text(image_paths):
     for p in image_paths:
         ok, buf = cv2.imencode(".png", cv2.imread(str(p)))
         urls.append("data:image/png;base64," + base64.b64encode(buf).decode())
-    r = bench.request("/chat/completions", {"model": bench.JUDGE, "usage": {"include": True}, "temperature": 0.2,
-                                            "messages": [{"role": "user", "content": [{"type": "text", "text": prompt}] + [{"type": "image_url", "image_url": {"url": u}} for u in urls]}]})
+    r = api.request("/chat/completions", {"model": api.JUDGE, "usage": {"include": True}, "temperature": 0.2,
+                                          "messages": [{"role": "user", "content": [{"type": "text", "text": prompt}] + [{"type": "image_url", "image_url": {"url": u}} for u in urls]}]})
     try:
         text = r["choices"][0]["message"]["content"]
         data = json.loads(re.search(r"\{.*\}", text, re.S).group(0))

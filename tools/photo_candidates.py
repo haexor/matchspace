@@ -22,8 +22,9 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
 import veo_camera  # noqa: E402
-import veo_looks as vl  # noqa: E402
 import video_io  # noqa: E402
+from looks_observe import load_scene  # noqa: E402
+from looks_surface import unit  # noqa: E402
 
 VIEWS = ("back", "front", "left", "right")
 MIN_FACING = 0.8          # cos of the angle between the viewing direction to the player and the desired side of the torso (≈ 37°)
@@ -56,7 +57,7 @@ def candidates(sc, player):
         li = int(player["lens"][f])
         if li < 0:
             continue
-        lens_name = vl.LENSES[li]
+        lens_name = veo_camera.LENSES[li]
         world = player["world"][f]
         got = box(cam, lens_name, world, n, W, H)
         if got is None:
@@ -65,11 +66,11 @@ def candidates(sc, player):
         if height < MIN_HEIGHT or rect[0] < 4 or rect[2] > W - 4 or rect[1] < 4 or rect[3] > H - 4:
             continue
         hip, sh = (world[n["lHip"]] + world[n["rHip"]]) / 2, (world[n["lShoulder"]] + world[n["rShoulder"]]) / 2
-        up = vl.unit(sh - hip)
-        left = vl.unit(world[n["lShoulder"]] - world[n["rShoulder"]])
-        front = vl.unit(np.cross(left, up))
+        up = unit(sh - hip)
+        left = unit(world[n["lShoulder"]] - world[n["rShoulder"]])
+        front = unit(np.cross(left, up))
         centre = cam["lenses"][lens_name]["centre"]
-        view = vl.unit(centre - (hip + sh) / 2)
+        view = unit(centre - (hip + sh) / 2)
         facing = {"front": float(front @ view), "back": float(-front @ view), "left": float(left @ view), "right": float(-left @ view)}
         # overlap with other figures in the same frame
         overlap = 0.0
@@ -97,7 +98,7 @@ def main(video, det_path, camera_path, background_path, scene_dir, out_dir, only
     global MIN_HEIGHT, MIN_FACING
     MIN_HEIGHT = MIN_HEIGHT if min_height is None else min_height       # smaller thresholds: distant players also get a crop (the AI turns it into a sharp view)
     MIN_FACING = MIN_FACING if min_facing is None else min_facing
-    sc = vl.load_scene(video, det_path, camera_path, background_path, scene_dir)
+    sc = load_scene(video, det_path, camera_path, background_path, scene_dir)
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     cap = video_io.open_video(sc["video"])
@@ -110,7 +111,7 @@ def main(video, det_path, camera_path, background_path, scene_dir, out_dir, only
         if not ok:
             sys.exit(f"Video frame {want} not readable: {sc['video']}")
         lens = image[li * H:(li + 1) * H]
-        w, h = rect[2] - rect[0], rect[3] - rect[1]
+        h = rect[3] - rect[1]
         x0, y0 = int(max(rect[0] - PAD * h, 0)), int(max(rect[1] - PAD * h, 0))
         x1, y1 = int(min(rect[2] + PAD * h, sc["W"])), int(min(rect[3] + PAD * h, H))
         return lens[y0:y1, x0:x1].copy(), (x0, y0, x1, y1)
