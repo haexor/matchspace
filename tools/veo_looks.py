@@ -443,6 +443,8 @@ def load_scene(video, det_path, camera_path, background_path, scene_dir, mesh_pa
 def frames(sc):
     """Die Bilder der Szene (Nummer f der Bewegungsdaten, Videobild), einmal von vorn bis hinten."""
     cap = cv2.VideoCapture(str(sc["video"]))
+    if not cap.isOpened():   # else no frame is read and an all-grey atlas would replace the scene's texture
+        sys.exit(f"Video nicht lesbar: {sc['video']}")
     frame_no, image = -1, None
     for f in range(sc["total"]):
         want = min(int(round(f * sc["ratio"])), len(sc["det"]["frames"]) - 1)
@@ -720,7 +722,7 @@ def main(video, det_path, camera_path, background_path, scene_dir, check_path=No
             extra.append(gmean)
             extra_have.append(gseen.copy())
     filled = np.concatenate([filled, np.array(extra).reshape(-1, TILE * TILE, 3)])
-    have = np.concatenate([have, np.array(extra_have).reshape(-1, TILE * TILE)])
+    have = np.concatenate([have, np.array(extra_have, bool).reshape(-1, TILE * TILE)])   # bool also without a team tile, else "~" below fails
     for k in range(len(filled)):
         for name, (x, y, w, h), _, _ in SEGMENTS:
             block = (np.arange(y, y + h)[:, None] * TILE + np.arange(x, x + w)[None, :])
