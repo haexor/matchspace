@@ -1,21 +1,21 @@
 #!/usr/bin/env python3
-"""Passt ein Skelett so an die 2D-Gelenkpunkte eines Spielers an, dass es aus Kamerasicht mit dem Video übereinstimmt (Hilfsmodul).
+"""Fits a skeleton to a player's 2D keypoints so that it matches the video from the camera's view (helper module).
 
-Was eine Kamera misst, ist die Lage der Gelenke im Bild. Die Tiefe der Haltung misst sie nicht.
-Deshalb wird je Spieler eine Bewegung gesucht, die
+What a camera measures is the position of the joints in the image. It does not measure the depth of the pose.
+So for each player a motion is searched that
 
-  1. im Bild auf den erkannten Gelenkpunkten liegt (gewichtet mit deren Sicherheit),
-  2. in allem, was das Bild offen lässt, einer natürlichen Bewegung folgt: Stehen, Gehen oder
-     Laufen passend zu Tempo und Richtung des Spielers (tools/motion_clips.py), im Takt der
-     im Video sichtbaren Schritte,
-  3. feste Knochenlängen hat, einfache Gelenkgrenzen einhält und sich über die Zeit ruhig ändert.
+  1. lies on the detected keypoints in the image (weighted by their confidence),
+  2. follows a natural motion in everything the image leaves open: standing, walking or
+     running to match the player's speed and direction (tools/motion_clips.py), in time with the
+     steps visible in the video,
+  3. has fixed bone lengths, keeps to simple joint limits and changes smoothly over time.
 
-Wo ein Spieler verdeckt ist oder Gelenke nicht erkannt werden, läuft die natürliche Bewegung
-im Takt weiter. Lücken werden so von beiden Seiten her überbrückt, statt Gelenke gerade zu
-verbinden.
+Where a player is occluded or joints are not detected, the natural motion keeps running
+in time. Gaps are bridged this way from both sides, instead of joining joints with straight
+lines.
 
-Achsen: x, y waagerecht (Feld), z hoch. Gelenke: die ersten 16 aus synth_poses.NAMES (ohne Fersen
-und Fußspitzen, die das Bild nicht hergibt).
+Axes: x, y horizontal (pitch), z up. Joints: the first 16 of synth_poses.NAMES (without heels
+and toes, which the image does not provide).
 """
 import math
 import sys
@@ -33,23 +33,23 @@ from synth_poses import NAMES  # noqa: E402
 
 I = {n: i for i, n in enumerate(NAMES)}
 FIT = NAMES[:16]
-# COCO-Punkt je Gelenk (Kopfmitte und Nase gesondert)
+# COCO point per joint (head centre and nose handled separately)
 COCO = {"lShoulder": 5, "rShoulder": 6, "lElbow": 7, "rElbow": 8, "lWrist": 9, "rWrist": 10,
         "lHip": 11, "rHip": 12, "lKnee": 13, "rKnee": 14, "lAnkle": 15, "rAnkle": 16}
 JOINT_WEIGHT = {"head": 0.8, "nose": 0.4, "lWrist": 0.7, "rWrist": 0.7, "lElbow": 0.9, "rElbow": 0.9}
-MIN_CONF = 0.3          # darunter gilt ein Gelenkpunkt als nicht erkannt
-REF_HEIGHT = 0.9        # Höhe über dem Rasen, um die das Kamerabild linearisiert wird
+MIN_CONF = 0.3          # below this a keypoint counts as not detected
+REF_HEIGHT = 0.9        # height above the grass around which the camera image is linearised
 DROOP = pose_limits.SHOULDER_DROOP
-PHASES = 32             # Stützstellen der Schrittphase bei der Suche nach dem Takt
+PHASES = 32             # sample points of the step phase when searching for the cadence
 ITERATIONS = 400
-DEPTH_STIFFNESS = 4.0   # Gewicht, mit dem die Tiefe der Haltung an der natürlichen Bewegung hängt
-SMOOTHNESS = 150.0      # Gewicht, mit dem sich die Abweichung von der natürlichen Bewegung über die Zeit ruhig ändern muss
+DEPTH_STIFFNESS = 4.0   # weight with which the depth of the pose is tied to the natural motion
+SMOOTHNESS = 150.0      # weight with which the deviation from the natural motion must change smoothly over time
 
 
 def linearize(cam, lens, pos):
-    """Lokale Abbildung Feld -> Bild je Zeitpunkt: Pixel = ref + A · (Punkt - (pos, REF_HEIGHT)).
+    """Local mapping pitch -> image per time step: pixel = ref + A · (point - (pos, REF_HEIGHT)).
 
-    lens: (T,) Linsennummer oder NaN; pos: (T, 2). Rückgabe: ref (T, 2), A (T, 2, 3); NaN ohne Linse."""
+    lens: (T,) lens number or NaN; pos: (T, 2). Returns: ref (T, 2), A (T, 2, 3); NaN without a lens."""
     T = len(pos)
     ref, A = np.full((T, 2), np.nan), np.full((T, 2, 3), np.nan)
     step = 0.3
@@ -67,7 +67,7 @@ def linearize(cam, lens, pos):
 
 
 def targets(kp):
-    """COCO-Punkte (T, 17, 3) -> Zielpunkte (T, 16, 2) und Gewichte (T, 16) für die Gelenke in FIT."""
+    """COCO points (T, 17, 3) -> target points (T, 16, 2) and weights (T, 16) for the joints in FIT."""
     T = len(kp)
     xy, w = np.zeros((T, 16, 2)), np.zeros((T, 16))
     conf = np.nan_to_num(kp[:, :, 2])
@@ -75,7 +75,7 @@ def targets(kp):
     for name, c in COCO.items():
         j = I[name]
         xy[:, j], w[:, j] = pts[:, c], np.where(conf[:, c] >= MIN_CONF, conf[:, c], 0.0) * JOINT_WEIGHT.get(name, 1.0)
-    # Kopfmitte: zwischen den Ohren; sonst Mittel der erkannten Punkte im Gesicht
+    # Head centre: between the ears; otherwise the mean of the detected points on the face
     ears = (conf[:, 3] >= MIN_CONF) & (conf[:, 4] >= MIN_CONF)
     face = np.where(conf[:, :5] >= MIN_CONF, conf[:, :5], 0.0)
     centre = (pts[:, :5] * face[:, :, None]).sum(axis=1) / np.maximum(face.sum(axis=1, keepdims=True), 1e-9)
@@ -86,10 +86,10 @@ def targets(kp):
 
 
 def heading_speed(positions, ball, fps):
-    """Laufrichtung (rad), geglättetes Tempo (m/s) und Geschwindigkeit je Bild; im Stand zeigt die Richtung zum Ball."""
+    """Heading (rad), smoothed speed (m/s) and velocity per frame; when standing, the heading points towards the ball."""
     T = len(positions)
     heading, speed, velocity = np.zeros(T), np.zeros(T), np.zeros((T, 2))
-    span = max(1, round(0.4 * fps))   # die gemessene Bahn zittert; kürzer gemessen "läuft" ein stehender Spieler
+    span = max(1, round(0.4 * fps))   # the measured path jitters; measured over a shorter span a standing player "runs"
     h, smooth = None, 0.0
     for t in range(T):
         if np.isnan(positions[t, 0]):
@@ -118,7 +118,7 @@ def heading_speed(positions, ball, fps):
 
 
 def _turn(d, angle):
-    """Dreht Richtungen (T, ..., 3) je Zeitpunkt um die Hochachse."""
+    """Rotates directions (T, ..., 3) about the vertical axis per time step."""
     c, s = np.cos(angle), np.sin(angle)
     shape = (-1,) + (1,) * (d.ndim - 2)
     c, s = c.reshape(shape), s.reshape(shape)
@@ -129,7 +129,7 @@ def phase_path(cost, steps, present):
     """Best sequence of phase indices (T,) for the observation costs (T, PHASES): from frame to frame the phase should advance by the cadence
     (steps, in indices per frame). Each run of present frames is solved on its own and traced back from its own best end."""
     T = len(cost)
-    offsets = np.arange(PHASES)[None, :] - np.arange(PHASES)[:, None]     # [von, nach]
+    offsets = np.arange(PHASES)[None, :] - np.arange(PHASES)[:, None]     # [from, to]
     total_cost = cost[0].copy() if present[0] else np.zeros(PHASES)
     back = np.zeros((T, PHASES), int)
     ends = {}                                                             # last frame of a run -> its best phase
@@ -157,13 +157,13 @@ def phase_path(cost, steps, present):
 
 
 def natural_motion(positions, ball, fps, lengths, xy=None, weight=None, A=None, start_phase=0.0):
-    """Natürliche Bewegung entlang der Bahn eines Spielers als Knochenrichtungen (T, 20, 3); NaN ohne Position.
+    """Natural motion along a player's path as bone directions (T, 20, 3); NaN without a position.
 
-    Mit Gelenkpunkten (xy, weight aus targets(), A aus linearize()) wird zweierlei aus dem Bild gelesen:
-    ob der Spieler rückwärts läuft (linke und rechte Körperseite erscheinen vertauscht) und in
-    welcher Schrittphase er ist. Die Phase läuft mit der zum Tempo passenden Schrittfrequenz und
-    wird dort, wo Beine zu sehen sind, auf das Bild eingerastet; durch Lücken läuft sie weiter.
-    Rückgabe: Richtungen, Maske "läuft rückwärts"."""
+    With keypoints (xy, weight from targets(), A from linearize()) two things are read from the image:
+    whether the player is running backwards (the left and right sides of the body appear swapped) and
+    which step phase they are in. The phase runs at the step frequency that matches the speed and
+    is locked onto the image wherever legs are visible; it keeps running through gaps.
+    Returns: directions, mask "running backwards"."""
     clips = motion_clips.load()
     T = len(positions)
     present = ~np.isnan(positions[:, 0])
@@ -171,11 +171,11 @@ def natural_motion(positions, ball, fps, lengths, xy=None, weight=None, A=None, 
     backwards = np.zeros(T, bool)
     seen = xy is not None and weight is not None and np.isfinite(A).any()
     if seen:
-        # Rückwärts? Die Linie von der rechten zur linken Schulter (und Hüfte) im Bild gegen die Erwartung bei
-        # Blick in Laufrichtung. Auswertbar nur, wenn der Spieler nicht genau quer zur Kamera steht.
+        # Backwards? The line from the right to the left shoulder (and hip) in the image against the expectation when
+        # facing the running direction. Usable only if the player is not exactly sideways to the camera.
         Ah = np.nan_to_num(A[:, :, :2])
         left = np.column_stack([-np.sin(heading), np.cos(heading)])
-        expect = np.einsum("tij,tj->ti", Ah, left)                      # Bildvektor je Meter nach links
+        expect = np.einsum("tij,tj->ti", Ah, left)                      # image vector per metre to the left
         size = np.linalg.norm(expect, axis=1)
         widest = np.maximum(np.linalg.norm(Ah[:, :, 0], axis=1), np.linalg.norm(Ah[:, :, 1], axis=1))
         evidence, trust = np.zeros(T), np.zeros(T)
@@ -184,8 +184,8 @@ def natural_motion(positions, ball, fps, lengths, xy=None, weight=None, A=None, 
             seen_width = ((xy[:, I[a]] - xy[:, I[b]]) * expect).sum(axis=1) / np.maximum(2 * half * size ** 2, 1e-6)
             evidence += w * np.clip(seen_width, -1, 1)
             trust += w
-        # Nur glauben, was über zwei Sekunden hinweg deutlich ist und mindestens eine Sekunde anhält:
-        # von der Seite gesehen ist links/rechts im Bild Zufall.
+        # Only believe what is clear over two seconds and lasts at least one second:
+        # seen from the side, left/right in the image is chance.
         half = int(fps)
         kernel = np.ones(2 * half + 1)
         total = scene_util.convolve_same(trust, kernel)
@@ -193,7 +193,7 @@ def natural_motion(positions, ball, fps, lengths, xy=None, weight=None, A=None, 
         for a, b in pose_limits.runs(backwards):
             if b - a < fps:
                 backwards[a:b] = False
-    # Drehung zwischen vorwärts und rückwärts über knapp eine halbe Sekunde, nicht in einem Bild
+    # Turn between forwards and backwards over just under half a second, not within one frame
     turn = scene_util.convolve_same(backwards.astype(float), np.hanning(max(3, int(0.45 * fps) | 1)) / np.hanning(max(3, int(0.45 * fps) | 1)).sum())
     facing = heading + math.pi * turn
     advance = 2 * math.pi * clips.cadence(speed) / fps * np.where(backwards, -1.0, 1.0) * (speed > motion_clips.STANDING)
@@ -204,8 +204,8 @@ def natural_motion(positions, ball, fps, lengths, xy=None, weight=None, A=None, 
         d = clips.directions(np.broadcast_to(grid, (T, PHASES)), np.broadcast_to(speed[:, None], (T, PHASES)))
         d = _turn(d, facing)
         joints = pose_limits.build(d.reshape(T * PHASES, 20, 3), lengths).reshape(T, PHASES, 20, 3)
-        pred = np.einsum("tij,tkmj->tkmi", np.nan_to_num(A), joints)          # (T, PHASES, 20, 2), ohne festen Anteil
-        scale = np.maximum(np.linalg.norm(np.nan_to_num(A[:, :, 2]), axis=1), 1e-6)  # Pixel je Meter Höhe
+        pred = np.einsum("tij,tkmj->tkmi", np.nan_to_num(A), joints)          # (T, PHASES, 20, 2), without the fixed part
+        scale = np.maximum(np.linalg.norm(np.nan_to_num(A[:, :, 2]), axis=1), 1e-6)  # pixels per metre of height
         hips = [I["lHip"], I["rHip"]]
         use = [I[n] for n in ("lKnee", "rKnee", "lAnkle", "rAnkle")]
         hip_w = np.minimum(weight[:, hips[0]], weight[:, hips[1]])
@@ -214,13 +214,13 @@ def natural_motion(positions, ball, fps, lengths, xy=None, weight=None, A=None, 
         err = np.linalg.norm(rel_pred - rel_obs[:, None], axis=3) / scale[:, None, None]
         w = weight[:, use] * (hip_w > 0)[:, None] * (speed > motion_clips.STANDING)[:, None]
         cost = (np.minimum(err, 0.35) ** 2 * w[:, None]).sum(axis=2) * 40
-        # Links und rechts verwechselt die Erkennung bei so kleinen Spielern oft: auch die vertauschte Lesart zulassen
+        # The detection often confuses left and right for players this small: also allow the swapped reading
         swap = [1, 0, 3, 2]
         err_swapped = np.linalg.norm(rel_pred - rel_obs[:, None][:, :, swap], axis=3) / scale[:, None, None]
         cost = np.minimum(cost, (np.minimum(err_swapped, 0.35) ** 2 * w[:, None][:, :, swap]).sum(axis=2) * 40 + 0.02)
-        # beste Folge von Phasen: jeder Schritt soll der Schrittfrequenz folgen
+        # best sequence of phases: each step should follow the step frequency
         phase = grid[phase_path(cost, advance * PHASES / (2 * math.pi), present)]
-        # Die Stützstellen sind grob: Phase entlang der Zeit entrollen und glätten
+        # The sample points are coarse: unwrap the phase along time and smooth it
         for a, b in pose_limits.runs(present, 2):
             un = np.unwrap(phase[a:b])
             if b - a >= 7:
@@ -246,7 +246,7 @@ B = {n: i for i, n in enumerate(BONES)}
 
 
 def _forward(d, length):
-    """Knochenrichtungen (T, 12, 3) -> Gelenke (T, 16, 3) relativ zum Becken, dazu Körperachsen."""
+    """Bone directions (T, 12, 3) -> joints (T, 16, 3) relative to the pelvis, plus body axes."""
     up = d[:, B["neck"]]
     hl, sl = d[:, B["hips"]], d[:, B["shoulders"]]
     z = torch.tensor([0.0, 0.0, 1.0], dtype=d.dtype, device=d.device)
@@ -267,7 +267,7 @@ def _forward(d, length):
 
 
 def _prior_bones(d20):
-    """Vorlage (T, 20, 3) -> die 12 Richtungen des Fits."""
+    """Prior (T, 20, 3) -> the 12 directions of the fit."""
     out = np.zeros((len(d20), 12, 3))
     out[:, B["neck"]], out[:, B["head"]] = d20[:, I["neck"]], d20[:, I["head"]]
     out[:, B["hips"]] = pose_limits.unit(d20[:, I["lHip"]] - d20[:, I["rHip"]])
@@ -278,7 +278,7 @@ def _prior_bones(d20):
 
 
 def to_h36m(joints):
-    """Gelenke des Fits (T, 16, 3) relativ zum Becken -> H36M (T, 17, 3)."""
+    """Joints of the fit (T, 16, 3) relative to the pelvis -> H36M (T, 17, 3)."""
     p = np.zeros((len(joints), 17, 3))
     g = lambda n: joints[:, I[n]]  # noqa: E731
     p[:, 1], p[:, 2], p[:, 3] = g("rHip"), g("rKnee"), g("rAnkle")
@@ -291,16 +291,16 @@ def to_h36m(joints):
 
 
 def fit(xy, weight, ref, A, positions, eye, lengths, prior, max_lean, device="cuda"):
-    """Sucht die Bewegung eines Spielers.
+    """Searches for a player's motion.
 
-    xy, weight: Zielpunkte (T, 16, 2) in Pixeln und Gewichte (T, 16) aus targets(); ref, A aus linearize();
-    positions: (T, 2) Bodenposition; eye: Standort der Kamera (3); lengths: Knochenlängen (pose_limits.bone_lengths);
-    prior: natürliche Bewegung (T, 20, 3); max_lean: größte Rumpfneigung je Bild (T,) in rad.
-    Die Körpergröße bleibt fest: Ein zu großes Skelett müsste sich im Bild "klein machen" und würde sich dazu in die
-    Tiefe neigen oder in die Knie gehen.
-    Rückgabe: dict mit h36m (T, 17, 3) relativ zum Becken, shift (T, 2) Versatz der Bodenposition,
-    error (mittlere Abweichung im Bild in Pixeln) und observed (T,) Anteil
-    erkannter Gelenke."""
+    xy, weight: target points (T, 16, 2) in pixels and weights (T, 16) from targets(); ref, A from linearize();
+    positions: (T, 2) ground position; eye: camera position (3); lengths: bone lengths (pose_limits.bone_lengths);
+    prior: natural motion (T, 20, 3); max_lean: largest trunk lean per frame (T,) in rad.
+    The body height stays fixed: a skeleton that is too large would have to "make itself small" in the image and would
+    lean into the depth or bend its knees to do so.
+    Returns: dict with h36m (T, 17, 3) relative to the pelvis, shift (T, 2) offset of the ground position,
+    error (mean deviation in the image in pixels) and observed (T,) share of
+    detected joints."""
     T = len(positions)
     present = ~np.isnan(positions[:, 0]) & ~np.isnan(prior[:, 1, 0])
     usable = present & np.isfinite(A).all(axis=(1, 2))
@@ -314,7 +314,7 @@ def fit(xy, weight, ref, A, positions, eye, lengths, prior, max_lean, device="cu
     px = torch.clamp(A_t[:, :, 2].norm(dim=1), min=1.0) * (lengths["neck"] + lengths["lKnee"] + lengths["lAnkle"] + lengths["head"] + 0.2)
     clear = tt(pose_limits.CLEARANCE[:16])
     lean_cos = torch.cos(tt(max_lean))
-    # Blickrichtung der Kamera am Boden: Versatz in die Tiefe ist kaum messbar und wird klein gehalten
+    # Viewing direction of the camera on the ground: offset in depth is barely measurable and is kept small
     view = tt(positions - np.asarray(eye)[:2])
     view = view / torch.clamp(view.norm(dim=1, keepdim=True), min=1e-6)
     view3 = torch.cat([view, torch.zeros((T, 1), **f64)], dim=1)[:, None]
@@ -322,10 +322,10 @@ def fit(xy, weight, ref, A, positions, eye, lengths, prior, max_lean, device="cu
 
     raw = p0.clone().requires_grad_(True)
     shift = torch.zeros((T, 2), **f64, requires_grad=True)
-    lift = torch.zeros(T, **f64, requires_grad=True)   # Höhe über dem Stand auf dem Rasen (Fuß auf der Spitze, Absprung, Modellfehler)
+    lift = torch.zeros(T, **f64, requires_grad=True)   # height above standing on the grass (foot on its tip, jump, model error)
     opt = torch.optim.Adam([{"params": [raw], "lr": 0.02}, {"params": [shift, lift], "lr": 0.01}])
     seen = (w_t > 0).double()
-    # je Richtung: wird das Gelenk am Ende des Knochens gesehen?
+    # per direction: is the joint at the end of the bone seen?
     end = {"neck": ["lShoulder", "rShoulder"], "head": ["head"], "hips": ["lHip", "rHip"], "shoulders": ["lShoulder", "rShoulder"]}
     stiff = torch.tensor([DEPTH_STIFFNESS * (3.0 if n in ("neck", "head") else 1.0) for n in BONES], **f64)
     bone_seen = torch.stack([torch.stack([seen[:, I[j]] for j in end.get(n, [n])], dim=1).min(dim=1).values for n in BONES], dim=1)
@@ -337,8 +337,8 @@ def fit(xy, weight, ref, A, positions, eye, lengths, prior, max_lean, device="cu
         X[:, :, :2] = X[:, :, :2] + shift[:, None]
         return ref_t[:, None] + torch.einsum("tij,tkj->tki", A_t, X)
 
-    # Links und rechts verwechselt die Erkennung bei so kleinen Spielern oft. Für Beine und Arme wird deshalb je Bild
-    # die Lesart genommen (wie erkannt oder vertauscht), die besser zur aktuellen Haltung passt.
+    # The detection often confuses left and right for players this small. For legs and arms the reading
+    # (as detected or swapped) that fits the current pose better is therefore taken per frame.
     groups = [[I[n] for n in ("lKnee", "rKnee", "lAnkle", "rAnkle")], [I[n] for n in ("lElbow", "rElbow", "lWrist", "rWrist")]]
     mirror = list(range(16))
     for a, b in (("lKnee", "rKnee"), ("lAnkle", "rAnkle"), ("lElbow", "rElbow"), ("lWrist", "rWrist")):
@@ -366,9 +366,9 @@ def fit(xy, weight, ref, A, positions, eye, lengths, prior, max_lean, device="cu
         data = cost_of(J, shift, xy_use, w_use).sum() / T * 2000
 
         diff = d - p0
-        # Im Bild darf die Haltung der Messung folgen. In die Tiefe bleibt sie bei der natürlichen Bewegung, solange
-        # das Bild nicht deutlich etwas anderes verlangt: Sonst würde jede kleine Abweichung der Knochenlängen als
-        # Neigung zur Kamera hin oder von ihr weg gedeutet.
+        # In the image the pose may follow the measurement. In depth it stays with the natural motion unless
+        # the image clearly demands something else: otherwise every small deviation in the bone lengths would be
+        # interpreted as a lean towards or away from the camera.
         deep_diff = (diff * view3).sum(dim=-1)
         prior_term = (((diff ** 2).sum(dim=-1) * (0.02 + 0.5 * (1 - bone_seen)) + stiff * deep_diff ** 2) * here[:, None]).sum() / T
         pair = (here[2:] * here[1:-1] * here[:-2])
@@ -376,7 +376,7 @@ def fit(xy, weight, ref, A, positions, eye, lengths, prior, max_lean, device="cu
         smooth = ((accel ** 2).sum(dim=-1) * pair[:, None]).sum() / T * SMOOTHNESS
         jerk = J[2:] - 2 * J[1:-1] + J[:-2]
         smooth = smooth + ((jerk ** 2).sum(dim=-1) * pair[:, None]).sum() / T * 3
-        # Der Rumpf dreht sich nie ruckartig, auch wenn die Vorlage es täte
+        # The trunk never turns jerkily, even if the prior would
         trunk = d[:, :4]
         turn = trunk[2:] - 2 * trunk[1:-1] + trunk[:-2]
         smooth = smooth + ((turn ** 2).sum(dim=-1) * pair[:, None]).sum() / T * 60
@@ -392,18 +392,18 @@ def fit(xy, weight, ref, A, positions, eye, lengths, prior, max_lean, device="cu
         for side in "lr":
             thigh, shank = d[:, B[side + "Knee"]], d[:, B[side + "Ankle"]]
             ahead = _unit(fwd - (fwd * thigh).sum(-1, keepdim=True) * thigh)
-            limits = limits + (torch.relu((shank * ahead).sum(-1) - 0.05) ** 2).sum() * 3      # Knie beugt nur nach hinten
-            limits = limits + (torch.relu(-(thigh * fwd).sum(-1) - 0.55) ** 2).sum() * 2        # Oberschenkel nicht weit nach hinten
+            limits = limits + (torch.relu((shank * ahead).sum(-1) - 0.05) ** 2).sum() * 3      # knee bends only backwards
+            limits = limits + (torch.relu(-(thigh * fwd).sum(-1) - 0.55) ** 2).sum() * 2        # thigh not far backwards
             out = hl if side == "l" else -hl
             spread = (thigh * out).sum(-1)
-            limits = limits + (torch.relu(spread - 0.6) ** 2 + torch.relu(-0.3 - spread) ** 2).sum() * 3   # abspreizen, kreuzen
+            limits = limits + (torch.relu(spread - 0.6) ** 2 + torch.relu(-0.3 - spread) ** 2).sum() * 3   # spreading, crossing
             hinge = _unit(out - (out * thigh).sum(-1, keepdim=True) * thigh)
-            limits = limits + (torch.relu((shank * hinge).sum(-1).abs() - 0.3) ** 2).sum() * 3    # Knie ist ein Scharnier
+            limits = limits + (torch.relu((shank * hinge).sum(-1).abs() - 0.3) ** 2).sum() * 3    # knee is a hinge
             upper, fore = d[:, B[side + "Elbow"]], d[:, B[side + "Wrist"]]
             behind = -((fore - (fore * upper).sum(-1, keepdim=True) * upper) * chest).sum(-1)
-            limits = limits + (torch.relu(behind - 0.35) ** 2).sum() * 1                        # Unterarm klappt nicht nach hinten
-            limits = limits + (torch.relu(-0.85 - (fore * upper).sum(-1)) ** 2).sum() * 2      # Ellbogen höchstens rund 150°
-        # Beine kreuzen sich kaum: der linke Fuß bleibt links vom rechten (aus Sicht des Beckens)
+            limits = limits + (torch.relu(behind - 0.35) ** 2).sum() * 1                        # forearm does not fold backwards
+            limits = limits + (torch.relu(-0.85 - (fore * upper).sum(-1)) ** 2).sum() * 2      # elbow at most about 150°
+        # Legs hardly cross: the left foot stays left of the right (from the pelvis's point of view)
         for joint, slack in (("Knee", 0.04), ("Ankle", 0.08)):
             apart = ((J[:, I["l" + joint]] - J[:, I["r" + joint]]) * hl).sum(-1)
             limits = limits + (torch.relu(-slack - apart) ** 2).sum() * 150

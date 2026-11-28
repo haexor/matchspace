@@ -2,7 +2,7 @@ import unittest
 
 import numpy as np
 
-from tests import helpers  # noqa: F401  (macht tools/ importierbar)
+from tests import helpers  # noqa: F401  (makes tools/ importable)
 import own_scene
 
 
@@ -10,7 +10,7 @@ class AttachBallTest(unittest.TestCase):
     def test_ball_in_reach_is_pulled_toward_the_toe(self):
         T = 40
         feet = np.zeros((T, 1, 2))
-        ball = np.tile([0.5, 0.0], (T, 1))           # 0,5 m vor der Fußspitze, innerhalb BALL_REACH
+        ball = np.tile([0.5, 0.0], (T, 1))           # 0.5 m in front of the toe, within BALL_REACH
         mid = np.linalg.norm(own_scene.attach_ball(ball, feet, 25)[T // 2])
         self.assertLess(mid, 0.45)
         self.assertGreater(mid, own_scene.BALL_AT_FOOT)
@@ -112,7 +112,7 @@ if __name__ == "__main__":
 
 
 class IdentityFileTest(unittest.TestCase):
-    """{det}.identity.json: welche Erkennung gehört zu welchem Spieler (specs/003-eigene-referenz/data-model.md)."""
+    """{det}.identity.json: which detection belongs to which player (specs/003-own-reference/data-model.md)."""
 
     def row(self, lens, box):
         return np.array([1.0, 2.0, 0, lens, 10, 20, 30, 80, box], float)
@@ -142,7 +142,7 @@ class IdentityFileTest(unittest.TestCase):
 
     def test_no_positions_or_images(self):
         text = str(self.write(self.players()))
-        self.assertNotIn("2.0", text)   # keine Bodenlagen
+        self.assertNotIn("2.0", text)   # no ground positions
 
     def test_stamp_follows_detections(self):
         a = self.write(self.players())["stamp"]

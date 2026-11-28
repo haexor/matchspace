@@ -2,7 +2,7 @@ import unittest
 
 import numpy as np
 
-from tests import helpers  # noqa: F401  (macht tools/ importierbar)
+from tests import helpers  # noqa: F401  (makes tools/ importable)
 import ball_outlook as bo
 import ball_physics as bp
 
@@ -15,7 +15,7 @@ def shot(p0, v, seconds):
 
 
 def track(pts):
-    """Ballspur: Ruhe, Flug über pts, danach unbekannt."""
+    """Ball track: rest, flight over pts, then unknown."""
     xyz = np.full((len(pts) + 20, 3), np.nan)
     xyz[10:10 + len(pts)] = pts
     kind = np.zeros(len(xyz), np.uint8)
@@ -39,7 +39,7 @@ class ParabolaTest(unittest.TestCase):
 
 class OutlookTest(unittest.TestCase):
     def test_shot_stopped_by_contact_would_have_scored(self):
-        pts, _ = shot([30.0, 0.0, 1.0], [20.0, 2.0, 4.0], 0.3)     # nach 0,3 s abgefangen; ungestört wäre er bei x=45 nach 0,75 s im Tor
+        pts, _ = shot([30.0, 0.0, 1.0], [20.0, 2.0, 4.0], 0.3)     # intercepted after 0.3 s; undisturbed it would have been in the goal at x=45 after 0.75 s
         xyz, kind = track(pts)
         (f,) = bo.outlook(xyz, kind, FPS)
         self.assertTrue(f["ended_in_air"])
@@ -57,7 +57,7 @@ class OutlookTest(unittest.TestCase):
             self.assertEqual(f["continuation"]["goal_line"]["verdict"], verdict, v)
 
     def test_landed_flight_is_not_extended(self):
-        pts, _ = shot([0.0, 0.0, 1.0], [5.0, 0.0, 3.0], 0.85)    # fällt wieder auf den Boden
+        pts, _ = shot([0.0, 0.0, 1.0], [5.0, 0.0, 3.0], 0.85)    # falls back to the ground
         pts[-1, 2] = 0.11
         xyz, kind = track(pts)
         (f,) = bo.outlook(xyz, kind, FPS)
@@ -74,7 +74,7 @@ class OutlookTest(unittest.TestCase):
 
 class SpeedTest(unittest.TestCase):
     def test_flight_speed_is_three_dimensional(self):
-        pts, _ = shot([0.0, 0.0, 1.0], [6.0, 0.0, 0.0], 0.5)       # waagerecht abgeworfen: 6 m/s, dazu kommt der Fall
+        pts, _ = shot([0.0, 0.0, 1.0], [6.0, 0.0, 0.0], 0.5)       # thrown horizontally: 6 m/s, plus the fall
         xyz, _ = track(pts)
         v = bo.speed_near(xyz, 10, FPS, after=True)
         self.assertGreater(v, 6.0)
@@ -88,8 +88,8 @@ class SpeedTest(unittest.TestCase):
     def test_before_and_after_use_their_own_side(self):
         xyz = np.full((40, 3), np.nan)
         t = np.arange(40) / FPS
-        xyz[:20, 0] = 2.0 * t[:20]         # vor Bild 20: 2 m/s
-        xyz[21:, 0] = 2.0 * t[20] + 10.0 * (t[21:] - t[20])   # danach: 10 m/s
+        xyz[:20, 0] = 2.0 * t[:20]         # before frame 20: 2 m/s
+        xyz[21:, 0] = 2.0 * t[20] + 10.0 * (t[21:] - t[20])   # after: 10 m/s
         xyz[:, 1:] = np.where(np.isnan(xyz[:, :1]), np.nan, 0.0)
         self.assertAlmostEqual(bo.speed_near(xyz, 20, FPS, after=False), 2.0, places=1)
         self.assertAlmostEqual(bo.speed_near(xyz, 20, FPS, after=True), 10.0, places=1)

@@ -1,22 +1,22 @@
 #!/usr/bin/env python3
-"""Eine Identität je Spieler: Spurstücke derselben Person vorsichtig verbinden, ohne Fremddaten.
+"""One identity per player: carefully connect track pieces of the same person, without third-party data.
 
-Reine Logik ohne Datei-, Video- oder Netzzugriff (außer der Kommandozeile):
-  split_by_colour: Trägt eine Spur mindestens MIN_FOREIGN_S lang das Trikot der anderen Mannschaft, folgt sie
-        dort nicht mehr ihrer Person (Spurwechsel im Gedränge, research.md R3). Sie wird getrennt; der fremde
-        Abschnitt wird ein Stück der anderen Mannschaft, außer dort läuft schon eine Spur dieser Mannschaft.
-  split_by_numbers: Lesen sich die Rücken vor und nach einem Kontakt zweier Spuren derselben Mannschaft als
-        verschiedene sichere Nummern, wird dort getrennt.
-  link: Endet ein Stück und beginnt später ein anderes, werden beide verbunden, wenn genau ein Kandidat klar
-        passt. Hauptmerkmal ist der Laufweg (wohin konnte der Spieler in der Lücke kommen), dazu dieselbe
-        sichere Rückennummer; Aussehen und Größe entscheiden nur mit (research.md R1, R2). Ist der zweitbeste
-        Kandidat nicht deutlich schlechter, bleiben die Stücke getrennt: lieber getrennt als vertauscht.
-Verboten (specs/002-spieler-identitaet/data-model.md): andere Mannschaft, Torwart mit Feldspieler,
-Schiedsrichter untereinander, länger als OVERLAP_S gleichzeitig zu sehen, Beginn mitten in einem anderen Stück,
-unerreichbar, verschiedene sichere Nummern.
+Pure logic without file, video or network access (except the command line):
+  split_by_colour: if a track wears the shirt of the other team for at least MIN_FOREIGN_S, it no longer
+        follows its person there (track switch in a scrum, research.md R3). It is split; the foreign
+        stretch becomes a piece of the other team, unless a track of that team already runs there.
+  split_by_numbers: if the backs before and after a contact of two tracks of the same team read as
+        different sure numbers, it is split there.
+  link: if a piece ends and another begins later, both are connected if exactly one candidate clearly
+        fits. The main feature is the path (where could the player get to in the gap), plus the same
+        sure shirt number; appearance and size only contribute (research.md R1, R2). If the second-best
+        candidate is not clearly worse, the pieces stay separate: better separate than swapped.
+Forbidden (specs/002-player-identity/data-model.md): other team, goalkeeper with outfield player,
+referees among each other, visible at the same time for longer than OVERLAP_S, start in the middle of another piece,
+unreachable, different sure numbers.
 
-Aufruf (zum Prüfen):
-    .venv/bin/python tools/identity_link.py SZENENVIDEO DETEKTIONEN.json KAMERA.json
+Usage (for checking):
+    .venv/bin/python tools/identity_link.py SCENEVIDEO DETECTIONS.json KAMERA.json
 """
 import math
 import sys
@@ -29,32 +29,32 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).parent))
 import jersey_identity  # noqa: E402
 
-MERGE_SPEED = 8.0       # m/s: schneller überbrückt kein Spieler eine Lücke (wie jersey_identity)
-POSITION_NOISE = 1.5    # m: Messrauschen der Lage am Boden
-OVERLAP_S = 0.5         # s: so lange dürfen zwei Stücke einer Person gleichzeitig zu sehen sein (Übergabe)
-SPREAD = 2.0            # m/s: so schnell wächst die Unsicherheit der erwarteten Lage mit der Lücke
-HEADING_S = 0.5         # s: Laufrichtung aus dem Ende des Stücks
-PREDICT_S = 2.0         # s: höchstens so lange wird die Laufrichtung fortgeschrieben (danach bremst jeder)
-BASE_COST = 0.5         # Grundkosten jeder Verbindung: Kosten nahe null machten den Verhältnistest beliebig
-MAX_COST = 2.5          # teurer wird nie verbunden, auch ohne Konkurrenz
-MIN_MARGIN = 1.5        # der zweitbeste Kandidat muss mindestens so viel teurer sein (an 705 eingestellt, an 722 geprüft)
-LOOK_WEIGHT = 5.0       # Gewicht von 1 − Kosinus der Bildmerkmale
-HEIGHT_WEIGHT = 3.0     # Gewicht des relativen Größenunterschieds
-NUMBER_FACTOR = 0.1     # dieselbe sichere Nummer: Kosten mal diesem Faktor
-MIN_LOOK = 8            # Erkennungen, ab denen das Aussehen eines Stücks zählt
+MERGE_SPEED = 8.0       # m/s: no player bridges a gap faster than this (as in jersey_identity)
+POSITION_NOISE = 1.5    # m: measurement noise of the ground position
+OVERLAP_S = 0.5         # s: two pieces of one person may be visible at the same time for this long (handover)
+SPREAD = 2.0            # m/s: this fast the uncertainty of the expected position grows with the gap
+HEADING_S = 0.5         # s: running direction from the end of the piece
+PREDICT_S = 2.0         # s: the running direction is extrapolated for at most this long (after that everyone slows down)
+BASE_COST = 0.5         # base cost of every connection: costs near zero made the ratio test arbitrary
+MAX_COST = 2.5          # nothing more expensive is ever connected, even without competition
+MIN_MARGIN = 1.5        # the second-best candidate must be at least this much more expensive (tuned on 705, checked on 722)
+LOOK_WEIGHT = 5.0       # weight of 1 − cosine of the image features
+HEIGHT_WEIGHT = 3.0     # weight of the relative size difference
+NUMBER_FACTOR = 0.1     # same sure number: cost times this factor
+MIN_LOOK = 8            # detections from which the appearance of a piece counts
 NO_LINK_TEAMS = ("referee",)
-CONTACT_M = 1.5         # m: so nah kommen sich zwei Spuren derselben Mannschaft bei einem Kontakt
-CONTACT_JOIN_S = 0.5    # s: Kontakte mit kürzerer Pause dazwischen sind einer
-COLOUR_SMOOTH_S = 0.2   # s: Farbe je Erkennung über ± so lange geglättet (Mehrheit)
-MIN_FOREIGN_S = 1.0     # s: so lange muss eine Spur fremde Trikots tragen, bevor getrennt wird
-SWAP_NEAR_M = 3.0       # m: so nah muss beim Beginn der fremden Farbe eine andere Spur sein, sonst ist es keine Verwechslung
-SWAP_WINDOW_S = 0.5     # s: um den Beginn der fremden Farbe so lange wird nach der zweiten Person gesucht
-COVERED = 0.5           # Anteil der Bilder, in denen schon eine Spur der anderen Mannschaft dort läuft
+CONTACT_M = 1.5         # m: this close two tracks of the same team come in a contact
+CONTACT_JOIN_S = 0.5    # s: contacts with a shorter pause between them are one
+COLOUR_SMOOTH_S = 0.2   # s: colour per detection smoothed over ± this long (majority)
+MIN_FOREIGN_S = 1.0     # s: this long a track must wear foreign shirts before it is split
+SWAP_NEAR_M = 3.0       # m: another track must be this close when the foreign colour begins, otherwise it is no mix-up
+SWAP_WINDOW_S = 0.5     # s: around the start of the foreign colour the second person is searched for this long
+COVERED = 0.5           # share of frames in which a track of the other team already runs there
 
 
 @dataclass
 class Piece:
-    """Ein Spurstück: Bilder -> Zeile wie aus track_players (Lage r[:2], Linse r[3], Box r[4:8], Boxnummer r[8])."""
+    """A track piece: frames -> row as from track_players (position r[:2], lens r[3], box r[4:8], box number r[8])."""
     id: str
     team: str
     keeper: bool
@@ -74,7 +74,7 @@ class Piece:
 
 @dataclass
 class Look:
-    """Aussehen eines Stücks: gemittelte Bildmerkmale (Länge 1), Zahl der Erkennungen, Größe Schulter–Knöchel in m."""
+    """Appearance of a piece: averaged image features (length 1), number of detections, shoulder–ankle size in m."""
     mean: np.ndarray | None
     count: int
     height_m: float
@@ -86,7 +86,7 @@ class Look:
 
 @dataclass
 class Contact:
-    """Zwei Stücke derselben Mannschaft näher als CONTACT_M; frame: Bild des geringsten Abstands."""
+    """Two pieces of the same team closer than CONTACT_M; frame: frame of the smallest distance."""
     a: str
     b: str
     frame: int
@@ -95,7 +95,7 @@ class Contact:
 
 @dataclass
 class Link:
-    """Verbindung vom Ende eines Spielers zum Anfang eines anderen."""
+    """Connection from the end of one player to the start of another."""
     end: str
     start: str
     cost: float
@@ -103,7 +103,7 @@ class Link:
 
 
 def _cut(p: Piece, at: Sequence[int], teams: Sequence[str] | None = None) -> list[Piece]:
-    """Teilt p vor den Bildern at; Namen {id}/{k}; teams: Mannschaft je Teil (sonst die von p)."""
+    """Splits p before the frames at; names {id}/{k}; teams: team per part (otherwise that of p)."""
     edges = [p.start] + sorted(at) + [p.end + 1]
     out = []
     for k, (lo, hi) in enumerate(zip(edges, edges[1:])):
@@ -114,7 +114,7 @@ def _cut(p: Piece, at: Sequence[int], teams: Sequence[str] | None = None) -> lis
 
 
 def _runs(mask: np.ndarray) -> list[tuple[int, int]]:
-    """Abschnitte (erster, letzter Index) mit mask wahr."""
+    """Stretches (first, last index) where mask is true."""
     out, start = [], None
     for i, m in enumerate(mask):
         if m and start is None:
@@ -128,7 +128,7 @@ def _runs(mask: np.ndarray) -> list[tuple[int, int]]:
 
 
 def contacts(pieces: Sequence[Piece], fps: float) -> list[Contact]:
-    """Kontakte zwischen Stücken derselben Mannschaft (Schiedsrichter ausgenommen)."""
+    """Contacts between pieces of the same team (referees excluded)."""
     out = []
     for i, a in enumerate(pieces):
         for b in pieces[i + 1:]:
@@ -151,8 +151,8 @@ def contacts(pieces: Sequence[Piece], fps: float) -> list[Contact]:
 
 
 def has_company(p: Piece, pieces: Sequence[Piece], frame: int, fps: float) -> bool:
-    """Ist um das Bild herum (± SWAP_WINDOW_S) eine andere Spur näher als SWAP_NEAR_M bei p? Ein Wechsel der Spur
-    auf eine andere Person braucht eine zweite Person in der Nähe."""
+    """Is another track closer than SWAP_NEAR_M to p around the frame (± SWAP_WINDOW_S)? A switch of the track
+    to another person needs a second person nearby."""
     w = int(SWAP_WINDOW_S * fps)
     for o in pieces:
         if o is p:
@@ -164,9 +164,9 @@ def has_company(p: Piece, pieces: Sequence[Piece], frame: int, fps: float) -> bo
 
 
 def split_by_colour(pieces: Sequence[Piece], colours: Mapping[str, int], fps: float) -> list[Piece]:
-    """Trennt Stücke an Abschnitten fremder Trikotfarbe (Farbe je Erkennung in Zeile r[2]); colours: Farbklasse
-    je Mannschaft. Torhüter (eigene Farbe) bleiben ganz. Fremde Farbe ohne eine andere Spur in der Nähe (has_company)
-    ist ein Fehler der Farberkennung und trennt nicht."""
+    """Splits pieces at stretches of foreign shirt colour (colour per detection in row r[2]); colours: colour class
+    per team. Goalkeepers (own colour) stay whole. Foreign colour without another track nearby (has_company)
+    is an error of the colour detection and does not split."""
     team_of = {c: t for t, c in colours.items()}
     half = max(1, int(COLOUR_SMOOTH_S * fps))
     kept, foreign = [], []
@@ -196,7 +196,7 @@ def split_by_colour(pieces: Sequence[Piece], colours: Mapping[str, int], fps: fl
         for part in _cut(p, at, teams):
             (kept if part.team == p.team else foreign).append(part)
     out = list(kept)
-    for q in foreign:   # schon von einer Spur der anderen Mannschaft erfasst? Dann doppelt.
+    for q in foreign:   # already covered by a track of the other team? Then it is a duplicate.
         others = [o for o in kept if o.team == q.team]
         near = sum(1 for f in q.frames
                    if any(f in o.frames and np.linalg.norm(o.at(f) - q.at(f)) < CONTACT_M for o in others))
@@ -207,8 +207,8 @@ def split_by_colour(pieces: Sequence[Piece], colours: Mapping[str, int], fps: fl
 
 def split_by_numbers(pieces: Sequence[Piece], found: Sequence[Contact], readings: Sequence[jersey_identity.Reading],
                      fps: float, squad: Mapping[str, frozenset[int]] | None = None) -> list[Piece]:
-    """Trennt ein Stück an einem Kontakt, wenn die Lesungen davor und danach (bis zum vorigen und nächsten
-    Kontakt) verschiedene sichere Nummern ergeben (jersey_identity.vote)."""
+    """Splits a piece at a contact if the readings before and after (up to the previous and next
+    contact) yield different sure numbers (jersey_identity.vote)."""
     by_piece: dict[str, list[jersey_identity.Reading]] = {}
     for r in readings:
         by_piece.setdefault(r.track, []).append(r)
@@ -237,7 +237,7 @@ def split_by_numbers(pieces: Sequence[Piece], found: Sequence[Contact], readings
 
 
 def heading(p: Piece, fps: float) -> np.ndarray:
-    """Tempo (m/s) am Ende des Stücks, aus den letzten HEADING_S."""
+    """Velocity (m/s) at the end of the piece, from the last HEADING_S."""
     end = p.end
     first = min((f for f in p.frames if f >= end - HEADING_S * fps), default=end)
     if first == end:
@@ -246,9 +246,9 @@ def heading(p: Piece, fps: float) -> np.ndarray:
 
 
 def path_cost(a: Piece, b: Piece, fps: float) -> float:
-    """Abstand des Anfangs von b zur erwarteten Lage in Unsicherheiten; inf, wenn unerreichbar."""
+    """Distance of the start of b from the expected position in units of uncertainty; inf if unreachable."""
     gap = (b.start - a.end) / fps
-    if gap <= 0:   # kurze Übergabe: Lage beider zur selben Zeit vergleichen
+    if gap <= 0:   # short handover: compare the positions of both at the same time
         f = min(a.frames, key=lambda f: abs(f - b.start))
         return float(np.linalg.norm(a.at(f) - b.at(b.start))) / POSITION_NOISE
     d_end = float(np.linalg.norm(b.at(b.start) - a.at(a.end)))
@@ -256,10 +256,10 @@ def path_cost(a: Piece, b: Piece, fps: float) -> float:
         return math.inf
     expected = a.at(a.end) + heading(a, fps) * min(gap, PREDICT_S)
     sigma = POSITION_NOISE + SPREAD * gap
-    # Der Logarithmus ist der Preis der Unsicherheit: Je länger die Lücke, desto breiter die erwartete Lage und desto
-    # weniger Gewicht trägt jeder einzelne Anfang darin. Ohne ihn war jeder späte, ferne Anfang „erreichbar“ und
-    # billiger als einer, der ein Bild später am selben Ort beginnt, und sperrte über den Verhältnistest die richtige
-    # Verbindung (Szene 705, Bild 122/123).
+    # The logarithm is the price of uncertainty: the longer the gap, the wider the expected position and the less
+    # weight each individual start carries in it. Without it every late, distant start was "reachable" and
+    # cheaper than one that begins a frame later at the same place, and via the ratio test blocked the right
+    # connection (scene 705, frame 122/123).
     return float(np.linalg.norm(b.at(b.start) - expected)) / sigma + math.log(sigma / POSITION_NOISE)
 
 
@@ -275,11 +275,11 @@ def look_cost(look_a: Look | None, look_b: Look | None) -> float:
 
 
 def link_cost(a: Piece, b: Piece, look_a: Look | None, look_b: Look | None, fps: float) -> float:
-    """Kosten, das Ende von a mit dem Anfang von b zu verbinden (ohne Nummern); inf bei einem Verbot."""
+    """Cost of connecting the end of a to the start of b (without numbers); inf in case of a prohibition."""
     if a.team != b.team or a.keeper != b.keeper or a.team in NO_LINK_TEAMS:
         return math.inf
     if len(set(a.frames) & set(b.frames)) > OVERLAP_S * fps or b.start < a.end - OVERLAP_S * fps:
-        return math.inf   # gleichzeitig zu sehen, oder b beginnt mitten in a (auch in einer Lücke von a)
+        return math.inf   # visible at the same time, or b begins in the middle of a (also in a gap of a)
     return BASE_COST + path_cost(a, b, fps) + look_cost(look_a, look_b)
 
 
@@ -290,14 +290,14 @@ def _chain_number(chain: Sequence[str], numbers: Mapping[str, int | None]) -> in
 
 def link(pieces: Sequence[Piece], looks: Mapping[str, Look], numbers: Mapping[str, int | None],
          fps: float, log: list[Link] | None = None) -> list[list[str]]:
-    """Spieler als Listen von Stück-Namen (zeitlich geordnet). numbers: sichere Nummer je Stück (oder None).
+    """Players as lists of piece names (ordered in time). numbers: sure number per piece (or None).
 
-    Gierig nach Kosten: Ein Ende wird mit einem Anfang verbunden, wenn die Kosten unter MAX_COST liegen und der
-    zweitbeste Kandidat für dieses Ende wie für diesen Anfang mindestens MIN_MARGIN-mal so teuer ist.
-    ponytail: gierig statt globaler Zuordnung (Netzfluss mit minimalen Kosten); reicht für 5–8 Lücken je
-    Szene, bei vielen gleichzeitigen Lücken wäre die globale Lösung besser."""
+    Greedy by cost: an end is connected to a start if the cost is below MAX_COST and the
+    second-best candidate for this end as well as for this start is at least MIN_MARGIN times as expensive.
+    ponytail: greedy instead of global assignment (min-cost network flow); enough for 5–8 gaps per
+    scene, with many simultaneous gaps the global solution would be better."""
     by_id = {p.id: p for p in pieces}
-    chains = {p.id: [p.id] for p in pieces}   # Spieler, benannt nach seinem ersten Stück
+    chains = {p.id: [p.id] for p in pieces}   # player, named after its first piece
 
     def cost(x: str, y: str) -> float:
         first, last = chains[y][0], chains[x][-1]
@@ -332,7 +332,7 @@ def link(pieces: Sequence[Piece], looks: Mapping[str, Look], numbers: Mapping[st
 
 def open_ends(chains: Sequence[Sequence[str]], pieces: Sequence[Piece], looks: Mapping[str, Look],
               numbers: Mapping[str, int | None], fps: float) -> list[tuple[str, list[tuple[float, str]]]]:
-    """Zum Prüfen: je Spielerende die zwei günstigsten Anfänge anderer Spieler (Kosten, Stück)."""
+    """For checking: per player end the two cheapest starts of other players (cost, piece)."""
     by_id = {p.id: p for p in pieces}
     out = []
     for x in chains:
@@ -354,7 +354,7 @@ def open_ends(chains: Sequence[Sequence[str]], pieces: Sequence[Piece], looks: M
 
 
 def main(argv: list[str] | None = None) -> None:
-    """Prüfausgabe: Kontakte, getrennte Stücke und Verbindungen einer Szene (Ablauf wie tools/own_scene.py)."""
+    """Check output: contacts, split pieces and connections of a scene (flow as in tools/own_scene.py)."""
     import argparse
     import json
     import jersey_reader
@@ -372,7 +372,7 @@ def main(argv: list[str] | None = None) -> None:
     report: list[str] = []
     players = own_scene.split_and_link(identities, args.video, args.det, cam, det["fps"], scene, report=report)
     print("\n".join(report))
-    print(f"-> {len(players)} Spieler")
+    print(f"-> {len(players)} players")
 
 
 if __name__ == "__main__":

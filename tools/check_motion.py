@@ -1,29 +1,29 @@
 #!/usr/bin/env python3
-"""Prüft ein Spiel im Viewer-Format auf Bewegungen, die ein Mensch nicht machen kann.
+"""Checks a match in the viewer format for movements a human cannot make.
 
-Gezählt werden Bilder je Spieler, in denen eine Regel verletzt ist:
+Counted are frames per player in which a rule is violated:
 
-    Tempo          schneller als 9 m/s (32 km/h)
-    Antritt        Beschleunigung über 9 m/s², über 0,2 s gemittelt
-    Sprung         Ortswechsel über 0,5 m von einem Bild zum nächsten
-    Knochenlänge   ein Knochen weicht mehr als 3 % von seiner üblichen Länge ab
-    Boden          ein Gelenk liegt mehr als 4 cm unter dem Rasen
-    Knie           Knie nach vorn durchgedrückt (mehr als 15° überstreckt)
-    Hüfte          Oberschenkel mehr als 130° nach vorn oder 40° nach hinten, mehr als 60° abgespreizt oder 30° über die Mitte
-    Gleichgewicht  aufrecht, aber der Körper hängt über 0,6 s im Mittel mehr als 30 cm neben den Füßen
-                   (um das bereinigt, was Beschleunigung und Kurvenlauf an Schräglage verlangen)
-    Hals           Kopf mehr als 60° gegen den Rumpf abgeknickt
-    Rumpfdrehung   Schultern mehr als 60° gegen das Becken verdreht
-    Körperdrehung  Becken dreht schneller als 720°/s
-    Knochendrehung ein Knochen dreht schneller als 2000°/s
-    Arm im Rumpf   Unterarm oder Hand mehr als 3 cm tief im eigenen Rumpf (Ellipsenzylinder um die Linie Becken–Hals, tools/pose_selfcontact.py)
-    Schweben       beide Füße länger als 0,6 s mehr als 15 cm über dem Rasen
+    Tempo          faster than 9 m/s (32 km/h)
+    Antritt        acceleration above 9 m/s², averaged over 0.2 s
+    Sprung         change of position above 0.5 m from one frame to the next
+    Knochenlänge   a bone deviates more than 3 % from its usual length
+    Boden          a joint lies more than 4 cm below the grass
+    Knie           knee pushed forward (hyperextended by more than 15°)
+    Hüfte          thigh more than 130° forwards or 40° backwards, more than 60° abducted or 30° across the midline
+    Gleichgewicht  upright, but the body hangs on average more than 30 cm beside the feet for over 0.6 s
+                   (corrected for the lean that acceleration and running a curve require)
+    Hals           head bent more than 60° against the torso
+    Rumpfdrehung   shoulders twisted more than 60° against the pelvis
+    Körperdrehung  pelvis turns faster than 720°/s
+    Knochendrehung a bone turns faster than 2000°/s
+    Arm im Rumpf   forearm or hand more than 3 cm deep inside the own torso (elliptic cylinder around the pelvis–neck line, tools/pose_selfcontact.py)
+    Schweben       both feet more than 15 cm above the grass for longer than 0.6 s
 
-Aufruf:
+Usage:
     .venv/bin/python tools/check_motion.py SPIELORDNER [START_S ENDE_S] [--liste N]
 
-Gibt je Regel die Zahl der Spieler-Bilder und die schlimmsten Stellen aus (Spieler, Sekunde), damit man
-sie im Viewer ansehen kann: ?match=...&t=SEKUNDE&mode=follow&player=SPIELER
+Prints per rule the number of player frames and the worst spots (player, second) so they can
+be looked at in the viewer: ?match=...&t=SEKUNDE&mode=follow&player=SPIELER
 """
 import argparse
 import json
@@ -39,11 +39,11 @@ import scene_util  # noqa: E402
 
 DEG = np.pi / 180
 MAX_SPEED, MAX_ACCEL, MAX_STEP = 9.0, 9.0, 0.5
-ARM_IN_TORSO = 0.03          # m: so tief darf ein Arm in den Rumpf ragen
+ARM_IN_TORSO = 0.03          # m: how deep an arm may reach into the torso
 RULES = ("Tempo", "Antritt", "Sprung", "Knochenlänge", "Boden", "Knie", "Hüfte", "Hals", "Rumpfdrehung", "Körperdrehung", "Knochendrehung", "Schweben", "Gleichgewicht", "Arm im Rumpf")
 MASS = (("pelvis", "neck", 0.50), ("head", "head", 0.08), ("lShoulder", "lElbow", 0.027), ("rShoulder", "rElbow", 0.027), ("lElbow", "lWrist", 0.022),
         ("rElbow", "rWrist", 0.022), ("lHip", "lKnee", 0.10), ("rHip", "rKnee", 0.10), ("lKnee", "lAnkle", 0.047), ("rKnee", "rAnkle", 0.047),
-        ("lAnkle", "lToe", 0.014), ("rAnkle", "rToe", 0.014))     # Körperteile: von, bis, Anteil an der Masse
+        ("lAnkle", "lToe", 0.014), ("rAnkle", "rToe", 0.014))     # body parts: from, to, share of the mass
 
 
 def unit(v):
@@ -55,7 +55,7 @@ def angle(a, b):
 
 
 def runs(mask, least):
-    """Markiert nur Abschnitte, die mindestens least Bilder lang sind."""
+    """Marks only stretches that are at least least frames long."""
     out = np.zeros_like(mask)
     edges = np.flatnonzero(np.diff(np.concatenate([[0], mask.astype(int), [0]])))
     for a, b in zip(edges[::2], edges[1::2]):
@@ -65,7 +65,7 @@ def runs(mask, least):
 
 
 def average(x, w):
-    """Gleitendes Mittel über w Bilder entlang der Zeit, NaN zählt nicht mit; NaN, wo weniger als 60 % gültig sind."""
+    """Moving average over w frames along time, NaN does not count; NaN where fewer than 60 % are valid."""
     good = ~np.isnan(x)
     kernel = np.ones(w)
     total = np.apply_along_axis(lambda c: scene_util.convolve_same(c, kernel), 0, np.where(good, x, 0.0))
@@ -74,15 +74,15 @@ def average(x, w):
 
 
 def balance(j, n, xy, fps):
-    """Abstand (m) zwischen dem Punkt, über dem der Körper im Gleichgewicht wäre, und der Mitte der stehenden Füße.
+    """Distance (m) between the point over which the body would be in balance and the centre of the standing feet.
 
-    j: Gelenke (T, P, 20, 3) relativ zum Bodenpunkt, n: Name -> Index, xy: Bodenpunkte (T, P, 2).
-    Der Gleichgewichtspunkt ist der Schwerpunkt, verschoben um Höhe mal Beschleunigung durch Erdbeschleunigung
-    (wer beschleunigt oder eine Kurve läuft, muss sich hineinlegen). Rückgabe: (Abstand, Vektor Füße -> Punkt)."""
+    j: joints (T, P, 20, 3) relative to the ground point, n: name -> index, xy: ground points (T, P, 2).
+    The balance point is the centre of mass, shifted by height times acceleration divided by gravitational acceleration
+    (whoever accelerates or runs a curve has to lean into it). Returns: (distance, vector feet -> point)."""
     com = sum(share * (j[:, :, n[a]] + j[:, :, n[b]]) / 2 for a, b, share in MASS)
     world = com[..., :2] + xy
-    # Beschleunigung aus der über eine Sekunde gemittelten Bahn: Kürzere Schwankungen sind bei der Genauigkeit
-    # der Positionen (in Blickrichtung rund 0,3 m) Messrauschen und kein Antritt.
+    # Acceleration from the path averaged over one second: shorter fluctuations are measurement noise at the accuracy
+    # of the positions (about 0.3 m in the viewing direction) and not a sprint.
     w = max(int(round(1.0 * fps)) | 1, 3)
     smooth = average(average(world.reshape(len(world), -1), w), w).reshape(world.shape)
     acc = np.gradient(np.gradient(smooth, axis=0), axis=0) * fps * fps
@@ -129,7 +129,7 @@ def check(folder, start=None, end=None):
     meta, first, pos, present, joints = load(folder, start, end)
     fps, entities = meta["fps"], meta["entities"]
     players = [i for i, e in enumerate(entities) if e["kind"] == "player"]
-    found = {}     # Regel -> (Bilder, Spieler) bool
+    found = {}     # rule -> (frames, players) bool
 
     xy = pos[:, players, :2]
     here = present[:, players]
@@ -164,12 +164,12 @@ def check(folder, start=None, end=None):
         for s in "lr":
             thigh, shank = p(s + "Knee") - p(s + "Hip"), p(s + "Ankle") - p(s + "Knee")
             bend = angle(thigh, shank)
-            forward = (np.cross(thigh, shank) * left).sum(axis=2) < 0               # Unterschenkel klappt nach vorn
+            forward = (np.cross(thigh, shank) * left).sum(axis=2) < 0               # lower leg folds forward
             knee = np.maximum(knee, np.where(forward, bend, 0))
             fwd = np.cross(left, spine)
             away = left if s == "l" else -left
-            spread = np.arcsin(np.clip((unit(thigh) * away).sum(axis=2), -1, 1))               # abspreizen (+) oder über die Mitte (-)
-            swing = np.arctan2((thigh * fwd).sum(axis=2), -(thigh * spine).sum(axis=2))        # nach vorn (+) oder hinten (-)
+            spread = np.arcsin(np.clip((unit(thigh) * away).sum(axis=2), -1, 1))               # abduction (+) or across the midline (-)
+            swing = np.arctan2((thigh * fwd).sum(axis=2), -(thigh * spine).sum(axis=2))        # forwards (+) or backwards (-)
             hip = np.maximum.reduce([hip, swing - 130 * DEG, -40 * DEG - swing, spread - 60 * DEG, -30 * DEG - spread])
         found["Knie"] = knee > 15 * DEG
         found["Hüfte"] = hip > 0
@@ -188,16 +188,16 @@ def check(folder, start=None, end=None):
             spin[1:] = np.maximum(spin[1:], angle(d[1:], d[:-1]) * fps)
         found["Knochendrehung"] = spin > 2000 * DEG
         feet = np.minimum.reduce([j[:, :, n[k], 2] for k in ("lAnkle", "rAnkle", "lToe", "rToe", "lHeel", "rHeel")])
-        air = feet > 0.15 + 0.07                                                     # Knöchel liegt rund 7 cm über der Sohle
+        air = feet > 0.15 + 0.07                                                     # the ankle lies about 7 cm above the sole
         found["Schweben"] = np.stack([runs(air[:, k], int(0.6 * fps)) for k in range(air.shape[1])], axis=1)
         with np.errstate(invalid="ignore"):
             lean, _ = balance(j, n, np.where(here[..., None], xy, np.nan), fps)
             found["Gleichgewicht"] = np.nan_to_num(lean) > 0.30
-        inner = np.stack([pose_selfcontact.penetration(j[:, k]) for k in range(j.shape[1])], axis=1).max(axis=2)      # tiefster Arm im Rumpf (m)
+        inner = np.stack([pose_selfcontact.penetration(j[:, k]) for k in range(j.shape[1])], axis=1).max(axis=2)      # deepest arm in the torso (m)
         found["Arm im Rumpf"] = inner > ARM_IN_TORSO
         values.update({"Arm im Rumpf": inner * 100, "Knochenlänge": dev, "Boden": low, "Knie": knee / DEG, "Hüfte": hip / DEG, "Hals": neck / DEG, "Rumpfdrehung": twist / DEG,
                        "Körperdrehung": turn / DEG, "Knochendrehung": spin / DEG, "Schweben": feet, "Gleichgewicht": np.nan_to_num(lean)})
-    # Übergänge an Anfang und Ende der Anwesenheit zählen nicht
+    # transitions at the start and end of presence do not count
     edge = here & np.roll(here, 1, axis=0)
     edge[0] = False
     for k in found:
@@ -210,14 +210,14 @@ def report(result, listing=6):
     fps = meta["fps"]
     ids = [meta["entities"][i]["id"] for i in result["players"]]
     total = int(here.sum())
-    print(f"{here.shape[0]} Bilder, {int(here.any(axis=0).sum())} Spieler, {total} Spieler-Bilder")
+    print(f"{here.shape[0]} frames, {int(here.any(axis=0).sum())} players, {total} player frames")
     any_bad = np.zeros_like(here)
     for rule in RULES:
         if rule not in found:
             continue
         bad = found[rule]
         any_bad |= bad
-        line = f"  {rule:15s} {int(bad.sum()):7d} Spieler-Bilder ({bad.sum() / max(total, 1):6.2%}), {int(bad.any(axis=0).sum()):2d} Spieler"
+        line = f"  {rule:15s} {int(bad.sum()):7d} player frames ({bad.sum() / max(total, 1):6.2%}), {int(bad.any(axis=0).sum()):2d} players"
         if bad.any() and listing:
             v = np.where(bad, np.nan_to_num(values[rule]), -np.inf)
             worst = []
@@ -225,9 +225,9 @@ def report(result, listing=6):
                 if np.isfinite(v[:, k].max()):
                     f = int(v[:, k].argmax())
                     worst.append(f"{ids[k]} {(result['first'] + f) / fps:.1f}s ({v[f, k]:.1f})")
-            line += "  schlimmste: " + ", ".join(worst)
+            line += "  worst: " + ", ".join(worst)
         print(line)
-    print(f"  mindestens eine Regel verletzt: {int(any_bad.sum())} Spieler-Bilder ({any_bad.sum() / max(total, 1):.2%})")
+    print(f"  at least one rule violated: {int(any_bad.sum())} player frames ({any_bad.sum() / max(total, 1):.2%})")
     return any_bad
 
 
@@ -238,5 +238,5 @@ if __name__ == "__main__":
     ap.add_argument("--liste", type=int, default=6)
     a = ap.parse_args()
     if len(a.window) not in (0, 2):
-        ap.error("START_S und ENDE_S nur zusammen angeben")
+        ap.error("give START_S and ENDE_S only together")
     report(check(a.spielordner, *a.window), a.liste)

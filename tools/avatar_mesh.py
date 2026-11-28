@@ -1,8 +1,8 @@
-"""Das Körpernetz des Viewers je Bild: Oberfläche an den Texeln der Videotextur (Teil von tools/veo_looks.py, Daten aus tools/avatar_bake.py).
+"""The viewer's body mesh per frame: surface at the texels of the video texture (part of tools/veo_looks.py, data from tools/avatar_bake.py).
 
-Der Viewer zeichnet jeden Spieler mit einem festen Netz, dessen Punkte feste Texturkoordinaten haben (web/avatar-look.js: Körperteil, Polarwinkel um
-die Achse, Lage t entlang der Achse). Hier wird dieselbe Abbildung rückwärts gerechnet: zu jedem Texel der Kachel das Dreieck des Netzes, das dort
-liegt (einmal, in der Grundhaltung), und daraus je Bild die Weltposition und Normale dieses Texels mit den Knochenmatrizen des Viewers (Hautgewichte).
+The viewer draws each player with a fixed mesh whose points have fixed texture coordinates (web/avatar-look.js: body part, polar angle around
+the axis, position t along the axis). Here the same mapping is computed backwards: for each texel of the tile the triangle of the mesh that lies
+there (once, in the rest pose), and from it per frame the world position and normal of this texel with the viewer's bone matrices (skin weights).
 """
 import pickle
 
@@ -10,7 +10,7 @@ import numpy as np
 
 
 def matrix(elements):
-    """THREE.Matrix4.elements (spaltenweise) -> 4 × 4."""
+    """THREE.Matrix4.elements (column-major) -> 4 × 4."""
     return np.asarray(elements, float).reshape(4, 4).T
 
 
@@ -25,18 +25,18 @@ class AvatarMesh:
         self.skin_i = st["skinIndex"].reshape(-1, 4).astype(int)
         self.skin_w = st["skinWeight"].reshape(-1, 4).astype(float)
         self.look = st["look"].reshape(-1, 4).astype(float)
-        self.wear = np.asarray(st["wear"], float).reshape(-1, 4) if st.get("wear") is not None else None      # Kleidungsfelder je Punkt (Meter, positiv = bedeckt): Trikot, Hose, Stutzen, Schuh
+        self.wear = np.asarray(st["wear"], float).reshape(-1, 4) if st.get("wear") is not None else None      # clothing fields per point (metres, positive = covered): shirt, shorts, socks, boot
         self.faces = st["index"].reshape(-1, 3).astype(int)
         self.nbones = len(st["bones"])
         self.bone_names = list(st["bones"])
         self.bind = matrix(st["bind"]) if "bind" in st else None
         self.bone_inverses = np.asarray(st["boneInverses"], float).reshape(-1, 4, 4).transpose(0, 2, 1) if "boneInverses" in st else None
         self.tile = tile
-        self.to_world = np.array([[1.0, 0, 0], [0, 0, -1.0], [0, 1.0, 0]])   # Viewer (y oben) -> Welt der Szenendaten (z oben, gemessen)
+        self.to_world = np.array([[1.0, 0, 0], [0, 0, -1.0], [0, 1.0, 0]])   # viewer (y up) -> world of the scene data (z up, measured)
         self._map(segments)
 
     def _map(self, segments):
-        """Je Texel der Kachel: Dreieck (3 Netzpunkte) und Schwerpunktkoordinaten; -1 = kein Netz dort."""
+        """Per texel of the tile: triangle (3 mesh points) and barycentric coordinates; -1 = no mesh there."""
         T = self.tile
         self.tri = np.full((T * T, 3), -1, int)
         self.bary = np.zeros((T * T, 3))
@@ -48,10 +48,10 @@ class AvatarMesh:
             for face in faces:
                 a, t = angle[face].copy(), look[face, 2]
                 shifts = (0.0,)
-                if a.max() - a.min() > np.pi:   # Dreieck über die Naht bei ±180°: negative Winkel um 360° nach oben
+                if a.max() - a.min() > np.pi:   # triangle across the seam at ±180°: raise negative angles by 360°
                     a = np.where(a < 0, a + 2 * np.pi, a)
                     shifts = (0.0, 2 * np.pi)
-                # Texelmitten im Rechteck des Dreiecks
+                # Texel centres in the rectangle of the triangle
                 u0, u1 = (a.min() + np.pi) / (2 * np.pi) * w, (a.max() + np.pi) / (2 * np.pi) * w
                 v0, v1 = (t.min() - t0) / (t1 - t0) * h, (t.max() - t0) / (t1 - t0) * h
                 cols = np.arange(int(np.floor(u0 - 0.5)), int(np.ceil(u1 - 0.5)) + 1)
@@ -62,12 +62,12 @@ class AvatarMesh:
                 cc, rr = cc.ravel(), rr.ravel()
                 ta = (cc + 0.5) / w * 2 * np.pi - np.pi
                 tt = t0 + (rr + 0.5) / h * (t1 - t0)
-                # Texel in der Spalte außerhalb 0..w-1 gehört zur anderen Seite der Naht
+                # A texel in a column outside 0..w-1 belongs to the other side of the seam
                 col_in = cc % w
                 inside_rows = (rr >= 0) & (rr < h)
                 for shift in shifts:
                     pa = ta + shift
-                    # Schwerpunktkoordinaten in (Winkel, t)
+                    # Barycentric coordinates in (angle, t)
                     d = (a[1] - a[0]) * (t[2] - t[0]) - (a[2] - a[0]) * (t[1] - t[0])
                     if abs(d) < 1e-12:
                         continue
@@ -83,7 +83,7 @@ class AvatarMesh:
         self.covered = self.tri[:, 0] >= 0
 
     def posed(self, f, entity):
-        """Netzpunkte (V, 3) und Normalen im Bild f für die Figur `entity`, in der Welt der Szenendaten; None, wenn die Figur dort nicht gezeichnet wird."""
+        """Mesh points (V, 3) and normals in frame f for the figure `entity`, in the world of the scene data; None if the figure is not drawn there."""
         fr = self.frames.get(f)
         if fr is None or entity not in fr:
             return None
@@ -105,7 +105,7 @@ class AvatarMesh:
         return world @ self.to_world.T, normal @ self.to_world.T
 
     def points(self, f, entity, index):
-        """Weltpunkte und Normalen (len(index), 3) an den Texeln `index` (Kachelnummern); NaN, wo das Netz keinen Texel hat oder die Figur fehlt."""
+        """World points and normals (len(index), 3) at the texels `index` (tile numbers); NaN where the mesh has no texel or the figure is missing."""
         out = self.posed(f, entity)
         if out is None:
             return None
@@ -121,7 +121,7 @@ class AvatarMesh:
         return p, n
 
     def texel_wear(self, index):
-        """Kleidungsfelder (Trikot, Hose, Stutzen, Schuh; Meter, positiv = bedeckt) an den Texeln `index`; NaN, wo das Netz keinen Texel hat; None ohne Daten im Netz."""
+        """Clothing fields (shirt, shorts, socks, boot; metres, positive = covered) at the texels `index`; NaN where the mesh has no texel; None without data in the mesh."""
         if self.wear is None:
             return None
         tri, bary = self.tri[index], self.bary[index]
@@ -131,11 +131,11 @@ class AvatarMesh:
         return out
 
     def joints(self):
-        """Gelenke der Grundhaltung (Meter, Welt der Bindung: y oben, +z vorn, links = +x) nach Knochenname."""
+        """Joints of the rest pose (metres, bind world: y up, +z forward, left = +x) by bone name."""
         return {n: np.linalg.inv(self.bone_inverses[i])[:3, 3] for i, n in enumerate(self.bone_names)}
 
     def rest_points(self, index):
-        """Punkte und Normalen (len(index), 3) an den Texeln `index` in der Grundhaltung; NaN, wo das Netz keinen Texel hat."""
+        """Points and normals (len(index), 3) at the texels `index` in the rest pose; NaN where the mesh has no texel."""
         world = (np.concatenate([self.rest, np.ones((len(self.rest), 1))], axis=1) @ self.bind.T)[:, :3]
         normal = self.rest_n @ self.bind[:3, :3].T
         tri, bary = self.tri[index], self.bary[index]

@@ -1,6 +1,6 @@
 import unittest
 
-from tests import helpers  # noqa: F401  (macht tools/ importierbar)
+from tests import helpers  # noqa: F401  (makes tools/ importable)
 import viewer_shot as vs
 
 
@@ -18,7 +18,7 @@ class BrowserOptionsTest(unittest.TestCase):
         self.assertEqual(env["__EGL_VENDOR_LIBRARY_FILENAMES"], "/nix/mesa/50_mesa.json")
         self.assertEqual(env["LIBGL_DRIVERS_PATH"], "/nix/mesa/dri")
         self.assertEqual(env["LIBGL_ALWAYS_SOFTWARE"], "1")
-        self.assertEqual(environ["LD_LIBRARY_PATH"], "/host/lib")             # die Shell bleibt unverändert
+        self.assertEqual(environ["LD_LIBRARY_PATH"], "/host/lib")             # the shell stays unchanged
 
     def test_arguments_are_a_copy(self):
         args, _ = vs.browser_options({})

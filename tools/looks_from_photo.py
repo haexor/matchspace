@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
-"""Textur aus scharfen Fotos statt aus den Videobildern: Rück-, Vorder- und Seitenansichten eines Spielers (Bild-KI, tools/photo_ai.py) auf den Avatar legen.
+"""Texture from sharp photos instead of the video frames: lay back, front and side views of a player (image AI, tools/photo_ai.py) onto the avatar.
 
-Jedes Foto zeigt den Spieler gerade von hinten oder von vorn, scharf und ohne Perspektive. Das Avatar-Netz in der Grundhaltung (tools/avatar_mesh.py)
-wird über Gelenkpunkte im Foto (models/yolo11x-pose.pt: Schultern, Hüften, Knie, Knöchel; dazu die Scheitelhöhe der Personenmaske) ins Foto gelegt:
-senkrecht Stück für Stück linear, die Breite je Ebene aus dem Abstand der Gelenke links/rechts. Jeder Texel von Rumpf, Kopf, Ober- und Unterschenkeln liest
-seine Farbe an der Stelle, an der er im Foto liegt (nur innerhalb der Personenmaske), unverändert: keine Mittelung, keine Farbangleichung an das Video, keine
-Überblendung mit der Videotextur. Jeder Texel nimmt das Foto, das ihn am frontalsten sieht; nur in einer schmalen Naht (SEAM) zweier fast gleich frontaler Fotos wird
-überblendet. Nur Texel, die kein Foto sieht (zum Beispiel die Brust, wenn es nur ein Rückenfoto gibt), bleiben aus der Videotextur.
-Arme: Der Avatar steht in T-Haltung, die Arme im Foto hängen; jeder Armknochen wird in der Bildebene aus der T-Lage in die Richtung der Pose-Punkte (Schulter, Ellbogen, Handgelenk) gedreht und skaliert.
+Each photo shows the player straight from behind or from the front, sharp and without perspective. The avatar mesh in the rest pose (tools/avatar_mesh.py)
+is laid into the photo via keypoints in the photo (models/yolo11x-pose.pt: shoulders, hips, knees, ankles; plus the crown height of the person mask):
+vertically piece by piece linear, the width per level from the distance of the left/right joints. Each texel of torso, head, thighs and calves reads
+its colour at the place where it lies in the photo (only inside the person mask), unchanged: no averaging, no colour matching to the video, no
+blending with the video texture. Each texel takes the photo that sees it most frontally; only in a narrow seam (SEAM) of two almost equally frontal photos is it
+blended. Only texels that no photo sees (for example the chest if there is only a back photo) stay from the video texture.
+Arms: The avatar stands in a T pose, the arms in the photo hang down; each arm bone is rotated and scaled in the image plane from the T position to the direction of the pose points (shoulder, elbow, wrist).
 
-Aufruf:
+Usage:
     .venv/bin/python tools/looks_from_photo.py SZENENORDNER NETZ.pkl --ausgabe ORDNER (--spieler own-5 [--hinten FOTO.png] [--vorn FOTO.png] [--links FOTO.png] [--rechts FOTO.png] | --ki KI_ORDNER) [--debug PREFIX]
-SZENENORDNER: Szene mit bereits gerechneter und bereinigter Textur (looks.png in 4-facher Größe, tools/looks_clean.py --aufdruck-behalten).
+SZENENORDNER: scene with an already computed and cleaned texture (looks.png at 4× size, tools/looks_clean.py --aufdruck-behalten).
 """
 import argparse
 import json
@@ -27,42 +27,42 @@ import avatar_mesh  # noqa: E402
 import veo_looks as vl  # noqa: E402
 
 POSE_MODEL = Path(__file__).resolve().parent.parent / "models" / "yolo11x-pose.pt"
-SIGN = {"hinten": -1.0, "vorn": 1.0}     # u = u_c + SIGN · x · sx: Spieler-links (Avatar +x) liegt von hinten links im Bild, von vorn rechts
+SIGN = {"hinten": -1.0, "vorn": 1.0}     # u = u_c + SIGN · x · sx: player-left (avatar +x) lies on the left in the image from behind, on the right from the front
 ARMS = {"upperarm_l": ("upperarm_l", "lowerarm_l", 5, 7), "lowerarm_l": ("lowerarm_l", "hand_l", 7, 9),
-        "upperarm_r": ("upperarm_r", "lowerarm_r", 6, 8), "lowerarm_r": ("lowerarm_r", "hand_r", 8, 10)}   # Segment: (Gelenk Anfang, Gelenk Ende am Avatar, Pose-Punkt Anfang, Ende)
-BG_DELTA = 7.0            # Lab-Abstand zu einem Hintergrundpixel derselben Zeile, unter dem ein Pixel in der Maske als Hintergrund gilt
-GRASS_DELTA = 22.0         # Lab-Abstand zum Rasen, unter dem ein Pixel als Rasen gilt
-SEAM = 0.08                # Naht zwischen zwei Fotos: so viel Frontalität (cos) Spielraum, in dem überblendet wird
+        "upperarm_r": ("upperarm_r", "lowerarm_r", 6, 8), "lowerarm_r": ("lowerarm_r", "hand_r", 8, 10)}   # segment: (joint start, joint end on the avatar, pose point start, end)
+BG_DELTA = 7.0            # Lab distance to a background pixel of the same row below which a pixel in the mask counts as background
+GRASS_DELTA = 22.0         # Lab distance to the grass below which a pixel counts as grass
+SEAM = 0.08                # seam between two photos: this much frontality (cos) of leeway in which they are blended
 FACE = {"hinten": np.array([0.0, 0.0, -1.0]), "vorn": np.array([0.0, 0.0, 1.0]),
-        "links": np.array([1.0, 0.0, 0.0]), "rechts": np.array([-1.0, 0.0, 0.0])}   # Richtung vom Spieler zur Kamera (Avatar: +z vorn, +x links)
+        "links": np.array([1.0, 0.0, 0.0]), "rechts": np.array([-1.0, 0.0, 0.0])}   # direction from the player to the camera (avatar: +z front, +x left)
 SIDES = ("links", "rechts")
-ARM_BAND = 0.17            # so breit (m, mit Rand) liegt der hängende Arm samt Ärmelkante im Foto (dort sieht das Foto keinen Rumpf)
-FRONTAL_BIAS = 0.25        # Vorder-/Rückfoto bilden genauer ab als die Seitenfotos: sie behalten den Vorrang bis weit an die Seite (sonst Flecken an der Naht)
-HEAD_SIDE_NZ = 0.2         # Kopf: Seitenfotos nur für den seitlichen Streifen (Ohren, Schläfen); im Gesicht legen sie Augen und Nase versetzt daneben (zwei Nasen, vier Augen)
-TORSO_MIN_FACING = 0.3      # Rumpf aus Vorder-/Rückfoto nur, wo die Fläche dem Foto zugewandt ist (cos)
-TORSO_FILL = "inpaint"       # Rumpflücken (vom Arm verdeckt): "inpaint" (weicher Verlauf aus dem Rand) oder "median"
+ARM_BAND = 0.17            # this wide (m, with margin) the hanging arm including the sleeve edge lies in the photo (the photo sees no torso there)
+FRONTAL_BIAS = 0.25        # front/back photos depict more accurately than the side photos: they keep priority far towards the side (otherwise patches at the seam)
+HEAD_SIDE_NZ = 0.2         # head: side photos only for the lateral strip (ears, temples); in the face they put eyes and nose offset next to it (two noses, four eyes)
+TORSO_MIN_FACING = 0.3      # torso from the front/back photo only where the surface faces the photo (cos)
+TORSO_FILL = "inpaint"       # torso gaps (covered by the arm): "inpaint" (smooth gradient from the edge) or "median"
 INPAINT_FLAG = cv2.INPAINT_TELEA
-FLECK_AREA = 150           # Texel: kleinere dunkle Flecken in der Ohrgegend werden gefüllt
-FLECK_LUMA = 60            # Helligkeit (0 bis 255), unter der ein Texel als dunkel gilt (Haar, Strich am Ohr)
-EAR_ZONE = ((0.066, 1.55, 1.745), (0.052, 1.55, 1.715))      # m: Ohrgegend am Kopf als Ausschnitte (Abstand von der Mittelebene ab, Höhe von bis; Grundhaltung); Augen und Brauen liegen innerhalb von 0,05 bzw. über 1,715 m
-EAR_MESH_X, EAR_MESH_Y = 0.075, (1.64, 1.73)      # m: Ohrnetz (Abstand von der Mittelebene ab, Höhe von bis; Grundhaltung)
-FACE_Z, FACE_TOP, FACE_X = (0.0, 0.03), (1.75, 1.79), (0.082, 0.1)      # m: Gesichtsfläche am Kopf (Vorderseite: z ab, bis zur Höhe, Abstand von der Mittelebene bis); Übergänge weich
-BACK_LIFT = 0.085          # m: Mitte der Rückenpartie über der Mitte zwischen Schulter und Hüfte
-BACK_HALF, BACK_CELL, BACK_COLUMNS = 0.15, 256, 8      # Rückenpartie: halbe Seitenlänge (m), Feldgröße (Pixel) und Felder je Zeile in backs.png (Maße wie plate in web/avatar.js)
-GARMENT_WAIST, GARMENT_SEAM, GARMENT_SEAM_MARGIN = 0.954, 0.12, 12.0      # Naht Trikot/Hose: Höhe der Hüfte (m, Grundhaltung: Beckenknochen + 5 mm), Breite des Bandes um sie (m), Abstand in Lab, um den die andere Stoffarbe näher sein muss
-GARMENT_SKIN_CHROMA, GARMENT_DARK_L, GARMENT_DARK_REL, GARMENT_MAX_Y = 16.0, 45.0, 0.7, 1.49      # Stoff: Farbabstand (a, b in Lab) zur Haut, unter dem ein Texel als Haut gilt; Helligkeit (0 bis 255), unter der Stoff als dunkel gilt, und Anteil der Stoffhelligkeit, unter dem ein Texel als Fehler gilt; Höhe (m) ab der der Halsausschnitt beginnt
-GAP_SPREAD = 17            # Texel: so weit reicht die Hautfarbe über den Rand der Netzfläche hinaus (Kopf/Hals, Hals/Rumpf)
-NECKLINE, NECKLINE_EDGE = (0.018, 0.55, 0.3), 0.008      # Halsausschnitt des Trikots wie im Viewer (fields in web/avatar.js): Höhe über dem Halsknochen, Anstieg je m seitlich, Anstieg je m nach hinten (bis 6 cm); weicher Rand in m
-NECK_RADII, NECK_EDGE = (0.09, 0.09), (1.0, 1.25)      # m: Halsröhre: Halbachsen (x, z) um den Halsknochen; Haut bis zum Rand (Anteil, weich von bis)
-NECK_LOW = (1.655, 1.685)      # m: unterhalb davon ist der Kopf (Kiefer, Nacken) rundum Haut; bis 1,685 m weicher Übergang zum Haar
-LIPS_Y, LIPS_RADIUS, LIP_TINT = 1.618, (0.024, 0.0075), (0.82, 0.74, 1.0)      # m: Mund (Höhe, Halbachsen x/y) und Farbfaktor (BGR) der Lippen gegenüber der Haut
-CHEEK_X, CHEEK_Y, CHEEK_Z = (0.035, 0.065), (1.62, 1.69), 0.03      # m: Wange vor dem Ohr (Abstand von der Mittelebene, Höhe, z ab; nur die Vorderseite des Kopfes), Hautfarbe fürs Netzohr
-EAR_Y, EAR_Z = 1.686, -0.016      # m: Mitte der Ohren des Netzes in der Grundhaltung (Ohrnetz y 1,658 bis 1,715, z -0,031 bis -0,001)
-EYE_ABOVE_HEAD = 0.099      # m: Augenhöhe des Avatars über dem Kopfgelenk (Augennetz 1,684 bis 1,714 m bei Kopfgelenk 1,600 m)
-HEAD_NECK_T = 0.1          # Kopfachse: bis hier ist es der Halsansatz
-CROWN_T = 0.92             # Kopfachse: ab hier ist es der Scheitel
-NECK_T = 1.22              # Rumpfachse: ab hier ist der Rumpf nur noch Hals (Haut)
-FILL_MIN_COVERAGE = 0.6    # ab diesem Anteil der Texel eines Teils aus Fotos werden die übrigen aus den Nachbarn gefüllt (sonst bleibt das Video)
+FLECK_AREA = 150           # texels: smaller dark flecks in the ear region are filled
+FLECK_LUMA = 60            # brightness (0 to 255) below which a texel counts as dark (hair, stroke at the ear)
+EAR_ZONE = ((0.066, 1.55, 1.745), (0.052, 1.55, 1.715))      # m: ear region on the head as cut-outs (distance from the median plane from, height from to; rest pose); eyes and brows lie within 0.05 and above 1.715 m respectively
+EAR_MESH_X, EAR_MESH_Y = 0.075, (1.64, 1.73)      # m: ear mesh (distance from the median plane from, height from to; rest pose)
+FACE_Z, FACE_TOP, FACE_X = (0.0, 0.03), (1.75, 1.79), (0.082, 0.1)      # m: face surface on the head (front: z from, up to height, distance from the median plane up to); transitions soft
+BACK_LIFT = 0.085          # m: centre of the back patch above the midpoint between shoulder and hip
+BACK_HALF, BACK_CELL, BACK_COLUMNS = 0.15, 256, 8      # back patch: half side length (m), cell size (pixels) and cells per row in backs.png (dimensions like plate in web/avatar.js)
+GARMENT_WAIST, GARMENT_SEAM, GARMENT_SEAM_MARGIN = 0.954, 0.12, 12.0      # shirt/shorts seam: height of the hip (m, rest pose: pelvis bone + 5 mm), width of the band around it (m), distance in Lab by which the other fabric colour must be closer
+GARMENT_SKIN_CHROMA, GARMENT_DARK_L, GARMENT_DARK_REL, GARMENT_MAX_Y = 16.0, 45.0, 0.7, 1.49      # fabric: colour distance (a, b in Lab) to the skin below which a texel counts as skin; brightness (0 to 255) below which fabric counts as dark, and share of the fabric brightness below which a texel counts as an error; height (m) from which the neckline begins
+GAP_SPREAD = 17            # texels: this far the skin colour extends beyond the edge of the mesh surface (head/neck, neck/torso)
+NECKLINE, NECKLINE_EDGE = (0.018, 0.55, 0.3), 0.008      # neckline of the shirt as in the viewer (fields in web/avatar.js): height above the neck bone, rise per m sideways, rise per m backwards (up to 6 cm); soft edge in m
+NECK_RADII, NECK_EDGE = (0.09, 0.09), (1.0, 1.25)      # m: neck tube: semi-axes (x, z) around the neck bone; skin up to the edge (fraction, soft from to)
+NECK_LOW = (1.655, 1.685)      # m: below this the head (jaw, nape) is skin all round; up to 1.685 m soft transition to the hair
+LIPS_Y, LIPS_RADIUS, LIP_TINT = 1.618, (0.024, 0.0075), (0.82, 0.74, 1.0)      # m: mouth (height, semi-axes x/y) and colour factor (BGR) of the lips relative to the skin
+CHEEK_X, CHEEK_Y, CHEEK_Z = (0.035, 0.065), (1.62, 1.69), 0.03      # m: cheek in front of the ear (distance from the median plane, height, z from; front of the head only), skin colour for the mesh ear
+EAR_Y, EAR_Z = 1.686, -0.016      # m: centre of the mesh ears in the rest pose (ear mesh y 1.658 to 1.715, z -0.031 to -0.001)
+EYE_ABOVE_HEAD = 0.099      # m: eye height of the avatar above the head joint (eye mesh 1.684 to 1.714 m with head joint at 1.600 m)
+HEAD_NECK_T = 0.1          # head axis: up to here it is the neck base
+CROWN_T = 0.92             # head axis: from here it is the crown
+NECK_T = 1.22              # torso axis: from here the torso is only neck (skin)
+FILL_MIN_COVERAGE = 0.6    # from this share of the texels of a part coming from photos, the rest are filled from the neighbours (otherwise the video remains)
 GARMENT_SEGMENTS = ("torso", "thigh_l", "thigh_r", "calf_l", "calf_r")
 PARTS = ("torso", "head", "thigh_l", "thigh_r", "calf_l", "calf_r", "foot_l", "foot_r") + tuple(ARMS)
 
@@ -72,10 +72,10 @@ class UnusablePhoto(RuntimeError):
 
 
 def person_mask(photo_path):
-    """Maske der Person im Foto (models/yolo11x-seg.pt), bool (H, W). Das Foto zeigt eine Person, die das Modell manchmal in Teile (Rumpf, Beine) zerlegt: Vereinigung."""
+    """Mask of the person in the photo (models/yolo11x-seg.pt), bool (H, W). The photo shows one person, whom the model sometimes splits into parts (torso, legs): union."""
     result = vl.segmenter().predict(photo_path, imgsz=640, classes=[0], conf=0.3, retina_masks=True, verbose=False)[0]
     if result.masks is None:
-        raise UnusablePhoto(f"{photo_path}: keine Person gefunden")
+        raise UnusablePhoto(f"{photo_path}: no person found")
     masks = result.masks.data.cpu().numpy() > 0.5
     return masks.any(axis=0)
 
@@ -84,18 +84,18 @@ def keypoints(photo_path):
     from ultralytics import YOLO
     r = YOLO(str(POSE_MODEL)).predict(photo_path, verbose=False, conf=0.2)[0]
     if r.keypoints is None or r.keypoints.conf is None or len(r.keypoints.conf) == 0:
-        raise UnusablePhoto(f"{photo_path}: keine Gelenkpunkte gefunden")
+        raise UnusablePhoto(f"{photo_path}: no keypoints found")
     best = int(np.argmax([float(c.mean()) for c in r.keypoints.conf]))
     return r.keypoints.xy[best].cpu().numpy(), r.keypoints.conf[best].cpu().numpy()
 
 
 def arm_band(kp, conf, scale, shape):
-    """Maske der hängenden Arme im Foto (Linien Schulter–Ellbogen–Handgelenk, ARM_BAND Meter breit): dort sieht das Foto keinen Rumpf."""
+    """Mask of the hanging arms in the photo (lines shoulder–elbow–wrist, ARM_BAND metres wide): the photo sees no torso there."""
     band = np.zeros(shape, np.uint8)
     for a, b in ((5, 7), (7, 9), (6, 8), (8, 10)):
         if min(conf[a], conf[b]) >= 0.3:
             cv2.line(band, tuple(int(c) for c in kp[a]), tuple(int(c) for c in kp[b]), 1, max(3, int(ARM_BAND * scale)))
-    # Schultern: der Ärmelansatz gehört auch zum Arm (sonst bleiben dunkle Kerben an der Schulter)
+    # Shoulders: the sleeve joint belongs to the arm too (otherwise dark notches remain at the shoulder)
     for a in (5, 6):
         if conf[a] >= 0.3:
             cv2.circle(band, tuple(int(c) for c in kp[a]), max(3, int(0.35 * ARM_BAND * scale)), 1, -1)
@@ -103,12 +103,12 @@ def arm_band(kp, conf, scale, shape):
 
 
 def remove_ear_flecks(tile, zone):
-    """Kleine (Zusammenhang unter FLECK_AREA Texeln) und dünne (unter etwa 5 Texeln breite) dunkle Flecken in der Ohrgegend `zone` (bool wie tile) mit der Umgebung füllen. Dort liegen Haarsträhnen, Ohrränder und
-    Ohrring des Seitenfotos, die auf der Wange vor dem Ohr als schwarze Zacken stehen; große dunkle Flächen (Haar) bleiben."""
+    """Fill small (connected area under FLECK_AREA texels) and thin (under about 5 texels wide) dark flecks in the ear region `zone` (bool like tile) from their surroundings. There lie strands of hair, ear rims and
+    earring of the side photo, which stand as black spikes on the cheek in front of the ear; large dark areas (hair) remain."""
     dark = (cv2.cvtColor(tile, cv2.COLOR_BGR2GRAY) < FLECK_LUMA).astype(np.uint8)
     count, labels, stats, _ = cv2.connectedComponentsWithStats(dark, connectivity=8)
     small = np.isin(labels, [i for i in range(1, count) if stats[i, cv2.CC_STAT_AREA] < FLECK_AREA])
-    wide = cv2.morphologyEx(dark, cv2.MORPH_OPEN, np.ones((5, 5), np.uint8))      # dünne Striche, die am Haar hängen, gehören zu einem großen Zusammenhang: auch sie fallen heraus
+    wide = cv2.morphologyEx(dark, cv2.MORPH_OPEN, np.ones((5, 5), np.uint8))      # thin strokes attached to the hair belong to one large connected area: they drop out too
     thin = (dark > 0) & ~(cv2.dilate(wide, np.ones((5, 5), np.uint8)) > 0)
     fleck = (small | thin) & zone
     if not fleck.any():
@@ -118,8 +118,8 @@ def remove_ear_flecks(tile, zone):
 
 
 def paint_ear(tile, ear, cheek):
-    """Texel des Netzohrs (`ear`, bool wie tile) in der Hautfarbe der Wange (Median der Texel `cheek`, die das Vorderfoto sieht). Das Ohr aus dem Foto ist zu klein und von Haaren
-    verdeckt; es würde als dunkles, gerippt gestreiftes Gebilde (Haarfarbe) auf dem Netzohr stehen und neben dem Ohr des Netzes ein zweites zeigen."""
+    """Texels of the mesh ear (`ear`, bool like tile) in the skin colour of the cheek (median of the texels `cheek` that the front photo sees). The ear from the photo is too small and covered by hair;
+    it would stand as a dark, ribbed-striped shape (hair colour) on the mesh ear and show a second ear next to the ear of the mesh."""
     if not ear.any() or cheek.sum() < 8:
         return tile
     out = tile.copy()
@@ -128,15 +128,15 @@ def paint_ear(tile, ear, cheek):
 
 
 def spread_into_gaps(weight, ok, size=GAP_SPREAD):
-    """Gewicht (h, w) auch in die Texel neben dem Netz (`ok` False) ziehen, bis `size` Texel weit: Der Viewer liest am Rand der Netzfläche (Bilinearfilter, Dreiecksnähte) Texel daneben;
-    sie tragen sonst die Farben der Füllung (dunkle Streifen, im Viewer eine Zackenlinie am Übergang von Kopf zu Hals)."""
+    """Extend the weight (h, w) into the texels next to the mesh (`ok` False), up to `size` texels far: At the edge of the mesh surface (bilinear filter, triangle seams) the viewer reads texels next to it;
+    otherwise they carry the colours of the fill (dark stripes, in the viewer a jagged line at the transition from head to neck)."""
     grown = cv2.dilate(weight.astype(np.float32), np.ones((size, size), np.uint8))
     return np.where(ok, weight, grown)
 
 
 def back_patch(fm, image, yc, half=BACK_HALF, size=BACK_CELL):
-    """Rückenpartie des Hinterfotos als eigenes Bild: Quadrat der Seitenlänge 2·half (m) um die Höhe yc, mit derselben Abbildung wie die Kachel, nur in voller Auflösung des Fotos statt
-    256 Texeln um den ganzen Körper (die Rückennummer ist in der Kachel unscharf). Die Achsen gehören zum Viewer (plateUv in web/avatar.js): u wächst gegen x, die oberste Zeile ist oben."""
+    """Back patch of the back photo as its own image: square of side length 2·half (m) around height yc, with the same mapping as the tile, only at the full resolution of the photo instead of
+    256 texels around the whole body (the shirt number is blurry in the tile). The axes belong to the viewer (plateUv in web/avatar.js): u grows against x, the top row is at the top."""
     cols, rows = np.meshgrid(np.arange(size), np.arange(size))
     x = (0.5 - (cols.ravel() + 0.5) / size) * 2.0 * half
     y = yc + (0.5 - (rows.ravel() + 0.5) / size) * 2.0 * half
@@ -146,10 +146,10 @@ def back_patch(fm, image, yc, half=BACK_HALF, size=BACK_CELL):
 
 
 def garment_cleanup(tile, wear, ok, P, skin_lab, skin_bgr):
-    """Löcher, Zacken und Flecken in Trikot, Hose und Stutzen beseitigen: Das Netz weiß je Texel, was dort getragen wird (`wear`: Trikot, Hose, Stutzen; Meter, positiv = bedeckt, wie
-    `fields` in web/avatar.js). Texel eines Kleidungsstücks, die hautfarben oder (bei hellem Stoff) schwarz sind, bekommen die Stoffarbe (Median der übrigen Texel des Stücks); Texel ohne
-    Kleidung (Beine zwischen Hose und Stutzen, Knie) insgesamt die Hautfarbe des Spielers. Das Foto trifft Saum und Hüfte nicht genau, und was der Arm oder ein anderer Spieler verdeckt, stand als Haut
-    oder Schwarz im Stoff (Zacken am Saum, Streifen an der Hüfte, Risse am Knie). Echte Muster (Streifen, Nummer, Kragen) sind weder hautfarben noch schwarz und bleiben."""
+    """Remove holes, spikes and flecks in shirt, shorts and socks: The mesh knows per texel what is worn there (`wear`: shirt, shorts, socks; metres, positive = covered, like
+    `fields` in web/avatar.js). Texels of a garment that are skin-coloured or (for light fabric) black get the fabric colour (median of the remaining texels of the piece); texels without
+    clothing (legs between shorts and socks, knee) get the player's skin colour throughout. The photo does not hit hem and hip exactly, and what the arm or another player covers stood as skin
+    or black in the fabric (spikes at the hem, stripes at the hip, tears at the knee). Real patterns (stripes, number, collar) are neither skin-coloured nor black and remain."""
     h, w = tile.shape[:2]
     lab = cv2.cvtColor(tile, cv2.COLOR_BGR2LAB).astype(np.float32).reshape(-1, 3)
     chroma = np.linalg.norm(lab[:, 1:] - skin_lab[1:], axis=1)
@@ -159,7 +159,7 @@ def garment_cleanup(tile, wear, ok, P, skin_lab, skin_bgr):
     shorts = (np.nan_to_num(wear[:, 1]) > 0.003) & ~shirt
     sock = (np.nan_to_num(wear[:, 2]) > 0.003) & ~shirt & ~shorts
     cloth = shirt | shorts | sock
-    below_neck = np.nan_to_num(P[:, 1]) < GARMENT_MAX_Y        # Halsausschnitt und Kragen (auch schwarzer Rand) bleiben, wie sie sind
+    below_neck = np.nan_to_num(P[:, 1]) < GARMENT_MAX_Y        # neckline and collar (also black edge) stay as they are
     flat = tile.reshape(-1, 3).astype(np.float32).copy()
     changed = np.zeros(len(flat), bool)
     refs = {}
@@ -171,11 +171,11 @@ def garment_cleanup(tile, wear, ok, P, skin_lab, skin_bgr):
         ref = np.median(flat[good], axis=0)
         refs[name_] = (members, ref, lab[good].mean(axis=0) if False else np.median(lab[good], axis=0))
         ref_l = float(cv2.cvtColor(np.uint8([[ref]]), cv2.COLOR_BGR2LAB)[0, 0, 0])
-        too_dark = lab[:, 0] < GARMENT_DARK_REL * ref_l if ref_l > GARMENT_DARK_L + 30 else np.zeros(len(flat), bool)      # viel dunkler als der Stoff (Schwarz, Schatten des Arms); dunkler Stoff: kein Fehler
+        too_dark = lab[:, 0] < GARMENT_DARK_REL * ref_l if ref_l > GARMENT_DARK_L + 30 else np.zeros(len(flat), bool)      # much darker than the fabric (black, shadow of the arm); dark fabric: no error
         bad = members & (skin_like_t | too_dark)
         flat[bad] = ref
         changed |= bad
-    # Naht zwischen Trikot und Hose: Am Saum stehen Hosenfarbe im Trikot und Trikotfarbe in der Hose (das Foto trifft die Höhe nicht genau): dort gilt die Farbe des Stücks, zu dem der Texel gehört
+    # Seam between shirt and shorts: At the hem the shorts colour stands in the shirt and the shirt colour in the shorts (the photo does not hit the height exactly): there the colour of the piece the texel belongs to applies
     if "shirt" in refs and "shorts" in refs:
         waist_band = np.abs(np.nan_to_num(P[:, 1]) - GARMENT_WAIST) < GARMENT_SEAM
         lab_shirt, lab_shorts = refs["shirt"][2], refs["shorts"][2]
@@ -186,7 +186,7 @@ def garment_cleanup(tile, wear, ok, P, skin_lab, skin_bgr):
             changed |= fix
     bare = ok & ~cloth & below_neck & (np.nan_to_num(wear[:, 3]) <= 0.003)
     if bare.sum() >= 20:
-        flat[bare] = skin_bgr      # ganz: Das Foto gibt am Knie nur Schatten, Schmutz und Reste von Hose und Stutzen
+        flat[bare] = skin_bgr      # entirely: the photo gives only shadow, dirt and remnants of shorts and socks at the knee
         changed |= bare
     if not changed.any():
         return tile
@@ -195,19 +195,19 @@ def garment_cleanup(tile, wear, ok, P, skin_lab, skin_bgr):
 
 
 def smooth(x, lo, hi):
-    """0 unter lo, 1 über hi, dazwischen weich (smoothstep)."""
+    """0 below lo, 1 above hi, smooth in between (smoothstep)."""
     t = np.clip((x - lo) / (hi - lo), 0.0, 1.0)
     return t * t * (3.0 - 2.0 * t)
 
 
 def model_face(tile, shape, P, ok, skin_bgr):
-    """Das Gesicht kommt vom Modell, nicht vom Foto: Die Vorderseite des Kopfes (Stirn bis Kinn, Wangen, Nase, Mund) bekommt die Hautfarbe des Spielers, die Lippen einen Ton darüber.
-    Augen, Brauen, Nase und Mund zeichnet der Viewer mit den Teilen des Modells (ein Gesicht, immer zwei Augen). Das Foto liefert nur Hautton, Haar und Ohren; Weichzeichnung am Rand
-    gegen Nähte (Wange/Ohr, Stirn/Haar)."""
+    """The face comes from the model, not from the photo: The front of the head (forehead to chin, cheeks, nose, mouth) gets the player's skin colour, the lips a tone above it.
+    The viewer draws eyes, brows, nose and mouth with the parts of the model (one face, always two eyes). The photo supplies only skin tone, hair and ears; soft blur at the edge
+    against seams (cheek/ear, forehead/hair)."""
     h, w = shape
     x, y, z = np.abs(np.nan_to_num(P[:, 0])), np.nan_to_num(P[:, 1]), np.nan_to_num(P[:, 2])
     weight = smooth(z, FACE_Z[0], FACE_Z[1]) * (1.0 - smooth(y, FACE_TOP[0], FACE_TOP[1])) * (1.0 - smooth(x, FACE_X[0], FACE_X[1])) * ok
-    weight = np.maximum(weight, (1.0 - smooth(y, NECK_LOW[0], NECK_LOW[1])) * ok)      # Kiefer und Nacken unter der Haarkante: rundum Haut
+    weight = np.maximum(weight, (1.0 - smooth(y, NECK_LOW[0], NECK_LOW[1])) * ok)      # jaw and nape below the hairline: skin all round
     weight = spread_into_gaps(weight.reshape(h, w), ok.reshape(h, w))
     weight = cv2.GaussianBlur(weight, (0, 0), 1.5)[..., None]
     out = tile.astype(np.float32) * (1.0 - weight) + np.asarray(skin_bgr, np.float32) * weight
@@ -218,12 +218,12 @@ def model_face(tile, shape, P, ok, skin_bgr):
 
 
 def model_neck(tile, P, skin_bgr, ok, neck):
-    """Hals am Rumpf in der Hautfarbe des Spielers statt aus dem Foto gelesen: Das Foto gab fleckige, rosa Haut an Nacken und Schulter und einen anderen Ton als das Gesicht (der Hals
-    wirkte aufgesetzt). Haut ist, was über dem Halsausschnitt des Trikots liegt (derselbe Ausschnitt wie im Viewer, `fields` in web/avatar.js: V-förmig, hinten höher; `neck` ist der
-    Halsknochen) und innerhalb der Ellipse NECK_RADII um die Halsachse. Der Kragen läuft als Ring am Ausschnitt; Haut und Aufdruck gehen weich ineinander über."""
+    """Neck on the torso in the player's skin colour instead of read from the photo: The photo gave blotchy, pink skin at nape and shoulder and a different tone from the face (the neck
+    looked stuck on). Skin is whatever lies above the neckline of the shirt (the same cut-out as in the viewer, `fields` in web/avatar.js: V-shaped, higher at the back; `neck` is the
+    neck bone) and inside the ellipse NECK_RADII around the neck axis. The collar runs as a ring at the neckline; skin and print blend softly into each other."""
     h, w = tile.shape[:2]
     x, y, z = np.nan_to_num(P[:, 0]), np.nan_to_num(P[:, 1]), np.nan_to_num(P[:, 2])
-    neckline = neck[1] + NECKLINE[0] + NECKLINE[1] * np.abs(x - neck[0]) + NECKLINE[2] * np.clip(neck[2] - z, 0.0, 0.06) - y      # > 0: vom Trikot bedeckt
+    neckline = neck[1] + NECKLINE[0] + NECKLINE[1] * np.abs(x - neck[0]) + NECKLINE[2] * np.clip(neck[2] - z, 0.0, 0.06) - y      # > 0: covered by the shirt
     r = np.hypot((x - neck[0]) / NECK_RADII[0], (z - neck[2]) / NECK_RADII[1])
     weight = (1.0 - smooth(neckline, -NECKLINE_EDGE, NECKLINE_EDGE)) * (1.0 - smooth(r, NECK_EDGE[0], NECK_EDGE[1])) * ok
     weight = spread_into_gaps(weight.reshape(h, w), ok.reshape(h, w))
@@ -232,7 +232,7 @@ def model_neck(tile, P, skin_bgr, ok, neck):
 
 
 def eye_line(kp, conf, min_conf):
-    """Höhe v der Augen im Foto (Mittel der sicher gefundenen Augenpunkte) und ihre Bildspalte u; None, wenn kein Auge sicher gefunden wurde."""
+    """Height v of the eyes in the photo (mean of the confidently found eye points) and their image column u; None if no eye was found confidently."""
     use = [i for i in (1, 2) if conf[i] >= min_conf]
     if not use:
         return None
@@ -240,7 +240,7 @@ def eye_line(kp, conf, min_conf):
 
 
 def ear_point(kp, conf, min_conf):
-    """Bildpunkt (v, u) der Ohren im Seitenfoto (Mittel der sicher gefundenen Ohrpunkte); None, wenn keines sicher gefunden wurde."""
+    """Image point (v, u) of the ears in the side photo (mean of the confidently found ear points); None if none was found confidently."""
     use = [i for i in (3, 4) if conf[i] >= min_conf]
     if not use:
         return None
@@ -248,8 +248,8 @@ def ear_point(kp, conf, min_conf):
 
 
 def fit_side(mesh, photo_path, view):
-    """Seitenansicht: wie fit(), nur trägt die Bildbreite die Tiefe (z des Avatars): u = u_Ebene + Richtung · (z − z_Ebene) · Maßstab. Die Blickrichtung der Figur (Nase gegen Hüfte)
-    bestimmt, welche Seite das Foto wirklich zeigt (von links schaut die Figur nach Bildlinks); zeigt es die andere, gilt es als diese."""
+    """Side view: like fit(), only the image width carries the depth (z of the avatar): u = u_level + direction · (z − z_level) · scale. The viewing direction of the figure (nose versus hip)
+    determines which side the photo really shows (from the left the figure looks towards image left); if it shows the other, it counts as that one."""
     kp, conf = keypoints(photo_path)
     mask = person_mask(photo_path)
     J = mesh.joints()
@@ -257,7 +257,7 @@ def fit_side(mesh, photo_path, view):
     for joint, l, r in (("foot", 15, 16), ("calf", 13, 14), ("thigh", 11, 12), ("upperarm", 5, 6)):
         use = [i for i in (l, r) if conf[i] >= 0.3]
         if not use:
-            raise UnusablePhoto(f"{photo_path}: Gelenk {joint} nicht sicher gefunden")
+            raise UnusablePhoto(f"{photo_path}: joint {joint} not found confidently")
         levels.append({"y": J[joint + "_l"][1], "z": J[joint + "_l"][2], "v": float(np.mean([kp[i][1] for i in use])), "u": float(np.mean([kp[i][0] for i in use]))})
     ys, xs = np.nonzero(mask)
     v_top = float(ys.min())
@@ -274,11 +274,11 @@ def fit_side(mesh, photo_path, view):
     top_rows = ys < v_top + 0.08 * (ys.max() - v_top)
     top = {"y": float(world[head, 1].max()), "z": J["Head"][2], "v": v_top, "u": float(np.median(xs[top_rows]))}
     levels.append(top)
-    # Augenhöhe: Das Foto zeigt die Haare mit ihrem Volumen, der Scheitel der Maske liegt über dem Schädel des Avatars. Mit nur dem Scheitel als obere Ebene rutschen Augen, Brauen
-    # und Ohren des Fotos zu tief (zweites Augenpaar und zweite Ohren neben denen des Netzes). Die Augen des Fotos werden deshalb auf die Augenhöhe des Netzes gelegt.
+    # Eye height: The photo shows the hair with its volume, the crown of the mask lies above the skull of the avatar. With only the crown as the upper level, the eyes, brows
+    # and ears of the photo slip too low (second pair of eyes and second ears next to those of the mesh). The eyes of the photo are therefore placed at the eye height of the mesh.
     eyes = eye_line(kp, conf, 0.3)
-    # Seitlich zählt das Ohr: Es sitzt im Foto etwa 2,4 cm unter der Augenlinie, am Netz nur 1,3 cm. Mit der Augenhöhe allein liegt das Foto-Ohr gut 1 cm unter dem Netzohr (zwei Ohren
-    # übereinander). Das Ohr des Fotos wird deshalb auf die Ohrmitte des Netzes gelegt (EAR_Y, EAR_Z); nur ohne sicheres Ohr gilt die Augenhöhe.
+    # Laterally the ear counts: In the photo it sits about 2.4 cm below the eye line, on the mesh only 1.3 cm. With the eye height alone the photo ear lies a good 1 cm below the mesh ear (two ears
+    # on top of each other). The ear of the photo is therefore placed at the ear centre of the mesh (EAR_Y, EAR_Z); only without a confident ear does the eye height apply.
     ear = ear_point(kp, conf, 0.4)
     if ear is not None and top["v"] < ear[0] < sh["v"] and abs(ear[1] - top["u"]) < 0.08 * mask.shape[1]:
         levels.append({"y": EAR_Y, "z": EAR_Z, "v": ear[0], "u": ear[1]})
@@ -290,7 +290,7 @@ def fit_side(mesh, photo_path, view):
 
 
 def fit(mesh, photo_path, view):
-    """Abbildung Avatar (x, y in m) -> Foto (u, v in Pixeln) als Ebenen: je Ebene Höhe v, Mitte u_c und Breitenmaß sx (Pixel je Meter)."""
+    """Mapping avatar (x, y in m) -> photo (u, v in pixels) as levels: per level height v, centre u_c and width scale sx (pixels per metre)."""
     if view in SIDES:
         return fit_side(mesh, photo_path, view)
     kp, conf = keypoints(photo_path)
@@ -300,10 +300,10 @@ def fit(mesh, photo_path, view):
     levels = []
     for name, joint, l, r in pairs:
         if min(conf[l], conf[r]) < 0.5:
-            raise UnusablePhoto(f"{photo_path}: Gelenk {name} nicht sicher gefunden")
+            raise UnusablePhoto(f"{photo_path}: joint {name} not found confidently")
         ya, xa = J[joint + "_l"][1], abs(J[joint + "_l"][0])
         left, right = kp[l], kp[r]
-        # Spieler-links ist der Avatar +x; im Foto von hinten links, von vorn rechts
+        # Player-left is the avatar +x; in the photo on the left from behind, on the right from the front
         half = abs(left[0] - right[0]) / 2
         levels.append({"y": ya, "v": (left[1] + right[1]) / 2, "u": (left[0] + right[0]) / 2, "sx": half / xa})
     ys, xs = np.nonzero(mask)
@@ -312,21 +312,21 @@ def fit(mesh, photo_path, view):
     world = (np.concatenate([mesh.rest, np.ones((len(mesh.rest), 1))], axis=1) @ mesh.bind.T)[:, :3]
     y_top = float(world[head, 1].max())
     sh, hip = levels[3], levels[2]
-    scale_y = (hip["v"] - sh["v"]) / (sh["y"] - hip["y"])        # Pixel je Meter senkrecht (Schulter bis Hüfte)
+    scale_y = (hip["v"] - sh["v"]) / (sh["y"] - hip["y"])        # pixels per metre vertically (shoulder to hip)
     top_rows = ys < v_top + 0.08 * (ys.max() - v_top)
     levels.append({"y": y_top, "v": v_top, "u": float(np.median(xs[top_rows])), "sx": scale_y})
-    eyes = eye_line(kp, conf, 0.5)      # nur von vorn: von hinten sind die Augenpunkte geraten; ein sicheres Auge genügt
+    eyes = eye_line(kp, conf, 0.5)      # front only: from behind the eye points are guessed; one confident eye suffices
     if eyes is not None and v_top < eyes[0] < sh["v"]:
-        levels.append({"y": J["Head"][1] + EYE_ABOVE_HEAD, "v": eyes[0], "u": eyes[1], "sx": scale_y})      # siehe fit_side: Augen des Fotos auf die Augenhöhe des Netzes
+        levels.append({"y": J["Head"][1] + EYE_ABOVE_HEAD, "v": eyes[0], "u": eyes[1], "sx": scale_y})      # see fit_side: eyes of the photo onto the eye height of the mesh
     levels.sort(key=lambda q: q["y"])
     return {"kp": kp, "conf": conf, "levels": levels, "mask": mask, "arm_mask": arm_band(kp, conf, scale_y, mask.shape), "y": np.array([q["y"] for q in levels]), "v": np.array([q["v"] for q in levels]),
             "u": np.array([q["u"] for q in levels]), "sx": np.array([q["sx"] for q in levels]), "view": view}
 
 
 def project(fm, P):
-    """Foto-Koordinaten (u, v) der Avatarpunkte P (N, 3) in der Grundhaltung."""
+    """Photo coordinates (u, v) of the avatar points P (N, 3) in the rest pose."""
     y = P[:, 1]
-    # oberhalb der Schulter bis zum Scheitel und unterhalb des Knöchels: Randebenen halten, senkrecht linear fortsetzen
+    # above the shoulder up to the crown and below the ankle: hold the edge levels, continue linearly vertically
     v = np.interp(y, fm["y"], fm["v"])
     lo = y < fm["y"][0]
     if lo.any():
@@ -339,8 +339,8 @@ def project(fm, P):
 
 
 def fill_holes_median(tile, hole, ok, window=2, reach=14):
-    """Lücken (hole, vom Arm verdeckt oder von keinem Foto gesehen) mit dem Median der gültigen Foto-Texel unmittelbar daneben füllen (gleiche Zeilen ± window, bis `reach` Texel
-    links und rechts der Lücke, die Kachel läuft rund): bei Trikot und Hals die ruhige echte Farbe, ohne Ärmelkanten, Kragen oder Rückennummer aus der übrigen Zeile mitzuziehen."""
+    """Fill gaps (hole, covered by the arm or seen by no photo) with the median of the valid photo texels immediately next to them (same rows ± window, up to `reach` texels
+    left and right of the gap, the tile wraps around): for shirt and neck the calm real colour, without pulling in sleeve edges, collar or shirt number from the rest of the row."""
     out = tile.copy()
     h, w = hole.shape
     good = ok & ~hole
@@ -360,14 +360,14 @@ def fill_holes_median(tile, hole, ok, window=2, reach=14):
 
 
 def grass_mask(image, mask):
-    """Pixel, die so aussehen wie der Rasen im Foto (Farbabstand zum Rasenmedian außerhalb der Person in Lab): die Personenmaske füllt Lücken zwischen Arm und Körper aus."""
+    """Pixels that look like the grass in the photo (colour distance to the grass median outside the person in Lab): the person mask fills gaps between arm and body."""
     lab = cv2.cvtColor(image.astype(np.uint8), cv2.COLOR_BGR2LAB).astype(np.float32)
     far = ~(cv2.dilate(mask.astype(np.uint8), np.ones((25, 25), np.uint8)) > 0)
-    far[:int(0.7 * far.shape[0])] = False          # Rasen liegt unten; oben stehen Himmel und Bäume (sonst ein Mittel aus allem, das keinen Rasen trifft)
+    far[:int(0.7 * far.shape[0])] = False          # grass lies at the bottom; above are sky and trees (otherwise a mean of everything that hits no grass)
     ref = np.median(lab[far], axis=0)
     bg = np.linalg.norm(lab - ref, axis=2) < GRASS_DELTA
-    # Oberhalb des Rasens: Himmel, Bäume, Zaun. Zeilenweise der Hintergrund rechts und links der Person (Band 25–150 px), Pixel der Maske mit nahezu gleicher Farbe sind Hintergrund
-    # (Lücken zwischen Arm und Rumpf; sonst liest der Rumpf dort den weißen Himmel).
+    # Above the grass: sky, trees, fence. Row by row the background to the right and left of the person (band 25–150 px), pixels of the mask with almost the same colour are background
+    # (gaps between arm and torso; otherwise the torso reads the white sky there).
     m8 = mask.astype(np.uint8)
     band = (cv2.dilate(m8, np.ones((151, 151), np.uint8)) > 0) & ~(cv2.dilate(m8, np.ones((25, 25), np.uint8)) > 0)
     rng = np.random.default_rng(0)
@@ -386,27 +386,27 @@ def grass_mask(image, mask):
 
 
 def background(fm, image):
-    """grass_mask je Foto nur einmal berechnen."""
+    """Compute grass_mask only once per photo."""
     if "bg" not in fm:
         fm["bg"] = grass_mask(image, fm["mask"])
     return fm["bg"]
 
 
 def snap_inside(inner):
-    """Zu jedem Bildpunkt der nächstgelegene Punkt in der Maske `inner` (bool): (Zeilen, Spalten, Abstand). Für die Armränder: Texel an der Seitenlinie lesen das Ärmelinnere statt Rasen."""
+    """For each pixel the nearest point in the mask `inner` (bool): (rows, columns, distance). For the arm edges: texels at the side line read the sleeve interior instead of grass."""
     src = (~inner).astype(np.uint8)
     dist, labels = cv2.distanceTransformWithLabels(src, cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL)
     ys, xs = np.nonzero(inner)
     order = np.zeros(labels.max() + 1, int)
-    # Beschriftung der Nullpixel: jedes Nullpixel trägt seine eigene Nummer (zeilenweise gezählt, ab 1)
+    # Labelling of the zero pixels: each zero pixel carries its own number (counted row by row, from 1)
     order[labels[ys, xs]] = np.arange(len(ys))
     idx = order[labels]
     return ys[idx], xs[idx], dist
 
 
 def skin_reference(fits, images):
-    """Hautfarbe (Lab) des Spielers aus den Wangen und der Nase eines Fotos mit Gesicht (vorn, sonst eine Seite); None, wenn keines ein Gesicht zeigt.
-    Sie dient nur dazu, im Foto den Hals zu finden (Pixel mit Hautfarbton): kein Farbwert wird übernommen."""
+    """Skin colour (Lab) of the player from the cheeks and nose of a photo with a face (front, otherwise a side); None if none shows a face.
+    It serves only to find the neck in the photo (pixels with skin hue): no colour value is taken over."""
     for view in ("vorn", "links", "rechts"):
         fm = fits.get(view)
         if fm is None or min(fm["conf"][0], fm["conf"][1], fm["conf"][2]) < 0.5:
@@ -423,15 +423,15 @@ def skin_reference(fits, images):
 
 
 def skin_like(image, inner, ref):
-    """Pixel von `inner` mit Hautfarbton (Farbart a, b in Lab nahe der Hautfarbe `ref`, Helligkeit nicht zu weit weg): Trikot, Haare und Kragen fallen heraus."""
+    """Pixels of `inner` with skin hue (chroma a, b in Lab close to the skin colour `ref`, brightness not too far off): shirt, hair and collar drop out."""
     lab = cv2.cvtColor(image.astype(np.uint8), cv2.COLOR_BGR2LAB).astype(np.float32)
     chroma = np.linalg.norm(lab[..., 1:] - ref[1:], axis=2)
     return inner & (chroma < 14.0) & (np.abs(lab[..., 0] - ref[0]) < 70.0)
 
 
 def project_arm(fm, name, P, J):
-    """Foto-Koordinaten für Armtexel: Der Avatar steht in T-Haltung, im Foto hängt der Arm. Jeder Armknochen (Schulter–Ellbogen, Ellbogen–Handgelenk) wird in der Bildebene (Drehung um die Tiefenachse, die Vorderseite bleibt vorn)
-    aus der T-Lage in die Richtung der Pose-Punkte gedreht und auf deren Länge skaliert. None, wenn die Punkte im Foto unsicher sind."""
+    """Photo coordinates for arm texels: The avatar stands in a T pose, in the photo the arm hangs down. Each arm bone (shoulder–elbow, elbow–wrist) is rotated in the image plane (rotation about the depth axis, the front stays in front)
+    from the T position to the direction of the pose points and scaled to their length. None if the points in the photo are uncertain."""
     j0, j1, k0, k1 = ARMS[name]
     if min(fm["conf"][k0], fm["conf"][k1]) < 0.5:
         return None
@@ -439,12 +439,12 @@ def project_arm(fm, name, P, J):
     a0, a1 = J[j0], J[j1]
     d0 = np.array([a1[0] - a0[0], a1[1] - a0[1]])
     p0, p1 = fm["kp"][k0], fm["kp"][k1]
-    b = np.array([sign * (p1[0] - p0[0]), -(p1[1] - p0[1])])         # Knochenrichtung im Avatar-Rahmen (x links, y oben)
+    b = np.array([sign * (p1[0] - p0[0]), -(p1[1] - p0[1])])         # bone direction in the avatar frame (x left, y up)
     k = np.linalg.norm(b) / np.linalg.norm(d0)
     ang = np.arctan2(b[1], b[0]) - np.arctan2(d0[1], d0[0])
     c, s_ = np.cos(ang), np.sin(ang)
-    # Nur die Knochenachse abbilden (Fußpunkt jedes Texels auf der Achse): ein Arm ist im Foto eine Röhre, deren Farbe entlang der Achse wechselt (Haut, Ärmel).
-    # Seitlich versetzte Texel träfen bei kleinen Fehlern der Pose-Punkte den Rumpf oder den Rasen und gäben Zacken.
+    # Map only the bone axis (foot point of each texel on the axis): in the photo an arm is a tube whose colour changes along the axis (skin, sleeve).
+    # Laterally offset texels would hit the torso or the grass with small errors of the pose points and give spikes.
     d3 = np.asarray(a1, float) - np.asarray(a0, float)
     along = np.clip((P - np.asarray(a0, float)) @ d3 / (d3 @ d3), -0.15, 1.15)
     P = np.asarray(a0, float) + along[:, None] * d3
@@ -454,9 +454,9 @@ def project_arm(fm, name, P, J):
 
 
 def migrate_layout(atlas, looks, f):
-    """Kopfbereich der Kacheln auf den Sollbereich (vl.SEGMENTS) bringen, falls die Szene noch den alten, kleineren hat: Der Kopfbereich wird für alle Spieler
-    hochskaliert an die neue Stelle kopiert (das Gesicht belegt in der größeren Kachel doppelt so viele Pixel), die Szene bekommt den neuen Bereich im Meta.
-    -> (Atlas, Meta). Ist die Szene schon im neuen Layout, kommt beides unverändert zurück."""
+    """Bring the head region of the tiles to the target region (vl.SEGMENTS) if the scene still has the old, smaller one: The head region is copied upscaled for all players
+    to the new place (the face occupies twice as many pixels in the larger tile), the scene gets the new region in the meta.
+    -> (atlas, meta). If the scene already has the new layout, both come back unchanged."""
     want = next(tuple(v * f for v in rect) for name, rect, _, _ in vl.SEGMENTS if name == "head")
     segs = [dict(s) for s in looks["segments"]]
     head = next(s for s in segs if s["name"] == "head")
@@ -484,7 +484,7 @@ def main(scene_dir, player, photos, mesh_path, out_dir, debug=None):
     cols, tile = looks["columns"], looks["tile"]
     k = looks["players"][player]
     f = tile // vl.TILE
-    atlas, looks = migrate_layout(atlas, looks, f)       # Szenen mit dem alten Kopfbereich (kleine Kachel) bekommen den großen
+    atlas, looks = migrate_layout(atlas, looks, f)       # scenes with the old head region (small tile) get the large one
     meta["looks"] = looks
     segments = [(s["name"], tuple(s["rect"]), tuple(s["t"]), None) for s in looks["segments"]]
     mesh = avatar_mesh.AvatarMesh(mesh_path, segments, tile)
@@ -494,7 +494,7 @@ def main(scene_dir, player, photos, mesh_path, out_dir, debug=None):
     images = {v: cv2.imread(str(p)).astype(np.float32) for v, p in photos.items()}
     skin = skin_reference(fits, images)
     skin_lab = None if skin is None else np.asarray(skin, np.float32)
-    skin_bgr = None if skin is None else cv2.cvtColor(np.uint8([[np.clip(skin, 0, 255)]]), cv2.COLOR_LAB2BGR)[0, 0].astype(np.float32)      # Hautton des Spielers (Nase, Wange im Foto)
+    skin_bgr = None if skin is None else cv2.cvtColor(np.uint8([[np.clip(skin, 0, 255)]]), cv2.COLOR_LAB2BGR)[0, 0].astype(np.float32)      # skin tone of the player (nose, cheek in the photo)
     out = atlas.copy()
     q = np.linspace(0, 100, 101)
     stats = {}
@@ -507,12 +507,12 @@ def main(scene_dir, player, photos, mesh_path, out_dir, debug=None):
         P, N = mesh.rest_points(index)
         ok = ~np.isnan(P[:, 0])
         base = atlas[ty + y:ty + y + h, tx + x:tx + x + w].reshape(-1, 3).astype(np.float32)
-        cands = []                      # je Foto: (Rang des Texels (Frontalität, Vorder-/Rückfoto bevorzugt), Farbe, gültig)
-        arm_view = next((v for v in ("vorn", "hinten") if v in fits and not fits[v].get("side")), None)   # Arme aus EINEM Foto: sonst Zacken an der Naht (Ärmellänge weicht ab)
+        cands = []                      # per photo: (rank of the texel (frontality, front/back photo preferred), colour, valid)
+        arm_view = next((v for v in ("vorn", "hinten") if v in fits and not fits[v].get("side")), None)   # arms from ONE photo: otherwise spikes at the seam (sleeve length differs)
         for view, fm in fits.items():
             if name in ARMS and view != arm_view:
                 continue
-            facing = np.where(ok, np.nan_to_num(N) @ FACE[fm["view"]], -9.0)       # Kamera vorn: +z, hinten: −z, links: +x, rechts: −x
+            facing = np.where(ok, np.nan_to_num(N) @ FACE[fm["view"]], -9.0)       # camera front: +z, back: −z, left: +x, right: −x
             if name in ARMS:
                 got = project_arm(fm, name, np.nan_to_num(P), J)
                 if got is None:
@@ -522,8 +522,8 @@ def main(scene_dir, player, photos, mesh_path, out_dir, debug=None):
                 u, v = project(fm, np.nan_to_num(P))
             H, W = fm["mask"].shape
             inside = ok & (u >= 1) & (u < W - 2) & (v >= 1) & (v < H - 2)
-            # Dünne Teile (Arme, Beine, Füße) und Seitenansichten: Die Personenmaske füllt Lücken (zwischen Arm und Körper, zwischen den Beinen), dort steht Rasen oder Trikot.
-            # Texel an der Kante lesen deshalb den nächsten Punkt im Inneren der Person ohne Rasenfarbe (snap_inside).
+            # Thin parts (arms, legs, feet) and side views: The person mask fills gaps (between arm and body, between the legs), where grass or shirt stands.
+            # Texels at the edge therefore read the nearest point inside the person without grass colour (snap_inside).
             snap_mode = name in ARMS or bool(fm.get("side")) or name.startswith(("thigh", "calf", "foot"))
             su, sv = u, v
             valid = inside.copy()
@@ -542,8 +542,8 @@ def main(scene_dir, player, photos, mesh_path, out_dir, debug=None):
                 on_person &= ~cv2.dilate(background(fm, images[view]).astype(np.uint8), np.ones((3, 3), np.uint8)).astype(bool)[v.astype(int).clip(0, H - 1), u.astype(int).clip(0, W - 1)]
                 valid &= on_person
                 if name == "torso":
-                    # Halszeilen: der Hals ist schmaler als die Schulterbreite, auf die die Abbildung dort noch skaliert; die Texel landen neben dem Hals (Rasen).
-                    # Sie lesen den nächsten Körperpunkt ohne Rasenfarbe.
+                    # Neck rows: the neck is narrower than the shoulder width to which the mapping still scales there; the texels land next to the neck (grass).
+                    # They read the nearest body point without grass colour.
                     neck = inside & (np.nan_to_num(P[:, 1]) > J["neck_01"][1] - 0.04)
                     if neck.any():
                         if "snap5" not in fm:
@@ -554,7 +554,7 @@ def main(scene_dir, player, photos, mesh_path, out_dir, debug=None):
                             su, sv = u.copy(), v.copy()
                         su[neck], sv[neck] = sx_[iv, iu], sy_[iv, iu]
                         valid |= neck
-            skin_rows = None      # Hals = Haut: diese Texel lesen den nächsten Pixel mit Hautfarbton (nicht Kragen, Haar oder Rasen)
+            skin_rows = None      # neck = skin: these texels read the nearest pixel with skin hue (not collar, hair or grass)
             if skin is not None and name == "torso":
                 skin_rows = inside & (t_axis > NECK_T)
             elif skin is not None and name == "head":
@@ -573,18 +573,18 @@ def main(scene_dir, player, photos, mesh_path, out_dir, debug=None):
                     valid |= skin_rows
             if name == "head" and fm.get("side"):
                 valid &= np.abs(np.nan_to_num(N[:, 2])) < HEAD_SIDE_NZ
-            if name == "head" and not fm.get("side"):      # Netzohr: nur aus den Seitenfotos (Vorder-/Rückfoto strecken die Haare dahinter als dunkle Rippen über die Rückseite des Ohrs)
+            if name == "head" and not fm.get("side"):      # mesh ear: only from the side photos (front/back photo stretch the hair behind it as dark ribs across the back of the ear)
                 valid &= ~(ok & (np.abs(np.nan_to_num(P[:, 0])) > EAR_MESH_X) & (np.nan_to_num(P[:, 1]) > EAR_MESH_Y[0]) & (np.nan_to_num(P[:, 1]) < EAR_MESH_Y[1]))
-            neck_ok = np.zeros(len(index), bool) if skin_rows is None else (skin_rows & valid)      # Halsröhre: auch ihre Seiten lesen die Haut vom Vorder-/Rückfoto (sonst Lücken, aus dem Trikot gefüllt: Zackenring)
-            if name == "torso" and fm.get("side"):      # Hals und Kragen nur aus Vorder-/Rückfoto: die Seitenfotos bilden den Hals nicht genau genug ab (gezackter Ring an der Naht)
+            neck_ok = np.zeros(len(index), bool) if skin_rows is None else (skin_rows & valid)      # neck tube: its sides too read the skin from the front/back photo (otherwise gaps, filled from the shirt: jagged ring)
+            if name == "torso" and fm.get("side"):      # neck and collar only from the front/back photo: the side photos do not depict the neck accurately enough (jagged ring at the seam)
                 valid &= np.nan_to_num(P[:, 1]) <= J["neck_01"][1] - 0.01
-            if name == "torso":      # der hängende Arm (und die Hand) verdeckt die Rumpfseite: dort sieht dieses Foto keinen Rumpf
+            if name == "torso":      # the hanging arm (and the hand) covers the side of the torso: this photo sees no torso there
                 covered = np.zeros(len(index), bool)
                 covered[inside] = fm["arm_mask"][v[inside].astype(int), u[inside].astype(int)]
                 valid &= ~covered
-            if name == "torso" and not fm.get("side"):      # Rumpfrand im Vorder-/Rückfoto: die Abbildung trifft dort knapp daneben (Arm, Rasen), die Texel wären hell/verfälscht
+            if name == "torso" and not fm.get("side"):      # torso edge in the front/back photo: the mapping narrowly misses there (arm, grass), the texels would be light/distorted
                 valid &= (facing >= TORSO_MIN_FACING) | neck_ok
-            if name not in ARMS:     # nur Texel, die das Foto sieht (nicht von hinten: sonst käme die Rückennummer auf die Brust); Arme sind eine Röhre in einer Farbe, sie lesen ihr Foto ganz
+            if name not in ARMS:     # only texels that the photo sees (not from behind: otherwise the shirt number would land on the chest); arms are a tube in one colour, they read their photo completely
                 valid &= (facing >= 0.0) | neck_ok
             colour = np.zeros((len(index), 3), np.float32)
             colour[valid] = vl.sample(images[view], np.c_[su[valid], sv[valid]] + 0.5)
@@ -592,7 +592,7 @@ def main(scene_dir, player, photos, mesh_path, out_dir, debug=None):
             cands.append((np.where(valid, rank, -9.0), colour, valid))
         if not cands:
             continue
-        # Jeder Texel liest sein Foto unverändert: das frontalste. Nur in einer schmalen Naht (zwei Fotos fast gleich frontal) wird überblendet; keine Videotextur, keine Farbangleichung.
+        # Each texel reads its photo unchanged: the most frontal one. Only in a narrow seam (two photos almost equally frontal) is it blended; no video texture, no colour matching.
         F = np.stack([c[0] for c in cands])
         best = F.max(axis=0)
         wgt = np.clip((F - (best - SEAM)) / SEAM, 0, 1) ** 2 * (F > -9.0)
@@ -601,14 +601,14 @@ def main(scene_dir, player, photos, mesh_path, out_dir, debug=None):
         has = total > 0
         coverage = float(has[ok].mean()) if ok.any() else 0.0
         stats[name] = coverage
-        # Texel, die kein Foto sieht: bei guter Abdeckung (alle Ansichten da) aus den Nachbartexeln der Fotos gefüllt; nur bei kaum Fotos (zum Beispiel nur ein Rückenfoto) bleibt die Videotextur
+        # Texels that no photo sees: with good coverage (all views present) filled from the neighbouring texels of the photos; only with hardly any photos (for example only a back photo) does the video texture remain
         new = np.where(has[:, None], acc / np.maximum(total, 1e-9)[:, None], base)
         tile_new = np.clip(new, 0, 255).astype(np.uint8).reshape(h, w, 3)
         if name == "torso" and TORSO_FILL == "median":
             tile_new = fill_holes_median(tile_new, (ok & ~has).reshape(h, w), ok.reshape(h, w))
-        if name == "head":      # Scheitel (die letzten Zeilen): im Foto knapp am Rand der Personenmaske, dort steht Himmel zwischen den Haaren; die Haarzeile darunter fortsetzen
+        if name == "head":      # crown (the last rows): in the photo close to the edge of the person mask, where sky shows between the hairs; continue the hair row below it
             tile_new[int(CROWN_T * h):] = tile_new[int(CROWN_T * h) - 1]
-            tile_new[:int(HEAD_NECK_T * h)] = tile_new[int(HEAD_NECK_T * h)]      # Halsansatz am Kopf: die Zeile darüber fortsetzen (dort schimmerte das Trikot als Zackenring durch)
+            tile_new[:int(HEAD_NECK_T * h)] = tile_new[int(HEAD_NECK_T * h)]      # neck base at the head: continue the row above it (there the shirt showed through as a jagged ring)
             px, py = np.abs(np.nan_to_num(P[:, 0])), np.nan_to_num(P[:, 1])
             ear_zone = (ok & np.any([(px > x0) & (py > y0) & (py < y1) for x0, y0, y1 in EAR_ZONE], axis=0)).reshape(h, w)
             tile_new = remove_ear_flecks(tile_new, ear_zone)
@@ -619,14 +619,14 @@ def main(scene_dir, player, photos, mesh_path, out_dir, debug=None):
                 wrapped = np.concatenate([tile_new[:, -pad:], tile_new, tile_new[:, :pad]], axis=1)
                 hole_w = np.concatenate([hole[:, -pad:], hole, hole[:, :pad]], axis=1)
                 tile_new = cv2.inpaint(wrapped, hole_w, 9 if name == "torso" else 4, INPAINT_FLAG)[:, pad:-pad]
-        # Texel ohne Netz (Naht der Kachel, wird nicht gezeichnet, aber beim Filtern gelesen): aus den Nachbarn füllen (die Naht läuft um die Kachel herum)
+        # Texels without mesh (seam of the tile, not drawn but read when filtering): fill from the neighbours (the seam runs around the tile)
         gap = (~ok).reshape(h, w).astype(np.uint8)
         if gap.any():
             pad = 6
             wrapped = np.concatenate([tile_new[:, -pad:], tile_new, tile_new[:, :pad]], axis=1)
             gap_w = np.concatenate([gap[:, -pad:], gap, gap[:, :pad]], axis=1)
             tile_new = cv2.inpaint(wrapped, gap_w, 3, cv2.INPAINT_TELEA)[:, pad:-pad]
-        if name == "head":      # Gesicht und Netzohr zuletzt (die Lückenfüllung davor hätte sie mit der Haarfarbe der Nachbarn gefüllt)
+        if name == "head":      # face and mesh ear last (the gap fill before would have filled them with the hair colour of the neighbours)
             px, py = np.abs(np.nan_to_num(P[:, 0])), np.nan_to_num(P[:, 1])
             ear_mesh = ok & (px > EAR_MESH_X) & (py > EAR_MESH_Y[0]) & (py < EAR_MESH_Y[1])
             cheek = ok & (px > CHEEK_X[0]) & (px < CHEEK_X[1]) & (py > CHEEK_Y[0]) & (py < CHEEK_Y[1]) & (np.nan_to_num(P[:, 2]) > CHEEK_Z) & has
@@ -635,14 +635,14 @@ def main(scene_dir, player, photos, mesh_path, out_dir, debug=None):
                 tile_new = model_face(tile_new, (h, w), P, ok, face_colour)
             tile_new = paint_ear(tile_new, ear_mesh.reshape(h, w), cheek.reshape(h, w))
             ear_zone = (ok & np.any([(px > x0) & (py > y0) & (py < y1) for x0, y0, y1 in EAR_ZONE], axis=0)).reshape(h, w)
-            tile_new = remove_ear_flecks(tile_new, ear_zone)      # Reste (einzelne dunkle Punkte am Ohrrand) nach dem Anmalen
+            tile_new = remove_ear_flecks(tile_new, ear_zone)      # remnants (single dark points at the ear rim) after painting
         if name in GARMENT_SEGMENTS and skin_bgr is not None and mesh.wear is not None:
             wear = mesh.texel_wear(index)
             tile_new = garment_cleanup(tile_new, wear, ok, P, skin_lab, skin_bgr)
-        if name == "torso" and skin_bgr is not None:      # Hals zuletzt, aus demselben Grund
+        if name == "torso" and skin_bgr is not None:      # neck last, for the same reason
             tile_new = model_neck(tile_new, P, skin_bgr, ok, J["neck_01"])
         out[ty + y:ty + y + h, tx + x:tx + x + w] = tile_new
-    print("Anteil der Texel aus Fotos je Teil:", {a: round(c, 2) for a, c in stats.items()})
+    print("Share of texels from photos per part:", {a: round(c, 2) for a, c in stats.items()})
     out_dir.mkdir(parents=True, exist_ok=True)
     for item in scene_dir.iterdir():
         if item.name != "looks.png" and not (out_dir / item.name).exists():
@@ -650,7 +650,7 @@ def main(scene_dir, player, photos, mesh_path, out_dir, debug=None):
     cv2.imwrite(str(out_dir / "looks.png"), out)
     back = fits.get("hinten")
     if back is not None and not back.get("side"):
-        yc = float((J["upperarm_l"][1] + J["upperarm_r"][1]) / 2 + J["pelvis"][1]) / 2 + BACK_LIFT      # (Schulterhöhe + Hüfte) / 2 plus Anhebung (die Nummer sitzt höher als die Mitte des Rückens)
+        yc = float((J["upperarm_l"][1] + J["upperarm_r"][1]) / 2 + J["pelvis"][1]) / 2 + BACK_LIFT      # (shoulder height + hip) / 2 plus lift (the number sits higher than the middle of the back)
         backs_path = scene_dir / "backs.png"
         sheet = cv2.imread(str(backs_path), cv2.IMREAD_UNCHANGED) if backs_path.exists() else None
         rows_needed = (len(looks["players"]) + BACK_COLUMNS - 1) // BACK_COLUMNS
@@ -665,8 +665,8 @@ def main(scene_dir, player, photos, mesh_path, out_dir, debug=None):
         bp["y"] = round(yc, 4)
         bp["players"][player] = k
     if skin_bgr is not None:
-        meta["looks"].setdefault("skin", {})[player] = [int(v) for v in np.clip(skin_bgr[::-1], 0, 255)]      # Hautfarbe (RGB): tools/kit_player.py unterscheidet damit Haut von Unterhemd und Handschuh
-    meta["looks"]["faceFromModel"] = True      # Gesicht (Augen, Brauen, Nase, Mund) zeichnet der Viewer mit dem Modell; das Foto liefert Hautton, Haar, Ohren
+        meta["looks"].setdefault("skin", {})[player] = [int(v) for v in np.clip(skin_bgr[::-1], 0, 255)]      # skin colour (RGB): tools/kit_player.py uses it to tell skin from base layer and glove
+    meta["looks"]["faceFromModel"] = True      # the viewer draws the face (eyes, brows, nose, mouth) with the model; the photo supplies skin tone, hair, ears
     meta["looks"].setdefault("fromPhoto", {})[player] = {v: Path(p).name for v, p in photos.items()}
     (out_dir / "meta.json").write_text(json.dumps(meta, indent=2, ensure_ascii=False) + "\n")
     print(f"-> {out_dir}")
@@ -692,7 +692,7 @@ def main(scene_dir, player, photos, mesh_path, out_dir, debug=None):
 
 
 def all_players(scene_dir, ki_dir, mesh_path, out_dir):
-    """Alle Spieler, für die tools/photo_ai.py Ansichten erzeugt hat (KI_ORDNER/index.json), nacheinander in dieselbe Ausgabeszene legen."""
+    """Lay all players for whom tools/photo_ai.py has produced views (KI_ORDNER/index.json) one after another into the same output scene."""
     index = json.loads((Path(ki_dir) / "index.json").read_text())
     known = json.loads((Path(scene_dir) / "meta.json").read_text())["looks"]["players"]
     src = scene_dir
@@ -706,10 +706,10 @@ def all_players(scene_dir, ki_dir, mesh_path, out_dir):
             main(src, player, photos, mesh_path, out_dir)
             src = out_dir
         except UnusablePhoto as err:   # one unusable photo must not stop the others
-            print(f"   übersprungen: {err}")
+            print(f"   skipped: {err}")
             skipped.append(player)
     if skipped:
-        print(f"{len(skipped)} Spieler behalten die Videotextur (Foto unbrauchbar): {', '.join(skipped)}")
+        print(f"{len(skipped)} players keep the video texture (photo unusable): {', '.join(skipped)}")
     return skipped
 
 
@@ -718,7 +718,7 @@ if __name__ == "__main__":
     ap.add_argument("szenenordner")
     ap.add_argument("netz")
     ap.add_argument("--spieler")
-    ap.add_argument("--ki", help="Ordner von tools/photo_ai.py: alle Spieler darin übernehmen (statt --spieler/--hinten/--vorn)")
+    ap.add_argument("--ki", help="folder from tools/photo_ai.py: take over all players in it (instead of --spieler/--hinten/--vorn)")
     ap.add_argument("--hinten")
     ap.add_argument("--vorn")
     ap.add_argument("--links")
@@ -731,5 +731,5 @@ if __name__ == "__main__":
         sys.exit(0)
     photos = {v: p for v, p in (("hinten", a.hinten), ("vorn", a.vorn), ("links", a.links), ("rechts", a.rechts)) if p}
     if not (a.spieler and photos):
-        sys.exit("--spieler und mindestens --hinten oder --vorn angeben (oder --ki ORDNER).")
+        sys.exit("give --spieler and at least --hinten or --vorn (or --ki ORDNER).")
     main(a.szenenordner, a.spieler, photos, a.netz, a.ausgabe, a.debug)

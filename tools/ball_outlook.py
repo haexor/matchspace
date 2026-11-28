@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
-"""Flugbahn des Balls über das Ende der Messung hinaus und Einwürfe als Ereignisse.
+"""Flight path of the ball beyond the end of the measurement, and throw-ins as events.
 
-Aus der Ballspur (tools/ball_motion.py: Flugstücke mit Höhe) wird zu jedem Flug die Wurfparabel angepasst (Schwerkraft bekannt, kein Luftwiderstand)
-und dort weitergeführt, wo ihn ein Kontakt (Fuß, Kopf, Pfosten) beendet hat. Daraus folgt, wohin der Ball ohne diesen Kontakt geflogen wäre:
-wo er gelandet wäre und, wenn die Bahn die Torlinie kreuzt, ob zwischen den Pfosten und unter der Latte (Tor), darüber oder daneben.
-Das ist die Grundlage für die Frage „wäre der Ball ohne die Ablenkung aufs Tor gegangen?“ (Ziel 2).
+From the ball track (tools/ball_motion.py: flight pieces with height), a projectile parabola is fitted to each flight (gravity known, no air resistance)
+and continued where a contact (foot, head, post) ended it. From that follows where the ball would have flown without this contact:
+where it would have landed and, if the path crosses the goal line, whether between the posts and under the crossbar (goal), above it or wide.
+This is the basis for the question "would the ball have gone on target without the deflection?" (goal 2).
 
-Die Fortsetzung ist eine Rechnung, keine Messung: Sie gilt nur so weit, wie die Parabel stimmt, und trägt die Unsicherheit der Höhe des Flugs mit.
-Ein Flug, der am Boden endet (Landung), wird nicht verlängert.
+The continuation is a calculation, not a measurement: it holds only as far as the parabola is right, and carries the uncertainty of the flight's height with it.
+A flight that ends on the ground (landing) is not extended.
 
-Einwurf: Ein Flug, der an der Seitenlinie in Handhöhe beginnt, aus dem Stand vor der Hand (kein Rollen davor), zählt als Einwurf; Werfer ist der nächste Spieler.
+Throw-in: a flight that begins at the touchline at hand height, from a standing start in front of the hand (no rolling before), counts as a throw-in; the thrower is the nearest player.
 
-Aufruf:  .venv/bin/python tools/ball_outlook.py DETEKTIONEN.json [KAMERA.json]   (liest .ball3d.npz, schreibt .outlook.json;
-         mit KAMERA.json gelten Tor- und Seitenlinien des dort ausgemessenen Platzes statt 90 × 55 m)
+Usage:  .venv/bin/python tools/ball_outlook.py DETEKTIONEN.json [KAMERA.json]   (reads .ball3d.npz, writes .outlook.json;
+         with KAMERA.json the goal and touch lines of the pitch measured there apply instead of 90 × 55 m)
 """
 import json
 import sys
@@ -24,22 +24,22 @@ sys.path.insert(0, str(Path(__file__).parent))
 import ball_events  # noqa: E402
 import ball_physics  # noqa: E402
 
-PITCH = (90.0, 55.0)       # m: Länge, Breite, wenn die Szene nichts anderes sagt
-GOAL_WIDTH = 7.32          # m (Tore im Jugendfußball sind oft kleiner; die Maße sind Parameter)
+PITCH = (90.0, 55.0)       # m: length, width, unless the scene says otherwise
+GOAL_WIDTH = 7.32          # m (goals in youth football are often smaller; the dimensions are parameters)
 GOAL_HEIGHT = 2.44
-LANDED_M = 0.5             # m: endet der Flug niedriger, ist der Ball gelandet und wird nicht verlängert
-MAX_AHEAD_S = 4.0          # s: so weit wird höchstens fortgesetzt
+LANDED_M = 0.5             # m: if the flight ends lower, the ball has landed and is not extended
+MAX_AHEAD_S = 4.0          # s: continued this far at most
 STEP_S = 1 / 120
-FIT_TAIL = 12              # Bilder am Ende des Flugs, aus denen die Parabel für die Fortsetzung stammt
-THROW_LINE_M = 1.5         # m: so nah an der Seitenlinie beginnt ein Einwurf
-THROW_MIN_Z = 1.3          # m: Mindesthöhe des Balls beim Abwurf
+FIT_TAIL = 12              # frames at the end of the flight from which the parabola for the continuation is taken
+THROW_LINE_M = 1.5         # m: a throw-in begins this close to the touchline
+THROW_MIN_Z = 1.3          # m: minimum height of the ball at release
 THROW_MAX_SPEED = 25.0     # m/s
-MAX_SPEED = 35.0           # m/s: schneller fliegt ein Ball im Jugendfußball nicht; ein solcher „Flug“ ist ein Fehler der Höhenbestimmung
-MARGIN_M = 3.0             # m: so weit außerhalb des Spielfelds darf ein Flug beginnen oder enden und noch glaubwürdig sein
+MAX_SPEED = 35.0           # m/s: a ball in youth football does not fly faster; such a "flight" is an error of the height determination
+MARGIN_M = 3.0             # m: a flight may begin or end this far outside the pitch and still be credible
 
 
 def fit_parabola(t: np.ndarray, xyz: np.ndarray) -> tuple:
-    """Lage p0 bei t[0] und Geschwindigkeit v einer Wurfparabel (feste Schwerkraft) durch die Lagen (n, 3). Rückgabe: p0, v, Restfehler in m."""
+    """Position p0 at t[0] and velocity v of a projectile parabola (fixed gravity) through the positions (n, 3). Returns: p0, v, residual error in m."""
     x = t - t[0]
     y = xyz + 0.5 * ball_physics.G * (x ** 2)[:, None] * np.array([0.0, 0.0, 1.0])
     A = np.column_stack([np.ones_like(x), x])
@@ -53,7 +53,7 @@ def position(p0: np.ndarray, v: np.ndarray, x: float) -> np.ndarray:
 
 
 def goal_verdict(y: float, z: float) -> str:
-    """Wo die Bahn die Torlinie kreuzt: goal, high (darüber), wide (daneben)."""
+    """Where the path crosses the goal line: goal, high (above), wide."""
     r = ball_physics.RADIUS
     if abs(y) > GOAL_WIDTH / 2 + r:
         return "wide"
@@ -63,7 +63,7 @@ def goal_verdict(y: float, z: float) -> str:
 
 
 def continue_flight(p0, v, t_end: float, half_length: float, half_width: float) -> dict:
-    """Fortsetzung ab t_end (s nach p0-Zeit 0): Landung, Torlinie, Seitenlinie. p0 gehört zu Zeit 0."""
+    """Continuation from t_end (s after p0 time 0): landing, goal line, touchline. p0 belongs to time 0."""
     out = {"landing": None, "goal_line": None, "touch_line": False}
     steps = int(MAX_AHEAD_S / STEP_S)
     prev = position(p0, v, t_end)
@@ -85,7 +85,7 @@ def continue_flight(p0, v, t_end: float, half_length: float, half_width: float) 
 
 
 def flights(kind: np.ndarray) -> list:
-    """(von, bis) der Flugstücke (bis ausschließlich)."""
+    """(from, to) of the flight pieces (to exclusive)."""
     isf = np.append(kind == 2, False)
     out, start = [], None
     for f, v in enumerate(isf):
@@ -98,7 +98,7 @@ def flights(kind: np.ndarray) -> list:
 
 
 def outlook(xyz: np.ndarray, kind: np.ndarray, fps: float, pitch=PITCH) -> list:
-    """Je Flug: Beginn, Ende, größte Höhe, Abwurfgeschwindigkeit; endet er im Flug (Kontakt), seine Fortsetzung bis zur Landung und zur Torlinie."""
+    """Per flight: start, end, greatest height, release speed; if it ends in flight (contact), its continuation up to the landing and the goal line."""
     half_length, half_width = pitch[0] / 2, pitch[1] / 2
     result = []
     for a, b in flights(kind):
@@ -112,13 +112,13 @@ def outlook(xyz: np.ndarray, kind: np.ndarray, fps: float, pitch=PITCH) -> list:
         item = {"start": a, "end": b, "t_start": round(a / fps, 2), "t_end": round(b / fps, 2),
                 "apex": round(float(pts[ok][:, 2].max()), 2), "start_pos": [round(float(c), 2) for c in pts[ok][0]],
                 "end_pos": [round(float(c), 2) for c in last], "speed": round(float(np.linalg.norm(v)), 1), "fit_error": round(err, 3)}
-        # Fortsetzung aus dem Ende des Flugs, nicht aus dem Anfang: dort sitzt die Parabel an den jüngsten Lagen
+        # Continuation from the end of the flight, not from the start: there the parabola sits on the most recent positions
         tail = slice(max(0, ok.sum() - FIT_TAIL), None)
         tt, tp = t[ok][tail], pts[ok][tail]
         q0, qv, _ = fit_parabola(tt, tp)
         item["ended_in_air"] = bool(last[2] > LANDED_M)
         outside = any(abs(p[0]) > half_length + MARGIN_M or abs(p[1]) > half_width + MARGIN_M for p in (pts[ok][0], last))
-        item["reliable"] = bool(item["speed"] <= MAX_SPEED and not outside)   # sonst keine Fortsetzung: sie würde den Fehler fortschreiben
+        item["reliable"] = bool(item["speed"] <= MAX_SPEED and not outside)   # otherwise no continuation: it would carry the error forward
         item["continuation"] = (continue_flight(q0, qv, float(tt[-1] - tt[0]), half_length, half_width)
                                 if item["ended_in_air"] and item["reliable"] else None)
         result.append(item)
@@ -126,8 +126,8 @@ def outlook(xyz: np.ndarray, kind: np.ndarray, fps: float, pitch=PITCH) -> list:
 
 
 def speed_near(xyz: np.ndarray, frame: int, fps: float, after: bool, span: int = 6) -> float | None:
-    """Tempo des Balls in m/s kurz vor oder nach einem Bild aus der räumlichen Spur (mit Höhe), nicht aus der Spur im Bild: Die Winkelspur
-    überschätzt im Flug das Tempo stark (ein Wurf von 9 m/s erscheint dort mit über 20). None, wenn weniger als drei Lagen da sind."""
+    """Speed of the ball in m/s shortly before or after a frame from the spatial track (with height), not from the track in the frame: the angular track
+    greatly overestimates the speed in flight (a throw of 9 m/s appears there with over 20). None if fewer than three positions are there."""
     idx = np.arange(frame + 1, frame + 1 + span) if after else np.arange(frame - span, frame)
     idx = idx[(idx >= 0) & (idx < len(xyz))]
     idx = idx[~np.isnan(xyz[idx, 0])]
@@ -140,7 +140,7 @@ def speed_near(xyz: np.ndarray, frame: int, fps: float, after: bool, span: int =
 
 
 def throw_ins(result: list, kind: np.ndarray, pitch=PITCH) -> list:
-    """Flüge, die an der Seitenlinie in Handhöhe nach einem Stehen (kein Rollen davor) beginnen."""
+    """Flights that begin at the touchline at hand height after standing still (no rolling before)."""
     half_width = pitch[1] / 2
     out = []
     for item in result:
@@ -169,11 +169,11 @@ def main(det_path, pitch=PITCH) -> dict:
     for it in result:
         cont = it["continuation"]
         goal = cont["goal_line"] if cont else None
-        print(f"Flug {it['t_start']:.1f}–{it['t_end']:.1f} s, Höhe bis {it['apex']} m, {it['speed']} m/s" + ("" if it["reliable"] else " (unglaubwürdig, keine Fortsetzung)")
-              + (f"; ohne Kontakt gelandet bei ({cont['landing']['x']}, {cont['landing']['y']})" if cont and cont["landing"] else "")
-              + (f"; Torlinie: {goal['verdict']} (y {goal['y']}, z {goal['z']})" if goal else ""))
+        print(f"Flight {it['t_start']:.1f}–{it['t_end']:.1f} s, height up to {it['apex']} m, {it['speed']} m/s" + ("" if it["reliable"] else " (implausible, no continuation)")
+              + (f"; landed without contact at ({cont['landing']['x']}, {cont['landing']['y']})" if cont and cont["landing"] else "")
+              + (f"; goal line: {goal['verdict']} (y {goal['y']}, z {goal['z']})" if goal else ""))
     for e in data["events"]:
-        print(f"Einwurf bei {e['time']:.1f} s, Lage {e['pos']}, Höhe {e['height']} m")
+        print(f"Throw-in at {e['time']:.1f} s, position {e['pos']}, height {e['height']} m")
     return data
 
 

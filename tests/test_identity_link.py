@@ -2,7 +2,7 @@ import unittest
 
 import numpy as np
 
-from tests import helpers  # noqa: F401  (macht tools/ importierbar)
+from tests import helpers  # noqa: F401  (makes tools/ importable)
 import identity_link as il
 import jersey_identity
 
@@ -10,7 +10,7 @@ FPS = 25
 
 
 def run(a: int, b: int, start, speed=(2.0, 0.0)) -> dict[int, tuple[float, float]]:
-    """Gerade Bahn von Bild a bis b-1, Start start (m), Tempo speed (m/s)."""
+    """Straight path from frame a to b-1, start position start (m), velocity speed (m/s)."""
     return {f: (start[0] + speed[0] * (f - a) / FPS, start[1] + speed[1] * (f - a) / FPS) for f in range(a, b)}
 
 
@@ -24,8 +24,8 @@ def groups(result):
 
 class LinkTest(unittest.TestCase):
     def test_single_reachable_candidate_is_linked(self):
-        a = piece("a", run(0, 50, (0, 0)))                 # endet bei x = 4 m, 2 m/s
-        b = piece("b", run(100, 150, (8.5, 0)))            # 2 s später, dort, wo a hinläuft
+        a = piece("a", run(0, 50, (0, 0)))                 # ends at x = 4 m, 2 m/s
+        b = piece("b", run(100, 150, (8.5, 0)))            # 2 s later, where a is heading
         self.assertEqual(groups(il.link([a, b], {}, {}, FPS)), [["a", "b"]])
 
     def test_unreachable_is_not_linked(self):
@@ -35,16 +35,16 @@ class LinkTest(unittest.TestCase):
 
     def test_long_overlap_is_never_linked(self):
         a = piece("a", run(0, 50, (0, 0)))
-        b = piece("b", run(30, 80, (2.4, 0)))              # 0,8 s gleichzeitig
+        b = piece("b", run(30, 80, (2.4, 0)))              # 0.8 s at the same time
         self.assertEqual(groups(il.link([a, b], {}, {}, FPS)), [["a"], ["b"]])
 
     def test_short_overlap_is_a_handover(self):
         a = piece("a", run(0, 50, (0, 0)))
-        b = piece("b", run(45, 100, (3.6, 0)))             # 0,2 s gleichzeitig, an derselben Stelle
+        b = piece("b", run(45, 100, (3.6, 0)))             # 0.2 s at the same time, at the same place
         self.assertEqual(groups(il.link([a, b], {}, {}, FPS)), [["a", "b"]])
 
     def test_piece_inside_a_hole_of_another_is_not_linked(self):
-        a = piece("a", {**run(0, 50, (0, 0)), **run(150, 200, (8, 0))})   # Lücke von Bild 50 bis 150
+        a = piece("a", {**run(0, 50, (0, 0)), **run(150, 200, (8, 0))})   # gap from frame 50 to 150
         b = piece("b", run(60, 140, (4.4, 0)))
         self.assertEqual(groups(il.link([a, b], {}, {}, FPS)), [["a"], ["b"]])
 
@@ -102,7 +102,7 @@ class ForbiddenTest(unittest.TestCase):
 class NumberTest(unittest.TestCase):
     def test_same_number_links_over_long_gap(self):
         a = piece("a", run(0, 50, (0, 0)))
-        b = piece("b", run(300, 350, (60, 0)))             # 10 s, 56 m: erreichbar, aber weit weg vom erwarteten Ort
+        b = piece("b", run(300, 350, (60, 0)))             # 10 s, 56 m: reachable, but far from the expected place
         self.assertEqual(groups(il.link([a, b], {}, {}, FPS)), [["a"], ["b"]])
         self.assertEqual(groups(il.link([a, b], {}, {"a": 7, "b": 7}, FPS)), [["a", "b"]])
 
@@ -115,8 +115,8 @@ class NumberTest(unittest.TestCase):
 
     def test_chain_keeps_number_of_its_pieces(self):
         a = piece("a", run(0, 50, (0, 0)))
-        b = piece("b", run(100, 150, (8.5, 0)))            # ohne Nummer, passt zu a
-        c = piece("c", run(200, 250, (17.5, 0)))           # Nummer 9, passt zu b, aber a hat 7
+        b = piece("b", run(100, 150, (8.5, 0)))            # no number, fits a
+        c = piece("c", run(200, 250, (17.5, 0)))           # number 9, fits b, but a has 7
         got = il.link([a, b, c], {}, {"a": 7, "c": 9}, FPS)
         self.assertEqual(groups(got), [["a", "b"], ["c"]])
 
@@ -130,8 +130,8 @@ class CostTest(unittest.TestCase):
 
     def test_a_late_far_start_is_not_cheaper_than_a_start_right_after(self):
         a = piece("a", run(0, 50, (0, 0), speed=(0.0, 0.0)))
-        near = il.link_cost(a, piece("b", run(51, 100, (1.2, 0), speed=(0.0, 0.0))), None, None, FPS)   # 1 Bild später, 1,2 m
-        late = il.link_cost(a, piece("c", run(450, 500, (10, 0), speed=(0.0, 0.0))), None, None, FPS)   # 16 s später, 10 m
+        near = il.link_cost(a, piece("b", run(51, 100, (1.2, 0), speed=(0.0, 0.0))), None, None, FPS)   # 1 frame later, 1.2 m
+        late = il.link_cost(a, piece("c", run(450, 500, (10, 0), speed=(0.0, 0.0))), None, None, FPS)   # 16 s later, 10 m
         self.assertLess(near, late)
 
     def test_occlusion_gap_is_linked_despite_a_late_far_start(self):
@@ -145,7 +145,7 @@ COLOURS = {"own": 0, "opponent": 1, "referee": 2}
 
 
 def path(a, b, p0, p1, colour):
-    """Gerade von p0 (Bild a) nach p1 (Bild b-1), Zeilen (x, y, Farbe)."""
+    """Straight from p0 (frame a) to p1 (frame b-1), rows (x, y, colour)."""
     n = b - a - 1
     return {f: (p0[0] + (p1[0] - p0[0]) * (f - a) / n, p0[1] + (p1[1] - p0[1]) * (f - a) / n, colour) for f in range(a, b)}
 
@@ -173,7 +173,7 @@ class ContactTest(unittest.TestCase):
 
 class SplitTest(unittest.TestCase):
     def test_swap_across_teams_is_split_and_relinked_crosswise(self):
-        # A (wir) läuft von (0,0) nach (10,10), B (Gegner) von (0,10) nach (10,0); in der Mitte tauschen die Spuren.
+        # A (own team) runs from (0,0) to (10,10), B (opponent) from (0,10) to (10,0); in the middle the tracks swap.
         a = piece("a", {**path(0, 63, (0, 0), (5, 5), 0), **path(63, 125, (5.08, 4.92), (10, 0), 1)})
         b = piece("b", {**path(0, 63, (0, 10), (5, 5), 1), **path(63, 125, (5.08, 5.08), (10, 10), 0)}, team="opponent")
         pieces = il.split_by_colour([a, b], COLOURS, FPS)
@@ -189,26 +189,26 @@ class SplitTest(unittest.TestCase):
 
     def test_short_foreign_colour_is_ignored(self):
         frames = path(0, 100, (0, 0), (10, 0), 0)
-        for f in range(40, 55):      # 0,6 s fremde Farbe (Verdeckung)
+        for f in range(40, 55):      # 0.6 s foreign colour (occlusion)
             frames[f] = (*frames[f][:2], 1)
         self.assertEqual([p.id for p in il.split_by_colour([piece("a", frames)], COLOURS, FPS)], ["a"])
 
     def test_foreign_colour_without_anyone_near_is_not_a_swap(self):
         frames = path(0, 100, (0, 0), (10, 0), 0)
-        for f in range(30, 80):      # 1,6 s lang „fremde“ Farbe, aber kein Mensch weit und breit
+        for f in range(30, 80):      # 1.6 s of "foreign" colour, but no person far and wide
             frames[f] = (*frames[f][:2], 1)
         far = piece("c", path(0, 100, (0, 30), (10, 30), 1), team="opponent")
         self.assertEqual(sorted(p.id for p in il.split_by_colour([piece("a", frames), far], COLOURS, FPS)), ["a", "c"])
 
     def test_foreign_stretch_on_a_tracked_player_is_dropped(self):
         a = piece("a", {**path(0, 50, (0, 0), (5, 0), 0), **path(50, 100, (5.1, 0), (10, 0), 1)})
-        c = piece("c", path(0, 100, (0, 3), (10, 0), 1), team="opponent")   # der Gegner hat schon seine Spur
+        c = piece("c", path(0, 100, (0, 3), (10, 0), 1), team="opponent")   # the opponent already has its track
         pieces = il.split_by_colour([a, c], COLOURS, FPS)
         self.assertEqual(sorted(p.id for p in pieces), ["a/0", "c"])
 
     def test_different_sure_numbers_split_at_the_contact(self):
         a = piece("a", path(0, 200, (0, 0), (20, 0), 0))
-        c = piece("c", path(80, 120, (10, 1), (10, 0.5), 0))      # steht bei Bild 100 neben a
+        c = piece("c", path(80, 120, (10, 1), (10, 0.5), 0))      # stands next to a at frame 100
         readings = [reading("a", f, 7) for f in range(0, 90, 2)] + [reading("a", f, 9) for f in range(110, 200, 2)]
         contacts = il.contacts([a, c], FPS)
         pieces = il.split_by_numbers([a, c], contacts, readings, FPS)

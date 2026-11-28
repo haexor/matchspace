@@ -1,10 +1,10 @@
-"""Kit-Blatt der Bild-KI (tools/kit_sheet.py): Prompt aus den Fakten der Mannschaft und der Rückennummer."""
+"""Kit sheet of the image AI (tools/kit_sheet.py): prompt from the facts of the team and the shirt number."""
 import unittest
 
 import cv2
 import numpy as np
 
-from tests import helpers  # noqa: F401  (macht tools/ importierbar)
+from tests import helpers  # noqa: F401  (makes tools/ importable)
 import kit_sheet
 
 TEAM = {"shirt": "green", "shorts": "white", "socks": "white", "backText": [], "extra": "black long undershirt sleeves"}
@@ -31,7 +31,7 @@ class PromptTest(unittest.TestCase):
 
 
 def sheet_with_items():
-    """Blatt (1024 × 1024, hellgrauer Grund) mit sechs Stücken: je Zeile zwei, links und rechts."""
+    """Sheet (1024 × 1024, light grey background) with six pieces: two per row, left and right."""
     img = np.full((1024, 1024, 3), 217, np.uint8)
     rows = [(20, 250), (330, 200), (680, 250)]
     for y, h in rows:
@@ -44,26 +44,26 @@ class BoxesTest(unittest.TestCase):
     def test_six_items_are_found_in_order(self):
         b = kit_sheet.boxes_of(sheet_with_items())
         self.assertEqual(len(b), 6)
-        self.assertLess(b["shirtFront"][0], b["shirtBack"][0])           # vorn links, hinten rechts
-        self.assertLess(b["shirtFront"][1], b["shortsFront"][1])          # Trikot über der Hose
+        self.assertLess(b["shirtFront"][0], b["shirtBack"][0])           # front left, back right
+        self.assertLess(b["shirtFront"][1], b["shortsFront"][1])          # shirt above the shorts
         self.assertLess(b["shortsFront"][1], b["sockL"][1])
 
     def test_a_sheet_with_another_item_count_gives_none(self):
         img = sheet_with_items()
-        cv2.rectangle(img, (10, 600), (60, 650), (0, 0, 0), -1)         # siebtes Stück
+        cv2.rectangle(img, (10, 600), (60, 650), (0, 0, 0), -1)         # seventh piece
         self.assertIsNone(kit_sheet.boxes_of(img))
 
     def test_extended_edges_leave_no_background_grey_next_to_items(self):
         out = kit_sheet.extend_edges(sheet_with_items())
-        self.assertTrue((np.abs(out[150, 150].astype(int) - np.array((217, 217, 217))) > 20).any())      # 30 px neben dem Stück: Stofffarbe, nicht Grund
+        self.assertTrue((np.abs(out[150, 150].astype(int) - np.array((217, 217, 217))) > 20).any())      # 30 px beside the piece: fabric colour, not background
 
 
 def shirt_mask():
-    """Trikot-Silhouette 300 × 280: Rumpf Spalten 70 bis 230, ab Zeile 12; Ärmel schräg nach unten außen bis Spalte 5."""
+    """Shirt silhouette 300 × 280: torso columns 70 to 230, from row 12; sleeves slanting down and outwards to column 5."""
     m = np.zeros((280, 300), np.uint8)
     m[12:260, 70:230] = 1
-    cv2.fillPoly(m, [np.array([[70, 12], [70, 90], [5, 115], [5, 75]], np.int32)], 1)         # linker Ärmel
-    cv2.fillPoly(m, [np.array([[230, 12], [230, 90], [295, 115], [295, 75]], np.int32)], 1)   # rechter Ärmel
+    cv2.fillPoly(m, [np.array([[70, 12], [70, 90], [5, 115], [5, 75]], np.int32)], 1)         # left sleeve
+    cv2.fillPoly(m, [np.array([[230, 12], [230, 90], [295, 115], [295, 75]], np.int32)], 1)   # right sleeve
     return m.astype(bool)
 
 
@@ -77,9 +77,9 @@ class ShirtShapeTest(unittest.TestCase):
     def test_sleeve_seam_and_cuff(self):
         s = kit_sheet.shirt_shape(shirt_mask())
         self.assertAlmostEqual(s["sleeveS"][0], 70 / 300, delta=0.01)
-        self.assertAlmostEqual(s["sleeveS"][1], 51 / 280, delta=0.06)       # Mitte des Ärmels an der Rumpfkante (Zeilen 12 bis 90)
-        self.assertLess(s["sleeveC"][0], 0.07)                              # Bündchen ganz außen
-        self.assertGreater(s["sleeveC"][1], s["sleeveS"][1])                # der Ärmel hängt nach unten
+        self.assertAlmostEqual(s["sleeveS"][1], 51 / 280, delta=0.06)       # centre of the sleeve at the torso edge (rows 12 to 90)
+        self.assertLess(s["sleeveC"][0], 0.07)                              # cuff right at the outside
+        self.assertGreater(s["sleeveC"][1], s["sleeveS"][1])                # the sleeve hangs downwards
 
     def test_the_sleeve_axis_is_perpendicular_to_the_cuff_edge(self):
         m = np.zeros((280, 300), np.uint8)
@@ -91,10 +91,10 @@ class ShirtShapeTest(unittest.TestCase):
 
     def test_sleeve_height_is_taken_from_the_connected_run_not_from_outliers(self):
         m = shirt_mask()
-        m[270:275, 60:75] = True                                      # Ausreißer (Fleck) weit unter dem Ärmel am Rand des Rumpfs
+        m[270:275, 60:75] = True                                      # outlier (speck) far below the sleeve at the edge of the torso
         s = kit_sheet.shirt_shape(m)
-        self.assertAlmostEqual(s["sleeveW"][0], 0.22, delta=0.05)      # Ärmelbreite am Ansatz senkrecht zur Achse: Zeilen 12 bis 90 mal Kosinus des Ärmelwinkels
-        self.assertLess(s["sleeveW"][1], s["sleeveW"][0])              # am Bündchen kürzer als am Ansatz
+        self.assertAlmostEqual(s["sleeveW"][0], 0.22, delta=0.05)      # sleeve width at the root perpendicular to the axis: rows 12 to 90 times the cosine of the sleeve angle
+        self.assertLess(s["sleeveW"][1], s["sleeveW"][0])              # shorter at the cuff than at the root
         self.assertAlmostEqual(s["sleeveS"][1], 51 / 280, delta=0.06)
 
     def test_a_shirt_without_sleeves_gives_none(self):
@@ -104,7 +104,7 @@ class ShirtShapeTest(unittest.TestCase):
 
 
 def shorts_mask():
-    """Hose 200 × 160: oben 100 breit (Spalten 50 bis 150), unten 190 breit (Spalten 5 bis 195)."""
+    """Shorts 200 × 160: 100 wide at the top (columns 50 to 150), 190 wide at the bottom (columns 5 to 195)."""
     m = np.zeros((160, 200), np.uint8)
     cv2.fillPoly(m, [np.array([[50, 0], [150, 0], [195, 159], [5, 159]], np.int32)], 1)
     return m.astype(bool)
@@ -114,7 +114,7 @@ class ShortsShapeTest(unittest.TestCase):
     def test_the_waist_is_narrower_than_the_hem(self):
         rows = kit_sheet.shorts_shape(shorts_mask())
         self.assertEqual(len(rows), kit_sheet.SHORTS_ROWS)
-        self.assertGreater(rows[0][0], rows[-1][0] + 0.1)             # Bund: linker Rand weiter innen
+        self.assertGreater(rows[0][0], rows[-1][0] + 0.1)             # waistband: left edge further inside
         self.assertLess(rows[0][1], rows[-1][1] - 0.1)
         self.assertTrue(all(0 <= lo < hi <= 1 for lo, hi in rows))
 
@@ -126,7 +126,7 @@ class ShortsShapeTest(unittest.TestCase):
 
 class ToSceneTest(unittest.TestCase):
     def sheet_with_sleeves(self):
-        """Blatt mit sechs Stücken; die Trikots haben Ärmel (sonst ist die Trikotform nicht lesbar)."""
+        """Sheet with six pieces; the shirts have sleeves (otherwise the shirt shape is not readable)."""
         img = np.full((1024, 1024, 3), 217, np.uint8)
         for x0 in (106, 519):
             cv2.fillPoly(img, [np.array([[x0 + 80, 30], [x0 + 320, 30], [x0 + 320, 120], [x0 + 400, 150], [x0 + 400, 100], [x0 + 320, 60],
@@ -143,13 +143,13 @@ class ToSceneTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             scene = Path(tmp) / "scene"
             scene.mkdir()
-            (scene / "meta.json").write_text(json.dumps({"teams": {}}))      # Szene ohne Videotexturen: kein "looks"
+            (scene / "meta.json").write_text(json.dumps({"teams": {}}))      # scene without video textures: no "looks"
             sheet = Path(tmp) / "own_kit.png"
             cv2.imwrite(str(sheet), self.sheet_with_sleeves())
             try:
                 kit_sheet.to_scene(sheet, scene, "own")
             except SystemExit as stop:
-                self.fail(f"Blatt nicht lesbar: {stop}")
+                self.fail(f"Sheet not readable: {stop}")
             team = json.loads((scene / "meta.json").read_text())["looks"]["kit"]["teams"]["own"]
             self.assertEqual(set(team["boxes"]), {"shirtFront", "shirtBack", "shortsFront", "shortsBack", "sockL", "sockR"})
             self.assertIn("sleeveW", team["shape"])
@@ -170,24 +170,24 @@ class SpeckTest(unittest.TestCase):
         img = self.sheet()
         cv2.rectangle(img, (400, 600), (420, 608), (255, 255, 255), -1)
         out = kit_sheet.remove_specks(img, self.boxes(img))
-        self.assertLess(int(out[604, 410].astype(int).sum()), 3 * 120)      # wieder Stoff statt Weiß
+        self.assertLess(int(out[604, 410].astype(int).sum()), 3 * 120)      # fabric again instead of white
 
     def test_a_small_crest_on_the_shirt_is_preserved(self):
         img = self.sheet()
         cv2.rectangle(img, (250, 300), (270, 320), (255, 255, 255), -1)
         out = kit_sheet.remove_specks(img, self.boxes(img))
-        self.assertGreater(int(out[310, 260].astype(int).sum()), 3 * 240)   # kleine Drucke sind keine Etiketten
+        self.assertGreater(int(out[310, 260].astype(int).sum()), 3 * 240)   # small prints are not labels
 
     def test_a_small_dark_label_on_light_shorts_is_removed(self):
         img = self.sheet()
-        cv2.rectangle(img, (156, 428), (456, 678), (235, 235, 235), -1)       # weiße Hose
+        cv2.rectangle(img, (156, 428), (456, 678), (235, 235, 235), -1)       # white shorts
         cv2.rectangle(img, (400, 600), (420, 608), (10, 10, 10), -1)
         out = kit_sheet.remove_specks(img, self.boxes(img))
         self.assertGreater(int(out[604, 410].astype(int).sum()), 3 * 150)
 
     def test_a_long_stripe_stays(self):
         img = self.sheet()
-        cv2.rectangle(img, (106, 100), (506, 112), (255, 255, 255), -1)       # Streifen über das ganze Trikot
+        cv2.rectangle(img, (106, 100), (506, 112), (255, 255, 255), -1)       # stripe across the whole shirt
         out = kit_sheet.remove_specks(img, self.boxes(img))
         self.assertGreater(int(out[106, 300].astype(int).sum()), 3 * 240)
 

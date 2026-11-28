@@ -1,21 +1,21 @@
 #!/usr/bin/env python3
-"""Spielanalyse auf den Bahnen einer fertigen Szene: Abseits (Ziel 1) und freie Schussbahn (Ziel 3).
+"""Match analysis on the paths of a finished scene: offside (objective 1) and free shooting lane (objective 3).
 
-Arbeitet nur auf dem, was jede Szene (web/data/<szene>/) enthält: Bahnen (tracks.bin), Mannschaften und die Ballkontakte mit Spieler (meta.json:
-`ballContacts`, aus tools/ball_outlook.py). Es ist also unabhängig von Kamera und Video und gilt für jede Perspektive, aus der Bahnen kommen.
+Works only on what every scene (web/data/<scene>/) contains: paths (tracks.bin), teams and the ball contacts with player (meta.json:
+`ballContacts`, from tools/ball_outlook.py). It is thus independent of camera and video and applies to any perspective from which paths come.
 
-Angriffsrichtung: je Mannschaft +1 (Tor bei +Länge/2) oder -1. Sie steht in meta.json unter periods[].attack, wird aber nicht geraten:
-ohne sie keine Aussage. (In ganzen Spielen folgt sie aus dem Torwart, siehe tools/own_scene.py; in kurzen Szenen ist der Torwart oft nicht im Bild.)
+Attacking direction: per team +1 (goal at +length/2) or -1. It is in meta.json under periods[].attack but is not guessed:
+without it no statement. (In whole matches it follows from the goalkeeper, see tools/own_scene.py; in short scenes the goalkeeper is often not in the picture.)
 
-Abseits (Regel 11, vereinfacht): Beim Kontakt eines Spielers (Pass oder Schuss) steht ein Mitspieler im Abseits, wenn er in der gegnerischen Hälfte näher
-an der Torlinie ist als der Ball und der vorletzte Gegner. Gemessen wird mit der Hüfte (Spur), nicht mit dem vordersten Körperteil: Spielraum
-ABS_TOL m; knappere Fälle sind als `close` gekennzeichnet, nicht entschieden. Ein Abseitsverdacht gilt als Regelverstoß erst, wenn der Mitspieler danach
-innerhalb von INVOLVE_S den Ball berührt. Sieht man weniger als zwei Gegner, gibt es kein Urteil (ihr vorletzter ist unbekannt).
+Offside (law 11, simplified): at a player's contact (pass or shot) a teammate is offside if he is in the opponent's half closer
+to the goal line than the ball and the second-last opponent. Measured with the hip (track), not with the foremost body part: tolerance
+ABS_TOL m; closer cases are marked `close`, not decided. A suspected offside counts as an offence only if the teammate then
+touches the ball within INVOLVE_S. If fewer than two opponents are seen, there is no verdict (their second-last is unknown).
 
-Freie Schussbahn: Vom Ball aus wird der Winkelbereich des Tors (Breite 7,32 m) bestimmt, den kein Gegner verdeckt (Körperbreite BLOCK_M als Scheibe).
-Rückgabe ist der freie Anteil und die Mitte der größten Lücke. Ein Gegner, der nicht zwischen Ball und Torlinie steht, verdeckt nichts.
+Free shooting lane: from the ball the angular range of the goal (width 7.32 m) that no opponent blocks is determined (body width BLOCK_M as a disc).
+The result is the free share and the centre of the largest gap. An opponent who is not between ball and goal line blocks nothing.
 
-Aufruf:  .venv/bin/python tools/game_analysis.py SZENE_ORDNER [--angriff own=+1,opponent=-1]   (schreibt analysis.json in den Ordner)
+Usage:  .venv/bin/python tools/game_analysis.py SZENE_ORDNER [--angriff own=+1,opponent=-1]   (writes analysis.json into the folder)
 """
 import argparse
 import json
@@ -25,13 +25,13 @@ from pathlib import Path
 import numpy as np
 
 GOAL_WIDTH = 7.32
-BLOCK_M = 0.4          # m: Halbbreite, die ein Gegner (Körper plus Ball) der Schussbahn nimmt
-ABS_TOL = 0.5          # m: Abstände zur Abseitslinie darunter gelten als knapp
-INVOLVE_S = 4.0        # s: so bald danach muss der Mitspieler am Ball sein, damit der Abseitsverdacht zählt
-LANE_RANGE_M = 30.0    # m: weiter vom Tor weg wird keine Schussbahn bewertet
+BLOCK_M = 0.4          # m: half-width that an opponent (body plus ball) takes from the shooting lane
+ABS_TOL = 0.5          # m: distances to the offside line below this count as close
+INVOLVE_S = 4.0        # s: the teammate must be at the ball within this time afterwards for the suspected offside to count
+LANE_RANGE_M = 30.0    # m: no shooting lane is assessed further from the goal than this
 SHOT_KINDS = ("pass", "shot")
-KEEPER_ZONE = (8.0, 6.0)   # m: Tiefe und halbe Breite vor dem Tor, in der ein Gegner als Torwart gilt
-THROW_FRAMES = 2           # Bilder: so nah an einem Einwurf ist der Kontakt der Einwurf selbst (Anstoß ohne Abseits, kein Schuss)
+KEEPER_ZONE = (8.0, 6.0)   # m: depth and half-width in front of the goal in which an opponent counts as goalkeeper
+THROW_FRAMES = 2           # frames: this close to a throw-in the contact is the throw-in itself (no offside from a throw-in, not a shot)
 
 
 class Scene:
@@ -55,14 +55,14 @@ def load(scene_dir) -> Scene:
 
 
 def players_of(scene: Scene, team: str | None = None, other: bool = False) -> list:
-    """Indizes der Spieler; mit team nur diese Mannschaft, mit other=True nur die anderen Mannschaften (Spieler, nicht Schiedsrichter)."""
+    """Indices of the players; with team only this team, with other=True only the other teams (players, not referees)."""
     return [i for i, k in enumerate(scene.kind)
             if k == "player" and scene.team[i] != "referee" and (team is None or ((scene.team[i] == team) != other))]
 
 
 def offside_positions(scene: Scene, frame: int, passer: int, attack: int) -> dict | None:
-    """Mitspieler des Passgebers `passer` im Abseits zur Zeit des Kontakts. Rückgabe: {line (Linie in Richtung des Angriffs), defenders (gesehen), players: [...]}
-    oder None, wenn weniger als zwei Gegner zu sehen sind oder der Ball fehlt."""
+    """Teammates of the passer `passer` in an offside position at the time of the contact. Returns: {line (line in the direction of the attack), defenders (seen), players: [...]}
+    or None if fewer than two opponents are visible or the ball is missing."""
     ball = scene.kind.index("ball")
     b = scene.xy[frame, ball]
     if np.isnan(b).any():
@@ -71,7 +71,7 @@ def offside_positions(scene: Scene, frame: int, passer: int, attack: int) -> dic
     foes = [i for i in players_of(scene, team, other=True) if not np.isnan(scene.xy[frame, i]).any()]
     if len(foes) < 2:
         return None
-    toward = lambda x: attack * x          # noqa: E731   Position in Richtung des gegnerischen Tors
+    toward = lambda x: attack * x          # noqa: E731   position in the direction of the opponent's goal
     second_last = sorted(toward(scene.xy[frame, i, 0]) for i in foes)[-2]
     line = max(second_last, toward(b[0]))
     out = []
@@ -85,7 +85,7 @@ def offside_positions(scene: Scene, frame: int, passer: int, attack: int) -> dic
 
 
 def free_lane(scene: Scene, frame: int, shooter: int, attack: int) -> dict | None:
-    """Freier Anteil des Tors vom Ball aus gesehen. Rückgabe: {distance, free (0..1), gapCentre (m quer am Tor), gapWidth (m)} oder None (Ball fehlt, zu weit)."""
+    """Free share of the goal as seen from the ball. Returns: {distance, free (0..1), gapCentre (m across the goal), gapWidth (m)} or None (ball missing, too far)."""
     ball = scene.kind.index("ball")
     b = scene.xy[frame, ball]
     if np.isnan(b).any():
@@ -95,14 +95,14 @@ def free_lane(scene: Scene, frame: int, shooter: int, attack: int) -> dict | Non
     if dist > LANE_RANGE_M or dist < 0.5:
         return None
     half = GOAL_WIDTH / 2
-    lo, hi = np.arctan2(-half - b[1], dist), np.arctan2(half - b[1], dist)       # Winkel zur Torlinie, Mitte der Lücke in Winkeln
+    lo, hi = np.arctan2(-half - b[1], dist), np.arctan2(half - b[1], dist)       # angles to the goal line, centre of the gap in angles
     blocked = []
     for i in players_of(scene, scene.team[shooter], other=True):
         p = scene.xy[frame, i]
         if np.isnan(p).any():
             continue
         along = (p[0] - b[0]) * attack
-        if along <= 0 or along > dist:      # nicht zwischen Ball und Torlinie
+        if along <= 0 or along > dist:      # not between ball and goal line
             continue
         d = float(np.hypot(along, p[1] - b[1]))
         centre = np.arctan2(p[1] - b[1], along)
@@ -119,7 +119,7 @@ def free_lane(scene: Scene, frame: int, shooter: int, attack: int) -> dict | Non
 
 
 def _gaps(lo: float, hi: float, blocked: list) -> tuple:
-    """Freie Länge in [lo, hi] nach Abzug der Sperrintervalle, und die größte freie Lücke (von, bis)."""
+    """Free length in [lo, hi] after subtracting the blocked intervals, and the largest free gap (from, to)."""
     gaps, cur = [], lo
     for a, b in sorted(blocked):
         if a > cur:
@@ -134,7 +134,7 @@ def _gaps(lo: float, hi: float, blocked: list) -> tuple:
 
 
 def analyse(scene: Scene, attack: dict) -> dict:
-    """Je Pass oder Schuss mit bekanntem Spieler: Abseitsstellung der Mitspieler und freie Schussbahn. attack: Mannschaft -> +1 oder -1."""
+    """For each pass or shot with a known player: offside position of the teammates and free shooting lane. attack: team -> +1 or -1."""
     contacts = scene.meta.get("ballContacts", [])
     throws = [e["frame"] for e in scene.meta.get("events", []) if e["kind"] == "throw-in"]
     rows = []
@@ -158,7 +158,7 @@ def analyse(scene: Scene, attack: dict) -> dict:
             row["offside"] = o
         lane = free_lane(scene, c["frame"], i, a)
         if lane is not None:
-            lane["unused"] = bool(c["kind"] != "shot" and lane["free"] >= 0.5 and lane["keeperSeen"])   # ohne gesehenen Torwart keine Aussage
+            lane["unused"] = bool(c["kind"] != "shot" and lane["free"] >= 0.5 and lane["keeperSeen"])   # without a goalkeeper seen no statement
             row["shotLane"] = lane
         rows.append(row)
     return {"attack": attack, "rows": rows, "note": "Hüftposition statt vorderstem Körperteil; Urteile mit `close` sind knapp und nicht entschieden."}
@@ -171,21 +171,21 @@ def parse_attack(text: str) -> dict:
 def main(argv) -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("scene")
-    ap.add_argument("--angriff", help="z. B. own=+1,opponent=-1 (sonst aus meta.json periods[].attack)")
+    ap.add_argument("--angriff", help="e.g. own=+1,opponent=-1 (otherwise from meta.json periods[].attack)")
     args = ap.parse_args(argv)
     scene = load(args.scene)
     attack = parse_attack(args.angriff) if args.angriff else (scene.meta["periods"][0].get("attack") or {})
     if not attack:
-        sys.exit("Angriffsrichtung unbekannt: --angriff own=+1,opponent=-1 angeben (+1 = Tor bei +x). Ohne sie keine Aussage.")
+        sys.exit("Attacking direction unknown: give --angriff own=+1,opponent=-1 (+1 = goal at +x). Without it no statement.")
     result = analyse(scene, attack)
     (Path(args.scene) / "analysis.json").write_text(json.dumps(result, ensure_ascii=False, indent=1))
     for r in result["rows"]:
         o, lane = r["offside"], r["shotLane"]
-        print(f"{r['time']:.1f} s {r['kind']} von {r['player']}: "
-              + (f"Abseits {o['verdict']} (Linie {o['line']} m, {o['defenders']} Gegner gesehen)" if o else "Abseits: kein Urteil")
-              + (f"; Schussbahn frei {lane['free']:.0%}, Lücke {lane['gapWidth']} m bei y={lane['gapCentre']}" + (" (nicht genutzt)" if lane["unused"] else "")
-                 + ("" if lane["keeperSeen"] else " [Torwart nicht gesehen: unsicher]") if lane else ""))
-    print(f"{len(result['rows'])} Pässe/Schüsse bewertet -> {args.scene}/analysis.json")
+        print(f"{r['time']:.1f} s {r['kind']} by {r['player']}: "
+              + (f"Offside {o['verdict']} (line {o['line']} m, {o['defenders']} opponents seen)" if o else "Offside: no verdict")
+              + (f"; shooting lane free {lane['free']:.0%}, gap {lane['gapWidth']} m at y={lane['gapCentre']}" + (" (unused)" if lane["unused"] else "")
+                 + ("" if lane["keeperSeen"] else " [goalkeeper not seen: uncertain]") if lane else ""))
+    print(f"{len(result['rows'])} passes/shots assessed -> {args.scene}/analysis.json")
 
 
 if __name__ == "__main__":

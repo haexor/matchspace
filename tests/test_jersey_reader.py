@@ -2,12 +2,12 @@ import unittest
 
 import numpy as np
 
-from tests import helpers  # noqa: F401  (macht tools/ importierbar)
+from tests import helpers  # noqa: F401  (makes tools/ importable)
 import jersey_reader
 
 
 def person(dx=-8.0, height=30.0, conf=0.9, x=100.0, y=50.0):
-    """COCO-17-Gelenkpunkte eines aufrechten Spielers; dx = linke minus rechte Schulter in x (negativ: Rücken)."""
+    """COCO-17 keypoints of an upright player; dx = left minus right shoulder in x (negative: back)."""
     kp = np.zeros((17, 3), np.float32)
     kp[:, 2] = conf
     kp[5] = (x + dx / 2, y, conf)
@@ -42,10 +42,10 @@ class GeometryTest(unittest.TestCase):
         quad = jersey_reader.back_quad(kp)
         self.assertEqual(quad.shape, (4, 2))
         top, bottom = quad[:2, 1].mean(), quad[2:, 1].mean()
-        self.assertLess(top, 50)            # über der Schulterlinie
-        self.assertGreater(bottom, 50 + 30 * 0.95)   # bis an die Hüfte
+        self.assertLess(top, 50)            # above the shoulder line
+        self.assertGreater(bottom, 50 + 30 * 0.95)   # down to the hip
         width = np.linalg.norm(quad[1] - quad[0])
-        self.assertGreaterEqual(width, 10)  # mindestens so breit wie die Schultern
+        self.assertGreaterEqual(width, 10)  # at least as wide as the shoulders
 
     def test_too_small_gives_no_crop(self):
         image = np.full((200, 200, 3), 90, np.uint8)

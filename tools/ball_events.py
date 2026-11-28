@@ -1,29 +1,29 @@
-"""Ballkontakte, Pässe und Schüsse aus der Ballspur.
+"""Ball contacts, passes and shots from the ball track.
 
-Ein Ball ändert sein Tempo nur bei einem Kontakt (Fuß, Kopf, Körper, Pfosten) oder beim Aufspringen; sonst rollt oder fliegt er
-glatt. Daran werden Kontakte gesucht: Vor und nach jedem Bild wird je eine gerade Bahn an die gefundenen Lagen
-angepasst (Rollen mit Reibung und Flug sehen über so kurze Stücke gerade genug aus); der Sprung der Geschwindigkeit zwischen beiden Bahnen
-ist die Stärke des Kontakts. Spitzen darüber, mindestens MIN_DV m/s, mit Mindestabstand, sind Kontakte.
+A ball only changes its speed at a contact (foot, head, body, post) or when it bounces; otherwise it rolls or flies
+smoothly. Contacts are searched for on that basis: before and after each frame a straight path is fitted to the found positions
+(rolling with friction and flight look straight enough over such short pieces); the jump in velocity between the two paths
+is the strength of the contact. Peaks above that, at least MIN_DV m/s, with a minimum spacing, are contacts.
 
-Aus Tempo vor und nach dem Kontakt folgt die Art: leichte Berührung (Dribbling), Pass, Schuss. Die Grenzen sind Anfangswerte für
-Jugendfußball und werden an der Referenz gemessen (tools/ball_eval.py). Fuß und Spieler kommen aus tools/ball_events.assign.
+The kind follows from the speed before and after the contact: light touch (dribbling), pass, shot. The limits are initial values for
+youth football and are measured against the reference (tools/ball_eval.py). Foot and player come from tools/ball_events.assign.
 
-Ein Kontakt ist nur so genau wie die Spur im Bild trägt: wo der Ball vor oder nach dem Kontakt nicht zu sehen war, fehlt die
-Bahn auf einer Seite, und die Sicherheit sinkt entsprechend.
+A contact is only as accurate as the track in the frame allows: where the ball could not be seen before or after the contact, the
+path is missing on one side, and the confidence drops accordingly.
 """
 from dataclasses import dataclass, field
 
 import numpy as np
 
-SIDE_S = 0.25          # s: so viel Spur vor und nach einem Bild geht in die Anpassung ein
-MIN_SIDE = 4           # gefundene Lagen je Seite, damit eine Seite zählt
-NOISE_FLOOR_M = 0.03   # m: weniger Rauschen der Lagen wird nicht angenommen
-MIN_Z = 4.0            # Sprung muss so viele Unsicherheiten groß sein (sonst Rauschen)
-MIN_DV = 1.5           # m/s: kleinerer Sprung der Geschwindigkeit ist kein Kontakt
-MIN_GAP_S = SIDE_S     # s: kürzerer Abstand gilt als dasselbe Ereignis (ein Kontakt wirft Nebenspitzen im Abstand der Fensterbreite)
-TOUCH_MS = 6.0         # m/s: bis hierhin leichte Berührung (Dribbling)
-SHOT_MS = 16.0         # m/s: ab hier Schuss
-NEAR_FOOT_M = 1.1      # m: so nah muss ein Fuß am Ball sein, damit ein Spieler zugeordnet wird
+SIDE_S = 0.25          # s: this much track before and after a frame goes into the fit
+MIN_SIDE = 4           # found positions per side for a side to count
+NOISE_FLOOR_M = 0.03   # m: less position noise is not assumed
+MIN_Z = 4.0            # the jump must be this many uncertainties large (otherwise noise)
+MIN_DV = 1.5           # m/s: a smaller jump in velocity is not a contact
+MIN_GAP_S = SIDE_S     # s: a shorter distance counts as the same event (a contact throws side peaks at the spacing of the window width)
+TOUCH_MS = 6.0         # m/s: up to here light touch (dribbling)
+SHOT_MS = 16.0         # m/s: from here shot
+NEAR_FOOT_M = 1.1      # m: a foot must be this close to the ball for a player to be assigned
 
 
 @dataclass
@@ -33,9 +33,9 @@ class Contact:
     pos: tuple
     speed_in: float
     speed_out: float
-    jump: float                # m/s Sprung der Geschwindigkeit
+    jump: float                # m/s jump in velocity
     kind: str                  # touch, pass, shot
-    sides: int                 # 2 = Spur vor und nach dem Kontakt gesehen, 1 = nur eine Seite
+    sides: int                 # 2 = track seen before and after the contact, 1 = only one side
     confidence: float
     player: object = None
     foot: object = None
@@ -43,11 +43,11 @@ class Contact:
 
 
 def fit_side(t: np.ndarray, p: np.ndarray, at: float):
-    """Gerade Bahn mit gleichbleibender Geschwindigkeit an Lagen p (n, 2) zu den Zeiten t; Lage und Geschwindigkeit bei `at`.
-    Gerade statt Parabel: Die Lagen im Bild rauschen um Dezimeter, eine Parabel über so kurze Stücke würde das Rauschen zu
-    Geschwindigkeitssprüngen aufblasen; die Verzögerung des Rollens (rund 1 m/s²) fällt über 0,25 s kaum ins Gewicht.
-    Rückgabe: Lage, Geschwindigkeit, Unsicherheit der Geschwindigkeit (m/s, aus dem Rauschen der Lagen, mindestens NOISE_FLOOR_M
-    angenommen). Weniger als drei Lagen: None."""
+    """Straight path with constant velocity through positions p (n, 2) at times t; position and velocity at `at`.
+    Straight instead of a parabola: the positions in the frame are noisy by decimetres, a parabola over such short pieces would inflate the noise into
+    velocity jumps; the deceleration of rolling (around 1 m/s²) hardly matters over 0.25 s.
+    Returns: position, velocity, uncertainty of the velocity (m/s, from the noise of the positions, at least NOISE_FLOOR_M
+    assumed). Fewer than three positions: None."""
     if len(t) < 3:
         return None
     x = t - at
@@ -59,8 +59,8 @@ def fit_side(t: np.ndarray, p: np.ndarray, at: float):
 
 
 def jumps(pos: np.ndarray, fps: float) -> tuple:
-    """Je Bild: Sprung der Geschwindigkeit (m/s) zwischen der Bahn davor und danach, Tempo davor, Tempo danach, Zahl der Seiten
-    mit Spur, Sprung in Einheiten seiner Unsicherheit. Bilder ohne Spur beidseits: NaN."""
+    """Per frame: jump in velocity (m/s) between the path before and after, speed before, speed after, number of sides
+    with a track, jump in units of its uncertainty. Frames without a track on both sides: NaN."""
     n = len(pos)
     ok = ~np.isnan(pos[:, 0])
     side = max(2, round(SIDE_S * fps))
@@ -90,7 +90,7 @@ def classify(speed_out: float) -> str:
 
 
 def find_contacts(pos: np.ndarray, fps: float) -> list:
-    """Kontakte aus der Ballspur pos (n, 2) in Metern (NaN = nicht gefunden); nach Zeit sortiert."""
+    """Contacts from the ball track pos (n, 2) in metres (NaN = not found); sorted by time."""
     jump, v_in, v_out, sides, z = jumps(pos, fps)
     strength = np.where(np.nan_to_num(z, nan=0.0) >= MIN_Z, np.nan_to_num(jump, nan=0.0), 0.0)
     gap = max(1, round(MIN_GAP_S * fps))
@@ -109,8 +109,8 @@ def find_contacts(pos: np.ndarray, fps: float) -> list:
 
 
 def assign(contacts: list, feet: np.ndarray, keys: list) -> list:
-    """Ordnet jedem Kontakt den nächsten Fuß zu. feet: (T, F, 2) Fußlagen aller Spieler (NaN = keiner), keys: Spieler je F.
-    Ist kein Fuß näher als NEAR_FOOT_M, bleibt der Kontakt ohne Spieler (Ball weit weg von jedem: Kopf, Pfosten oder Spur falsch)."""
+    """Assigns the nearest foot to each contact. feet: (T, F, 2) foot positions of all players (NaN = none), keys: player per F.
+    If no foot is closer than NEAR_FOOT_M, the contact stays without a player (ball far from everyone: head, post or track wrong)."""
     for c in contacts:
         d = np.linalg.norm(feet[c.frame] - np.asarray(c.pos), axis=1)
         if np.isnan(d).all():

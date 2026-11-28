@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Liest Veos Positionsdaten als Spuren in Metern (Hilfsmodul, kein eigenes Werkzeug).
+"""Reads Veo's position data as tracks in metres (helper module, not a tool of its own).
 
-Veo liefert Positionen als Anteil eines Vierecks (0..1 in Länge und Breite), das aus vier
-angeklickten Ecken stammt. Diese Ecken liegen bis zu mehreren Metern neben den echten, und
-Veo nimmt 105 m Länge an. Deshalb werden die Anteile hier mit einer eigenen Abbildung in
-Meter umgerechnet, die tools/veo_align.py an unseren Erkennungen bestimmt.
+Veo supplies positions as a share of a quadrilateral (0..1 in length and width) that comes from four
+clicked corners. These corners lie up to several metres off the real ones, and
+Veo assumes a length of 105 m. The shares are therefore converted to
+metres here with a mapping of our own, which tools/veo_align.py determines from our detections.
 """
 import json
 from collections import Counter
@@ -22,16 +22,16 @@ def load_export(veo_dir):
 
 
 def to_metres(H, xy):
-    """Veo-Anteile (n, 2) -> Meter auf dem echten Platz (Ursprung Anstoßpunkt, y von der Kamera weg)."""
+    """Veo shares (n, 2) -> metres on the real pitch (origin kick-off spot, y away from the camera)."""
     xy = np.asarray(xy, float).reshape(-1, 2)
     p = np.column_stack([xy, np.ones(len(xy))]) @ np.asarray(H, float).T
     return p[:, :2] / p[:, 2:3]
 
 
 def build_tracks(export, H):
-    """Veo-Spuren: {Spurnummer: {pts (t, x, y in Metern), cls, team, jersey}}.
+    """Veo tracks: {track number: {pts (t, x, y in metres), cls, team, jersey}}.
 
-    cls ist die Farbklasse des Trikots je Halbzeit; Torhüter tragen andere Farben (-1)."""
+    cls is the colour class of the shirt per half; goalkeepers wear other colours (-1)."""
     periods = sorted(export["periods"], key=lambda p: p["timeframe"][0])
     match = export.get("match", {})
     own, opp = COLOR_CLASS.get(match.get("ownColor"), -1), COLOR_CLASS.get(match.get("opponentColor"), -1)
@@ -64,17 +64,17 @@ def build_tracks(export, H):
 
 
 def assign_ground(people, tracks, ground, classes, gate):
-    """Ordnet in einem Bild Veo-Spuren und erkannte Personen am Boden eindeutig zu, getrennt nach Trikotfarbe.
+    """Assigns Veo tracks and detected persons on the ground one-to-one in a frame, separately by shirt colour.
 
-    people: Liste (Spurnummer, Position); ground: Fußpunkte der Boxen in Metern (NaN = ungültig);
-    classes: Farbklasse je Box. Rückgabe: Liste (Spurnummer, Boxindex, Abstand in Metern)."""
+    people: list (track number, position); ground: foot points of the boxes in metres (NaN = invalid);
+    classes: colour class per box. Returns: list (track number, box index, distance in metres)."""
     pairs = []
     if not people or not len(ground):
         return pairs
     valid = ~np.isnan(ground[:, 0])
     for cls in set(tracks[tid]["cls"] for tid, _ in people):
         rows = [i for i, (tid, _) in enumerate(people) if tracks[tid]["cls"] == cls]
-        # Spuren ohne Farbklasse (Torhüter) dürfen nur Boxen ohne Mannschaftsfarbe nehmen
+        # tracks without a colour class (goalkeepers) may only take boxes without a team colour
         cols = [j for j in range(len(ground)) if valid[j] and classes[j] == cls]
         if not rows or not cols:
             continue
@@ -85,7 +85,7 @@ def assign_ground(people, tracks, ground, classes, gate):
 
 
 def positions_at(tracks, t):
-    """Alle Spuren zur Videozeit t: Liste (Spurnummer, Position), linear zwischen Messpunkten."""
+    """All tracks at video time t: list (track number, position), linear between measurement points."""
     out = []
     for tid, tr in tracks.items():
         pts = tr["pts"]

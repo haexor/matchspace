@@ -3,13 +3,13 @@ import unittest
 import numpy as np
 from scipy.spatial.transform import Rotation
 
-from tests import helpers  # noqa: F401  (macht tools/ importierbar)
+from tests import helpers  # noqa: F401  (makes tools/ importable)
 import line_check as lc
 import veo_camera
 
 
 def camera(height=8.0, back=40.0, tilt=12.0):
-    """Lochkamera ohne Verzeichnung hinter der Seitenlinie (y = -back), Blick quer über den Platz, leicht nach unten."""
+    """Pinhole camera without distortion behind the touchline (y = -back), looking across the pitch, slightly downwards."""
     a = np.radians(tilt)
     x_c = np.array([1.0, 0, 0])
     z_c = np.array([0, np.cos(a), -np.sin(a)])
@@ -27,7 +27,7 @@ class LineTest(unittest.TestCase):
         self.index = lc.line_index(self.cam, 90.0, 55.0)
 
     def test_ankle_on_projected_line_is_a_line_spot(self):
-        truth = np.array([5.0, 27.5])              # ferne Seitenlinie
+        truth = np.array([5.0, 27.5])              # far touchline
         uv = veo_camera.project(self.cam, "left", [[*truth, lc.ANKLE_HEIGHT]])[0]
         name, world, dist = lc.on_line(self.index, 0, uv)
         self.assertEqual(name, "touch+")
@@ -57,7 +57,7 @@ class FilterTest(unittest.TestCase):
 
     def test_line_must_be_bright_in_the_background(self):
         image = np.full((100, 100), 40.0)
-        image[50, :] = 200.0                       # helle waagrechte Linie
+        image[50, :] = 200.0                       # bright horizontal line
         self.assertTrue(lc.visible(image, [30, 50]))
         self.assertFalse(lc.visible(image, [30, 20]))
 

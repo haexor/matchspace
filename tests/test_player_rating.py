@@ -1,16 +1,16 @@
-"""Spielwerte und Spielbewertung aus Bahnen (tools/player_rating.py)."""
+"""Match values and match rating from paths (tools/player_rating.py)."""
 import unittest
 
 import numpy as np
 
-from tests import helpers  # noqa: F401  (macht tools/ importierbar)
+from tests import helpers  # noqa: F401  (makes tools/ importable)
 import player_rating as pr
 
 FPS = 25
 
 
 def run(speed, seconds, y=0.0):
-    """Gerade Spur mit gleichmäßiger Geschwindigkeit (m/s)."""
+    """Straight track with steady speed (m/s)."""
     n = int(seconds * FPS)
     return np.stack([np.arange(n) * speed / FPS, np.full(n, y)], axis=1)
 
@@ -24,7 +24,7 @@ class StatsTest(unittest.TestCase):
 
     def test_one_glitch_frame_does_not_set_the_top_speed(self):
         xy = run(5.0, 60)
-        xy[700:] += 8.0                                    # ein Sprung der Spur um 8 m in einem Bild
+        xy[700:] += 8.0                                    # a jump of the track by 8 m in one frame
         self.assertLess(pr.stats_of(xy, FPS)["topSpeed"], 7.0)
 
     def test_missing_frames_are_ignored(self):
@@ -39,7 +39,7 @@ class StatsTest(unittest.TestCase):
         fast = pr.stats_of(run(7.0, 60), FPS)["sprints"]
         self.assertEqual(slow, 0)
         self.assertEqual(fast, 1)
-        burst = np.concatenate([run(2.0, 5), run(7.0, 0.4) + [[10, 0]], run(2.0, 5) + [[20, 0]]])      # zu kurz für einen Sprint
+        burst = np.concatenate([run(2.0, 5), run(7.0, 0.4) + [[10, 0]], run(2.0, 5) + [[20, 0]]])      # too short for a sprint
         self.assertEqual(pr.stats_of(burst, FPS)["sprints"], 0)
 
     def test_a_track_that_is_hardly_seen_has_no_top_speed(self):
@@ -78,7 +78,7 @@ class RatingTest(unittest.TestCase):
     def test_pace_follows_the_top_speed_on_the_viewer_scale(self):
         stats, minute = self.squad()
         pace = {k: pr.ratings_of(s, self.peers_of(minute, k))["pace"] for k, s in stats.items()}
-        self.assertEqual(sorted(pace.values()), list(pace.values()))       # monoton in der Reihenfolge der Tempi
+        self.assertEqual(sorted(pace.values()), list(pace.values()))       # monotonic in the order of the speeds
         self.assertEqual(pr.scale(4.6, *pr.PACE_RANGE), 0)
         self.assertEqual(pr.scale(8.8, *pr.PACE_RANGE), 99)
 

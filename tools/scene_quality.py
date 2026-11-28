@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Nähe einer Szene zur Veo-Kamera: Wie groß (in Pixeln) ist der Spieler am Ball im Panoramabild?
+"""Proximity of a scene to the Veo camera: how large (in pixels) is the player at the ball in the panorama image?
 
-Alle Messgenauigkeit hängt an der Auflösung: Der Ball ist nur wenige Pixel groß, ein Spieler weit weg unter 60 Pixel hoch. Dort sind Ball und
-Haltung nicht zuverlässig (der Ball rauscht in der Tiefe um Meter, Gelenke sind zu klein). Der Viewer lädt eine Szene darum nur, wenn sie
-nah ist und der Ball nicht springt (meta.json: `quality.ok`); mit `&ferne=1` lässt sie sich trotzdem öffnen.
+All measurement accuracy depends on the resolution: the ball is only a few pixels in size, a player far away under 60 pixels tall. There ball and
+pose are not reliable (the ball jitters by metres in depth, joints are too small). The viewer therefore loads a scene only if it is
+near and the ball does not jump (meta.json: `quality.ok`); with `&ferne=1` it can still be opened.
 
-Gemessen wird aus der fertigen Szene (Bahnen und Kamera): je Bild mit Ball der nächste Spieler (höchstens NEAR_BALL_M weit); seine Kopf-/Fußhöhe
-(1,7 m und 0 m über seiner Lage) wird in das Panorama projiziert, die Höhe in Pixeln gemittelt (Median). Ab NEAR_PX gilt die Szene als nah
-(die Wurf-Szene liegt bei rund 85, die beste Nahszene bei über 110; die Rangliste in tools/scene_finder.py misst dasselbe aus den Boxen).
+Measured from the finished scene (paths and camera): per frame with a ball the nearest player (at most NEAR_BALL_M away); his head/foot height
+(1.7 m and 0 m above his position) is projected into the panorama, the height in pixels averaged (median). From NEAR_PX the scene counts as near
+(the throw scene is at about 85, the best near scene above 110; the ranking in tools/scene_finder.py measures the same from the boxes).
 
-Aufruf:  .venv/bin/python tools/scene_quality.py SZENE_ORDNER KAMERA.json   (schreibt `quality` in meta.json)
+Usage:  .venv/bin/python tools/scene_quality.py SZENE_ORDNER KAMERA.json   (writes `quality` to meta.json)
 """
 import json
 import sys
@@ -20,15 +20,15 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).parent))
 import veo_camera  # noqa: E402
 
-NEAR_PX = 80.0             # Pixel: ab dieser Spielerhöhe am Ball gilt eine Szene als nah
-NEAR_BALL_M = 3.0          # m: so nah am Ball steht der Spieler, dessen Höhe gemessen wird
-PLAYER_M = 1.7             # m: angenommene Körperhöhe für die Projektion
-BALL_JUMP_MS = 25.0        # m/s: schneller bewegt sich der Ball im Jugendfußball nicht; Bilder darüber sind Sprünge der Spur (Gewehrkugel)
-IMAGE = (2048, 1024)       # Pixel eines Linsenbilds
+NEAR_PX = 80.0             # pixels: from this player height at the ball a scene counts as near
+NEAR_BALL_M = 3.0          # m: the player whose height is measured stands this close to the ball
+PLAYER_M = 1.7             # m: assumed body height for the projection
+BALL_JUMP_MS = 25.0        # m/s: the ball does not move faster than this in youth football; frames above it are jumps of the track (bullet)
+IMAGE = (2048, 1024)       # pixels of a lens image
 
 
 def pixel_height(cam, xy: np.ndarray) -> float | None:
-    """Höhe eines Spielers in Pixeln, der bei xy (Meter) steht, in der Linse, in der er im Bild liegt; None, wenn er in keiner liegt."""
+    """Height in pixels of a player standing at xy (metres), in the lens in which he lies in the image; None if he lies in neither."""
     best = None
     for lens in veo_camera.LENSES:
         foot = veo_camera.project(cam, lens, [[xy[0], xy[1], 0.0]])[0]
@@ -42,7 +42,7 @@ def pixel_height(cam, xy: np.ndarray) -> float | None:
 
 
 def lead_height(cam, xy: np.ndarray, kinds: list, ball: int) -> float | None:
-    """Mittlere Höhe (Median, Pixel) des Spielers am Ball über alle Bilder, in denen der Ball da ist und ein Spieler höchstens NEAR_BALL_M entfernt steht."""
+    """Mean height (median, pixels) of the player at the ball over all frames in which the ball is present and a player stands at most NEAR_BALL_M away."""
     players = [i for i, k in enumerate(kinds) if k == "player"]
     if not players:
         return None
@@ -63,7 +63,7 @@ def lead_height(cam, xy: np.ndarray, kinds: list, ball: int) -> float | None:
 
 
 def ball_jumps(xy: np.ndarray, ball: int, fps: float) -> int:
-    """Bilder, in denen der Ball (Lage am Boden) sich schneller als BALL_JUMP_MS bewegt, ohne dass er in einem der beiden Bilder fehlt."""
+    """Frames in which the ball (ground position) moves faster than BALL_JUMP_MS, without it missing in either of the two frames."""
     step = np.linalg.norm(np.diff(xy[:, ball], axis=0), axis=1) * fps
     return int(np.nansum(step > BALL_JUMP_MS))
 
@@ -85,7 +85,7 @@ def main(scene_dir, camera_path) -> dict:
     meta = json.loads(path.read_text())
     meta["quality"] = q
     path.write_text(json.dumps(meta, indent=2, ensure_ascii=False) + "\n")
-    print(f"{scene_dir}: Spieler am Ball {q['leadHeightPx']} px hoch -> {'nah' if q['near'] else 'FERN'}, Ballsprünge {q['ballJumps']} -> {'ok' if q['ok'] else 'Viewer lädt nur mit &ferne=1'}")
+    print(f"{scene_dir}: player at the ball {q['leadHeightPx']} px tall -> {'near' if q['near'] else 'FAR'}, ball jumps {q['ballJumps']} -> {'ok' if q['ok'] else 'viewer loads only with &ferne=1'}")
     return q
 
 

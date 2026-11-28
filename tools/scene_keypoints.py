@@ -1,11 +1,11 @@
-"""Gelenkpunkte und Bodenphasen (Stufen 3 und 4a/4b von tools/veo_scene.py).
+"""Keypoints and ground phases (stages 3 and 4a/4b of tools/veo_scene.py).
 
-  - Je Spieler die 2D-Gelenkpunkte seiner Boxen einsammeln (aus tools/veo_keypoints.py); liegen sie auf einem Spieler in
-    fremdem Trikot, werden sie verworfen. Körpergröße aus den Gelenkpunkten.
-  - Der Personendetektor übersieht flach liegende Spieler oft ganz: Wo ein Spieler keine Box hat, seine Position aber
-    weitergeführt wird, wird im vergrößerten Ausschnitt nach einer Person im eigenen Trikot gesucht (teuer, wird gemerkt).
-  - Bodenphasen (fallen, liegen, aufsetzen, aufstehen): Die Haltung wird direkt aus den 2D-Gelenkpunkten als Seitenansicht
-    gelesen, über die Zeit beruhigt, Lücken werden gehalten.
+  - Collect the 2D keypoints of each player's boxes (from tools/veo_keypoints.py); if they lie on a player in a
+    foreign shirt, they are discarded. Body height from the keypoints.
+  - The person detector often misses flat-lying players entirely: where a player has no box but his position is
+    carried on, the enlarged crop is searched for a person in his own shirt (expensive, cached).
+  - Ground phases (falling, lying, sitting up, getting up): the pose is read directly from the 2D keypoints as a side view,
+    steadied over time, gaps are held.
 """
 import math
 import sys
@@ -28,35 +28,35 @@ from veo_keypoints import torso_colour  # noqa: E402
 import video_io  # noqa: E402
 
 CROP_HEIGHT = 384
-DOWN_CONF = 0.3       # Mindestsicherheit eines Gelenkpunkts am Boden
-HOLD = 60             # Bilder, über die die letzte erkannte Haltung am Boden gehalten wird
-MIN_DOWN = 8          # Bilder am Stück, die ein Spieler liegen muss, damit es als Sturz gilt
-AROUND = 45           # Bilder vor und nach dem Liegen, die noch zur Bodenphase gehören (fallen, aufstehen)
+DOWN_CONF = 0.3       # minimum confidence of a keypoint on the ground
+HOLD = 60             # frames over which the last detected pose on the ground is held
+MIN_DOWN = 8          # consecutive frames a player must lie for it to count as a fall
+AROUND = 45           # frames before and after lying that still belong to the ground phase (falling, getting up)
 CACHE_VERSION = 7.0
 
 
 @dataclass
 class Joints:
-    """Gelenkpunkte je Spieler. kp2d: Feld (Bilder, 17, 3) Pixel und Sicherheit (NaN ohne Erkennung); boxed: Bilder mit
-    Gelenkpunkten aus einer Box des Detektors; body: Körpergröße aus den Gelenkpunkten (m); vbox: Box der Person, die die
-    Suche ohne Box gefunden hat."""
+    """Keypoints per player. kp2d: array (frames, 17, 3) pixels and confidence (NaN without detection); boxed: frames with
+    keypoints from a box of the detector; body: body height from the keypoints (m); vbox: box of the person found by the
+    search without a box."""
     kp2d: dict
     boxed: dict
     body: dict
     vbox: dict
-    foot2d: dict = None   # Feld (Bilder, 4, 3): Zehe links, rechts, Ferse links, rechts (tools/veo_feet.py); NaN ohne Erkennung
+    foot2d: dict = None   # array (frames, 4, 3): toe left, right, heel left, right (tools/veo_feet.py); NaN without detection
 
 
 def side_pose(kp, lens, cam, spot, lengths, left_far):
-    """Haltung eines Spielers am Boden aus 2D-Gelenkpunkten, als Seitenansicht gelesen.
+    """Pose of a player on the ground from 2D keypoints, read as a side view.
 
-    Jeder Punkt wird auf die senkrechte Ebene durch den Standort des Spielers gerechnet, quer zur
-    Blickrichtung: Das ergibt Höhe und seitliche Lage. In Blickrichtung bekommt nur die Breite von
-    Becken und Schultern eine Tiefe (linke Seite hinten, wenn left_far), sonst liegt alles in der Ebene.
-    Ein Knochen kann in der Ansicht nur kürzer erscheinen, als er ist: Gelenke, die das verletzen,
-    gelten als nicht erkannt.
-    kp: (17, 3) COCO-Punkte (Pixel, Sicherheit); spot: Standort am Boden (2); lengths: Knochenlängen
-    des Spielers (pose_limits.bone_lengths). Rückgabe: (17, 3) H36M im Feld oder None."""
+    Each point is projected onto the vertical plane through the player's location, across the
+    viewing direction: this gives height and lateral position. Along the viewing direction only the width of
+    pelvis and shoulders gets a depth (left side at the back if left_far), otherwise everything lies in the plane.
+    A bone can only appear shorter in the view than it is: joints that violate this
+    count as not detected.
+    kp: (17, 3) COCO points (pixels, confidence); spot: location on the ground (2); lengths: bone lengths
+    of the player (pose_limits.bone_lengths). Returns: (17, 3) H36M in the field or None."""
     conf = kp[:, 2]
     if np.isnan(conf).any() or (conf[[5, 6, 11, 12]] < DOWN_CONF).any():
         return None
@@ -70,7 +70,7 @@ def side_pose(kp, lens, cam, spot, lengths, left_far):
     torso = np.linalg.norm(thorax - pelvis)
     if np.isnan(torso) or torso < 0.05 or torso > 1.25 * lengths["neck"]:
         return None
-    axis = (thorax - pelvis) / torso  # vom Becken zum Kopf
+    axis = (thorax - pelvis) / torso  # from pelvis to head
     slack = 1.25
     for a, b, c, l1, l2 in ((11, 13, 15, "lKnee", "lAnkle"), (12, 14, 16, "rKnee", "rAnkle"), (5, 7, 9, "lElbow", "lWrist"), (6, 8, 10, "rElbow", "rWrist")):
         if np.linalg.norm(pts[b] - pts[a]) > slack * lengths[l1]:
@@ -80,13 +80,13 @@ def side_pose(kp, lens, cam, spot, lengths, left_far):
     if np.linalg.norm(pts[0] - thorax) > slack * (lengths["head"] + 0.12):
         pts[0] = np.nan
 
-    def chain(a, b, c, l1, l2):  # fehlende Gelenke: gestreckt weiter
+    def chain(a, b, c, l1, l2):  # missing joints: continue stretched
         pb = pts[b] if not np.isnan(pts[b, 0]) else pts[a] - axis * l1
         step = pb - pts[a]
         pc = pts[c] if not np.isnan(pts[c, 0]) else pb + step / max(np.linalg.norm(step), 1e-6) * l2
         return pb, pc
 
-    def depth(a, b, half):  # was von der halben Breite im Bild fehlt, liegt in Blickrichtung
+    def depth(a, b, half):  # whatever is missing of the half width in the image lies along the viewing direction
         return math.sqrt(max(half ** 2 - (np.linalg.norm(pts[a] - pts[b]) / 2) ** 2, 0.0)) * (1 if left_far else -1)
     nose = pts[0] if not np.isnan(pts[0, 0]) else thorax + axis * lengths["head"]
     out = np.zeros((17, 3))
@@ -102,9 +102,9 @@ def side_pose(kp, lens, cam, spot, lengths, left_far):
 
 
 def read_keypoints(run, observed, smooth):
-    """Gelenkpunkte für jede Box aus tools/veo_keypoints.py (einmal je Szene gerechnet) und Körpergröße daraus.
-    Liegt tools/veo_feet.py (RTMPose) vor, werden die Beinpunkte mit ViTPose zusammengeführt und die Fußpunkte mitgenommen.
-    Rückgabe (kp2d, body, foot2d)."""
+    """Keypoints for each box from tools/veo_keypoints.py (computed once per scene) and body height from them.
+    If tools/veo_feet.py (RTMPose) is available, the leg points are merged with ViTPose and the foot points taken along.
+    Returns (kp2d, body, foot2d)."""
     n, cam, cam_pos, obs = run.n, run.cam, run.cam_pos, observed.obs
     kp_path = Path(str(run.det_path) + ".keypoints.npz")
     if not kp_path.exists() or kp_path.stat().st_mtime < Path(run.det_path).stat().st_mtime:
@@ -132,12 +132,12 @@ def read_keypoints(run, observed, smooth):
             if feet is not None and (feet[row, :, 2] > 0).any():
                 kp2d[key][fi] = foot_fit.merge_keypoints(found["kp"][row][None], feet[row][None])[0]
                 foot2d[key][fi] = foot_fit.foot_points(feet[row][None])[0]
-    # Körpergröße aus den Gelenkpunkten: Bein und Rumpf erscheinen im Bild höchstens so lang, wie sie sind
-    # (in die Tiefe geneigt kürzer). Maß ist deshalb ein Wert etwas über der Mitte aller Bilder, in Metern am Ort des Spielers.
+    # Body height from the keypoints: leg and trunk appear in the image at most as long as they are
+    # (shorter when tilted into the depth). The measure is therefore a value somewhat above the middle of all frames, in metres at the player's location.
     body = {}
     for key, kp in kp2d.items():
         _, A = pose_fit.linearize(cam, obs[key][:, 0], obs[key][:, 5:7])
-        # Bildvektor -> Meter in der Ebene quer zur Blickrichtung (seitlich, hoch); die Linsenbilder sind gekippt
+        # image vector -> metres in the plane across the viewing direction (lateral, up); the lens images are tilted
         away = obs[key][:, 5:7] - cam_pos[:2]
         side = np.column_stack([away[:, 1], -away[:, 0]]) / np.maximum(np.linalg.norm(away, axis=1, keepdims=True), 1e-9)
         M = np.stack([np.einsum("tij,tj->ti", A[:, :, :2], side), A[:, :, 2]], axis=2)
@@ -152,24 +152,24 @@ def read_keypoints(run, observed, smooth):
         chain = (legs + span((kp[:, 5, :2] + kp[:, 6, :2]) / 2, (kp[:, 11, :2] + kp[:, 12, :2]) / 2))[sure]
         if len(chain) >= 40:
             body[key] = float(np.clip(np.percentile(chain, 60) / pose_limits.CHAIN_SHARE, 1.40, 1.95))
-    print("Körpergröße aus den Gelenkpunkten (m):", {f"{k[0]}-{k[1]}": round(v, 2) for k, v in sorted(body.items())}, flush=True)
+    print("Body height from the keypoints (m):", {f"{k[0]}-{k[1]}": round(v, 2) for k, v in sorted(body.items())}, flush=True)
     with_points = sum(int((~np.isnan(k[:, 0, 0])).sum()) for k in kp2d.values())
-    print(f"Gelenkpunkte für {with_points} Boxen übernommen, {foreign} verworfen (fremdes Trikot)", flush=True)
+    print(f"Keypoints taken over for {with_points} boxes, {foreign} discarded (foreign shirt)", flush=True)
     if feet is not None:
-        print(f"Fußpunkte (RTMPose) für {sum(int((~np.isnan(f[:, 0, 0])).sum()) for f in foot2d.values())} Boxen übernommen", flush=True)
+        print(f"Foot points (RTMPose) taken over for {sum(int((~np.isnan(f[:, 0, 0])).sum()) for f in foot2d.values())} boxes", flush=True)
     return kp2d, body, foot2d
 
 
 def search_without_box(run, observed, smooth):
-    """Bilder ohne Box, in denen die Position weitergeführt wird: im vergrößerten Ausschnitt nach einer Person im eigenen
-    Trikot suchen (für Spieler am Boden). Das ist teuer und wird neben den Erkennungen gemerkt.
-    Rückgabe (vkp, vbox): Gelenkpunkte und Box der gefundenen Person je Spieler."""
+    """Frames without a box in which the position is carried on: search the enlarged crop for a person in his own
+    shirt (for players on the ground). This is expensive and is cached next to the detections.
+    Returns (vkp, vbox): keypoints and box of the person found, per player."""
     n, size, obs, kit = run.n, run.size, observed.obs, observed.kit
     det_path, camera_path = run.det_path, run.camera_path
     stamp = [Path(x).stat().st_mtime for x in (det_path, camera_path) + (() if run.no_veo else (run.align_path,))] \
         + [float(observed.total_boxes), CACHE_VERSION, float(run.no_veo),
-           float(zlib.crc32(repr(sorted(obs)).encode()))]   # Spielernamen: ändern sich mit gelesenen Rückennummern
-    # je Bild und Linse: wo jeder Spieler im Bild erwartet wird (Unterkante seiner Box oder Veo-Position)
+           float(zlib.crc32(repr(sorted(obs)).encode()))]   # player names: change with the shirt numbers read
+    # per frame and lens: where each player is expected in the image (bottom edge of his box or Veo position)
     expected = [({}, {}) for _ in range(n)]
     for key, b in obs.items():
         for fi in np.flatnonzero(~np.isnan(b[:, 0])):
@@ -184,14 +184,14 @@ def search_without_box(run, observed, smooth):
         split = lambda k: (k.split("|")[1], int(k.split("|")[2]))  # noqa: E731
         vkp = {split(k): cached[k] for k in cached.files if k.startswith("kp|")}
         vbox = {split(k): cached[k] for k in cached.files if k.startswith("vb|")}
-        print(f"Suche in Bildern ohne Box aus {cache_path} übernommen", flush=True)
+        print(f"Search in frames without a box: result from {cache_path} reused", flush=True)
         return vkp, vbox
     from ultralytics import YOLO
     model = YOLO("models/yolo11x-pose.pt")
     vkp = {key: np.full((n, 17, 3), np.nan) for key in smooth}
-    vbox = {key: np.full((n, 4), np.nan) for key in smooth}  # Box der gefundenen Person
+    vbox = {key: np.full((n, 4), np.nan) for key in smooth}  # box of the person found
     cap = video_io.open_video(run.video)
-    pending = []  # (key, bild, x0, y0, maßstab, ausschnitt, erwartung)
+    pending = []  # (key, frame, x0, y0, scale, crop, expectation)
 
     def flush():
         if not pending:
@@ -200,8 +200,8 @@ def search_without_box(run, observed, smooth):
         for (key, fi, x0, y0, s, img, expect), res in zip(pending, results):
             if res.keypoints is None or not len(res.boxes):
                 continue
-            # Nur Personen im eigenen Trikot kommen in Frage, und nur am erwarteten Fußpunkt, sofern dort nicht
-            # ein Mitspieler näher erwartet wird. Bezugspunkt ist bei breiten Boxen (liegend) die Mitte.
+            # Only persons in the player's own shirt qualify, and only at the expected foot point, unless a
+            # teammate is expected closer there. The reference point of wide boxes (lying) is the centre.
             all_kp = res.keypoints.data.cpu().numpy()
             mine = [c for c in range(len(all_kp)) if kit.get(key, -1) < 0 or torso_colour(img, all_kp[c]) == kit[key]]
             li, u, v, stand_px = expect
@@ -242,23 +242,23 @@ def search_without_box(run, observed, smooth):
 
 
 def gather_joints(run, observed, smooth) -> Joints:
-    """Stufe 3: Gelenkpunkte aus den Boxen und, wo keine Box ist, aus der Suche im Ausschnitt."""
+    """Stage 3: keypoints from the boxes and, where there is no box, from the search in the crop."""
     kp2d, body, foot2d = read_keypoints(run, observed, smooth)
     vkp, vbox = search_without_box(run, observed, smooth)
-    run.clock("Gelenkpunkte und Suche ohne Box")
-    boxed = {key: ~np.isnan(k[:, 0, 0]) for key, k in kp2d.items()}  # Bilder mit Gelenkpunkten aus einer eigenen Box
+    run.clock("Keypoints and search without a box")
+    boxed = {key: ~np.isnan(k[:, 0, 0]) for key, k in kp2d.items()}  # frames with keypoints from a box of their own
     for key in smooth:
         there = ~np.isnan(vbox[key][:, 0])
         kp2d[key][there] = vkp[key][there]
-    for key in smooth:   # Fußpunkte nur dort, wo auch die Gelenkpunkte aus der eigenen Box stammen
+    for key in smooth:   # foot points only where the keypoints also come from the own box
         foot2d[key][~boxed[key]] = np.nan
     return Joints(kp2d, boxed, body, vbox, foot2d)
 
 
 def fill_gaps(run, observed, smooth, heights, joints: Joints) -> None:
-    """Stufe 4a: Bilder ohne Detektor-Box: Lage aus der Box der Gelenkpunkt-Erkennung. Wo auch die nichts findet, gilt der
-    Spieler als liegend, wenn er unmittelbar davor oder danach lag, beiderseits tief war und sich in der Lücke kaum bewegt hat
-    (sonst ist er nur verdeckt). Ändert smooth."""
+    """Stage 4a: frames without a detector box: position from the box of the keypoint detection. Where that finds nothing either,
+    the player counts as lying if he lay immediately before or after, was low on both sides and hardly moved in the gap
+    (otherwise he is merely occluded). Changes smooth."""
     n, fps, cam, where, vbox = run.n, run.fps, run.cam, observed.where, joints.vbox
     for key, s in smooth.items():
         found = np.flatnonzero(~np.isnan(vbox[key][:, 0]))
@@ -283,18 +283,18 @@ def fill_gaps(run, observed, smooth, heights, joints: Joints) -> None:
 
 
 def floor_poses(run, observed, smooth, heights, joints: Joints) -> dict:
-    """Stufe 4b: Spieler am Boden. Eine Bodenphase ist ein zusammenhängendes Stück, in dem der Spieler tief ist und
-    mindestens einmal liegt: fallen, liegen, aufsetzen, aufstehen. Darin wird die Haltung als Seitenansicht aus den
-    Gelenkpunkten gelesen, über die Zeit beruhigt, Lücken werden gehalten. Setzt smooth[key]["floor"].
-    Rückgabe: Spieler -> Feld (Bilder, 17, 3) H36M-Gelenke, NaN außerhalb der Bodenphasen oder wo nichts erkannt."""
+    """Stage 4b: players on the ground. A ground phase is a contiguous piece in which the player is low and
+    lies at least once: falling, lying, sitting up, getting up. In it the pose is read as a side view from the
+    keypoints, steadied over time, gaps are held. Sets smooth[key]["floor"].
+    Returns: player -> array (frames, 17, 3) H36M joints, NaN outside the ground phases or where nothing was detected."""
     n, cam, where, obs = run.n, run.cam, observed.where, observed.obs
     kp2d, vbox = joints.kp2d, joints.vbox
     floor = {}
     for key, s in smooth.items():
         s["floor"] = np.zeros(n, bool)
         for a, b in segments(s["low"], 1):
-            # nur echtes Liegen zählt (mindestens MIN_DOWN Bilder am Stück), und die Phase reicht höchstens
-            # AROUND Bilder davor und danach: so lange dauern Fallen und Aufstehen
+            # only real lying counts (at least MIN_DOWN consecutive frames), and the phase extends at most
+            # AROUND frames before and after: that is how long falling and getting up take
             for c, e in segments(s["down"][a:b], MIN_DOWN):
                 s["floor"][max(a, a + c - AROUND):min(b, a + e + AROUND)] = True
         if not s["floor"].any():
@@ -303,8 +303,8 @@ def floor_poses(run, observed, smooth, heights, joints: Joints) -> dict:
         g = np.full((n, 17, 3), np.nan)
         for a, b in segments(s["floor"], 1):
             usable = [fi for fi in range(a, b) if key in where[fi] and not np.isnan(kp2d[key][fi, 0, 2])]
-            # Welche Körperseite hinten liegt, ist aus einem Blickwinkel nicht zu sehen. Annahme: die Seite,
-            # deren Gelenke über die Bodenphase schlechter erkannt werden.
+            # Which side of the body is at the back cannot be seen from one viewing angle. Assumption: the side
+            # whose joints are detected worse over the ground phase.
             sides = np.array([kp2d[key][fi, :, 2] for fi in usable]).reshape(-1, 17)
             left_far = bool(len(sides) and sides[:, [5, 7, 9, 11, 13, 15]].mean() < sides[:, [6, 8, 10, 12, 14, 16]].mean())
             for fi in usable:
@@ -312,8 +312,8 @@ def floor_poses(run, observed, smooth, heights, joints: Joints) -> dict:
                 pose = side_pose(kp2d[key][fi], LENSES[li], cam, where[fi][key], widths, left_far)
                 if pose is None:
                     continue
-                # Die Haltung darf nicht höher reichen als die Box, aus der sie stammt (sonst gehören die
-                # Gelenkpunkte einem stehenden Nachbarn).
+                # The pose must not reach higher than the box it comes from (otherwise the
+                # keypoints belong to a standing neighbour).
                 box = obs[key][fi, 1:5] if s["have"][fi] else vbox[key][fi]
                 if pose[:, 2].max() <= box_metres(cam, LENSES[li], box)[0, 2] * 1.35 + 0.15:
                     g[fi] = pose
@@ -324,5 +324,5 @@ def floor_poses(run, observed, smooth, heights, joints: Joints) -> dict:
         g = hold(g, HOLD)
         g[~s["floor"]] = np.nan
         floor[key] = g
-        print(f"{key[0]}-{key[1]}: Bodenphase über {int(s['floor'].sum())} Bilder ({int(s['down'].sum())} liegend), Gelenke erkannt in {found}", flush=True)
+        print(f"{key[0]}-{key[1]}: ground phase over {int(s['floor'].sum())} frames ({int(s['down'].sum())} lying), joints detected in {found}", flush=True)
     return floor

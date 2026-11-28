@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""Aussehen der Spieler aus dem Video: Bildmerkmale und Größe je Erkennung, nur innerhalb einer Szene.
+"""Appearance of the players from the video: image features and size per detection, only within a scene.
 
-Die Bildmerkmale kommen aus einem allgemeinen Bildmodell (DINOv2-small, Apache-2.0), das lokal unter
-models/hf liegt; Bilder verlassen den Rechner nicht. Gespeichert werden nur Merkmalsvektoren und Größen je
-Erkennung, keine Bilder ({det}.appearance.npz, specs/002-spieler-identitaet/contracts/appearance-cache.md).
-Bei rund 55 Pixeln Spielerhöhe ist das Aussehen ein schwaches Merkmal (research.md R1): Es entscheidet beim
-Verbinden nur mit, nie allein.
+The image features come from a general image model (DINOv2-small, Apache-2.0) that lives locally under
+models/hf; images do not leave the machine. Only feature vectors and sizes per detection are stored,
+no images ({det}.appearance.npz, specs/002-player-identity/contracts/appearance-cache.md).
+At around 55 pixels of player height the appearance is a weak feature (research.md R1): it only contributes
+to connecting, never decides alone.
 
-Aufruf (Zwischenspeicher anlegen):
-    .venv/bin/python tools/appearance.py SZENENVIDEO DETEKTIONEN.json
+Usage (create the cache):
+    .venv/bin/python tools/appearance.py SCENEVIDEO DETECTIONS.json
 """
 import argparse
 import json
@@ -24,19 +24,19 @@ import numpy as np
 import video_io
 
 REPO = Path(__file__).resolve().parent.parent
-os.environ.setdefault("HF_HOME", str(REPO / "models" / "hf"))   # Modell nur lokal, nicht eingecheckt
+os.environ.setdefault("HF_HOME", str(REPO / "models" / "hf"))   # model only local, not checked in
 
 MODEL_ID = "facebook/dinov2-small"
-WIDTH = 768                 # Pooler-Ausgabe (384) und Mittel der Bildteile (384)
-CROP_W, CROP_H = 112, 224   # Ausschnitt der Box, Seitenverhältnis einer stehenden Person
-EVERY = 2                   # jedes wievielte Bild
-MIN_BOX_H = 20              # px: kleinere Boxen tragen kein Aussehen
-MIN_CONF = 0.3              # Mindestsicherheit von Schultern und Knöcheln für die Größe
+WIDTH = 768                 # pooler output (384) and mean of the image patches (384)
+CROP_W, CROP_H = 112, 224   # crop of the box, aspect ratio of a standing person
+EVERY = 2                   # every how many frames
+MIN_BOX_H = 20              # px: smaller boxes carry no appearance
+MIN_CONF = 0.3              # minimum confidence of shoulders and ankles for the size
 BATCH = 256
 CACHE_FORMAT = 1.0
-MIN_TRAIN = 40              # Erkennungen, ab denen eine Gruppe (Spur oder Kette) beim Lernen des Spielmerkmals zählt
-MIN_GROUPS = 4              # so viele Gruppen braucht das Lernen mindestens
-SHRINK = 0.5                # Anteil der Einheitsmatrix in der Streuung innerhalb der Gruppen (stabilisiert bei wenigen Daten)
+MIN_TRAIN = 40              # detections from which a group (track or chain) counts when learning the match feature
+MIN_GROUPS = 4              # learning needs at least this many groups
+SHRINK = 0.5                # share of the identity matrix in the within-group scatter (stabilises with little data)
 LENSES = ("left", "right")
 MEAN = (0.485, 0.456, 0.406)
 STD = (0.229, 0.224, 0.225)
@@ -44,7 +44,7 @@ STD = (0.229, 0.224, 0.225)
 
 @dataclass
 class SceneLooks:
-    """Merkmale je Erkennung: Bild, Linse, Boxnummer in der Linse, Merkmalsvektor (Länge 1), Größe in px."""
+    """Features per detection: frame, lens, box number in the lens, feature vector (length 1), size in px."""
     frame: np.ndarray
     lens: np.ndarray
     box: np.ndarray
@@ -60,21 +60,21 @@ def _model_dir() -> Path:
 
 
 def load_net():
-    """DINOv2-small aus dem lokalen Ordner; ohne Modell oder bei einem Fehler None (dann ohne Aussehen)."""
+    """DINOv2-small from the local folder; None without the model or on an error (then without appearance)."""
     try:
         import torch
         from transformers import AutoModel
         device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
         net = AutoModel.from_pretrained(MODEL_ID, local_files_only=True).to(device).eval()
         return net, device
-    except Exception as error:   # Modell fehlt, Grafikkarte belegt …: weiter nur mit Weg und Nummer
-        print(f"Hinweis: kein Bildmodell für das Aussehen ({MODEL_ID} unter {_model_dir().relative_to(REPO)}): {error}. "
-              "Trennen und Verbinden nur mit Laufweg und Rückennummer.", flush=True)
+    except Exception as error:   # model missing, graphics card busy …: carry on with path and number only
+        print(f"Note: no image model for the appearance ({MODEL_ID} under {_model_dir().relative_to(REPO)}): {error}. "
+              "Splitting and connecting only with path and shirt number.", flush=True)
         return None
 
 
 def describe(crops: np.ndarray, net, device) -> np.ndarray:
-    """Ausschnitte (n, CROP_H, CROP_W, 3) RGB uint8 -> Merkmale (n, WIDTH), je Zeile Länge 1."""
+    """Crops (n, CROP_H, CROP_W, 3) RGB uint8 -> features (n, WIDTH), each row of length 1."""
     import torch
     out = [np.zeros((0, WIDTH), np.float32)]
     mean = torch.tensor(MEAN, device=device).view(1, 3, 1, 1)
@@ -89,7 +89,7 @@ def describe(crops: np.ndarray, net, device) -> np.ndarray:
 
 
 def body_height(kp: np.ndarray) -> float:
-    """Schulter bis Knöchel in px (senkrecht), NaN wenn die Punkte unsicher sind."""
+    """Shoulder to ankle in px (vertical), NaN if the points are unsure."""
     if (kp[[5, 6, 15, 16], 2] < MIN_CONF).any():
         return float("nan")
     return float(kp[[15, 16], 1].mean() - kp[[5, 6], 1].mean())
@@ -112,7 +112,7 @@ def _crop(lens_image: np.ndarray, box) -> np.ndarray | None:
 
 
 def read_cache(det_path: str | Path) -> SceneLooks | None:
-    """Merkmale aus dem Zwischenspeicher {det}.appearance.npz, ohne das Video zu prüfen oder zu lesen; sonst None."""
+    """Features from the cache {det}.appearance.npz, without checking or reading the video; otherwise None."""
     cache = Path(f"{det_path}.appearance.npz")
     if not cache.exists():
         return None
@@ -121,9 +121,9 @@ def read_cache(det_path: str | Path) -> SceneLooks | None:
 
 
 def read_scene(video: str | Path, det_path: str | Path) -> SceneLooks | None:
-    """Merkmale aller Erkennungen (jedes EVERY-te Bild, beide Linsen); Zwischenspeicher {det}.appearance.npz.
+    """Features of all detections (every EVERY-th frame, both lenses); cache {det}.appearance.npz.
 
-    Liest das Video einmal. Ohne Bildmodell None."""
+    Reads the video once. None without an image model."""
     cache = Path(f"{det_path}.appearance.npz")
     stamp = _stamp(video, det_path)
     if cache.exists():
@@ -166,8 +166,8 @@ def read_scene(video: str | Path, det_path: str | Path) -> SceneLooks | None:
 
 
 def _discriminant(x: np.ndarray, groups: np.ndarray, shrink: float):
-    """Lineare Diskriminanzanalyse: Abbildung, die Bildmerkmale verschiedener Gruppen trennt und innerhalb einer
-    Gruppe zusammenzieht (höchstens Gruppenzahl − 1 Richtungen)."""
+    """Linear discriminant analysis: a mapping that separates image features of different groups and pulls them
+    together within a group (at most number of groups − 1 directions)."""
     mu = x.mean(0)
     within = np.zeros((x.shape[1],) * 2)
     means = []
@@ -187,11 +187,11 @@ def _discriminant(x: np.ndarray, groups: np.ndarray, shrink: float):
 def learn_fingerprint(scene: SceneLooks, where: Mapping[tuple[int, int, int], int],
                       groups: Mapping[str, Mapping[int, np.ndarray]], min_count: int = MIN_TRAIN,
                       shrink: float = SHRINK) -> SceneLooks:
-    """Spielmerkmal: lernt aus den langen Gruppen (Name -> Bild -> Zeile wie in piece_features), welche Bildmerkmale
-    in diesem Spiel verschiedene Spieler trennen, und gibt die Merkmale aller Erkennungen in diesem Raum zurück.
-    Zwei Boxen im selben Bild sind sicher verschiedene Personen, eine lange Spur ist dieselbe; allgemeine Bildmerkmale
-    trennen Mitspieler im gleichen Trikot kaum (AUC 0,8), die gelernten deutlich (0,95, research.md R11).
-    Mit weniger als MIN_GROUPS langen Gruppen bleiben die Merkmale unverändert."""
+    """Match feature: learns from the long groups (name -> frame -> row as in piece_features) which image features
+    separate different players in this match, and returns the features of all detections in this space.
+    Two boxes in the same frame are certainly different persons, a long track is the same one; general image features
+    hardly separate teammates in the same shirt (AUC 0.8), the learned ones clearly (0.95, research.md R11).
+    With fewer than MIN_GROUPS long groups the features stay unchanged."""
     rows, labels = [], []
     for g, frames in enumerate(groups.values()):
         found = [i for f, r in frames.items() if (i := where.get((int(f), int(r[3]), int(r[8])))) is not None]
@@ -207,7 +207,7 @@ def learn_fingerprint(scene: SceneLooks, where: Mapping[tuple[int, int, int], in
 
 
 def metres_per_pixel(cam, lens: int, ground: np.ndarray) -> np.ndarray:
-    """Meter je Pixel in der Senkrechten an Bodenpunkten (n, 2) einer Linse."""
+    """Metres per pixel in the vertical at ground points (n, 2) of a lens."""
     name = LENSES[lens]
     foot = np.column_stack([ground, np.zeros(len(ground))])
     import veo_camera
@@ -217,8 +217,8 @@ def metres_per_pixel(cam, lens: int, ground: np.ndarray) -> np.ndarray:
 
 def piece_features(scene: SceneLooks, where: Mapping[tuple[int, int, int], int], frames: Mapping[int, np.ndarray],
                    cam, lo: int | None = None, hi: int | None = None) -> tuple[np.ndarray | None, int, float]:
-    """Gemittelte Merkmale (Länge 1), Zahl der Erkennungen und Größe Schulter–Knöchel in m (Median) eines
-    Spurstücks; nur Bilder lo <= f < hi. Zeilen wie aus track_players: Lage r[:2], Linse r[3], Boxnummer r[8]."""
+    """Averaged features (length 1), number of detections and shoulder–ankle size in m (median) of a
+    track piece; only frames lo <= f < hi. Rows as from track_players: position r[:2], lens r[3], box number r[8]."""
     rows, ground, lens = [], [], []
     for f, r in frames.items():
         if (lo is not None and f < lo) or (hi is not None and f >= hi):
@@ -249,7 +249,7 @@ def main(argv: list[str] | None = None) -> None:
     args = ap.parse_args(argv)
     scene = read_scene(args.video, args.det)
     if scene is not None:
-        print(f"{len(scene.frame)} Erkennungen beschrieben, Größe bei {np.isfinite(scene.height).mean():.0%} sicher")
+        print(f"{len(scene.frame)} detections described, size is sure for {np.isfinite(scene.height).mean():.0%} of them")
 
 
 if __name__ == "__main__":

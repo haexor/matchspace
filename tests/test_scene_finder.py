@@ -3,12 +3,12 @@ from unittest import mock
 
 import numpy as np
 
-from tests import helpers  # noqa: F401  (macht tools/ importierbar)
+from tests import helpers  # noqa: F401  (makes tools/ importable)
 import scene_finder as sf
 
 
 def clip(height, share, n=60):
-    """Szene mit Ballführer der Höhe height; Ball in der Zone, in share der Bilder gefunden."""
+    """Scene with a ball carrier of height height; ball in the zone, found in share of the frames."""
     box = [900.0, 400.0, 940.0, 400.0 + height, 0.9, 0]
     frames = [{"left": [list(box)], "right": []} for _ in range(n)]
     pos = np.full((n, 2), np.nan)
@@ -27,9 +27,9 @@ class ZoneTest(unittest.TestCase):
     def test_inside_and_outside(self):
         self.assertTrue(sf.in_zone([[10, -20]]).all())
         self.assertTrue(sf.in_zone([[-15, -12]]).all())
-        self.assertFalse(sf.in_zone([[2, -20]]).any())      # an der Naht der Linsenbilder
-        self.assertFalse(sf.in_zone([[10, 5]]).any())       # auf der fernen Platzhälfte
-        self.assertFalse(sf.in_zone([[30, -20]]).any())     # zu weit seitlich
+        self.assertFalse(sf.in_zone([[2, -20]]).any())      # at the seam of the lens images
+        self.assertFalse(sf.in_zone([[10, 5]]).any())       # on the far half of the pitch
+        self.assertFalse(sf.in_zone([[30, -20]]).any())     # too far to the side
         self.assertFalse(sf.in_zone([[np.nan, np.nan]]).any())
 
 
@@ -46,7 +46,7 @@ class KicksTest(unittest.TestCase):
     def test_counts_each_event_once(self):
         fps = 30.0
         t = np.arange(150) / fps
-        x = np.where(t < 2.0, 2.0 * t, 4.0 + 20.0 * (t - 2.0))   # Schuss bei 2 s: Tempo springt von 2 auf 20 m/s
+        x = np.where(t < 2.0, 2.0 * t, 4.0 + 20.0 * (t - 2.0))   # shot at 2 s: speed jumps from 2 to 20 m/s
         self.assertEqual(sf.kicks(np.column_stack([x, np.zeros_like(x)]), fps), 1)
 
     def test_none_for_a_steady_roll(self):
@@ -75,7 +75,7 @@ class ScoreTest(unittest.TestCase):
         with on_ground():
             clean = sf.score_clip(det, ball, {})
             for f in det["frames"]:
-                f["left"][0][0], f["left"][0][2] = 2000.0, 2046.0   # Box reicht bis an den Rand des Linsenbilds
+                f["left"][0][0], f["left"][0][2] = 2000.0, 2046.0   # box reaches up to the edge of the lens image
             ball["pixel"][:, 1] = 2023.0
             cut = sf.score_clip(det, ball, {})
         self.assertEqual(cut["nahtanteil"], 1.0)

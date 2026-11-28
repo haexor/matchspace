@@ -1,6 +1,6 @@
-"""Reine Array-Hilfen der Szenenrechnung (tools/veo_scene.py): Median, Abschnitte, Lücken halten, Umrechnen der Bildrate.
+"""Pure array helpers of the scene computation (tools/veo_scene.py): median, segments, holding gaps, converting the frame rate.
 
-Ohne Datei-, Video- oder Netzzugriff. Tests: tests/test_scene_util.py.
+No file, video or network access. Tests: tests/test_scene_util.py.
 """
 import numpy as np
 
@@ -21,7 +21,7 @@ def convolve_same(x, kernel):
 
 
 def segments(mask, minimum):
-    """Zusammenhängende Abschnitte (Anfang, Ende ausschließlich), in denen mask wahr ist und die mindestens minimum lang sind."""
+    """Contiguous segments (start, end exclusive) in which mask is true and which are at least minimum long."""
     start = None
     for i, ok in enumerate(list(mask) + [False]):
         if ok and start is None:
@@ -33,7 +33,7 @@ def segments(mask, minimum):
 
 
 def hold(values, limit):
-    """Füllt Lücken (NaN) entlang der Zeit mit dem nächstgelegenen gültigen Bild, höchstens limit Bilder weit."""
+    """Fills gaps (NaN) along time with the nearest valid frame, at most limit frames away."""
     out = values.copy()
     good = np.flatnonzero(~np.isnan(values.reshape(len(values), -1)[:, 0]))
     if not len(good):
@@ -46,7 +46,7 @@ def hold(values, limit):
 
 
 def resample(values, n_out, ratio):
-    """Lineares Umrechnen einer Bildfolge (n, ...) auf n_out Bilder; Bild i der Ausgabe liegt bei i * ratio. NaN bleibt NaN."""
+    """Linear conversion of a frame sequence (n, ...) to n_out frames; frame i of the output lies at i * ratio. NaN stays NaN."""
     src = np.arange(n_out) * ratio
     a = np.minimum(src.astype(int), len(values) - 1)
     b = np.minimum(a + 1, len(values) - 1)
@@ -55,9 +55,9 @@ def resample(values, n_out, ratio):
 
 
 def resample_keypoints(kp, lens, n_out, ratio):
-    """Gelenkpunkte (n, 17, 3) und Linse (n,) auf n_out Bilder umrechnen; Bild i der Ausgabe liegt bei i * ratio.
+    """Convert keypoints (n, 17, 3) and lens (n,) to n_out frames; frame i of the output lies at i * ratio.
 
-    Zwischen zwei erkannten Bildern derselben Linse wird gemittelt, sonst das nähere genommen."""
+    Between two detected frames of the same lens the values are averaged, otherwise the nearer one is taken."""
     src = np.arange(n_out) * ratio
     a = np.minimum(src.astype(int), len(kp) - 1)
     b = np.minimum(a + 1, len(kp) - 1)

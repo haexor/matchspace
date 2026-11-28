@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Legt Skelett und Ball einer fertigen Szene über das Video, zum Prüfen ohne Viewer.
+"""Overlays skeleton and ball of a finished scene on the video, for checking without the viewer.
 
-Zeigt je gewählter Zeit einen Ausschnitt um den Ball (oder um einen Spieler): Gelenkpunkte der Figuren in Kamerasicht (Knochen), der Ball
-mit seiner Höhe (Kreis am Boden, Linie zum Ball). Stimmen Skelett und Video nicht überein, sieht man es hier sofort; das ist die
-Sichtprüfung für Haltung (Arme, Beine, Füße am Ball) und Ballbahn.
+For each chosen time shows a crop around the ball (or around a player): keypoints of the figures in camera view (bones), the ball
+with its height (circle on the ground, line to the ball). If skeleton and video do not match, it shows here immediately; this is the
+visual check for pose (arms, legs, feet at the ball) and ball path.
 
-Aufruf:
+Usage:
     .venv/bin/python tools/scene_overlay.py SZENE_ORDNER KAMERA.json VIDEO AUSGABE.jpg ZEIT_S [ZEIT_S ...] [--spieler KENNUNG] [--ausschnitt 560]
 """
 import argparse
@@ -35,7 +35,7 @@ def load_scene(scene_dir):
 
 
 def pose_at(scene_dir, meta, frame, slot, n_slots):
-    """Gelenke (20, 3) relativ zur Spielerposition in Metern oder None."""
+    """Joints (20, 3) relative to the player position in metres or None."""
     p = meta["poses"]
     chunk, i = divmod(frame, p["chunkFrames"])
     data = np.fromfile(Path(scene_dir) / p["path"].format(chunk=f"{chunk:03d}"), "<i2")

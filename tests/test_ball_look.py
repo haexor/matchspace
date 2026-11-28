@@ -2,13 +2,13 @@ import unittest
 
 import numpy as np
 
-from tests import helpers  # noqa: F401  (macht tools/ importierbar)
+from tests import helpers  # noqa: F401  (makes tools/ importable)
 import ball_look as bl
 
 
 def patch(colour, ball=None):
     img = np.zeros((60, 60, 3), np.uint8)
-    img[:] = (30, 70, 30)                          # Rasen (BGR)
+    img[:] = (30, 70, 30)                          # grass (BGR)
     if ball:
         img[ball[0]:ball[1], ball[0]:ball[1]] = colour
     return img

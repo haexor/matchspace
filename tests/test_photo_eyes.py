@@ -1,10 +1,10 @@
-"""Augen- und Ohrhöhe als Abbildungsebenen beim Übertragen der Fotos (looks_from_photo.py): Augen und Ohren des Fotos landen auf denen des Avatarnetzes; dunkle Flecken am Ohr."""
+"""Eye and ear height as mapping levels when transferring the photos (looks_from_photo.py): eyes and ears of the photo land on those of the avatar mesh; dark flecks at the ear."""
 import unittest
 
 import cv2
 import numpy as np
 
-from tests import helpers  # noqa: F401  (macht tools/ importierbar)
+from tests import helpers  # noqa: F401  (makes tools/ importable)
 import looks_from_photo as lfp
 
 
@@ -47,9 +47,9 @@ class EarPointTest(unittest.TestCase):
 
 class EarFleckTest(unittest.TestCase):
     def tile(self):
-        tile = np.full((60, 60, 3), (90, 140, 200), np.uint8)       # Hautton
-        tile[:, :12] = 10                                             # breite dunkle Fläche: Haar
-        tile[20:40, 30:32] = 5                                        # dünner schwarzer Strich
+        tile = np.full((60, 60, 3), (90, 140, 200), np.uint8)       # skin tone
+        tile[:, :12] = 10                                             # wide dark area: hair
+        tile[20:40, 30:32] = 5                                        # thin black stroke
         return tile
 
     def test_thin_dark_line_in_the_zone_is_removed_hair_stays(self):
@@ -67,8 +67,8 @@ class EarFleckTest(unittest.TestCase):
 
 class EarPaintTest(unittest.TestCase):
     def test_ear_texels_get_the_cheek_colour(self):
-        tile = np.full((40, 40, 3), (20, 20, 20), np.uint8)        # dunkel: Haar rundherum
-        tile[30:38, 5:15] = (90, 140, 200)                         # Wange
+        tile = np.full((40, 40, 3), (20, 20, 20), np.uint8)        # dark: hair all around
+        tile[30:38, 5:15] = (90, 140, 200)                         # cheek
         ear = np.zeros((40, 40), bool)
         ear[10:20, 25:30] = True
         cheek = np.zeros((40, 40), bool)
@@ -90,13 +90,13 @@ class ModelFaceTest(unittest.TestCase):
         n = 30
         self.shape = (n, n)
         self.tile = np.full((n, n, 3), (10, 10, 10), np.uint8)
-        # Texel: links die Vorderseite des Gesichts (z > 0, Mitte, Mundhöhe), rechts der Hinterkopf
+        # texels: on the left the front of the face (z > 0, middle, mouth height), on the right the back of the head
         xs = np.tile(np.linspace(-0.04, 0.04, n), n)
         self.P = np.zeros((n * n, 3))
         self.P[:, 0] = xs
-        self.P[:, 1] = 1.72      # über der Haarkante am Nacken (NECK_LOW) und unter der Stirn (FACE_TOP)
+        self.P[:, 1] = 1.72      # above the hairline at the nape (NECK_LOW) and below the forehead (FACE_TOP)
         self.P[:, 2] = 0.09
-        self.P[(np.arange(n * n) // n) < 10, 2] = -0.08      # obere Zeilen: Hinterkopf
+        self.P[(np.arange(n * n) // n) < 10, 2] = -0.08      # upper rows: back of the head
         self.ok = np.ones(n * n, bool)
 
     def test_front_gets_the_skin_colour_back_stays(self):
@@ -118,18 +118,18 @@ class ModelNeckTest(unittest.TestCase):
 
     def tile_and_points(self, y):
         n = 40
-        tile = np.full((n, n, 3), (30, 160, 20), np.uint8)       # Trikot
+        tile = np.full((n, n, 3), (30, 160, 20), np.uint8)       # shirt
         P = np.zeros((n * n, 3))
-        P[:, 0] = np.tile(np.linspace(-0.14, 0.14, n), n)          # x quer über Hals und Schulter
+        P[:, 0] = np.tile(np.linspace(-0.14, 0.14, n), n)          # x across neck and shoulder
         P[:, 1] = y
         P[:, 2] = self.NECK[2]
         return tile, P, np.ones(n * n, bool)
 
     def test_above_the_neckline_is_skin_shoulder_stays_shirt(self):
-        tile, P, ok = self.tile_and_points(self.NECK[1] + 0.05)      # 5 cm über dem Halsknochen: über dem Ausschnitt in der Mitte, seitlich (Schulterkante, x 14 cm) darunter
+        tile, P, ok = self.tile_and_points(self.NECK[1] + 0.05)      # 5 cm above the neck bone: above the neckline in the middle, below it at the side (shoulder edge, x 14 cm)
         out = lfp.model_neck(tile, P, (90, 140, 200), ok, self.NECK)
-        self.assertTrue((np.abs(out[20, 20].astype(int) - np.array((90, 140, 200))) < 6).all())      # Mitte: Hals
-        self.assertTrue((np.abs(out[20, 1].astype(int) - np.array((30, 160, 20))) < 4).all())        # Rand: Schulter bleibt Trikot
+        self.assertTrue((np.abs(out[20, 20].astype(int) - np.array((90, 140, 200))) < 6).all())      # middle: neck
+        self.assertTrue((np.abs(out[20, 1].astype(int) - np.array((30, 160, 20))) < 4).all())        # edge: shoulder stays shirt
 
     def test_below_the_neckline_nothing_changes(self):
         tile, P, ok = self.tile_and_points(1.40)
@@ -142,20 +142,20 @@ class BackPatchTest(unittest.TestCase):
         n = 400
         cols, rows = np.meshgrid(np.arange(n), np.arange(n))
         self.image = np.stack([cols, rows, np.zeros_like(cols)], axis=-1).astype(np.float32).clip(0, 255)
-        # Höhe 1,0 m ist unten (v 300), 2,0 m oben (v 100); Mitte u = 200, 500 Pixel je Meter
+        # height 1.0 m is at the bottom (v 300), 2.0 m at the top (v 100); centre u = 200, 500 pixels per metre
         self.fm = {"y": np.array([1.0, 2.0]), "v": np.array([300.0, 100.0]), "u": np.array([200.0, 200.0]), "sx": np.array([500.0, 500.0]), "view": "hinten"}
 
     def test_patch_axes_match_the_viewer(self):
         patch = lfp.back_patch(self.fm, self.image, 1.5, half=0.1, size=32)
         self.assertEqual(patch.shape, (32, 32, 3))
-        # Viewer: u wächst gegen x; im Foto von hinten steht Spieler-links (x > 0) im Bild links, also wächst die Bildspalte mit u: Spalte (Kanal 0) steigt nach rechts
+        # viewer: u grows against x; in the photo from behind player-left (x > 0) stands on the left in the image, so the image column grows with u: column (channel 0) rises to the right
         self.assertGreater(int(patch[16, -1, 0]), int(patch[16, 0, 0]))
-        # oberste Zeile = oben = größere Höhe = kleineres v: Zeile (Kanal 1) steigt nach unten
+        # top row = top = greater height = smaller v: row (channel 1) rises downwards
         self.assertGreater(int(patch[-1, 16, 1]), int(patch[0, 16, 1]))
 
     def test_patch_centre_is_the_requested_height(self):
         patch = lfp.back_patch(self.fm, self.image, 1.5, half=0.1, size=32)
-        self.assertAlmostEqual(float(patch[16, 16, 1]), 200.0, delta=6.0)      # Höhe 1,5 m -> v 200
+        self.assertAlmostEqual(float(patch[16, 16, 1]), 200.0, delta=6.0)      # height 1.5 m -> v 200
 
 
 class GarmentCleanupTest(unittest.TestCase):
@@ -165,37 +165,37 @@ class GarmentCleanupTest(unittest.TestCase):
         n = 40
         self.n = n
         self.skin_lab = cv2.cvtColor(np.uint8([[self.SKIN_BGR]]), cv2.COLOR_BGR2LAB)[0, 0].astype(np.float32)
-        self.tile = np.full((n, n, 3), (30, 30, 200), np.uint8)               # rotes Trikot
+        self.tile = np.full((n, n, 3), (30, 30, 200), np.uint8)               # red shirt
         self.P = np.zeros((n * n, 3))
-        self.P[:, 1] = 1.2                                                  # Rumpfhöhe, unter dem Halsausschnitt
+        self.P[:, 1] = 1.2                                                  # torso height, below the neckline
         self.ok = np.ones(n * n, bool)
         self.wear = np.zeros((n * n, 4))
-        self.wear[:, 0] = 0.1                                               # alles Trikot
+        self.wear[:, 0] = 0.1                                               # all shirt
 
     def clean(self):
         return lfp.garment_cleanup(self.tile, self.wear, self.ok, self.P, self.skin_lab, self.SKIN_BGR)
 
     def test_skin_coloured_texels_in_the_shirt_get_the_shirt_colour(self):
-        self.tile[8:20, 8:20] = self.SKIN_BGR.astype(np.uint8)            # Haut im Trikot (Arm verdeckt, Saum daneben)
+        self.tile[8:20, 8:20] = self.SKIN_BGR.astype(np.uint8)            # skin in the shirt (arm covers, hem next to it)
         out = self.clean()
         self.assertTrue((np.abs(out[14, 14].astype(int) - np.array((30, 30, 200))) < 12).all())
 
     def test_black_stroke_in_a_light_shirt_is_removed_pattern_stays(self):
-        self.tile[20:24, 5:35] = (5, 5, 5)                                  # schwarzer Streifen
-        self.tile[30:34, 5:35] = (240, 240, 240)                            # weißer Streifen (echtes Muster)
+        self.tile[20:24, 5:35] = (5, 5, 5)                                  # black stripe
+        self.tile[30:34, 5:35] = (240, 240, 240)                            # white stripe (real pattern)
         out = self.clean()
         self.assertGreater(int(out[22, 20].mean()), 40)
         self.assertGreater(int(out[32, 20].mean()), 200)
 
     def test_bare_legs_get_flat_skin(self):
-        self.wear[:] = 0.0                                                  # keine Kleidung
+        self.wear[:] = 0.0                                                  # no clothing
         self.tile[:] = (60, 60, 60)
         out = self.clean()
         self.assertTrue((np.abs(out[20, 20].astype(int) - self.SKIN_BGR.astype(int)) < 6).all())
 
     def test_neck_region_stays(self):
-        self.P[:, 1] = 1.55                                                 # Halsausschnitt, Kragen
-        self.tile[10:14, 10:14] = (5, 5, 5)                                 # schwarzer Kragenrand
+        self.P[:, 1] = 1.55                                                 # neckline, collar
+        self.tile[10:14, 10:14] = (5, 5, 5)                                 # black collar edge
         out = self.clean()
         self.assertTrue((out == self.tile).all())
 
@@ -203,10 +203,10 @@ class GarmentCleanupTest(unittest.TestCase):
 class ProjectionTest(unittest.TestCase):
     def fm(self, with_eyes):
         y = [1.45, 1.81]
-        v = [300.0, 100.0]       # Schulter, Scheitel der Maske (Haarspitze)
+        v = [300.0, 100.0]       # shoulder, crown of the mask (tip of the hair)
         if with_eyes:
             y = [1.45, 1.699, 1.81]
-            v = [300.0, 180.0, 100.0]     # Augen im Foto weiter oben als bei gerader Verbindung
+            v = [300.0, 180.0, 100.0]     # eyes in the photo higher up than on a straight connection
         return {"y": np.array(y), "v": np.array(v), "u": np.full(len(y), 128.0), "sx": np.full(len(y), 500.0), "view": "vorn"}
 
     def test_eye_level_pins_photo_eyes_to_avatar_eyes(self):

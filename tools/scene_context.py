@@ -1,4 +1,4 @@
-"""Eingaben und Uhr einer Szenenrechnung (tools/veo_scene.py), damit die Stufen nicht je zehn Einzelwerte tragen müssen."""
+"""Inputs and clock of a scene computation (tools/veo_scene.py), so the stages need not each carry ten single values."""
 import json
 import sys
 import time
@@ -11,9 +11,9 @@ import veo_camera  # noqa: E402
 
 @dataclass
 class Run:
-    """Was jede Stufe der Szenenrechnung über die Szene wissen muss. tracks und align gibt es nur mit Veo (no_veo falsch)."""
+    """What each stage of the scene computation must know about the scene. tracks and align exist only with Veo (no_veo false)."""
     cam: dict
-    no_veo: bool            # ohne Veo: eigenes Spielertracking
+    no_veo: bool            # without Veo: own player tracking
     tracks: dict | None
     align: dict | None
     det: dict
@@ -21,8 +21,8 @@ class Run:
     det_path: str
     camera_path: str
     align_path: str
-    start: float            # Videosekunde, ab der die Szene beginnt
-    squad: object           # erlaubte Nummern je Mannschaft (nur ohne Veo) oder None
+    start: float            # video second at which the scene begins
+    squad: object           # allowed numbers per team (only without Veo) or None
     began: float
 
     @property
@@ -58,7 +58,7 @@ class Run:
 
 
 def load_run(veo_dir, camera_path, align_path, video, start, det_path, squad=None) -> Run:
-    """Liest Kamera, Erkennungen und (mit Veo) die Veo-Spuren."""
+    """Reads the camera, detections and (with Veo) the Veo tracks."""
     began = time.time()
     cam = veo_camera.load(camera_path)
     no_veo = align_path == "-"

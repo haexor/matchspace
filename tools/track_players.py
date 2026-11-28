@@ -1,24 +1,24 @@
 #!/usr/bin/env python3
-"""Eigenes Spielertracking aus dem Video, ohne Veo-Daten.
+"""Own player tracking from the video, without Veo data.
 
-Eingang sind die Personenboxen je Bild und Linse (tools/veo_detect.py) mit Trikotfarbe (tools/veo_colors.py)
-und die Kamerakalibrierung. Verfolgt wird am Boden in Metern, beide Linsen zusammen:
+Input are the person boxes per frame and lens (tools/veo_detect.py) with shirt colour (tools/veo_colors.py)
+and the camera calibration. Tracking happens on the ground in metres, both lenses together:
 
-  1. Fußpunkt jeder Box auf den Rasen rechnen; nur Personen auf dem Platz (bis 2 m daneben). Wer im
-     Überlappungsbereich in beiden Linsen erscheint, zählt einmal.
-  2. Je Spur eine Vorhersage aus Lage und Tempo (Kalman-Filter). In Blickrichtung ist der Fußpunkt viel
-     ungenauer als quer dazu (ein Pixel sind dort rund 0,3 m); das Filter rechnet damit.
-  3. Je Bild Erkennungen und Spuren einander zuordnen (kleinster Gesamtabstand, gemessen in der
-     Unsicherheit der Vorhersage); eine andere Trikotfarbe kostet viel. Spuren ohne Erkennung laufen bis
-     MAX_COAST weiter, dann enden sie. Neue Spuren gelten erst nach einigen Treffern.
-  4. Danach Stücke verbinden, die zusammengehören (Ende des einen, Anfang des anderen: gleiche Farbe,
-     erreichbar mit höchstens 7 m/s), damit ein verdeckter Spieler seine Spur behält.
+  1. Compute the foot point of each box onto the grass; only people on the pitch (up to 2 m beside it). Whoever
+     appears in both lenses in the overlap area counts once.
+  2. Per track a prediction from position and velocity (Kalman filter). Along the viewing direction the foot point is much
+     less precise than across it (one pixel there is about 0.3 m); the filter accounts for that.
+  3. Per frame, match detections and tracks to each other (smallest total distance, measured in the
+     uncertainty of the prediction); a different shirt colour costs a lot. Tracks without a detection carry on until
+     MAX_COAST, then they end. New tracks only count after a few hits.
+  4. Then connect pieces that belong together (end of one, start of the other: same colour,
+     reachable at 7 m/s at most), so that an occluded player keeps his track.
 
-Rückennummern kennt das Tracking nicht; die Spuren heißen nach Mannschaft und laufender Nummer.
+The tracking does not know shirt numbers; tracks are named after team and running number.
 
-Aufruf (zum Prüfen; tools/veo_scene.py nutzt track()):
+Usage (for checking; tools/veo_scene.py uses track()):
     .venv/bin/python tools/track_players.py DETEKTIONEN.json KAMERA.json [VEO_ORDNER VEO_ALIGN.json START_S]
-Mit Veo-Angaben wird nur verglichen: Abdeckung der Veo-Spieler und Vertauschungen.
+With Veo arguments it only compares: coverage of the Veo players and swaps.
 """
 import json
 import sys
@@ -32,25 +32,25 @@ import veo_camera  # noqa: E402
 import video_io  # noqa: E402
 
 LENSES = ("left", "right")
-MARGIN = 2.0          # m neben dem Platz, bis zu dem Personen verfolgt werden
-INSIDE = 0.7          # Anteil einer Box, der in einer größeren liegt, ab dem sie nicht zählt
-SAME_PERSON = 1.3     # m: Erkennungen beider Linsen näher als das (gleiche oder unbekannte Farbe) sind dieselbe Person
-SIGMA_ACROSS, SIGMA_DEPTH = 0.12, 0.35   # m: Messunsicherheit quer zur Blickrichtung und in Blickrichtung
-ACCEL = 6.0           # m/s²: Unsicherheit der Bewegung (Antritt, Abstoppen)
-GATE = 3.5            # Mahalanobis-Abstand, bis zu dem eine Erkennung zur Spur passen kann
-COLOUR_COST = 4.0     # Zusatzkosten für eine andere Trikotfarbe
-CONFIRM = 5           # Treffer, ab denen eine Spur gilt; sie müssen in den ersten CONFIRM_WITHIN Bildern liegen
+MARGIN = 2.0          # m beside the pitch up to which people are tracked
+INSIDE = 0.7          # share of a box that lies inside a larger one from which it does not count
+SAME_PERSON = 1.3     # m: detections of both lenses closer than this (same or unknown colour) are the same person
+SIGMA_ACROSS, SIGMA_DEPTH = 0.12, 0.35   # m: measurement uncertainty across the viewing direction and along it
+ACCEL = 6.0           # m/s²: uncertainty of the motion (sprint start, stopping)
+GATE = 3.5            # Mahalanobis distance up to which a detection can fit the track
+COLOUR_COST = 4.0     # extra cost for a different shirt colour
+CONFIRM = 5           # hits from which a track counts; they must lie in the first CONFIRM_WITHIN frames
 CONFIRM_WITHIN = 8
-DUPLICATE = 0.6       # m: zwei Spuren, die so dicht über DUPLICATE_S laufen, folgen derselben Person
+DUPLICATE = 0.6       # m: two tracks that run this close over DUPLICATE_S follow the same person
 DUPLICATE_S = 0.5
-MAX_COAST = 1.0       # s ohne Erkennung, bis eine Spur endet
-STITCH_GAP = 3.0      # s: so lange Lücken zwischen zwei Stücken werden noch verbunden
-STITCH_SPEED = 5.0    # m/s: so schnell dürfte der Spieler die Lücke im Mittel überbrücken
-MIN_TRACK = 1.0       # s: kürzere Spuren werden verworfen
+MAX_COAST = 1.0       # s without a detection until a track ends
+STITCH_GAP = 3.0      # s: gaps between two pieces this long are still connected
+STITCH_SPEED = 5.0    # m/s: this fast the player could bridge the gap on average
+MIN_TRACK = 1.0       # s: shorter tracks are discarded
 
 
 def detections(det, cam):
-    """Je Bild ein Feld (k, 9): Boden x, y, Farbe, Linse, x1, y1, x2, y2, Nummer der Box in der Linse."""
+    """Per frame an array (k, 9): ground x, y, colour, lens, x1, y1, x2, y2, number of the box in the lens."""
     L, W = cam["pitch"]["length"], cam["pitch"]["width"]
     out = []
     for fr in det["frames"]:
@@ -65,7 +65,7 @@ def detections(det, cam):
                     continue
                 rows.append([g[j, 0], g[j, 1], b[j, 5], li, *b[j, :4], j])
         rows = np.array(rows).reshape(-1, 9)
-        # Box in der Box (ein Körperteil oder ein zweiter Treffer derselben Person): nur die große zählt
+        # box inside a box (a body part or a second hit of the same person): only the large one counts
         inner = np.zeros(len(rows), bool)
         for a in range(len(rows)):
             for c in range(len(rows)):
@@ -78,7 +78,7 @@ def detections(det, cam):
                 if area_a < area_c and inter > INSIDE * area_a:
                     inner[a] = True
         rows = rows[~inner]
-        # dieselbe Person in beiden Linsen: die größere Box behalten
+        # same person in both lenses: keep the larger box
         keep = np.ones(len(rows), bool)
         for a in range(len(rows)):
             for c in range(a + 1, len(rows)):
@@ -105,7 +105,7 @@ class Track:
 
 
 def measurement_noise(cam, z):
-    """Kovarianz (2, 2) des Fußpunkts: in Blickrichtung ungenauer als quer dazu."""
+    """Covariance (2, 2) of the foot point: less precise along the viewing direction than across it."""
     view = z - np.asarray(cam["position"][:2])
     view = view / max(np.linalg.norm(view), 1e-6)
     across = np.array([-view[1], view[0]])
@@ -113,7 +113,7 @@ def measurement_noise(cam, z):
 
 
 def track(det, cam):
-    """Spuren aus den Erkennungen. Rückgabe: Liste von {"colour", "frames": {bild: Zeile aus detections()}}."""
+    """Tracks from the detections. Returns: list of {"colour", "frames": {frame: row from detections()}}."""
     fps = det["fps"]
     dt = 1.0 / fps
     F = np.eye(4)
@@ -124,7 +124,7 @@ def track(det, cam):
     dets = detections(det, cam)
     live, done = [], []
     for fi, rows in enumerate(dets):
-        for t in live:   # vorhersagen
+        for t in live:   # predict
             t.x = F @ t.x
             t.P = F @ t.P @ F.T + Q
         cost = np.full((len(live), len(rows)), 1e6)
@@ -164,14 +164,14 @@ def track(det, cam):
         for t in live:
             tentative = t.hits < CONFIRM
             if tentative and fi - t.first >= CONFIRM_WITHIN:
-                continue                       # nicht bestätigt: verwerfen
+                continue                       # not confirmed: discard
             if fi - t.last > (2 if tentative else MAX_COAST * fps):
                 if not tentative:
                     done.append(t)
                 continue
             still.append(t)
         live = still
-        # doppelte Spuren derselben Person: die jüngere geht in der älteren auf
+        # duplicate tracks of the same person: the younger is absorbed into the older
         for t in live:
             t.near = getattr(t, "near", {})
         drop = set()
@@ -200,7 +200,7 @@ def track(det, cam):
 
 
 def stitch(tracks, fps):
-    """Verbindet Stücke derselben Person über Lücken (gleiche Farbe, erreichbar), immer das beste Paar zuerst."""
+    """Connects pieces of the same person across gaps (same colour, reachable), always the best pair first."""
     pieces = [{"colour": t.colour(), "frames": {f: r for f, r in t.items.items() if r is not None}} for t in tracks]
     pieces = [p for p in pieces if p["frames"]]
     while True:
@@ -229,8 +229,8 @@ def stitch(tracks, fps):
 
 
 def track_hues(video, result, samples=24):
-    """Mittlerer Farbton des Oberkörpers je Spur (OpenCV-Farbton, Rot um 0 herum vorzeichenbehaftet), aus bis zu
-    samples Bildern je Spur. Trennt zum Beispiel rote Trikots von orangen Leibchen."""
+    """Mean hue of the upper body per track (OpenCV hue, red signed around 0), from up to
+    samples frames per track. Separates, for example, red shirts from orange bibs."""
     import cv2
     want = {}
     for k, tr in enumerate(result):
@@ -261,10 +261,10 @@ def track_hues(video, result, samples=24):
 
 
 def split_bibs(result, hues, fps, apart=3.5, clear=0.6):
-    """Je Farbklasse: Zerfallen die Spuren im Farbton in zwei deutlich getrennte Gruppen (beste Teilung nach Otsu,
-    gewichtet mit den gemessenen Bildern; Mittelwerte mehr als apart auseinander und die Teilung erklärt mehr als
-    clear der Streuung), ist die Gruppe mit weniger gemessenen Bildern keine Mannschaft (Leibchen der
-    Auswechselspieler). Rückgabe: Maske „gehört dazu“."""
+    """Per colour class: if the tracks fall apart in hue into two clearly separated groups (best split by Otsu,
+    weighted with the measured frames; means more than apart from each other and the split explains more than
+    clear of the variance), the group with fewer measured frames is not a team (bibs of the
+    substitutes). Returns: mask "belongs"."""
     keep = np.ones(len(result), bool)
     for colour in {t["colour"] for t in result if t["colour"] >= 0}:
         idx = [k for k, t in enumerate(result) if t["colour"] == colour and not np.isnan(hues[k])]
@@ -272,7 +272,7 @@ def split_bibs(result, hues, fps, apart=3.5, clear=0.6):
             continue
         h = np.array([hues[k] for k in idx])
         w = np.array([len(result[k]["frames"]) for k in idx], float)
-        inlier = np.abs(h - np.median(h)) < 12          # einzelne Fehlfarben nicht mitteilen
+        inlier = np.abs(h - np.median(h)) < 12          # do not average in individual wrong colours
         idx, h, w = [k for k, ok in zip(idx, inlier) if ok], h[inlier], w[inlier]
         order = np.argsort(h)
         h, w, idx = h[order], w[order], [idx[i] for i in order]
@@ -295,12 +295,12 @@ def split_bibs(result, hues, fps, apart=3.5, clear=0.6):
     return keep
 
 
-REFERENCE_GATE = 1.5   # m: so nah muss eine Referenzposition liegen, um zu einer Spur zu gehören
+REFERENCE_GATE = 1.5   # m: a reference position must lie this close to belong to a track
 
 
 def match_reference(positions, truth, gate=REFERENCE_GATE):
-    """Nur zum Prüfen: Je Spur und Bild die nächste Referenzidentität näher als gate, sonst None.
-    positions: {Spur: {Bild: (x, y)}}; truth: je Bild {Identität: (x, y)}. Rückgabe {Spur: {Bild: Identität}}."""
+    """For checking only: per track and frame the nearest reference identity closer than gate, otherwise None.
+    positions: {track: {frame: (x, y)}}; truth: per frame {identity: (x, y)}. Returns {track: {frame: identity}}."""
     out = {}
     for name, frames in positions.items():
         seen = {}
@@ -312,7 +312,7 @@ def match_reference(positions, truth, gate=REFERENCE_GATE):
 
 
 def compare_veo(result, det, veo_dir, align_path, start):
-    """Nur zum Prüfen: Welche Veo-Identität steckt in jeder Spur, wie viel der Veo-Spieler ist abgedeckt?"""
+    """For checking only: which Veo identity is in each track, how much of the Veo players is covered?"""
     import veo_tracks
     align = json.loads(Path(align_path).read_text())
     tracks = veo_tracks.build_tracks(veo_tracks.load_export(veo_dir), align["H"])
@@ -331,7 +331,7 @@ def compare_veo(result, det, veo_dir, align_path, start):
         known = [k for k in seq if k is not None]
         if not known:
             continue
-        # Wechsel der Identität, die mindestens 1 s anhält
+        # switches of the identity that lasts at least 1 s
         runs, cur, length = [], None, 0
         for k in known:
             if k == cur:
@@ -347,8 +347,8 @@ def compare_veo(result, det, veo_dir, align_path, start):
         purity.append(known.count(main) / len(known))
     present = {k: sum(1 for f in range(n) if k in truth[f]) for k in {k for t in truth for k in t}}
     cover = np.mean([len(covered.get(k, ())) / v for k, v in present.items() if v > det["fps"]])
-    print(f"Vergleich mit Veo: {len(present)} Veo-Spieler; Abdeckung im Mittel {cover:.0%} ihrer Bilder; "
-          f"Reinheit der Spuren im Mittel {np.mean(purity):.0%}; Identitätswechsel (je mindestens 1 s): {switches}")
+    print(f"Comparison with Veo: {len(present)} Veo players; coverage on average {cover:.0%} of their frames; "
+          f"purity of the tracks on average {np.mean(purity):.0%}; identity switches (each at least 1 s): {switches}")
 
 
 def main(det_path, camera_path, veo_dir=None, align_path=None, start=None):
@@ -360,7 +360,7 @@ def main(det_path, camera_path, veo_dir=None, align_path=None, start=None):
     by_colour = {}
     for t in result:
         by_colour[t["colour"]] = by_colour.get(t["colour"], 0) + 1
-    print(f"{len(result)} Spuren (Farbe: Anzahl {dict(sorted(by_colour.items()))}); Länge in s: "
+    print(f"{len(result)} tracks (colour: count {dict(sorted(by_colour.items()))}); length in s: "
           f"{[round(x, 1) for x in lengths[:30]]}")
     if veo_dir:
         compare_veo(result, det, veo_dir, align_path, start)

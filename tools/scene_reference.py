@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Schneidet aus dem Originalvideo einen Vergleichsausschnitt zu einer fertigen Szene (für die Anzeige unter der Szene im Viewer).
+"""Cuts a comparison crop from the original video for a finished scene (for display below the scene in the viewer).
 
-Der Ausschnitt ist für die ganze Szene fest (kein Wackeln beim Vergleichen), deckt alle Spieler und den Ball der Szene ab und hat das
-Seitenverhältnis 16:9. Die Bilder folgen dem Takt der Szene (25 Hz), damit Bild n des Videos zu Bild n der Szene gehört. Das Video
-bleibt lokal neben den Szenendaten (web/data/ ist nicht im Repository); in meta.json steht `reference` mit Dateiname und Zeitbezug.
+The crop is fixed for the whole scene (no wobble when comparing), covers all players and the ball of the scene and has the
+aspect ratio 16:9. The frames follow the pace of the scene (25 Hz), so that frame n of the video belongs to frame n of the scene. The video
+stays local next to the scene data (web/data/ is not in the repository); meta.json holds `reference` with file name and time reference.
 
-Aufruf:
+Usage:
     .venv/bin/python tools/scene_reference.py SZENE_ORDNER KAMERA.json VIDEO [--breite 1280] [--rand 90]
-VIDEO ist der Szenenabschnitt (Beginn = Szenenbeginn).
+VIDEO is the scene clip (start = scene start).
 """
 import argparse
 import json
@@ -24,13 +24,13 @@ from scene_overlay import LENSES, VIDEO_FPS, load_scene  # noqa: E402
 import video_io  # noqa: E402
 
 ASPECT = 16 / 9
-MIN_WIDTH = 720        # Pixel: kleiner wird der Ausschnitt nicht (sonst nur ein Spieler riesig)
-HEAD = 2.0             # m: Höhe, bis zu der die Spieler in den Ausschnitt passen
+MIN_WIDTH = 720        # pixels: the crop does not get smaller than this (otherwise only one player, huge)
+HEAD = 2.0             # m: height up to which the players fit into the crop
 LENS_W, LENS_H = 2048, 1024
 
 
 def region(meta, tracks, cam, margin):
-    """(Linse, x0, y0, Breite, Höhe) in Linsenpixeln: fester Ausschnitt, der alle Spieler und den Ball der Szene enthält."""
+    """(lens, x0, y0, width, height) in lens pixels: fixed crop that contains all players and the ball of the scene."""
     pts = {0: [], 1: []}
     for e in range(tracks.shape[1]):
         for f in range(0, len(tracks), 5):
@@ -66,7 +66,7 @@ def render(video, out, lens, box, frames, width):
         half = image.shape[0] // 2
         images.append((image[:half], image[half:])[lens][y0:y0 + h, x0:x0 + w].copy())   # a view would keep every whole frame in memory
     if not images:
-        raise SystemExit(f"keine Bilder in {video}")
+        raise SystemExit(f"no frames in {video}")
     ratio = VIDEO_FPS / 25
     ff = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{width}x{height}", "-r", "25",
                            "-i", "-", "-c:v", "libx264", "-crf", "20", "-preset", "medium", "-pix_fmt", "yuv420p", "-an",
@@ -76,7 +76,7 @@ def render(video, out, lens, box, frames, width):
         ff.stdin.write(cv2.resize(src, (width, height), interpolation=cv2.INTER_CUBIC).tobytes())
     ff.stdin.close()
     if ff.wait() != 0:
-        raise SystemExit("ffmpeg fehlgeschlagen")
+        raise SystemExit("ffmpeg failed")
 
 
 def main():
@@ -96,7 +96,7 @@ def main():
     meta["reference"] = {"file": out.name, "startFrame": 0, "fps": meta["fps"],
                          "note": "Originalausschnitt, nur lokal; Bild n gehört zu Szenenbild n"}
     (scene / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1))
-    print(f"-> {out} (Linse {LENSES[lens]}, Ausschnitt {w}x{h} bei {x0},{y0})")
+    print(f"-> {out} (lens {LENSES[lens]}, crop {w}x{h} at {x0},{y0})")
 
 
 if __name__ == "__main__":

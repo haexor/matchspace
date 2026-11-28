@@ -1,25 +1,25 @@
 #!/usr/bin/env python3
-"""Findet den Ball selbst im Video, statt Veos Ballposition zu übernehmen.
+"""Finds the ball itself in the video, instead of taking over Veo's ball position.
 
-Veos Ballspur ist grob und hinkt nach; im Viewer lag der Ball deshalb oft neben dem Spieler, der ihn führt.
-Hier wird der Ball in jedem Bild beider Linsen gesucht (YOLO, Klasse „sports ball“, auch unsichere Treffer),
-ohne Veo-Daten: Das spätere eigene Kamerasystem liefert nur Video. Im Panorama ist der Ball nur 5 bis 8 Pixel
-groß, entsprechend gibt es Fehltreffer:
+Veo's ball track is rough and lags behind; in the viewer the ball therefore often lay next to the player who was dribbling it.
+Here the ball is searched for in every frame of both lenses (YOLO, class "sports ball", including uncertain hits),
+without Veo data: the later own camera system will deliver only video. In the panorama the ball is only 5 to 8 pixels
+large, so there are false hits:
 
-  - Dinge, die über mehr als 2 Sekunden verteilt immer wieder am selben Pixel erscheinen (Reservebälle,
-    Hütchen), zählen nicht. Ein Spielball, der so lange still liegt (Standard), ginge dabei verloren.
-  - Treffer werden zu Stücken verbunden, die eine mögliche Ballbewegung sind; aus den Stücken wird die
-    zeitliche Kette mit der höchsten Sicherheit gewählt, in der der Ball jeden Weg mit höchstens 35 m/s
-    schafft. Es gibt nur einen Ball.
+  - Things that keep appearing at the same pixel spread over more than 2 seconds (spare balls,
+    cones) do not count. A match ball lying still for that long (set piece) would be lost this way.
+  - Hits are linked into pieces that are a possible ball movement; from the pieces the
+    temporal chain with the highest confidence is chosen in which the ball covers every stretch at no more than 35 m/s.
+    There is only one ball.
 
-Wo der Ball nicht zu sehen ist (am Fuß verdeckt, unscharf im Flug), füllt tools/veo_scene.py die Lücke.
+Where the ball cannot be seen (hidden at the foot, blurred in flight), tools/veo_scene.py fills the gap.
 
-Die Lage am Boden kommt aus dem Mittelpunkt des Balls im Bild, angenommen auf Ballhöhe über dem Rasen. Ein
-hoher Ball erscheint dadurch zu weit von der Kamera entfernt; Flughöhen werden noch nicht bestimmt.
+The ground position comes from the centre of the ball in the frame, assumed at ball height above the grass. A
+high ball therefore appears too far from the camera; flight heights are not yet determined.
 
-Aufruf (schreibt DETEKTIONEN.json.ball.npz; tools/veo_scene.py liest es, wenn vorhanden):
+Usage (writes DETEKTIONEN.json.ball.npz; tools/veo_scene.py reads it if present):
     .venv/bin/python tools/veo_ball.py SZENENVIDEO DETEKTIONEN.json KAMERA.json [BASIS_SPIEL START_S]
-BASIS_SPIEL und START_S nur zum Vergleich mit Veos Ballspur.
+BASIS_SPIEL and START_S only for comparison with Veo's ball track.
 """
 import json
 import sys
@@ -39,14 +39,14 @@ LENSES = ("left", "right")
 BALL_CLASS = 32
 MIN_CONF = 0.08
 RADIUS = 0.11            # m
-STATIC_PX, STATIC_S, STATIC_HITS = 3.0, 2.0, 6   # so oft über so lange am selben Pixel (auch mit Pausen): kein Spielball
+STATIC_PX, STATIC_S, STATIC_HITS = 3.0, 2.0, 6   # this many hits over this long at the same pixel (even with pauses): not a match ball
 MAX_SPEED = 35.0         # m/s
-LINK_GAP = 0.25          # s: so lange darf ein Ballstück ohne Treffer bleiben
-REST_PX, REST_HITS = 4.0, 4           # Pixel um den Mittelpunkt; so viele feste Treffer braucht ein ruhender Ball
-REST_LINK_M = 1.2        # m: so nah muss die bewegte Spur an der Ruhestelle enden oder beginnen
-REST_GAP_S = 0.8         # s: längste Pause zwischen festen Treffern, die noch zu demselben Ruhen zählt
-SRC_NONE, SRC_CHAIN, SRC_REST, SRC_LOCAL = 0, 1, 2, 3   # Herkunft je Bild in der Ausgabe (source)
-PIECE_COST = 0.35        # Grundbetrag je Stück: einzelne Treffer unter dieser Sicherheit zählen allein nicht
+LINK_GAP = 0.25          # s: a ball piece may stay this long without a hit
+REST_PX, REST_HITS = 4.0, 4           # pixels around the centre; this many fixed hits a resting ball needs
+REST_LINK_M = 1.2        # m: the moving track must end or begin this close to the resting spot
+REST_GAP_S = 0.8         # s: longest pause between fixed hits that still counts as the same rest
+SRC_NONE, SRC_CHAIN, SRC_REST, SRC_LOCAL = 0, 1, 2, 3   # origin per frame in the output (source)
+PIECE_COST = 0.35        # base amount per piece: single hits below this confidence do not count on their own
 
 
 def detect(video):
@@ -62,12 +62,12 @@ def detect(video):
         res = model.predict([image[:half], image[half:]], classes=[BALL_CLASS], conf=MIN_CONF, imgsz=2048, verbose=False)
         out.append([[li, (b[0] + b[2]) / 2, (b[1] + b[3]) / 2, b[4]] for li, r in enumerate(res) for b in r.boxes.data.tolist()])
         if len(out) % 150 == 0:
-            print(f"  {len(out)} Bilder", flush=True)
+            print(f"  {len(out)} frames", flush=True)
     return out
 
 
 def annotate_white(video, cands):
-    """Hängt an jeden Kandidaten [Linse, u, v, Sicherheit] den Weißanteil (tools/ball_look.py) und liest dazu das Video einmal."""
+    """Attaches the white share (tools/ball_look.py) to every candidate [lens, u, v, confidence] and reads the video once for it."""
     if all(len(c) >= 5 for cs in cands for c in cs):
         return cands
     cap = video_io.open_video(video)
@@ -83,7 +83,7 @@ def annotate_white(video, cands):
 
 
 def lens_cutter(video):
-    """cut_crops für ball_gapfill.fill: liest das Video einmal und schneidet die verlangten Ausschnitte."""
+    """cut_crops for ball_gapfill.fill: reads the video once and cuts the requested crops."""
     def cut(todo):
         wanted = {}
         for i, t in enumerate(todo):
@@ -104,7 +104,7 @@ def lens_cutter(video):
 
 
 def crop_detector():
-    """detect_crops für ball_gapfill.fill: Ballkandidaten in Ausschnitten, niedrige Schwelle."""
+    """detect_crops for ball_gapfill.fill: ball candidates in crops, low threshold."""
     from ultralytics import YOLO
     model = YOLO("models/yolo11m.pt")
 
@@ -112,7 +112,7 @@ def crop_detector():
         hits = []
         for k in range(0, len(crops), 32):
             res = model.predict(crops[k:k + 32], classes=[BALL_CLASS], conf=ball_gapfill.CONF, imgsz=288, verbose=False)
-            for img, r in zip(crops[k:k + 32], res):   # nur, was nach Ball aussieht (weiß), nicht Markierung oder Hand
+            for img, r in zip(crops[k:k + 32], res):   # only what looks like a ball (white), not a marker or hand
                 hits.append([(cu, cv, b[4]) for b in r.boxes.data.tolist() for cu, cv in [((b[0] + b[2]) / 2, (b[1] + b[3]) / 2)]
                              if ball_look.white_share(img, cu, cv) >= ball_look.MIN_WHITE])
         return hits
@@ -120,14 +120,14 @@ def crop_detector():
 
 
 def drop_static(cands, fps):
-    """Entfernt Kandidaten, die über STATIC_S fast am selben Pixel liegen. Rückgabe: Rest und Zahl fester Stellen."""
+    """Removes candidates that lie at almost the same pixel over STATIC_S. Returns: the rest and the number of fixed spots."""
     kept, _, count = split_static(cands, fps)
     return kept, count
 
 
 def split_static(cands, fps):
-    """Wie drop_static, gibt aber auch die entfernten Kandidaten zurück (je Bild, gleiche Form): sie können ein ruhender
-    Spielball sein, der nur zählt, wenn er an die bewegte Spur anschließt (rest_fill)."""
+    """Like drop_static, but also returns the removed candidates (per frame, same shape): they may be a resting
+    match ball, which only counts if it connects to the moving track (rest_fill)."""
     span = int(STATIC_S * fps)
     keyed = {}
     for f, cs in enumerate(cands):
@@ -136,7 +136,7 @@ def split_static(cands, fps):
     static = set()
     for key, frames in keyed.items():
         frames = np.array(sorted(set(frames)))
-        if len(frames) >= STATIC_HITS and frames[-1] - frames[0] >= span:   # immer wieder am selben Pixel, auch mit Pausen
+        if len(frames) >= STATIC_HITS and frames[-1] - frames[0] >= span:   # again and again at the same pixel, even with pauses
             static.add(key)
 
     def near_static(c):
@@ -147,7 +147,7 @@ def split_static(cands, fps):
 
 
 def static_groups(dropped):
-    """Feste Treffer zu Stellen gruppieren: Liste [Linse, u, v, [(Bild, u, v), ...]]."""
+    """Group fixed hits into spots: list [lens, u, v, [(frame, u, v), ...]]."""
     centres = []
     for f, cs in enumerate(dropped):
         for c in cs:
@@ -162,9 +162,9 @@ def static_groups(dropped):
 
 
 def rest_fill(pos, pix, dropped, cam, fps):
-    """Ruhender Spielball: feste Treffer zählen dort, wo die bewegte Spur an ihnen endet oder beginnt (Lücke, deren Rand
-    höchstens REST_LINK_M entfernt liegt; am Anfang und Ende des Abschnitts genügt ein Rand). Ein Reserveball irgendwo
-    am Rand schließt nirgends an und bleibt draußen. Füllt pos und pix an Ort und Stelle; Rückgabe: Zahl gefüllter Bilder."""
+    """Resting match ball: fixed hits count where the moving track ends or begins at them (gap whose edge
+    lies at most REST_LINK_M away; at the start and end of the section one edge is enough). A spare ball somewhere
+    at the edge connects nowhere and stays out. Fills pos and pix in place; returns: number of filled frames."""
     n = len(pos)
     seen = ~np.isnan(pos[:, 0])
     centres = static_groups(dropped)
@@ -179,7 +179,7 @@ def rest_fill(pos, pix, dropped, cam, fps):
             continue
         p = p[0]
         frames = hits[:, 0].astype(int)
-        for a, b in _gaps(seen):   # Lücken [a, b) ohne Ballfund
+        for a, b in _gaps(seen):   # gaps [a, b) without a ball find
             inside = frames[(frames >= a) & (frames < b)]
             if len(inside) < REST_HITS:
                 continue
@@ -187,11 +187,11 @@ def rest_fill(pos, pix, dropped, cam, fps):
             after = b < n and np.linalg.norm(pos[b] - p) <= REST_LINK_M
             if not (before or after):
                 continue
-            first, last = a, b   # Ball liegt beidseits der Lücke an derselben Stelle: ruhte die ganze Zeit
-            if before and not after:   # nur so weit, wie die festen Treffer ohne lange Pause reichen
+            first, last = a, b   # ball lies at the same spot on both sides of the gap: it rested the whole time
+            if before and not after:   # only as far as the fixed hits reach without a long pause
                 last = _reach(inside, a, fps) + 1
                 if b < n and np.linalg.norm(pos[b] - p) > MAX_SPEED * (b - last + 1) / fps + 0.7:
-                    continue   # setzt die Spur danach dort an, wohin der Ball nicht kommen konnte: Reserveball, kein ruhender Spielball
+                    continue   # the track afterwards resumes where the ball could not have got to: spare ball, not a resting match ball
             elif after and not before:
                 first = _reach(inside[::-1], b - 1, fps)
                 if a > 0 and np.linalg.norm(pos[a - 1] - p) > MAX_SPEED * (first - a + 1) / fps + 0.7:
@@ -205,7 +205,7 @@ def rest_fill(pos, pix, dropped, cam, fps):
 
 
 def _gaps(seen):
-    """Läufe ohne Fund: Liste von (Anfang, Ende) mit Ende nicht eingeschlossen."""
+    """Runs without a find: list of (start, end) with end not included."""
     out, start = [], None
     for i, s in enumerate(seen):
         if not s and start is None:
@@ -219,7 +219,7 @@ def _gaps(seen):
 
 
 def _reach(frames, edge, fps):
-    """Bild, bis zu dem feste Treffer vom Rand der Lücke aus ohne Pause über REST_GAP_S reichen."""
+    """Frame up to which fixed hits reach from the edge of the gap without a pause longer than REST_GAP_S."""
     gap = max(1, int(REST_GAP_S * fps))
     last = edge
     for f in frames:
@@ -230,8 +230,8 @@ def _reach(frames, edge, fps):
 
 
 def tracklets(ground, fps):
-    """Verbindet Kandidaten über die Zeit zu Stücken, die eine mögliche Ballbewegung sind (höchstens MAX_SPEED,
-    Lücken bis LINK_GAP). Rückgabe: Liste von Stücken, je Liste von (Bild, Lage, Sicherheit, Linse, u, v)."""
+    """Connects candidates over time into pieces that are a possible ball movement (at most MAX_SPEED,
+    gaps up to LINK_GAP). Returns: list of pieces, each a list of (frame, position, confidence, lens, u, v)."""
     open_, done = [], []
     gap = max(1, int(LINK_GAP * fps))
     for f, g in enumerate(ground):
@@ -250,7 +250,7 @@ def tracklets(ground, fps):
                     continue
                 f0, p0 = tr[-1][0], tr[-1][1]
                 guess = p0
-                if len(tr) >= 2 and tr[-1][0] > tr[-2][0]:   # mit der letzten Geschwindigkeit weiter
+                if len(tr) >= 2 and tr[-1][0] > tr[-2][0]:   # continue with the last velocity
                     guess = p0 + (p0 - tr[-2][1]) / (tr[-1][0] - tr[-2][0]) * (f - f0)
                 d = np.linalg.norm(c[0] - guess)
                 if d <= MAX_SPEED * (f - f0) / fps * 0.5 + 0.7 and (best_d is None or d < best_d):
@@ -271,19 +271,19 @@ def main(video, det_path, camera_path, base_dir=None, start=None):
     fps = det["fps"]
     L, W = cam["pitch"]["length"], cam["pitch"]["width"]
 
-    cache = Path(f"{det_path}.ballcands.json")   # Rohtreffer: die Suche dauert Minuten, die Auswahl Sekunden
+    cache = Path(f"{det_path}.ballcands.json")   # raw hits: the search takes minutes, the selection seconds
     if cache.exists():
         cands = json.loads(cache.read_text())
     else:
-        print("Suche den Ball in jedem Bild ...", flush=True)
+        print("Searching for the ball in every frame ...", flush=True)
         cands = detect(video)
     if not all(len(c) >= 5 for cs in cands for c in cs):
         cands = annotate_white(video, cands)
         cache.write_text(json.dumps(cands))
     n = len(cands)
-    cands = [[c for c in cs if c[4] >= ball_look.MIN_WHITE] for cs in cands]   # Fehltreffer, die nicht nach Ball aussehen
+    cands = [[c for c in cs if c[4] >= ball_look.MIN_WHITE] for cs in cands]   # false hits that do not look like a ball
     cands, dropped, static = split_static(cands, fps)
-    # Kandidaten am Boden, auf dem Platz (bis 2 m daneben)
+    # Candidates on the ground, on the pitch (up to 2 m beside it)
     ground = []
     for f, cs in enumerate(cands):
         g = []
@@ -292,9 +292,9 @@ def main(video, det_path, camera_path, base_dir=None, start=None):
             if not np.isnan(p[0, 0]) and abs(p[0, 0]) < L / 2 + 2 and abs(p[0, 1]) < W / 2 + 2:
                 g.append((p[0], conf, li, u, v))
         ground.append(g)
-    # Stücke bilden und die beste zeitliche Kette wählen: jedes Stück zählt mit der Summe seiner Sicherheiten
-    # (abzüglich eines Grundbetrags, damit einzelne unsichere Treffer allein nicht reichen); zwischen zwei Stücken
-    # muss der Ball den Weg mit höchstens MAX_SPEED schaffen können.
+    # Form pieces and choose the best temporal chain: each piece counts with the sum of its confidences
+    # (minus a base amount, so that single uncertain hits alone are not enough); between two pieces
+    # the ball must be able to cover the distance at no more than MAX_SPEED.
     pieces = sorted(tracklets(ground, fps), key=lambda tr: tr[0][0])
     score = [sum(it[2] for it in tr) - PIECE_COST for tr in pieces]
     best, prev = list(score), [-1] * len(pieces)
@@ -319,8 +319,8 @@ def main(video, det_path, camera_path, base_dir=None, start=None):
     rest = rest_fill(pos, pix, dropped, cam, fps)
     source[(source == SRC_NONE) & ~np.isnan(pos[:, 0])] = SRC_REST
     local = 0
-    if video is not None:   # lokale Nachsuche in den Lücken (nur eigene Messungen)
-        avoid = [(g[0], g[1], g[2]) for g in static_groups(dropped) if len(g[3]) >= REST_HITS]   # feste Stellen: Reserveball, Markierung
+    if video is not None:   # local follow-up search in the gaps (own measurements only)
+        avoid = [(g[0], g[1], g[2]) for g in static_groups(dropped) if len(g[3]) >= REST_HITS]   # fixed spots: spare ball, marker
         added = ball_gapfill.fill(lens_cutter(video), crop_detector(), pix, avoid=avoid)
         for f in np.flatnonzero(added):
             p, _ = veo_camera.to_ground(cam, LENSES[int(pix[f, 0])], [[pix[f, 1], pix[f, 2]]], RADIUS)
@@ -330,9 +330,9 @@ def main(video, det_path, camera_path, base_dir=None, start=None):
                 pix[f] = np.nan
         local = int((source == SRC_LOCAL).sum())
     seen = ~np.isnan(pos[:, 0])
-    print(f"Ball in {seen.sum()} von {n} Bildern selbst gefunden ({seen.mean():.0%}), aus {chosen} Stücken; "
-          f"{static} feste Stellen ausgeschlossen, davon {rest} Bilder als ruhender Ball angeschlossen, {local} Bilder durch lokale Nachsuche")
-    if base_dir is not None:   # nur zum Vergleich: Abstand zu Veos Ballspur
+    print(f"Ball found by ourselves in {seen.sum()} of {n} frames ({seen.mean():.0%}), from {chosen} pieces; "
+          f"{static} fixed spots excluded, of which {rest} frames connected as a resting ball, {local} frames by local follow-up search")
+    if base_dir is not None:   # for comparison only: distance to Veo's ball track
         compare_veo(pos, fps, base_dir, float(start))
     np.savez_compressed(f"{det_path}.ball.npz", pos=pos, pixel=pix, fps=fps, source=source)
     print(f"-> {det_path}.ball.npz")
@@ -356,8 +356,8 @@ def compare_veo(pos, fps, base_dir, start):
     ok = ~np.isnan(veo[:, 0])
     ref = np.column_stack([np.interp(np.arange(len(pos)) / fps, t[ok], veo[ok, a]) for a in range(2)])
     d = np.linalg.norm(pos - ref, axis=1)
-    print(f"Vergleich mit Veos Ballspur: Abstand im Median {np.nanmedian(d):.2f} m, 90 % unter {np.nanpercentile(d, 90):.2f} m, "
-          f"mehr als 3 m in {int((d > 3).sum())} Bildern")
+    print(f"Comparison with Veo's ball track: median distance {np.nanmedian(d):.2f} m, 90 % below {np.nanpercentile(d, 90):.2f} m, "
+          f"more than 3 m in {int((d > 3).sum())} frames")
 
 
 if __name__ == "__main__":

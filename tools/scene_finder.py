@@ -1,20 +1,20 @@
 #!/usr/bin/env python3
-"""Findet die besten Szenen eines Spiels: dort, wo sich das Geschehen nah vor der Kamera abspielt.
+"""Finds the best scenes of a match: where the action takes place close to the camera.
 
-Spieler sind im Panorama nur 45 bis 125 Pixel hoch, der Ball 4 bis 9 Pixel; Fußkontakt, Schusstechnik und Zweikampf sind
-nur in der Nahzone zu lesen (Streifen an der Kamera-Seitenlinie, ohne die Naht der beiden Linsenbilder). Zwei Stufen:
+In the panorama players are only 45 to 125 pixels tall and the ball 4 to 9 pixels; foot contact, shooting technique and duels
+can only be read in the near zone (strip along the camera-side touchline, without the seam between the two lens images). Two stages:
 
-  vorauswahl   aus dem Basisspiel (Veos Positionen, nur als grobe Vorauswahl der Zeitfenster; Veos Ball ist geglättet und
-               sagt über Kontakte nichts) die Fenster mit Ball in der Nahzone und Spielern am Ball. Nur davon werden
-               Videoabschnitte geholt.
-  bewerten     je geholtem Abschnitt eigene Messungen (Personenerkennung und eigene Ballsuche, tools/veo_detect.py und
-               tools/veo_ball.py): Ballanteil, Nähe, Höhe des Ballführers in Pixeln, Beteiligte, Kontakte. Daraus Punkte und
-               eine Rangliste.
+  vorauswahl   from the base match (Veo's positions, only as a rough preselection of time windows; Veo's ball is smoothed and
+               says nothing about contacts) the windows with the ball in the near zone and players at the ball. Only for these
+               are video clips fetched.
+  bewerten     own measurements per fetched clip (person detection and own ball search, tools/veo_detect.py and
+               tools/veo_ball.py): ball share, proximity, height of the ball carrier in pixels, participants, contacts. From these
+               points and a ranking.
 
-Aufruf:
+Usage:
     .venv/bin/python tools/scene_finder.py vorauswahl BASIS_SPIEL [ANZAHL]
     .venv/bin/python tools/scene_finder.py bewerten KAMERA.json AUSGABE.json ABSCHNITT_DET.json [...]
-(neben jeder DET.json liegt die .ball.npz; der Szenenname steht im Namen der Detektionsdatei)
+(next to each DET.json lies the .ball.npz; the scene name is in the name of the detection file)
 """
 import json
 import sys
@@ -27,25 +27,25 @@ sys.path.insert(0, str(Path(__file__).parent))
 import veo_camera  # noqa: E402
 from scene_boxes import LENSES  # noqa: E402
 
-NEAR_X = (5.0, 24.0)       # m: Betrag der Platz-x; darunter liegt die Naht zwischen den Linsenbildern, darüber wird es klein
-NEAR_Y = (-27.5, -9.0)     # m: Streifen an der Kamera-Seitenlinie
-SEAM_PX = 12               # Pixel: Boxen so nah am Rand eines Linsenbilds sind an der Naht geschnitten
-FULL_HEIGHT_PX = 125.0     # Spielerhöhe in der besten Zone; darüber gibt es nichts mehr zu gewinnen
-CARRIER_PX = 90.0          # Pixel: so nah am Ball (im Bild) gilt eine Box als der Ballführer
-NEAR_BALL_M = 3.0          # m: Spieler so nah am Ball gelten als beteiligt
-KICK_MS = 6.0              # m/s: Tempoänderung binnen KICK_S, die als möglicher Kontakt zählt
+NEAR_X = (5.0, 24.0)       # m: absolute pitch x; below that lies the seam between the lens images, above it things get small
+NEAR_Y = (-27.5, -9.0)     # m: strip along the camera-side touchline
+SEAM_PX = 12               # pixels: boxes this close to the edge of a lens image are cut off at the seam
+FULL_HEIGHT_PX = 125.0     # player height in the best zone; there is nothing more to gain above it
+CARRIER_PX = 90.0          # pixels: a box this close to the ball (in the image) counts as the ball carrier
+NEAR_BALL_M = 3.0          # m: players this close to the ball count as involved
+KICK_MS = 6.0              # m/s: speed change within KICK_S that counts as a possible contact
 KICK_S = 0.2
-WINDOW_S = 15.0            # s: eine Szene ist kurz; bewertet wird das beste Fenster dieser Länge im Abschnitt
+WINDOW_S = 15.0            # s: a scene is short; the best window of this length in the clip is scored
 
 
 def in_zone(p) -> np.ndarray:
-    """Maske: Lage (..., 2) in der Nahzone (NaN zählt nicht)."""
+    """Mask: position (..., 2) in the near zone (NaN does not count)."""
     p = np.asarray(p, float)
     return (np.abs(p[..., 0]) >= NEAR_X[0]) & (np.abs(p[..., 0]) <= NEAR_X[1]) & (p[..., 1] >= NEAR_Y[0]) & (p[..., 1] <= NEAR_Y[1])
 
 
 def merge(rows: list, min_gap: float) -> list:
-    """rows: (Punkte, Start_s, ...) absteigend nach Punkten; behält je Geschehen nur das beste Fenster (Abstand >= min_gap)."""
+    """rows: (points, start_s, ...) descending by points; keeps only the best window per event (distance >= min_gap)."""
     kept = []
     for row in sorted(rows, key=lambda r: -r[0]):
         if all(abs(row[1] - k[1]) >= min_gap for k in kept):
@@ -54,7 +54,7 @@ def merge(rows: list, min_gap: float) -> list:
 
 
 def read_base(base_dir) -> tuple:
-    """Ball (T, 2), Spieler (T, N, 2) in Metern aus dem Basisspiel, dazu fps und die Halbzeiten."""
+    """Ball (T, 2), players (T, N, 2) in metres from the base match, plus fps and the halves."""
     base_dir = Path(base_dir)
     meta = json.loads((base_dir / "meta.json").read_text())
     E, T = len(meta["entities"]), meta["frames"]
@@ -69,7 +69,7 @@ def read_base(base_dir) -> tuple:
 
 
 def preselect(base_dir, count: int = 15, window_s: float = 15.0, step_s: float = 5.0, min_gap_s: float = 20.0) -> list:
-    """Beste Fenster aus dem Basisspiel: [(Punkte, Videosekunde, Anteil in der Zone, Anteil mit Zweikampf, Anteil nah am Ball)]."""
+    """Best windows from the base match: [(points, video second, share in the zone, share with a duel, share close to the ball)]."""
     ball, players, fps, periods = read_base(base_dir)
     T = len(ball)
     seen = ~np.isnan(ball[:, 0])
@@ -87,13 +87,13 @@ def preselect(base_dir, count: int = 15, window_s: float = 15.0, step_s: float =
 
 
 def video_second(periods: list, frame: int, fps: float) -> float:
-    """Videosekunde eines Bildes des Basisspiels (Halbzeitbeginn im Video plus Zeit seit Halbzeitbeginn)."""
+    """Video second of a frame of the base match (start of the half in the video plus time since the start of the half)."""
     p = next(q for q in periods if q["startFrame"] <= frame <= q["endFrame"])
     return p["videoStartS"] + (frame - p["startFrame"]) / fps
 
 
 def kicks(pos: np.ndarray, fps: float) -> int:
-    """Anzahl möglicher Kontakte: Tempoänderungen des Balls (m/s) von mehr als KICK_MS binnen KICK_S, je Ereignis einmal."""
+    """Number of possible contacts: speed changes of the ball (m/s) of more than KICK_MS within KICK_S, once per event."""
     step = max(1, round(KICK_S * fps))
     ok = ~np.isnan(pos[:, 0])
     velocity = np.full(len(pos), np.nan)
@@ -105,12 +105,12 @@ def kicks(pos: np.ndarray, fps: float) -> int:
 
 
 def score_clip(det: dict, ball: dict, cam: dict) -> dict:
-    """Eigene Einzelwerte und Punkte eines Abschnitts. det: Erkennungen je Bild (tools/veo_detect.py); ball: pos (n, 2) am
-    Boden, pixel (n, 3) = Linse, u, v (tools/veo_ball.py)."""
+    """Own single values and points of a clip. det: detections per frame (tools/veo_detect.py); ball: pos (n, 2) on the
+    ground, pixel (n, 3) = lens, u, v (tools/veo_ball.py)."""
     fps = float(ball["fps"])
     n_all = min(len(det["frames"]), len(ball["pos"]))
     overall = float((~np.isnan(ball["pos"][:n_all, 0])).mean()) if n_all else 0.0
-    # bestes Fenster: dort, wo der Ball am häufigsten gefunden wurde
+    # best window: where the ball was found most often
     w = min(n_all, int(WINDOW_S * fps))
     cum = np.concatenate([[0], np.cumsum(~np.isnan(ball["pos"][:n_all, 0]))])
     s0 = int(np.argmax(cum[w:] - cum[:n_all - w + 1])) if w else 0
@@ -139,7 +139,7 @@ def score_clip(det: dict, ball: dict, cam: dict) -> dict:
     cut = float(np.mean(seam)) if seam else 0.0
     people = float(np.median(involved)) if involved else 0.0
     contacts = kicks(pos[:n], fps)
-    # Nähe (Spielerhöhe des Ballführers) und Ballanteil gehen multiplikativ ein: ohne Ball oder ohne Auflösung gibt es nichts zu messen
+    # proximity (player height of the ball carrier) and ball share enter multiplicatively: without the ball or without resolution there is nothing to measure
     points = share * min(carrier / FULL_HEIGHT_PX, 1.0) * (1.0 - 0.5 * cut) * (0.5 + 0.15 * min(people, 3) + 0.05 * min(contacts, 6))
     return {"punkte": round(points, 3), "fensterStartS": round(s0 / fps, 1), "fensterS": round(n / fps, 1),
             "ballanteilGesamt": round(overall, 3), "ballanteil": round(share, 3), "zone": round(zone, 3), "ballfuehrerHoehePx": round(carrier, 1),
@@ -162,11 +162,11 @@ def rank(cam_path, out_path, det_paths) -> list:
 def main(argv: list) -> None:
     if len(argv) >= 2 and argv[0] == "vorauswahl":
         for points, second, zone, duel, dribble in preselect(argv[1], int(argv[2]) if len(argv) > 2 else 15):
-            print(f"Video {second:7.0f} s  Punkte {points:.2f}  Zone {zone:.2f}  Zweikampf {duel:.2f}  Ball bei Spieler {dribble:.2f}")
+            print(f"Video {second:7.0f} s  Points {points:.2f}  Zone {zone:.2f}  Duel {duel:.2f}  Ball at player {dribble:.2f}")
     elif len(argv) >= 4 and argv[0] == "bewerten":
         for r in rank(argv[1], argv[2], argv[3:]):
-            print(f"{r['szene']:>14}  Punkte {r['punkte']:.2f}  Ball {r['ballanteil']:.0%} (Abschnitt {r['ballanteilGesamt']:.0%}, ab {r['fensterStartS']:.0f} s)  Zone {r['zone']:.0%}  "
-                  f"Ballführer {r['ballfuehrerHoehePx']:.0f} px  Naht {r['nahtanteil']:.0%}  beteiligt {r['beteiligte']:.1f}  Kontakte {r['moeglicheKontakte']}")
+            print(f"{r['szene']:>14}  Points {r['punkte']:.2f}  Ball {r['ballanteil']:.0%} (clip {r['ballanteilGesamt']:.0%}, from {r['fensterStartS']:.0f} s)  Zone {r['zone']:.0%}  "
+                  f"Ball carrier {r['ballfuehrerHoehePx']:.0f} px  Seam {r['nahtanteil']:.0%}  involved {r['beteiligte']:.1f}  Contacts {r['moeglicheKontakte']}")
     else:
         sys.exit(__doc__)
 

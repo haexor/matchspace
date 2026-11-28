@@ -1,28 +1,28 @@
 #!/usr/bin/env python3
-"""Echtes Aussehen je Spieler aus dem Video: eine Textur für Trikot, Hose, Stutzen, Schuhe, Haut und Haare.
+"""Real appearance of each player from the video: one texture for shirt, shorts, socks, boots, skin and hair.
 
-Jeder Punkt der Körperoberfläche hat eine feste Stelle in einer Kachel (128 × 128 Texel) je Spieler. Die
-Oberfläche ist in Körperteile zerlegt (Rumpf, Kopf, Ober- und Unterarme, Ober- und Unterschenkel, Füße); in
-jedem Teil zählt die Lage entlang der Achse (t) und der Winkel um sie herum (0 = vorn, +90° = links).
+Every point of the body surface has a fixed place in a tile (128 × 128 texels) per player. The
+surface is split into body parts (torso, head, upper and lower arms, thighs and calves, feet); in
+each part the position along the axis (t) and the angle around it (0 = front, +90° = left) count.
 
-Für jedes Bild der Szene wird jede Stelle mit der gerechneten Haltung ins kalibrierte Kamerabild gelegt.
-Sichtbar ist sie, wenn sie zur Kamera zeigt und kein Körper (der eigene oder ein anderer) davor liegt
-(Tiefenpuffer aus allen Spielern). Damit Rasen nicht ins Trikot gerät, wird jedes Körperteil je Bild um den
-Versatz zu seinen erkannten Gelenkpunkten nachgeschoben, und Bildpunkte, die wie der leere Platz
-aussehen (auch Rasen im Schatten eines Spielers), zählen nicht. Gemittelt wird über alle Bilder in zwei Durchgängen (im zweiten ohne Ausreißer; mit --ausrichtung schiebt jeder weitere Durchgang jedes
-Körperteil je Bild auf das bisherige Mittel, mit --guete zählen je Stelle die nahsten, frontalsten Bilder mehr);
-dreht sich der Spieler, füllt sich nach und nach auch die Rückseite. Was nie zu sehen war, kommt von der
-gespiegelten Seite, dann (nur Rumpf, Hose, Stutzen) vom Mittel der Mannschaft an dieser Stelle, sonst vom Mittel der Zeile des Spielers (Torwart und Schiedsrichter für sich).
-Spieler, die im Video nicht zu sehen waren, tragen die Mittelkachel ihrer Mannschaft.
+For every frame of the scene each spot is placed into the calibrated camera image with the computed pose.
+It is visible if it faces the camera and no body (its own or another) lies in front of it
+(depth buffer from all players). So that grass does not end up in the shirt, each body part is shifted per frame by the
+offset to its detected keypoints, and pixels that look like the empty pitch
+(including grass in the shadow of a player) do not count. Averaging runs over all frames in two passes (the second without outliers; with --ausrichtung each further pass shifts each
+body part per frame onto the mean so far, with --guete the nearest, most frontal frames count more per spot);
+as the player turns, the back fills in gradually too. What was never seen comes from the
+mirrored side, then (torso, shorts, socks only) from the team mean at that spot, otherwise from the mean of the player's row (goalkeeper and referee on their own).
+Players who were not visible in the video carry the mean tile of their team.
 
-Grenzen: Spieler sind im Video rund 50 bis 120 Pixel hoch, die Textur ist entsprechend grob; Gesichter und
-Rückennummern sind nicht zu erkennen. Licht und Schatten des Spieltags stecken in den Farben.
+Limits: players are roughly 50 to 120 pixels tall in the video, the texture is correspondingly coarse; faces and
+shirt numbers cannot be made out. Light and shadow of the match day are baked into the colours.
 
-Aufruf (nach tools/veo_scene.py, das DETEKTIONEN.json.players.npz schreibt):
+Usage (after tools/veo_scene.py, which writes DETEKTIONEN.json.players.npz):
     .venv/bin/python tools/veo_looks.py SZENENVIDEO DETEKTIONEN.json KAMERA.json HINTERGRUND.png SZENENORDNER [PRÜFBILD.jpg] [--guete P] [--ausrichtung N] [--maske] [--ansichten N]
 
-Schreibt SZENENORDNER/looks.png und den Eintrag "looks" in meta.json. web/avatar.js rechnet für jeden Punkt
-des Körpermodells dieselben Koordinaten aus der Grundhaltung und liest dort die Farbe.
+Writes SZENENORDNER/looks.png and the "looks" entry in meta.json. web/avatar.js computes the same coordinates
+for every point of the body model from the rest pose and reads the colour there.
 """
 import argparse
 import json
@@ -42,8 +42,8 @@ import video_io  # noqa: E402
 LENSES = ("left", "right")
 TILE, COLUMNS = 128, 8
 REF_HEIGHT = 1.70
-HEAD_SHARE = 0.176       # Schulterhöhe bis Scheitel als Anteil der Körpergröße
-# Körperteil: Kachelbereich (x, y, Breite = Winkel, Höhe = Achse), Bereich von t, Querschnitt (t, Halbbreite, Halbtiefe) in m bei 1,70 m
+HEAD_SHARE = 0.176       # shoulder height to crown as a fraction of body height
+# body part: tile region (x, y, width = angle, height = axis), range of t, cross-section (t, half width, half depth) in m at 1.70 m
 SEGMENTS = [
     ("torso", (0, 0, 64, 64), (-0.45, 1.25),
      ((-0.45, 0.13, 0.09), (-0.2, 0.16, 0.10), (0.0, 0.165, 0.10), (0.3, 0.14, 0.095), (0.6, 0.14, 0.10), (0.9, 0.16, 0.105),
@@ -62,21 +62,21 @@ SEGMENTS = [
     ("foot_l", (32, 64, 16, 16), (-0.1, 1.1), ((-0.1, 0.04, 0.045), (1.1, 0.03, 0.04))),
     ("foot_r", (48, 64, 16, 16), (-0.1, 1.1), ((-0.1, 0.04, 0.045), (1.1, 0.03, 0.04))),
 ]
-FOOT_LIFT = 0.035        # Fußachse liegt so hoch über Ferse und Spitze (m)
+FOOT_LIFT = 0.035        # the foot axis lies this high above heel and toe (m)
 COCO_JOINT = {0: "nose", 5: "lShoulder", 6: "rShoulder", 7: "lElbow", 8: "rElbow", 9: "lWrist", 10: "rWrist",
               11: "lHip", 12: "rHip", 13: "lKnee", 14: "rKnee", 15: "lAnkle", 16: "rAnkle"}
 MIN_CONF = 0.5
-MAX_SHIFT = 10.0         # Pixel: größerer Versatz zu den Gelenkpunkten gilt als Fehlzuordnung, das Bild zählt nicht
-JOINT_SHIFT = 6.0        # Pixel: so weit darf ein einzelner Gelenkpunkt vom mittleren Versatz abweichen
-BG_MIN = 14.0            # Farbabstand zum leeren Platz (bester von 3 × 3 Nachbarn), unter dem ein Bildpunkt als Rasen gilt
-SHADOW_TONE = 0.05       # Abstand im Farbton (Anteile von Blau, Grün, Rot), unter dem ein dunklerer Punkt als Rasen im Schatten gilt
-PURE = 90.0              # Farbabstand zum leeren Platz, ab dem ein Bildpunkt als rein gilt (volles Gewicht)
-OCCLUDE = 0.06           # m: so weit darf eine Stelle hinter der vordersten Fläche liegen
-OUTLIER = 45.0           # Farbabstand zum Mittel aus Durchgang 1, ab dem ein Wert im zweiten Durchgang nicht zählt
-ENOUGH = 0.5             # Gewicht, ab dem eine Stelle als gesehen gilt
-MAX_ALIGN = 2.5          # Pixel: so weit darf ein Körperteil dabei geschoben werden
-MIN_ALIGN_TEXELS = 24    # weniger sichtbare Stellen: kein Schieben
-RIDGE = 0.02             # Bremse gegen große Verschiebungen (Anteil der Spur der Normalgleichung)
+MAX_SHIFT = 10.0         # pixels: a larger offset to the keypoints counts as a mismatch, the frame does not count
+JOINT_SHIFT = 6.0        # pixels: how far a single keypoint may deviate from the mean offset
+BG_MIN = 14.0            # colour distance to the empty pitch (best of 3 × 3 neighbours) below which a pixel counts as grass
+SHADOW_TONE = 0.05       # distance in hue (shares of blue, green, red) below which a darker point counts as grass in shadow
+PURE = 90.0              # colour distance to the empty pitch from which a pixel counts as pure (full weight)
+OCCLUDE = 0.06           # m: how far behind the frontmost surface a spot may lie
+OUTLIER = 45.0           # colour distance to the mean from pass 1 from which a value does not count in the second pass
+ENOUGH = 0.5             # weight from which a spot counts as seen
+MAX_ALIGN = 2.5          # pixels: how far a body part may be shifted in the process
+MIN_ALIGN_TEXELS = 24    # fewer visible spots: no shifting
+RIDGE = 0.02             # damping against large shifts (fraction of the trace of the normal equation)
 
 
 def unit(v):
@@ -84,12 +84,12 @@ def unit(v):
 
 
 def across(v, axis):
-    """Anteil von v senkrecht zu axis, Länge 1."""
+    """Component of v perpendicular to axis, length 1."""
     return unit(v - (v * axis).sum(-1, keepdims=True) * axis)
 
 
 def grid():
-    """Je Körperteil die Texelmitten: Winkel, t, und ihre Nummer in der Kachel."""
+    """Per body part the texel centres: angle, t, and their index in the tile."""
     out = []
     for name, (x, y, w, h), (t0, t1), profile in SEGMENTS:
         cols, rows = np.meshgrid(np.arange(w), np.arange(h))
@@ -103,8 +103,8 @@ def grid():
 
 
 def surface(J, n, height, cells, yaw=None):
-    """Weltpunkte und Normalen (P, N, 3) aller Texel für Gelenke J (P, 20, 3). `yaw` (P,): Drehung des Rumpfs um seine Längsachse (rad),
-    die die Texel gegenüber der aus den Gelenkpunkten geschätzten Ausrichtung weiterdreht (siehe fit_yaw)."""
+    """World points and normals (P, N, 3) of all texels for joints J (P, 20, 3). `yaw` (P,): rotation of the torso about its long axis (rad),
+    which turns the texels further relative to the orientation estimated from the keypoints (see fit_yaw)."""
     g = lambda name: J[:, n[name]]  # noqa: E731
     up_world = np.array([0.0, 0.0, 1.0])
     s = (height / REF_HEIGHT)[:, None]
@@ -147,8 +147,8 @@ def surface(J, n, height, cells, yaw=None):
             centre = A[:, None] + t[..., None] * (B - A)[:, None]
         if name == "torso" and yaw is not None:
             th = th + yaw[:, None]
-        # th ist der Polarwinkel um die Achse (nicht der Parameter der Ellipse): so liest ihn der Viewer (web/avatar-look.js, atan2 der Netzpunkte um die
-        # Achse). Mit dem Ellipsenparameter säße ein Merkmal (z. B. die Nummer) im Viewer um rz/rx verschoben und verzerrt.
+        # th is the polar angle around the axis (not the ellipse parameter): that is how the viewer reads it (web/avatar-look.js, atan2 of the mesh points around the
+        # axis). With the ellipse parameter a feature (e.g. the number) would sit in the viewer shifted and distorted by rz/rx.
         cos, sin = np.cos(th)[..., None], np.sin(th)[..., None]
         rho = 1.0 / np.sqrt((cos / rz[..., None]) ** 2 + (sin / rx[..., None]) ** 2)
         x, y = rho * cos, rho * sin
@@ -157,7 +157,7 @@ def surface(J, n, height, cells, yaw=None):
     return np.concatenate(points, axis=1), np.concatenate(normals, axis=1)
 
 
-# Je Körperteil: an welchen Gelenkpunkten er ausgerichtet wird (Anfang, Ende) und bei welchem t das Ende erreicht ist
+# Per body part: the keypoints it is aligned to (start, end) and the t at which the end is reached
 ANCHORS = {"torso": (("lHip", "rHip"), ("lShoulder", "rShoulder"), 1.0), "head": (("lShoulder", "rShoulder"), ("nose",), 0.6),
            "upperarm": (("Shoulder",), ("Elbow",), 1.0), "lowerarm": (("Elbow",), ("Wrist",), 1.0),
            "thigh": (("Hip",), ("Knee",), 1.0), "calf": (("Knee",), ("Ankle",), 1.0), "foot": (("Ankle",), ("Ankle",), 1.0)}
@@ -166,7 +166,7 @@ JOINT_SLOT = {COCO_JOINT[c]: k for k, c in enumerate(COCO_ORDER)}
 
 
 def anchor_weights(cells):
-    """Matrix (Texel, 13): Anteil jedes Gelenkpunkts am Versatz eines Texels."""
+    """Matrix (texel, 13): share of each keypoint in the offset of a texel."""
     rows = []
     for c in cells:
         part, _, side = c["name"].partition("_")
@@ -183,7 +183,7 @@ def anchor_weights(cells):
 
 
 def running(values, half=2):
-    """Gleitender Median über die Zeit (Achse 0), NaN zählt nicht."""
+    """Running median over time (axis 0), NaN does not count."""
     out = np.full_like(values, np.nan)
     for f in range(len(values)):
         win = values[max(0, f - half):f + half + 1]
@@ -195,8 +195,8 @@ def running(values, half=2):
 
 
 def shifts(cam, kp, lens, J, n):
-    """Versatz (T, 13, 2) je Bild und Gelenkpunkt zwischen Erkennung und gerechnetem Skelett, in der Linse der Erkennung.
-    Unsichere oder abweichende Punkte nehmen den Median des Bilds; NaN = Bild unbrauchbar."""
+    """Offset (T, 13, 2) per frame and keypoint between detection and computed skeleton, in the lens of the detection.
+    Uncertain or deviating points take the median of the frame; NaN = frame unusable."""
     T = len(kp)
     out = np.full((T, len(COCO_ORDER), 2), np.nan)
     joints = [n[COCO_JOINT[c]] for c in COCO_ORDER]
@@ -219,8 +219,8 @@ def shifts(cam, kp, lens, J, n):
 
 
 def grass(colour, background, uv):
-    """Welche Bildpunkte wie der leere Platz aussehen: fast gleich (bester von 3 × 3 Nachbarn) oder gleicher
-    Farbton, nur dunkler (Schatten eines Spielers auf dem Rasen). Dazu der Farbabstand zum leeren Platz."""
+    """Which pixels look like the empty pitch: almost identical (best of 3 × 3 neighbours) or same
+    hue, only darker (shadow of a player on the grass). Plus the colour distance to the empty pitch."""
     chroma = colour / (colour.sum(axis=1, keepdims=True) + 1)
     near, tone, light = np.full(len(colour), np.inf), np.full(len(colour), np.inf), np.zeros(len(colour))
     for dx in (-1, 0, 1):
@@ -234,7 +234,7 @@ def grass(colour, background, uv):
 
 
 def sample(image, uv):
-    """Bilineare Farbe (N, 3) an Pixeln uv (N, 2) eines Bilds (H, W, 3)."""
+    """Bilinear colour (N, 3) at pixels uv (N, 2) of an image (H, W, 3)."""
     h, w = image.shape[:2]
     x, y = np.clip(uv[:, 0] - 0.5, 0, w - 1.001), np.clip(uv[:, 1] - 0.5, 0, h - 1.001)
     x0, y0 = x.astype(int), y.astype(int)
@@ -243,19 +243,19 @@ def sample(image, uv):
     return at(y0, x0) * (1 - fx) * (1 - fy) + at(y0, x0 + 1) * fx * (1 - fy) + at(y0 + 1, x0) * (1 - fx) * fy + at(y0 + 1, x0 + 1) * fx * fy
 
 
-MASK_PAD = 24   # Pixel Umgebung um den Spieler für die Personenmaske (die Nachbarn müssen im Ausschnitt sein, damit die Maske sie trennt)
+MASK_PAD = 24   # pixels of surroundings around the player for the person mask (the neighbours must be in the crop so that the mask separates them)
 
 
 def segmenter():
-    """Segmentierungsmodell für Personenmasken (models/yolo11x-seg.pt)."""
+    """Segmentation model for person masks (models/yolo11x-seg.pt)."""
     from ultralytics import YOLO
     return YOLO(str(Path(__file__).parent.parent / "models" / "yolo11x-seg.pt"))
 
 
 def person_masks(model, crops, uvs, scale=3):
-    """Personenmaske je Ausschnitt (BGR) mit den sichtbaren Stellen des Spielers uvs (N, 2 in Ausschnittskoordinaten): bool-Bild in der Größe des
-    Ausschnitts, einen Pixel verbreitert (dünne Arme fallen sonst am Rand weg), von der Person, in der die meisten Stellen liegen; None, wenn
-    weniger als 30 % der Stellen in einer Person liegen. Im Zweikampf liegen viele Stellen eines Spielers auf dem Gegner."""
+    """Person mask per crop (BGR) with the visible spots of the player uvs (N, 2 in crop coordinates): bool image the size of the
+    crop, widened by one pixel (thin arms would otherwise drop out at the edge), of the person containing the most spots; None if
+    fewer than 30 % of the spots lie in one person. In a duel many spots of one player lie on the opponent."""
     out = [None] * len(crops)
     if not crops:
         return out
@@ -276,7 +276,7 @@ def person_masks(model, crops, uvs, scale=3):
 
 
 def in_mask(entry, uv):
-    """Welche Bildpunkte uv (N, 2) in der Maske eines Spielers liegen (entry = (x0, y0, Maske) aus `person_masks`; None = keine Maske: alle)."""
+    """Which pixels uv (N, 2) lie in the mask of a player (entry = (x0, y0, mask) from `person_masks`; None = no mask: all)."""
     if entry is None:
         return np.ones(len(uv), bool)
     x0, y0, mask = entry
@@ -284,15 +284,15 @@ def in_mask(entry, uv):
     return mask[np.clip(np.round(uv[:, 1] - y0 - 0.5).astype(int), 0, h - 1), np.clip(np.round(uv[:, 0] - x0 - 0.5).astype(int), 0, w - 1)]
 
 
-VIEW_OUTLIER = {"torso": 400.0, "head": 110.0}   # Farbabstand zum gewöhnlichen Mittel, ab dem ein Wert in der Ansichtentextur nicht zählt. Rumpf praktisch aus: weißer Aufdruck auf
-                                                 # rotem Trikot liegt 150 bis 300 vom unscharfen Mittel, ein engerer Filter (45, 110) ließ von der Nummer nur die Mitte stehen (schmal
-                                                 # und hoch). Kopf eng: ohne Filter färben Fremdfarben aus dem Zweikampf ihn (Mannschaftsfarbe im Gesicht).
-VIEW_PARTS = ("torso", "head")   # Körperteile mit Ansichtentextur; dünne Teile (Arme, Beine, Füße) bleiben beim Mittel: ein einzelnes Bild liegt dort oft ein paar Pixel daneben
-VIEW_DEPTH = 3         # so viele Bilder je Körperteil und Ansicht dürfen Lücken des besten Bilds füllen
+VIEW_OUTLIER = {"torso": 400.0, "head": 110.0}   # colour distance to the ordinary mean from which a value does not count in the view texture. Torso practically off: a white print on a
+                                                 # red shirt lies 150 to 300 from the blurred mean, a tighter filter (45, 110) left only the middle of the number (narrow
+                                                 # and tall). Head tight: without a filter foreign colours from the duel stain it (team colour in the face).
+VIEW_PARTS = ("torso", "head")   # body parts with a view texture; thin parts (arms, legs, feet) stay with the mean: a single frame is often a few pixels off there
+VIEW_DEPTH = 3         # this many frames per body part and view may fill gaps of the best frame
 
 
 def tile_geometry():
-    """Je Texel der Kachel: Nummer des Körperteils (-1 = unbenutzt) und Winkelanteil um dessen Achse (0 bis 1; 0,5 = vorn)."""
+    """Per texel of the tile: index of the body part (-1 = unused) and angle fraction around its axis (0 to 1; 0.5 = front)."""
     part = np.full(TILE * TILE, -1)
     frac = np.zeros(TILE * TILE)
     for s, (_, (x, y, w, h), _, _) in enumerate(SEGMENTS):
@@ -303,19 +303,19 @@ def tile_geometry():
 
 
 def view_texture(texel, colour, weight, quality, obs, nobs, sectors=4, depth=VIEW_DEPTH, outlier=None):
-    """Textur eines Spielers aus zusammenhängenden Bildern je Ansicht statt aus dem Mittel aller Bilder.
-    Das gemittelte Bild ist unschärfer als jedes einzelne, weil dasselbe Texel in verschiedenen Bildern leicht verschiedene echte Stellen trifft
-    (Rumpfdrehung, Stoff, Fehler der Haltung); ein einzelnes Bild verzerrt dagegen glatt und bleibt scharf (Ziffern und Schriftzüge sind zu lesen).
-    Je Körperteil und Ansicht (`sectors` gleich große Winkelbereiche um die Achse, weich überblendet) liefert das Bild mit der besten Güte
-    (nah, frontal, viele Stellen) alle seine Texel; fehlt dort eines, kommt es vom nächstbesten (bis `depth` Bilder).
-    Eingabe je Beobachtung: Texel in der Kachel (N,), Farbe (N, 3), Gewicht (N,), Güte (N,), Nummer des Bilds (N,) von 0 bis nobs - 1.
-    Rückgabe: Farben (TILE², 3) und Gewicht der gesehenen Stellen (TILE²; Stellen ohne Wert haben Gewicht 0 und Farbe 0)."""
+    """Texture of a player from contiguous frames per view instead of the mean of all frames.
+    The averaged image is blurrier than any single one, because the same texel in different frames hits slightly different real spots
+    (torso rotation, fabric, pose error); a single frame, by contrast, warps smoothly and stays sharp (digits and lettering can be read).
+    Per body part and view (`sectors` equally sized angle ranges around the axis, softly blended) the frame with the best quality
+    (near, frontal, many spots) supplies all its texels; if one is missing there, it comes from the next best (up to `depth` frames).
+    Input per observation: texel in the tile (N,), colour (N, 3), weight (N,), quality (N,), frame index (N,) from 0 to nobs - 1.
+    Returns: colours (TILE², 3) and weight of the seen spots (TILE²; spots without a value have weight 0 and colour 0)."""
     size = TILE * TILE
     wsum = np.bincount(texel, weight, minlength=size)
     ref = np.stack([np.bincount(texel, weight * colour[:, ch], minlength=size) for ch in range(3)], axis=1) / np.maximum(wsum, 1e-9)[:, None]
     part, frac = tile_geometry()
-    in_view = np.isin(part, [i for i, sg in enumerate(SEGMENTS) if sg[0] in VIEW_PARTS])   # (Texel,): Ansichtentextur statt Mittel
-    # Mittel der übrigen Teile: ohne Ausreißer (wie bisher, OUTLIER), die Ansichten dagegen mit lockerem Filter
+    in_view = np.isin(part, [i for i, sg in enumerate(SEGMENTS) if sg[0] in VIEW_PARTS])   # (texel,): view texture instead of mean
+    # mean of the remaining parts: without outliers (as before, OUTLIER), the views with a loose filter instead
     limits = VIEW_OUTLIER if outlier is None else {name: outlier for name in VIEW_PARTS}
     limit = np.full(size, OUTLIER)
     for k, sg in enumerate(SEGMENTS):
@@ -329,7 +329,7 @@ def view_texture(texel, colour, weight, quality, obs, nobs, sectors=4, depth=VIE
     weight = mean_w
     centre = 0.5 + np.arange(sectors) / sectors
     dist = np.abs((frac[None, :] - centre[:, None] + 0.5) % 1.0 - 0.5)
-    blend = np.where(dist < 1.0 / sectors, np.cos(np.pi * dist * sectors / 2) ** 2, 0.0)   # (Ansicht, Texel); Summe über die Ansichten = 1
+    blend = np.where(dist < 1.0 / sectors, np.cos(np.pi * dist * sectors / 2) ** 2, 0.0)   # (view, texel); sum over the views = 1
     groups = len(SEGMENTS) * sectors
     score = np.zeros(groups * nobs)
     for k in range(sectors):
@@ -350,7 +350,7 @@ def view_texture(texel, colour, weight, quality, obs, nobs, sectors=4, depth=VIE
 
 
 def frame_masks(model, observed):
-    """Personenmasken der Spieler eines Bilds (Ausgabe von observe): Liste von (x0, y0, Maske) oder None je Beobachtung."""
+    """Person masks of the players of a frame (output of observe): list of (x0, y0, mask) or None per observation."""
     boxes = []
     for o in observed:
         x0, y0 = np.maximum(np.floor(o["uv"].min(axis=0) - MASK_PAD), 0).astype(int)
@@ -361,7 +361,7 @@ def frame_masks(model, observed):
 
 
 def gradient(image, uv):
-    """Farbe (N, 3) und ihre Ableitung nach x und y (N, 3) an den Bildpunkten uv."""
+    """Colour (N, 3) and its derivative in x and y (N, 3) at the pixels uv."""
     c = sample(image, uv)
     gx = sample(image, uv + (0.5, 0)) - sample(image, uv - (0.5, 0))
     gy = sample(image, uv + (0, 0.5)) - sample(image, uv - (0, 0.5))
@@ -369,7 +369,7 @@ def gradient(image, uv):
 
 
 def solve_shift(res, gx, gy, w, ridge):
-    """Verschiebung d (2,) in Pixeln, die sum w * |res + d_x gx + d_y gy|² klein macht (res = Farbe - Bezug); die Bremse zieht zu 0."""
+    """Shift d (2,) in pixels that makes sum w * |res + d_x gx + d_y gy|² small (res = colour - reference); the damping pulls towards 0."""
     a = np.array([[np.sum(w[:, None] * gx * gx), np.sum(w[:, None] * gx * gy)], [np.sum(w[:, None] * gx * gy), np.sum(w[:, None] * gy * gy)]])
     b = -np.array([np.sum(w[:, None] * gx * res), np.sum(w[:, None] * gy * res)])
     lam = ridge * np.trace(a) + 1e-6
@@ -377,9 +377,9 @@ def solve_shift(res, gx, gy, w, ridge):
 
 
 def align(image, uv, seg, weight, ref, ok, passes=2):
-    """Verschiebung (N, 2) der sichtbaren Stellen eines Spielers in einem Bild, damit sein Bild zum bisherigen Mittel `ref` (N, 3 je Stelle) passt:
-    erst der ganze Körper, dann jedes Körperteil für sich (stärker gebremst). `ok`: Stellen, deren Bezug verlässlich ist; `seg`: Körperteil je Stelle.
-    Die Gelenkpunkte (shifts) sind nur auf etwa 1 bis 2 Pixel genau; das Rest-Verwischen im Mittel kommt daher."""
+    """Shift (N, 2) of the visible spots of a player in a frame so that its image matches the mean so far `ref` (N, 3 per spot):
+    first the whole body, then each body part on its own (damped more strongly). `ok`: spots whose reference is reliable; `seg`: body part per spot.
+    The keypoints (shifts) are accurate only to about 1 to 2 pixels; the remaining blur in the mean comes from that."""
     shift = np.zeros((len(uv), 2))
     wt = weight * ok
     if ok.sum() < MIN_ALIGN_TEXELS:
@@ -400,13 +400,13 @@ def align(image, uv, seg, weight, ref, ok, passes=2):
 
 
 def load_scene(video, det_path, camera_path, background_path, scene_dir, mesh_path=None):
-    """Alles, was ein Durchlauf über die Bilder der Szene braucht: Kamera, Spieler mit Gelenkpunkten im Video (sie
-    bekommen eine Textur) und alle übrigen Figuren (sie verdecken nur), Gelenke in Weltkoordinaten."""
+    """Everything a pass over the frames of the scene needs: camera, players with keypoints in the video (they
+    get a texture) and all other figures (they only occlude), joints in world coordinates."""
     scene_dir = Path(scene_dir)
     cam = veo_camera.load(camera_path)
     det = json.loads(Path(det_path).read_text())
     meta, _, pos, present, (joints, names, slots, _) = check_motion.load(scene_dir)
-    own_tracking = "eigenes Tracking" in meta.get("source", {}).get("notes", "")   # Szene ohne Veo (tools/veo_scene.py mit "-")
+    own_tracking = "eigenes Tracking" in meta.get("source", {}).get("notes", "")   # scene without Veo (tools/veo_scene.py with "-")
     views = np.load(f"{det_path}.players{'_own' if own_tracking else ''}.npz")
     n = {name: i for i, name in enumerate(names)}
     entities = meta["entities"]
@@ -422,7 +422,7 @@ def load_scene(video, det_path, camera_path, background_path, scene_dir, mesh_pa
         world[..., :2] += pos[:, entity, None, :2]
         world[~here] = np.nan
         legs = np.linalg.norm(world[:, n["lHip"]] - world[:, n["lKnee"]], axis=-1) + np.linalg.norm(world[:, n["lKnee"]] - world[:, n["lAnkle"]], axis=-1)
-        height = float(np.nanmedian(legs)) / 0.5   # Bein (Hüfte bis Knöchel) rund halbe Körpergröße
+        height = float(np.nanmedian(legs)) / 0.5   # leg (hip to ankle) is roughly half the body height
         if f"{e['id']}.kp" not in views:
             others.append({"world": world, "height": height, "here": here})
             continue
@@ -442,7 +442,7 @@ def load_scene(video, det_path, camera_path, background_path, scene_dir, mesh_pa
 
 
 def frames(sc):
-    """Die Bilder der Szene (Nummer f der Bewegungsdaten, Videobild), einmal von vorn bis hinten."""
+    """The frames of the scene (number f of the motion data, video frame), once from start to end."""
     cap = video_io.open_video(sc["video"])
     frame_no, image = -1, None
     for f in range(sc["total"]):
@@ -458,20 +458,20 @@ def frames(sc):
     cap.release()
 
 
-YAW_SPAN = np.deg2rad(40.0)    # so weit darf der Rumpf je Bild gegenüber der Schätzung aus den Gelenkpunkten gedreht werden
+YAW_SPAN = np.deg2rad(40.0)    # how far the torso may be rotated per frame relative to the estimate from the keypoints
 YAW_STEP = np.deg2rad(8.0)
-YAW_PRIOR = 4.0                # Farbabstand, den eine Drehung um die ganze Spanne kostet (Bremse bei unklarem Bild)
-YAW_ERR_CAP = 80.0             # einzelne Abweichungen zählen höchstens so viel (Verdeckung, Rasen am Rand)
+YAW_PRIOR = 4.0                # colour distance that a rotation by the whole span costs (damping for an unclear frame)
+YAW_ERR_CAP = 80.0             # single deviations count at most this much (occlusion, grass at the edge)
 YAW_MIN_TEXELS = 150
 
 
 def best_yaw(sc, f, image, a, fit):
-    """Drehung des Rumpfs von Spieler a in Bild f (rad), bei der die Farben der Rumpftexel im Bild am besten zum Bezug passen.
-    `fit` = (Farben (P, Kachel², 3), gesehen (P, Kachel²)). Die Haltung aus den Gelenkpunkten liegt bei Drehungen um 20 bis 30° daneben,
-    das ist so viel wie der Rückenaufdruck breit ist. Rechnet nur den Rumpf: Gitter mit YAW_STEP, dann Feinsuche."""
+    """Rotation of the torso of player a in frame f (rad) at which the colours of the torso texels in the image best match the reference.
+    `fit` = (colours (P, tile², 3), seen (P, tile²)). The pose from the keypoints is off by 20 to 30° for rotations,
+    which is as much as the back print is wide. Computes the torso only: grid with YAW_STEP, then fine search."""
     p, n, cam, H = sc["players"][a], sc["n"], sc["cam"], sc["H"]
     li = int(p["lens"][f])
-    if li < 0:   # kein Gelenkpunkt-Bezug in diesem Bild: Haltung bleibt
+    if li < 0:   # no keypoint reference in this frame: pose stays
         return 0.0
     lens_name = LENSES[li]
     lens_image = image[li * H:(li + 1) * H]
@@ -507,8 +507,8 @@ def best_yaw(sc, f, image, a, fit):
 
 
 def fit_yaw(sc, rounds=2, began=None):
-    """Drehung des Rumpfs je Bild und Spieler: {(f, Spieler): rad}. Runde 0 mittelt die Bilder wie gewohnt; in jeder weiteren Runde wird je Bild die
-    Drehung gesucht, bei der der Rumpf am besten zum bisherigen Mittel passt, und das Mittel damit neu gebildet (es wird dabei schärfer)."""
+    """Rotation of the torso per frame and player: {(f, player): rad}. Round 0 averages the frames as usual; in each further round the
+    rotation at which the torso best matches the mean so far is searched per frame, and the mean is rebuilt with it (it gets sharper in the process)."""
     players, index = sc["players"], sc["index"]
     P, size = len(players), len(players) * TILE * TILE
     table, ref = {}, None
@@ -527,16 +527,16 @@ def fit_yaw(sc, rounds=2, began=None):
         table = new
         if r:
             d = np.degrees(np.array(list(table.values())))
-            print(f"  Drehung Runde {r}: Mittel {d.mean():+.1f}°, Streuung {d.std():.1f}°, im Betrag über 20°: {np.mean(np.abs(d) > 20):.0%}"
+            print(f"  Rotation round {r}: mean {d.mean():+.1f}°, spread {d.std():.1f}°, in absolute value over 20°: {np.mean(np.abs(d) > 20):.0%}"
                   + (f" [{time.time() - began:.0f} s]" if began else ""), flush=True)
     return table
 
 
 def observe(sc, f, image, only=None, yaw=None, fit=None):
-    """Was Bild f über die Oberfläche der Spieler verrät: je Spieler (nur `only`, sonst alle mit brauchbarer Ausrichtung)
-    die sichtbaren Stellen ("cell" = Nummer in der Reihenfolge von grid()), ihre Bildpunkte uv, Farben und Gewichte.
-    Verdecken dürfen alle Figuren im Bild, auch die, deren Farben in diesem Bild nicht zählen.
-    `yaw`: Tabelle {(f, Spieler): Drehung des Rumpfs (rad)} aus fit_yaw; mit `fit` (Bezugsfarben, gesehen) wird sie für dieses Bild erst bestimmt."""
+    """What frame f reveals about the surface of the players: per player (only `only`, otherwise all with a usable orientation)
+    the visible spots ("cell" = index in the order of grid()), their pixels uv, colours and weights.
+    All figures in the frame may occlude, including those whose colours do not count in this frame.
+    `yaw`: table {(f, player): rotation of the torso (rad)} from fit_yaw; with `fit` (reference colours, seen) it is determined for this frame first."""
     players, others, n, cells, index, anchor = sc["players"], sc["others"], sc["n"], sc["cells"], sc["index"], sc["anchor"]
     cam, W, H, background = sc["cam"], sc["W"], sc["H"], sc["background"]
     N = len(index)
@@ -555,7 +555,7 @@ def observe(sc, f, image, only=None, yaw=None, fit=None):
             yaw[(f, a)] = best_yaw(sc, f, image, a, fit)
         turn[k] = yaw.get((f, a), 0.0) if yaw is not None else 0.0
     pts, nrm = surface(J, n, heights, cells, turn if turn.any() else None)
-    if mesh is not None:   # Oberfläche des Viewer-Netzes statt der Zylinder, wo der Viewer die Figur zeichnet (tools/avatar_mesh.py)
+    if mesh is not None:   # surface of the viewer mesh instead of the cylinders, where the viewer draws the figure (tools/avatar_mesh.py)
         for k, b in enumerate(bodies):
             got = mesh.points(f, b["id"], index) if "id" in b else None
             if got is not None:
@@ -570,14 +570,14 @@ def observe(sc, f, image, only=None, yaw=None, fit=None):
         dist = np.linalg.norm(view, axis=-1)
         facing = (nrm * view).sum(-1) / dist
         uv = veo_camera.project(cam, lens_name, pts.reshape(-1, 3)).reshape(len(bodies), N, 2)
-        uv_raw = uv.copy()   # ohne Versatz zu den erkannten Gelenkpunkten (für Messungen)
+        uv_raw = uv.copy()   # without offset to the detected keypoints (for measurements)
         for k, b in enumerate(bodies):
             if "shift" in b and b["lens"][f] == li and not np.isnan(b["shift"][f, 0, 0]):
                 uv[k] += anchor @ b["shift"][f]
         inside = (facing > 0.15) & (uv[..., 0] >= 1) & (uv[..., 0] < W - 2) & (uv[..., 1] >= 1) & (uv[..., 1] < H - 2)
         if not inside.any():
             continue
-        # Tiefenpuffer aus allen sichtbaren Flächen (je Stelle 2 × 2 Pixel)
+        # depth buffer from all visible surfaces (2 × 2 pixels per spot)
         depth = np.full((H, W), np.inf, np.float32)
         ui, vi, di = uv[..., 0][inside].astype(int), uv[..., 1][inside].astype(int), dist[inside]
         for du in (0, 1):
@@ -596,9 +596,9 @@ def observe(sc, f, image, only=None, yaw=None, fit=None):
                 continue
             colour = sample(lens_image, q)
             empty, apart = grass(colour, lens_bg, q)
-            # Gewicht: frontal gesehen, Auflösung (Pixel je Meter), keine Rasenfarbe. Arme und Beine sind nur wenige
-            # Pixel breit, viele Bildpunkte mischen Körper und Rasen; je deutlicher ein Punkt sich vom leeren Platz
-            # abhebt, desto reiner zeigt er den Körper und desto mehr zählt er.
+            # Weight: seen frontally, resolution (pixels per metre), no grass colour. Arms and legs are only a few
+            # pixels wide, many pixels mix body and grass; the more clearly a point stands out from the empty pitch,
+            # the purer it shows the body and the more it counts.
             scale = 1.0 / dist[k][m][front]
             w = (facing[k][m][front] - 0.1) * scale * 20.0 * ~empty * np.minimum(apart / PURE, 1.0) ** 2
             out.append({"player": a, "lens": li, "cell": np.flatnonzero(m)[front], "uv": q, "colour": colour, "weight": w,
@@ -614,12 +614,12 @@ def main(video, det_path, camera_path, background_path, scene_dir, check_path=No
     players, index = sc["players"], sc["index"]
     present = sc["present"]
     P = len(players)
-    print(f"{P} Spieler mit Gelenkpunkten im Video; Bilder mit brauchbarer Ausrichtung: "
-          f"{sum(int(p['usable'].sum()) for p in players)} von {sum(int(present[:, p['entity']].sum()) for p in players)}", flush=True)
+    print(f"{P} players with keypoints in the video; frames with usable orientation: "
+          f"{sum(int(p['usable'].sum()) for p in players)} of {sum(int(present[:, p['entity']].sum()) for p in players)}", flush=True)
 
-    yaw = fit_yaw(sc, turn, began) if turn else None   # Drehung des Rumpfs je Bild (None = Haltung aus den Gelenkpunkten)
+    yaw = fit_yaw(sc, turn, began) if turn else None   # rotation of the torso per frame (None = pose from the keypoints)
 
-    if views:   # Ansichtentextur: je Körperteil und Ansicht ein zusammenhängendes Bild (view_texture)
+    if views:   # view texture: one contiguous frame per body part and view (view_texture)
         model = segmenter() if masks else None
         store = [{k: [] for k in ("texel", "colour", "weight", "quality", "obs")} for _ in range(P)]
         for f, image in frames(sc):
@@ -646,10 +646,10 @@ def main(video, det_path, camera_path, background_path, scene_dir, check_path=No
             wplain_rows.append(seen)
         mean, wplain = np.concatenate(mean_rows), np.concatenate(wplain_rows)
         store = None
-        print(f"  [{time.time() - began:.0f} s] Ansichten", flush=True)
+        print(f"  [{time.time() - began:.0f} s] views", flush=True)
     else:
-        # Durchgang 1: einfaches gewichtetes Mittel (und je Stelle die beste Güte). Danach `align_rounds` Durchgänge, in denen jedes Körperteil
-        # je Bild auf das bisherige Mittel geschoben wird, Ausreißer wegfallen und nahe, frontale Bilder stärker zählen.
+        # Pass 1: simple weighted mean (and the best quality per spot). Then `align_rounds` passes in which each body part
+        # is shifted per frame onto the mean so far, outliers drop out and near, frontal frames count more.
         size = P * TILE * TILE
         mean, wplain, best = None, None, np.zeros(size)
         model, mask_cache = (segmenter() if masks else None), {}
@@ -657,7 +657,7 @@ def main(video, det_path, camera_path, background_path, scene_dir, check_path=No
             sums, wq, wp = np.zeros((size, 3)), np.zeros(size), np.zeros(size)
             for f, image in frames(sc):
                 observed = observe(sc, f, image, yaw=yaw)
-                if masks and rnd == 0:   # Personenmasken einmal je Bild und Spieler rechnen und für die weiteren Durchgänge merken
+                if masks and rnd == 0:   # compute person masks once per frame and player and keep them for the further passes
                     for o, entry in zip(observed, frame_masks(model, observed)):
                         mask_cache[(f, o["player"], o["lens"])] = entry
                 for o in observed:
@@ -677,18 +677,18 @@ def main(video, det_path, camera_path, background_path, scene_dir, check_path=No
                     for ch in range(3):
                         sums[:, ch] += np.bincount(texel, wg * colour[:, ch], minlength=size)
                     wq += np.bincount(texel, wg, minlength=size)
-                    wp += np.bincount(texel, w, minlength=size)   # "gesehen" hängt nicht von der Güte ab
+                    wp += np.bincount(texel, w, minlength=size)   # "seen" does not depend on the quality
             mean, wplain = sums / np.maximum(wq, 1e-9)[:, None], wp
-            print(f"  [{time.time() - began:.0f} s] Durchgang {rnd + 1}", flush=True)
+            print(f"  [{time.time() - began:.0f} s] pass {rnd + 1}", flush=True)
 
     weight = wplain.reshape(P, TILE * TILE)
     colour = mean.reshape(P, TILE * TILE, 3)
     seen = weight >= ENOUGH
     used = np.zeros(TILE * TILE, bool)
     used[index] = True
-    print("Gesehener Anteil der Oberfläche je Spieler:", {p["id"]: round(float(seen[k][used].mean()), 2) for k, p in enumerate(players)}, flush=True)
+    print("Seen share of the surface per player:", {p["id"]: round(float(seen[k][used].mean()), 2) for k, p in enumerate(players)}, flush=True)
 
-    # Lücken füllen: gespiegelte Seite, Mannschaftsmittel für Trikot/Hose/Stutzen, sonst Mittel der Spielerzeile
+    # Fill gaps: mirrored side, team mean for shirt/shorts/socks, otherwise mean of the player's row
     mirror = np.arange(TILE * TILE)
     for name, (x, y, w, h), _, _ in SEGMENTS:
         other = name[:-1] + ("r" if name.endswith("_l") else "l") if name[-2:] in ("_l", "_r") else name
@@ -713,10 +713,10 @@ def main(video, det_path, camera_path, background_path, scene_dir, check_path=No
         gmean = (colour[members] * weight[members][..., None]).sum(axis=0) / np.maximum(wsum, 1e-9)[:, None]
         gseen = (seen[members].sum(axis=0) >= 1)
         for k in members:
-            take = ~have[k] & gseen & kit   # nur Trikot, Hose, Stutzen vom Mannschaftsmittel; Arme (Unterwäsche, Handschuhe), Kopf und Füße sind je Spieler verschieden
+            take = ~have[k] & gseen & kit   # only shirt, shorts, socks from the team mean; arms (base layer, gloves), head and feet differ per player
             filled[k][take] = gmean[take]
             have[k] |= take
-        if not group.endswith("-gk") and len(members) >= 2:   # Kachel für Spieler der Mannschaft, die im Video nicht zu sehen waren
+        if not group.endswith("-gk") and len(members) >= 2:   # tile for players of the team who were not visible in the video
             team_tiles[group] = P + len(extra)
             extra.append(gmean)
             extra_have.append(gseen.copy())
@@ -768,24 +768,24 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     for name in ("video", "detektionen", "kamera", "hintergrund", "szenenordner"):
         ap.add_argument(name)
-    ap.add_argument("pruefbild", nargs="?", help="Prüfbild (jpg) und Rohdaten (.npz) schreiben")
+    ap.add_argument("pruefbild", nargs="?", help="write check image (jpg) and raw data (.npz)")
     ap.add_argument("--guete", type=float, default=0.0, metavar="P",
-                    help="Gütegewicht: je Stelle zählen die nahsten, frontalsten Bilder (Güte / beste Güte der Stelle) hoch P; 0 = einfaches Mittel (Standard). "
-                         "Größer = schärfer, aber körniger (gemessen: 6 bringt Kanten und Körnung, 2 bis 3 sind milder)")
+                    help="quality weight: per spot the nearest, most frontal frames count (quality / best quality of the spot) to the power P; 0 = simple mean (default). "
+                         "Larger = sharper but grainier (measured: 6 brings edges and grain, 2 to 3 are milder)")
     ap.add_argument("--maske", action="store_true",
-                    help="Nur Bildpunkte zählen, die in der Personenmaske des Spielers liegen (models/yolo11x-seg.pt, rechnet einmal je Bild und Spieler): "
-                         "im Zweikampf liegen viele Stellen auf dem Gegner und färben die Textur (rote Flecken am grünen Spieler)")
+                    help="count only pixels that lie in the person mask of the player (models/yolo11x-seg.pt, computed once per frame and player): "
+                         "in a duel many spots lie on the opponent and stain the texture (red patches on the green player)")
     ap.add_argument("--ansichten", type=int, default=0, metavar="N",
-                    help="Textur aus zusammenhängenden Bildern je Ansicht statt aus dem Mittel aller Bilder: je Körperteil N Winkelbereiche (4 empfohlen), "
-                         "jeder aus dem Bild mit der besten Güte (nah, frontal). Schärfer: Ziffern und Schriftzüge werden lesbar. 0 = Mittel (Standard)")
+                    help="texture from contiguous frames per view instead of the mean of all frames: N angle ranges per body part (4 recommended), "
+                         "each from the frame with the best quality (near, frontal). Sharper: digits and lettering become legible. 0 = mean (default)")
     ap.add_argument("--ausrichtung", type=int, default=0, metavar="N",
-                    help="N Durchgänge, in denen jedes Körperteil je Bild auf das bisherige Mittel geschoben wird (je Durchgang rund ein Bilddurchlauf mehr); 0 = nur Gelenkpunkte (Standard)")
+                    help="N passes in which each body part is shifted per frame onto the mean so far (each pass takes about one more run over the frames); 0 = keypoints only (default)")
     ap.add_argument("--drehung", type=int, default=0, metavar="N",
-                    help="N Runden, in denen je Bild die Drehung des Rumpfs um seine Achse (bis ±40°) gesucht wird, bei der er am besten zum Mittel passt; "
-                         "die Haltung aus den Gelenkpunkten liegt dort um 15 bis 30° daneben. 0 = Haltung unverändert (Standard)")
-    ap.add_argument("--netz", metavar="PKL", help="Oberfläche des Viewer-Netzes (tools/avatar_bake.py) statt der vereinfachten Zylinder: die Videobilder werden auf dieselben "
-                    "Punkte gelegt, an denen der Viewer die Textur liest")
+                    help="N rounds in which, per frame, the rotation of the torso about its axis (up to ±40°) at which it best matches the mean is searched; "
+                         "the pose from the keypoints is off there by 15 to 30°. 0 = pose unchanged (default)")
+    ap.add_argument("--netz", metavar="PKL", help="surface of the viewer mesh (tools/avatar_bake.py) instead of the simplified cylinders: the video frames are placed on the same "
+                    "points at which the viewer reads the texture")
     ap.add_argument("--tiefe", type=int, default=VIEW_DEPTH, metavar="N",
-                    help="mit --ansichten: so viele Bilder je Körperteil und Ansicht füllen Lücken des besten Bilds (1 = nur das beste Bild, Lücken vom Mittel)")
+                    help="with --ansichten: this many frames per body part and view fill gaps of the best frame (1 = only the best frame, gaps from the mean)")
     a = ap.parse_args()
     main(a.video, a.detektionen, a.kamera, a.hintergrund, a.szenenordner, a.pruefbild, quality_power=a.guete, align_rounds=a.ausrichtung, masks=a.maske, views=a.ansichten, turn=a.drehung, mesh_path=a.netz, view_depth=a.tiefe)

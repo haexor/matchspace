@@ -2,14 +2,14 @@ import unittest
 
 import numpy as np
 
-from tests import helpers  # noqa: F401  (macht tools/ importierbar)
+from tests import helpers  # noqa: F401  (makes tools/ importable)
 import body_build as bb
 import body_pose as bp
 import pose_limits
 
 
 def person(shoulder=0.36, hip=0.20, thigh=0.45, shank=0.45, torso=0.55):
-    """Ein Mensch (n=1, 70 Punkte), aufrecht, y nach unten: Beine unter dem Becken, Rumpf darüber."""
+    """A person (n=1, 70 points), upright, y downwards: legs below the pelvis, trunk above."""
     kp = np.zeros((1, 70, 3))
     kp[0, bp.L_HIP], kp[0, bp.R_HIP] = (hip / 2, 0, 0), (-hip / 2, 0, 0)
     kp[0, bp.L_KNEE], kp[0, bp.R_KNEE] = (hip / 2, thigh, 0), (-hip / 2, thigh, 0)
@@ -22,7 +22,7 @@ def person(shoulder=0.36, hip=0.20, thigh=0.45, shank=0.45, torso=0.55):
 
 
 def body_of(people, rows=30):
-    """people: Liste (Kennung, Person); je rows Bilder, Boxhöhe 100 Pixel."""
+    """people: list of (identifier, person); rows frames each, box height 100 pixels."""
     kp = np.concatenate([np.repeat(p, rows, axis=0) for _, p in people])
     player = np.repeat(np.arange(len(people)), rows)
     box = np.tile([0.0, 0.0, 100.0, 100.0], (len(kp), 1))

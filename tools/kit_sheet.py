@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
-"""Das Mannschaftskit (Trikot, Hose, Stutzen) als sauberes Einzelteile-Bild von der Bild-KI erzeugen lassen: ein Blatt je Mannschaft.
+"""Have the image AI generate the team kit (shirt, shorts, socks) as a clean image of the individual garments: one sheet per team.
 
-Warum: Auf den Ansichten der Spieler (tools/photo_ai.py) sind Trikot, Hose und Stutzen ein Körper in einer Textur, ihre Kanten verlaufen ineinander (Zacken am Saum, schwammige
-Flächen). Das Kit ist je Mannschaft gleich; es unterscheidet sich nur nach Größe (Körpermaße, im Viewer), Rückennummer und Rückenschrift (im Viewer aufgedruckt) und was ein Spieler
-zusätzlich trägt (Unterhemd, Handschuhe, Schuhe: tools/kit_player.py). Die Bild-KI bekommt die vier Ansichten EINES Spielers der Mannschaft als Referenz und zeichnet ein Blatt mit
-den Stücken einzeln auf neutralem Grund: Trikot vorn und hinten (ohne Nummer), Hose vorn und hinten, Stutzen. Das Blatt ist die Textur der Kleidungshüllen (web/garments.js).
+Why: on the players' views (tools/photo_ai.py) shirt, shorts and socks are one body in one texture, their edges run into each other (jagged hems, spongy
+areas). The kit is the same for each team; it differs only by size (body measurements, in the viewer), shirt number and back lettering (printed on in the viewer) and what a player
+wears in addition (base layer, gloves, boots: tools/kit_player.py). The image AI gets the four views of ONE player of the team as reference and draws a sheet with
+the pieces separately on a neutral background: shirt front and back (without number), shorts front and back, socks. The sheet is the texture of the garment shells (web/garments.js).
 
-Aufruf (Schlüssel OPENROUTER_API_KEY aus der Umgebung oder .env im Projektordner):
+Usage (key OPENROUTER_API_KEY from the environment or .env in the project folder):
     python tools/kit_sheet.py MANNSCHAFT KI_ORDNER TEAMS.json --referenz SPIELER --ausgabe ORDNER [--modell M] [--max-kosten 0.5] [--neu] [--trocken]
-    python tools/kit_sheet.py MANNSCHAFT KI_ORDNER TEAMS.json --referenz SPIELER --ausgabe ORDNER --szene web/data/SZENE     # vorhandenes Blatt in die Szene legen
-KI_ORDNER ist der Ordner von photo_ai.py (SPIELER/hinten.png, vorn.png, links.png, rechts.png), TEAMS.json dieselbe Datei wie dort (Farben je Mannschaft).
-Schreibt ORDNER/MANNSCHAFT_kit.png und trägt Kosten in ORDNER/kosten.jsonl ein; ein zweiter Aufruf mit gleicher Eingabe kostet nichts (--neu erzwingt neu).
+    python tools/kit_sheet.py MANNSCHAFT KI_ORDNER TEAMS.json --referenz SPIELER --ausgabe ORDNER --szene web/data/SZENE     # put an existing sheet into the scene
+KI_ORDNER is the folder of photo_ai.py (SPIELER/hinten.png, vorn.png, links.png, rechts.png), TEAMS.json the same file as there (colours per team).
+Writes ORDNER/MANNSCHAFT_kit.png and records cost in ORDNER/kosten.jsonl; a second call with the same input costs nothing (--neu forces a new one).
 """
 import argparse
 import hashlib
@@ -31,7 +31,7 @@ VIEWS = ("vorn", "hinten", "links", "rechts")
 
 
 def prompt_for(team):
-    """Prompt (Englisch) für das Kit-Blatt einer Mannschaft aus ihren Fakten (Farben, Rückenschrift). Die Rückennummer fehlt absichtlich: Der Viewer druckt sie je Spieler auf."""
+    """Prompt (English) for the kit sheet of a team from its facts (colours, back lettering). The shirt number is missing on purpose: the viewer prints it on per player."""
     text = "; ".join(team.get("backText") or [])
     back_print = (f'The back of the shirt carries only the text "{text}" in small letters across the upper back, nothing else.' if text
                   else "The back of the shirt is completely plain: no number, no name, no text, no logo, no print of any kind, even if the input images show a number.")
@@ -50,14 +50,14 @@ def prompt_for(team):
     ])
 
 
-ROWS = (("shirtFront", "shirtBack"), ("shortsFront", "shortsBack"), ("sockL", "sockR"))      # Zeilen des Blatts, je links und rechts
+ROWS = (("shirtFront", "shirtBack"), ("shortsFront", "shortsBack"), ("sockL", "sockR"))      # rows of the sheet, each left and right
 
 
 def boxes_of(sheet, threshold=18, min_area=800):
-    """Rechtecke (x, y, Breite, Höhe in Pixeln) der Stücke auf dem Blatt: die größten Zusammenhänge gegen den hellen Grund, nach Zeile (Trikot, Hose, Stutzen) und links/rechts geordnet.
-    None, wenn nicht genau sechs gefunden werden (dann hat die KI ein anderes Blatt gezeichnet)."""
+    """Rectangles (x, y, width, height in pixels) of the pieces on the sheet: the largest connected regions against the light background, ordered by row (shirt, shorts, socks) and left/right.
+    None if exactly six are not found (then the AI has drawn a different sheet)."""
     background = np.median(sheet[5:25, 5:25].reshape(-1, 3), axis=0)
-    mask = (np.linalg.norm(sheet.astype(float) - background, axis=2) > threshold).astype(np.uint8)      # ohne Schließen: Die Ärmel der beiden Trikots liegen dicht beieinander und würden verschmelzen
+    mask = (np.linalg.norm(sheet.astype(float) - background, axis=2) > threshold).astype(np.uint8)      # without closing: the sleeves of the two shirts lie close together and would merge
     count, _, stats, _ = cv2.connectedComponentsWithStats(mask, connectivity=8)
     items = sorted((tuple(int(v) for v in stats[i, :4]) for i in range(1, count) if stats[i, 4] > min_area), key=lambda r: r[1])
     if len(items) != 2 * len(ROWS):
@@ -69,7 +69,7 @@ def boxes_of(sheet, threshold=18, min_area=800):
 
 
 def _run_around(rows, centre):
-    """Der zusammenhängende Bereich der Zeilen (Pixel), in dem `centre` liegt, als (erste, letzte): vereinzelte Ausreißer zählen nicht."""
+    """The contiguous range of rows (pixels) in which `centre` lies, as (first, last): isolated outliers do not count."""
     have = set(int(r) for r in rows)
     c = int(round(centre))
     if c not in have:
@@ -83,10 +83,10 @@ def _run_around(rows, centre):
 
 
 def shirt_shape(mask):
-    """Form des Trikots auf dem Blatt aus seiner Silhouette (bool, Höhe × Breite des Trikotrechtecks), alles als Anteil des Rechtecks (x, y):
-    body = [linker Rand, rechter Rand, Oberkante des Rumpfs] (Mittel über die Zeilen 55 bis 75 % der Höhe bzw. die Mittelspalte),
-    sleeveS = Ansatz des linken Ärmels (Mitte des Ärmels an der Rumpfkante), sleeveC = Mitte seines Bündchens (äußerste 6 % entlang der Hauptachse der Ärmelfläche),
-    sleeveW = Breite des Ärmels senkrecht zur Achse (Anteil der Rechteckhöhe) am Ansatz und am Bündchen (der Viewer hält damit die Abbildung in der Ärmelfläche). None, wenn das Trikot keinen Ärmel hat."""
+    """Shape of the shirt on the sheet from its silhouette (bool, height × width of the shirt rectangle), everything as a share of the rectangle (x, y):
+    body = [left edge, right edge, top edge of the torso] (mean over the rows 55 to 75 % of the height, or the centre column),
+    sleeveS = root of the left sleeve (centre of the sleeve at the torso edge), sleeveC = centre of its cuff (outermost 6 % along the principal axis of the sleeve area),
+    sleeveW = width of the sleeve perpendicular to the axis (share of the rectangle height) at the root and at the cuff (the viewer uses it to keep the mapping inside the sleeve area). None if the shirt has no sleeve."""
     h, w = mask.shape
     rows = range(int(0.55 * h), int(0.75 * h))
     left = float(np.median([np.nonzero(mask[r])[0].min() for r in rows if mask[r].any()])) / w
@@ -145,8 +145,8 @@ SHORTS_ROWS = 8
 
 
 def shorts_shape(mask):
-    """Umriss der Hose auf dem Blatt (bool, Höhe × Breite ihres Rechtecks): linker und rechter Rand (Anteil der Breite) in SHORTS_ROWS gleich verteilten Höhen (Mitte der jeweiligen Zeilengruppe).
-    Der Bund ist schmaler als der Saum; ohne das tastete die Hülle neben der Hose den hellen Grund ab. None, wenn eine Zeile leer ist."""
+    """Outline of the shorts on the sheet (bool, height × width of their rectangle): left and right edge (share of the width) at SHORTS_ROWS evenly distributed heights (centre of the respective row group).
+    The waistband is narrower than the hem; without this the shell would sample the light background next to the shorts. None if a row is empty."""
     h, w = mask.shape
     rows = []
     for k in range(SHORTS_ROWS):
@@ -159,26 +159,26 @@ def shorts_shape(mask):
 
 
 def extend_edges(sheet, threshold=18):
-    """Blatt mit nach außen fortgesetzten Rändern: Der helle Grund neben jedem Stück bekommt dessen Randfarben (Abbildung der Hülle trifft knapp daneben, dann stünde sonst Grau im Stoff)."""
+    """Sheet with edges continued outwards: the light background next to each piece gets its edge colours (the shell's mapping lands just beside it, otherwise grey would show up in the fabric)."""
     background = np.median(sheet[5:25, 5:25].reshape(-1, 3), axis=0)
     item = (np.linalg.norm(sheet.astype(float) - background, axis=2) > threshold).astype(np.uint8)
-    item = cv2.erode(cv2.morphologyEx(item, cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8)), np.ones((3, 3), np.uint8))     # Rand innen: ohne den hellen Saum
+    item = cv2.erode(cv2.morphologyEx(item, cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8)), np.ones((3, 3), np.uint8))     # edge inside: without the light fringe
     return cv2.inpaint(sheet, (1 - item).astype(np.uint8), 12, cv2.INPAINT_TELEA)
 
 
-SPECK_BRIGHT = 55            # ein Fleck ist so viel heller (Helligkeitsstufen) als der Stoff des Stücks
-SPECK_DARK = 80              # oder so viel dunkler (schwarzes Etikett an weißer Hose)
-SPECK_AREA = 0.008           # und höchstens so groß (Anteil der Stückfläche) und kompakt (ausgefüllter Anteil des Umrissrechtecks, Seitenverhältnis): Etikett, Punkt, Lichtreflex; kein Streifen, Bündchen oder Kragen
+SPECK_BRIGHT = 55            # a speck is this much brighter (brightness levels) than the fabric of the piece
+SPECK_DARK = 80              # or this much darker (black label on white shorts)
+SPECK_AREA = 0.008           # and at most this large (share of the piece area) and compact (filled share of the bounding rectangle, aspect ratio): label, dot, light reflection; not a stripe, cuff or collar
 SPECK_FILL = 0.4
 SPECK_ASPECT = 5
-SPECK_ELONGATION = 2.5      # Verhältnis der Hauptachsen: ein diagonaler Streifen kann im achsparallelen Umriss kompakt aussehen
+SPECK_ELONGATION = 2.5      # ratio of the principal axes: a diagonal stripe can look compact in the axis-aligned bounding box
 
 
 def remove_specks(sheet, boxes):
-    """Kleine helle oder dunkle Etiketten aus den Hosenfeldern entfernen; Drucke auf Trikot und Stutzen bleiben erhalten."""
+    """Remove small light or dark labels from the shorts areas; prints on shirt and socks are kept."""
     grey = cv2.cvtColor(sheet, cv2.COLOR_BGR2GRAY).astype(float)
     out = sheet.copy()
-    # Etiketten sitzen an den Shorts; kleine Kontraste auf dem Trikot können Wappen oder Druck sein.
+    # labels sit on the shorts; small contrasts on the shirt can be a crest or print.
     for name in ("shortsFront", "shortsBack"):
         x, y, w, h = boxes[name]
         part = grey[y:y + h, x:x + w]
@@ -191,7 +191,7 @@ def remove_specks(sheet, boxes):
         mask = np.zeros(part.shape, np.uint8)
         for k in range(1, count):
             area, left, top, bw, bh = (stats[k, cv2.CC_STAT_AREA], stats[k, cv2.CC_STAT_LEFT], stats[k, cv2.CC_STAT_TOP],
-                                       stats[k, cv2.CC_STAT_WIDTH], stats[k, cv2.CC_STAT_HEIGHT])      # nicht x, y: so heißt die Ecke des Hosenfelds, die unten zum Füllen gebraucht wird
+                                       stats[k, cv2.CC_STAT_WIDTH], stats[k, cv2.CC_STAT_HEIGHT])      # not x, y: that is the name of the corner of the shorts area, which is needed below for filling
             ys, xs = np.nonzero(labels[top:top + bh, left:left + bw] == k)
             points = np.column_stack((xs, ys)).astype(float)
             centered = points - points.mean(axis=0)
@@ -206,18 +206,18 @@ def remove_specks(sheet, boxes):
 
 
 def to_scene(sheet_path, scene_dir, team):
-    """Kit-Blatt in eine Szene legen (web/data/SZENE/kit/MANNSCHAFT.png mit fortgesetzten Rändern) und Rechtecke in meta.json eintragen (looks.kit.teams): der Viewer zeigt sie standardmäßig."""
+    """Put the kit sheet into a scene (web/data/SZENE/kit/MANNSCHAFT.png with continued edges) and enter rectangles in meta.json (looks.kit.teams): the viewer shows them by default."""
     sheet = cv2.imread(str(sheet_path))
     boxes = boxes_of(sheet)
     if boxes is None:
-        sys.exit(f"{sheet_path}: nicht genau sechs Kleidungsstücke gefunden; Blatt neu erzeugen (--neu)")
+        sys.exit(f"{sheet_path}: exactly six garments not found; generate the sheet again (--neu)")
     scene_dir = Path(scene_dir)
     (scene_dir / "kit").mkdir(exist_ok=True)
     x, y, w, h = boxes["shirtFront"]
     background = np.median(sheet[5:25, 5:25].reshape(-1, 3), axis=0)
     shape = shirt_shape(np.linalg.norm(sheet[y:y + h, x:x + w].astype(float) - background, axis=2) > 18)
     if shape is None:
-        sys.exit(f"{sheet_path}: Trikotform nicht lesbar (kein Ärmel gefunden); Blatt neu erzeugen (--neu)")
+        sys.exit(f"{sheet_path}: shirt shape not readable (no sleeve found); generate the sheet again (--neu)")
     for key in ("shortsFront", "shortsBack"):
         bx, by, bw, bh = boxes[key]
         shape[key] = shorts_shape(np.linalg.norm(sheet[by:by + bh, bx:bx + bw].astype(float) - background, axis=2) > 18)
@@ -226,7 +226,7 @@ def to_scene(sheet_path, scene_dir, team):
     meta = json.loads(meta_path.read_text())
     meta.setdefault("looks", {}).setdefault("kit", {}).setdefault("teams", {})[team] = {"file": f"kit/{team}.png", "size": [sheet.shape[1], sheet.shape[0]], "boxes": boxes, "shape": shape}
     meta_path.write_text(json.dumps(meta, indent=2, ensure_ascii=False) + "\n")
-    print(f"{team}: Kit-Blatt in {scene_dir / 'kit'}, {len(boxes)} Rechtecke in meta.json")
+    print(f"{team}: kit sheet in {scene_dir / 'kit'}, {len(boxes)} rectangles in meta.json")
 
 
 def main(a):
@@ -238,30 +238,30 @@ def main(a):
     team = json.loads(Path(a.teams).read_text())[a.team]
     refs = [Path(a.ki) / s / f"{v}.png" for s in a.referenz for v in VIEWS if (Path(a.ki) / s / f"{v}.png").exists()]
     if not refs:
-        sys.exit(f"Keine Ansichten von {a.referenz} in {a.ki}")
+        sys.exit(f"No views of {a.referenz} in {a.ki}")
     prompt = prompt_for(team)
     digest = hashlib.sha256((prompt + a.modell + "".join(hashlib.sha256(r.read_bytes()).hexdigest() for r in refs)).encode()).hexdigest()[:16]
     meta_path = folder / f"{a.team}_kit.json"
     if out.exists() and meta_path.exists() and json.loads(meta_path.read_text()).get("digest") == digest and not a.neu:
-        print(f"schon vorhanden (gleiche Eingabe): {out}, kostet nichts")
+        print(f"already present (same input): {out}, costs nothing")
         return
     if a.trocken:
         print(prompt)
-        print(f"\nEingabe: {len(refs)} Ansichten; Modell {a.modell}")
+        print(f"\nInput: {len(refs)} views; model {a.modell}")
         return
     known = {m["id"]: m for m in bench.image_models()}
     if a.modell not in known:
-        sys.exit(f"Unbekannt bei OpenRouter: {a.modell}")
+        sys.exit(f"Unknown to OpenRouter: {a.modell}")
     price = float((known[a.modell].get("pricing") or {}).get("image") or 0)
     if price > a.max_kosten:   # refuse before the paid call, not after it
-        sys.exit(f"{a.modell} kostet laut Preisliste {price:.3f} USD je Bild, über der Grenze {a.max_kosten:.2f} USD (--max-kosten).")
+        sys.exit(f"{a.modell} costs {price:.3f} USD per image according to the price list, above the limit of {a.max_kosten:.2f} USD (--max-kosten).")
     paid = bench.paid_image(folder, a.team, known[a.modell], prompt, bench.data_url(refs[0], bench.INPUT_HEIGHT), [bench.data_url(r, bench.INPUT_HEIGHT) for r in refs[1:]],
                             aspect=ASPECT, kind="kit", estimate=price)
     if paid.raw is None:
-        sys.exit(f"{a.team}: kein Kit-Blatt ({paid.error}); verbucht {paid.cost:.4f} USD")
+        sys.exit(f"{a.team}: no kit sheet ({paid.error}); booked {paid.cost:.4f} USD")
     cost = paid.cost
     if cost > a.max_kosten:
-        print(f"Warnung: Kosten {cost:.3f} USD über der Grenze {a.max_kosten:.2f} USD")
+        print(f"Warning: cost {cost:.3f} USD above the limit of {a.max_kosten:.2f} USD")
     out.write_bytes(paid.raw)
     meta_path.write_text(json.dumps({"digest": digest, "model": a.modell, "cost": cost, "inputs": [str(r) for r in refs], "prompt": prompt}, indent=1, ensure_ascii=False))
     print(f"{a.team}: ${cost:.4f} -> {out}")
@@ -272,11 +272,11 @@ if __name__ == "__main__":
     ap.add_argument("team")
     ap.add_argument("ki")
     ap.add_argument("teams")
-    ap.add_argument("--referenz", nargs="+", required=True, help="Spieler dieser Mannschaft, deren Ansichten als Eingabe dienen")
+    ap.add_argument("--referenz", nargs="+", required=True, help="players of this team whose views serve as input")
     ap.add_argument("--ausgabe", required=True)
     ap.add_argument("--modell", default=ai.MODEL)
     ap.add_argument("--max-kosten", type=float, default=0.5)
     ap.add_argument("--neu", action="store_true")
     ap.add_argument("--trocken", action="store_true")
-    ap.add_argument("--szene", help="Szenenordner (web/data/SZENE): vorhandenes Blatt dort ablegen und Rechtecke in meta.json eintragen, ohne die KI aufzurufen")
+    ap.add_argument("--szene", help="scene folder (web/data/SZENE): put an existing sheet there and enter rectangles in meta.json, without calling the AI")
     main(ap.parse_args())

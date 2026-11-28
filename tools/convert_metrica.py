@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Wandelt Metrica-Sports-Beispieldaten (CSV, Spiel 1 und 2) in das
-MatchSpace-Track-Format um (meta.json + tracks.bin).
+"""Converts Metrica Sports sample data (CSV, match 1 and 2) into the
+MatchSpace track format (meta.json + tracks.bin).
 
-Aufruf:
+Usage:
     python3 tools/convert_metrica.py HOME.csv AWAY.csv web/data/game1
 """
 import csv
@@ -21,7 +21,7 @@ PITCH_WIDTH = 68.0
 def open_team(path):
     handle = open(path, newline="")
     reader = csv.reader(handle)
-    next(reader)  # Zeile 1: Teamname je Spalte
+    next(reader)  # row 1: team name per column
     numbers = next(reader)
     names = next(reader)
     players = [(i, numbers[i]) for i in range(3, len(names)) if names[i] and names[i] != "Ball"]
@@ -34,8 +34,8 @@ def quantize(metres):
 
 
 def push(out, row, col, z=0.0):
-    """Metrica: (0,0) oben links, (1,1) unten rechts. MatchSpace: Ursprung im
-    Mittelpunkt, x entlang der Länge, y entlang der Breite, z nach oben, Meter."""
+    """Metrica: (0,0) top left, (1,1) bottom right. MatchSpace: origin at the
+    centre, x along the length, y along the width, z up, metres."""
     x, y = float(row[col]), float(row[col + 1])
     if math.isnan(x) or math.isnan(y):
         out.extend((MISSING, MISSING, MISSING))
@@ -61,7 +61,7 @@ def main(home_csv, away_csv, out_dir):
     frames = 0
     for rh, ra in zip(home, away, strict=True):
         if rh[1] != ra[1]:
-            sys.exit(f"Frames laufen auseinander: {rh[1]} / {ra[1]}")
+            sys.exit(f"Frames diverge: {rh[1]} / {ra[1]}")
         period = int(rh[0])
         if not periods or periods[-1]["id"] != period:
             periods.append({"id": period, "startFrame": frames, "endFrame": frames})
@@ -72,7 +72,7 @@ def main(home_csv, away_csv, out_dir):
             push(data, rh, col)
         for col, _ in away_players:
             push(data, ra, col)
-        push(data, rh, home_ball)  # Metrica liefert keine Ballhöhe
+        push(data, rh, home_ball)  # Metrica supplies no ball height
         frames += 1
     fh.close()
     fa.close()
@@ -108,7 +108,7 @@ def main(home_csv, away_csv, out_dir):
         },
     }
     (out_dir / "meta.json").write_text(json.dumps(meta, indent=2, ensure_ascii=False) + "\n")
-    print(f"{frames} Frames, {len(entities)} Objekte -> {out_dir}")
+    print(f"{frames} frames, {len(entities)} objects -> {out_dir}")
 
 
 if __name__ == "__main__":

@@ -1,17 +1,17 @@
-"""Misst die automatische Ballerkennung gegen die Referenz (tools/ball_reference.py).
+"""Measures the automatic ball detection against the reference (tools/ball_reference.py).
 
-Zielwerte (specs/005-beste-szenen/spec.md, SC-003): mittlerer Zeitfehler höchstens 3 Bilder, mindestens 80 % der Referenzkontakte gefunden,
-höchstens 15 % der erkannten Kontakte erfunden. Die Werte werden auch ausgewiesen, wenn sie verfehlt werden.
+Target values (specs/005-best-scenes/spec.md, SC-003): mean timing error at most 3 frames, at least 80 % of the reference contacts found,
+at most 15 % of the detected contacts invented. The values are also reported when they are missed.
 """
 import numpy as np
 
-TOLERANCE_FRAMES = 4      # so weit darf ein erkannter Kontakt neben dem Referenzkontakt liegen und zählt noch als derselben
-SURE = 0.5                # ab dieser Sicherheit zählen erkannte Kontakte als „sicher“ (auch eigene Zahl dazu)
+TOLERANCE_FRAMES = 4      # how far a detected contact may be from the reference contact and still count as the same one
+SURE = 0.5                # from this confidence on, detected contacts count as "sure" (with a figure of their own)
 
 
 def match(found: list, truth: list, tolerance: int = TOLERANCE_FRAMES) -> list:
-    """Paart erkannte (Bildnummern) mit Referenzkontakten: je Referenzkontakt höchstens ein erkannter, der nächste zuerst.
-    Rückgabe: Liste (Index erkannt, Index Referenz)."""
+    """Pairs detected (frame numbers) with reference contacts: at most one detected per reference contact, the nearest first.
+    Returns: list (index detected, index reference)."""
     pairs = sorted(((abs(f - t), i, j) for i, f in enumerate(found) for j, t in enumerate(truth) if abs(f - t) <= tolerance))
     used_f, used_t, out = set(), set(), []
     for _, i, j in pairs:
@@ -23,8 +23,8 @@ def match(found: list, truth: list, tolerance: int = TOLERANCE_FRAMES) -> list:
 
 
 def evaluate(contacts: list, reference: dict, fps: float, tolerance: int = TOLERANCE_FRAMES) -> dict:
-    """contacts: erkannte (ball_events.Contact); reference: Datei laut ball_reference. Kontakte in als „nicht erkennbar“ markierten
-    Abschnitten zählen weder als gefunden noch als erfunden."""
+    """contacts: detected (ball_events.Contact); reference: file as per ball_reference. Contacts in sections marked "not visible"
+    count neither as found nor as invented."""
     unseen = [tuple(u) for u in reference.get("unseen", [])]
     skip = lambda f: any(a <= f <= b for a, b in unseen)  # noqa: E731
     truth = [c for c in reference["contacts"] if not skip(c["frame"])]
@@ -50,12 +50,12 @@ def evaluate(contacts: list, reference: dict, fps: float, tolerance: int = TOLER
 
 
 def meets_targets(result: dict) -> dict:
-    """Gegen die Zielwerte aus SC-003; None, wo nichts zu messen war."""
+    """Against the target values from SC-003; None where there was nothing to measure."""
     f, e, t = result["gefundenAnteil"], result["erfundenAnteil"], result["zeitfehlerMittelBilder"]
     return {"gefunden>=80%": None if f is None else f >= 0.8, "erfunden<=15%": None if e is None else e <= 0.15,
             "zeitfehler<=3Bilder": None if t is None else t <= 3}
 
 
 def height_error(fitted_z: np.ndarray, reference_apex: float) -> float:
-    """Fehler der Scheitelhöhe eines bestätigten Flugs in Metern (positiv: zu hoch geschätzt)."""
+    """Error of the apex height of a confirmed flight in metres (positive: estimated too high)."""
     return float(np.nanmax(fitted_z) - reference_apex)

@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
-"""Welche Bild-KI eignet sich, um aus einem kleinen Videoausschnitt eines Spielers eine scharfe Ansicht (hinten, vorn, Seite) zu machen?
+"""Which image AI is suited to turn a small video crop of a player into a sharp view (back, front, side)?
 
-Dieselben Ausschnitte und derselbe Text gehen an viele Modelle über OpenRouter. Danach urteilt ein Sprachmodell mit Bildverständnis (Nummer und
-Schrift richtig? richtige Ansicht? ganzer Körper? Trikotfarben? Gesicht und Haare wie im Ausschnitt? Artefakte?), und ein Bericht (HTML) legt alle
-Ergebnisse nebeneinander. Im Bericht kann man selbst Sterne vergeben (Browser-Speicher); die Rangliste rechnet aus Urteil, Sternen und Kosten.
+The same crops and the same text go to many models via OpenRouter. Then a language model with image understanding judges (number and
+lettering right? right view? whole body? shirt colours? face and hair as in the crop? artefacts?), and a report (HTML) puts all
+results side by side. In the report you can award stars yourself (browser storage); the ranking is computed from judgement, stars and cost.
 
-Ablauf (Schlüssel OPENROUTER_API_KEY aus der Umgebung oder aus der Datei .env im Projektordner, die nicht eingecheckt wird; nie im Chat):
-    python tools/photo_ai_bench.py modelle                       # Bildmodelle mit Bildeingabe auflisten (ohne Schlüssel)
+Procedure (key OPENROUTER_API_KEY from the environment or from the file .env in the project folder, which is not checked in; never in the chat):
+    python tools/photo_ai_bench.py modelle                       # list image models with image input (no key needed)
     python tools/photo_ai_bench.py vorbereiten ORDNER --kandidaten DIR --faelle own-6:hinten,opponent-7:vorn [--eigene BILD:SPIELER:ANSICHT[:REFERENZ]]
-    python tools/photo_ai_bench.py lauf ORDNER --modelle a/b,c/d [--probe]   # --probe: nur Prompts und Größen, kein Aufruf
+    python tools/photo_ai_bench.py lauf ORDNER --modelle a/b,c/d [--probe]   # --probe: only prompts and sizes, no call
     python tools/photo_ai_bench.py urteil ORDNER [--richter MODELL]
-    python tools/photo_ai_bench.py kosten ORDNER                 # Kosten je Modell, je Fall und gesamt (auch aus kosten.jsonl)
+    python tools/photo_ai_bench.py kosten ORDNER                 # cost per model, per case and in total (also from kosten.jsonl)
     python tools/photo_ai_bench.py bericht ORDNER                # ORDNER/bericht.html
 
-ORDNER enthält teams.json (je Mannschaft: shirt, shorts, socks, backText, extra, optional front = Beschreibung der Trikotvorderseite), cases.json, Eingaben, Ergebnisse, results.json, judge.json.
+ORDNER contains teams.json (per team: shirt, shorts, socks, backText, extra, optional front = description of the shirt front), cases.json, inputs, results, results.json, judge.json.
 """
 import argparse
 import base64
@@ -34,15 +34,15 @@ import numpy as np
 API = "https://openrouter.ai/api/v1"
 DEFAULT_MODELS = [
     "google/gemini-nano-banana-2.1",        # Nano Banana
-    "openai/gpt-image-2.5-sunburst",        # GPT Image 2.5 (zwei Varianten bei OpenRouter)
+    "openai/gpt-image-2.5-sunburst",        # GPT Image 2.5 (two variants at OpenRouter)
     "openai/gpt-image-2.5-flare",
     "meta/muse-image",                      # Meta Muse
     "black-forest-labs/flux-3-image",       # FLUX 3
     "x-ai/grok-imagine-image-2.0",          # Grok Imagine 2.0
 ]
-MAX_COST_USD = 5.0                          # Lauf bricht ab, wenn die Kosten dieses Laufs diese Grenze überschreiten (--max-kosten)
+MAX_COST_USD = 5.0                          # run aborts when the cost of this run exceeds this limit (--max-kosten)
 JUDGE = "anthropic/claude-sonnet-5.5"
-INPUT_HEIGHT = 768   # Ausschnitte werden für alle Modelle gleich auf diese Höhe vergrößert (Lanczos), damit kleine Bilder nicht abgelehnt werden
+INPUT_HEIGHT = 768   # crops are enlarged to this height for all models alike (Lanczos), so that small images are not rejected
 POSE_EN = {"hinten": "stands perfectly upright and square to the camera, facing directly away from it: exact back view, shoulders, hips and head all squared to the camera and not turned, weight evenly on both feet, like a standardised reference photo.",
            "vorn": "stands perfectly upright and square to the camera, facing directly toward it: exact front view, shoulders, hips and head squared to the camera and not turned, weight evenly on both feet, like a standardised reference photo.",
            "links": "stands perfectly upright in an exact side view, his left side toward the camera, facing toward the left edge of the image, head and body in the same plane, like a standardised reference photo.",
@@ -52,7 +52,7 @@ VIEW_EN = {"hinten": "from directly behind (back view)", "vorn": "from directly 
 
 
 class ApiError(Exception):
-    """HTTP-Fehler einer Anfrage mit gelesenem Antworttext."""
+    """HTTP error of a request, with the response text read."""
 
     def __init__(self, code, body):
         super().__init__(f"HTTP {code}: {body[:400]}")
@@ -79,7 +79,7 @@ class Paid:
 
 
 def load_env():
-    """KEY=WERT-Zeilen aus .env im Projektordner in die Umgebung übernehmen (schon gesetzte Werte bleiben); der Schlüssel wird nie ausgegeben."""
+    """Take KEY=VALUE lines from .env in the project folder into the environment (values already set stay); the key is never printed."""
     path = Path(__file__).resolve().parent.parent / ".env"
     if not path.exists():
         return
@@ -104,7 +104,7 @@ def request(path, payload=None, timeout=300, auth=True):
 
 
 def cost_of(usage, pricing):
-    """(Kosten in USD, Quelle). OpenRouter nennt die Kosten in usage.cost; fehlen sie, aus Token-Zahlen und Preisliste schätzen."""
+    """(cost in USD, source). OpenRouter states the cost in usage.cost; if it is missing, estimate it from token counts and price list."""
     usage = usage or {}
     if usage.get("cost") is not None:
         return float(usage["cost"]), "openrouter"
@@ -116,7 +116,7 @@ def cost_of(usage, pricing):
 
 
 def ledger(folder, **entry):
-    """Jeden bezahlten Aufruf in kosten.jsonl festhalten (bleibt über Läufe und neu gestartete Berichte erhalten)."""
+    """Record every paid call in kosten.jsonl (persists across runs and restarted reports)."""
     entry["time"] = time.strftime("%Y-%m-%d %H:%M:%S")
     with open(Path(folder) / "kosten.jsonl", "a") as f:
         f.write(json.dumps(entry, ensure_ascii=False) + "\n")
@@ -140,7 +140,7 @@ def image_models():
 
 
 def prompt_for(case, team, crop=True):
-    """Prompt (Englisch, Bildmodelle verstehen ihn am besten) aus den Fakten des Falls. crop=False: kein Videoausschnitt dieser Ansicht, die Eingabebilder sind fertige Ansichten desselben Spielers."""
+    """Prompt (English, image models understand it best) from the facts of the case. crop=False: no video crop of this view, the input images are finished views of the same player."""
     lines = []
     shot = (f"Create a sharp, photorealistic, full-body photograph of exactly this player, seen {VIEW_EN[case['view']]}, "
             f"standing upright and relaxed, arms hanging down at the sides, feet shoulder-width apart, on short-mown grass, "
@@ -179,8 +179,8 @@ def prompt_for(case, team, crop=True):
 
 
 def generate_image(model_info, prompt, url, extra_urls=(), aspect="3:4"):
-    """Ein Bild von einem OpenRouter-Modell holen: (PNG-Bytes, Antwort mit usage). Modelle mit Textausgabe über chat/completions, reine Bildmodelle über /images.
-    Wirft ApiError (HTTP-Fehler mit Antworttext) oder NoImage (Antwort ohne brauchbares Bild)."""
+    """Get an image from an OpenRouter model: (PNG bytes, answer with usage). Models with text output via chat/completions, pure image models via /images.
+    Raises ApiError (HTTP error with response text) or NoImage (answer without a usable image)."""
     model = model_info["id"]
     outputs = model_info["architecture"].get("output_modalities") or ["image"]
     payload = {"model": model, "modalities": ["image", "text"] if "text" in outputs else ["image"], "usage": {"include": True},
@@ -193,7 +193,7 @@ def generate_image(model_info, prompt, url, extra_urls=(), aspect="3:4"):
         body = err.read().decode()
         if err.code != 404 or "/api/v1/images" not in body:
             raise ApiError(err.code, body) from err
-        # reine Bildmodelle: eigener Endpunkt (POST /api/v1/images) mit Referenzbild in input_references
+        # pure image models: own endpoint (POST /api/v1/images) with reference image in input_references
         try:
             resp = request("/images", {"model": model, "prompt": prompt, "aspect_ratio": aspect, "response_format": "b64_json",
                                        "input_references": [{"type": "image_url", "image_url": {"url": u}} for u in (url, *extra_urls)]})
@@ -213,7 +213,7 @@ def image_url_of(resp):
     msg = resp["choices"][0]["message"]
     imgs = msg.get("images") or [p for p in (msg.get("content") or []) if isinstance(p, dict) and p.get("type") in ("image_url", "output_image")]
     if not imgs:
-        raise LookupError("keine Bilddaten in der Antwort: " + json.dumps(msg)[:200])
+        raise LookupError("no image data in the answer: " + json.dumps(msg)[:200])
     return imgs[0]["image_url"]["url"] if "image_url" in imgs[0] else imgs[0]["url"]
 
 
@@ -242,11 +242,11 @@ def paid_image(folder, case_id, model_info, prompt, url, extra_urls=(), aspect="
         raw, resp = generate_image(model_info, prompt, url, extra_urls, aspect)
         paid = Paid(raw, *cost_of(resp.get("usage"), pricing), usage=resp.get("usage"))
     except NoImage as err:
-        paid = Paid(None, *cost_of(err.response.get("usage"), pricing), error=f"Antwort ohne brauchbares Bild: {err}"[:300])
+        paid = Paid(None, *cost_of(err.response.get("usage"), pricing), error=f"Answer without a usable image: {err}"[:300])
     except ApiError as err:
-        return Paid(None, 0.0, "", str(err)[:300], retry=err.code not in (400, 401, 402, 403, 404))   # Ablehnung/Konto: Wiederholung am selben Modell nützt nichts
+        return Paid(None, 0.0, "", str(err)[:300], retry=err.code not in (400, 401, 402, 403, 404))   # rejection/account: a retry on the same model is no use
     except (TimeoutError, ValueError) as err:
-        paid = Paid(None, estimate, "geschätzt", f"keine lesbare Antwort: {err}"[:300])
+        paid = Paid(None, estimate, "geschätzt", f"no readable answer: {err}"[:300])
     except OSError as err:
         return Paid(None, 0.0, "", str(err)[:300], retry=True)
     ledger(folder, kind=kind, case=case_id, model=model_info["id"], cost=paid.cost, source=paid.source, ok=paid.raw is not None, seconds=round(time.time() - began, 1))
@@ -256,7 +256,7 @@ def paid_image(folder, case_id, model_info, prompt, url, extra_urls=(), aspect="
 def cmd_modelle(a):
     for m in sorted(image_models(), key=lambda m: m["id"]):
         p = m.get("pricing", {})
-        print(f"{m['id']:48s} Bild-Ausgabe {p.get('image') or '-':>8}  Token-Ausgabe {p.get('completion') or '-'}")
+        print(f"{m['id']:48s} image output {p.get('image') or '-':>8}  token output {p.get('completion') or '-'}")
 
 
 def cmd_vorbereiten(a):
@@ -267,7 +267,7 @@ def cmd_vorbereiten(a):
         teams_path.write_text(json.dumps({
             "opponent": {"shirt": "green", "shorts": "white", "socks": "white", "backText": ["SV Musterstadt"], "extra": "black long undershirt sleeves", "test": True},
             "own": {"shirt": "red", "shorts": "red", "socks": "red", "backText": ["FC Beispiel"], "extra": "black long undershirt sleeves", "test": True}}, indent=1))
-        print(f"-> {teams_path} (Platzhalter, bitte prüfen; Texte mit test=true sind erfunden und dienen nur dem Schriftvergleich)")
+        print(f"-> {teams_path} (placeholder, please check; texts with test=true are invented and only serve the lettering comparison)")
     index = json.loads((Path(a.kandidaten) / "index.json").read_text()) if a.kandidaten else {}
     cases = []
     for item in [x for x in (a.faelle or "").split(",") if x]:
@@ -291,7 +291,7 @@ def cmd_vorbereiten(a):
             cv2.imwrite(str(ref), cv2.imread(c["reference"]))
             c["reference"] = f"eingabe/{c['id']}-referenz.png"
     (folder / "cases.json").write_text(json.dumps(cases, indent=1, ensure_ascii=False))
-    print(f"-> {len(cases)} Fälle in {folder / 'cases.json'}")
+    print(f"-> {len(cases)} cases in {folder / 'cases.json'}")
 
 
 def cmd_lauf(a):
@@ -304,7 +304,7 @@ def cmd_lauf(a):
     known = {m["id"]: m for m in image_models()}
     missing = [m for m in models if m not in known]
     if missing:
-        sys.exit(f"Unbekannt bei OpenRouter (python tools/photo_ai_bench.py modelle): {missing}")
+        sys.exit(f"Unknown to OpenRouter (python tools/photo_ai_bench.py modelle): {missing}")
     results_path = folder / "results.json"
     results = json.loads(results_path.read_text()) if results_path.exists() else {}
     spent = 0.0
@@ -320,7 +320,7 @@ def cmd_lauf(a):
             if old.get("ok") and out.exists() and old.get("digest", digest) == digest:   # results from before the digest existed stay valid
                 continue
             if a.probe:
-                print(f"[Probe] {key}: Aufruf an {model}")
+                print(f"[probe] {key}: call to {model}")
                 continue
             began = time.time()
             entry = None
@@ -340,11 +340,11 @@ def cmd_lauf(a):
                     break
                 time.sleep(5)
             if entry is None:
-                print(f"Kostengrenze erreicht ({spent:.2f} von {a.max_kosten:.2f} USD), Lauf angehalten. Mit --max-kosten erhöhen und erneut starten.")
+                print(f"Cost limit reached ({spent:.2f} of {a.max_kosten:.2f} USD), run stopped. Raise it with --max-kosten and start again.")
                 return
             results[key] = entry
             results_path.write_text(json.dumps(results, indent=1, ensure_ascii=False))
-            print(f"{key}: {'ok ' + str(entry['seconds']) + ' s, Kosten $' + format(entry['cost'], '.4f') + ' (' + entry['cost_source'] + '), Summe dieses Laufs $' + format(spent, '.3f') if entry['ok'] else entry['error'][:120]}", flush=True)
+            print(f"{key}: {'ok ' + str(entry['seconds']) + ' s, cost $' + format(entry['cost'], '.4f') + ' (' + entry['cost_source'] + '), total of this run $' + format(spent, '.3f') if entry['ok'] else entry['error'][:120]}", flush=True)
 
 
 JUDGE_PROMPT = """You judge an AI-generated image against the task and facts below. Image 1 is the small crop that was given to the AI. Image 2 is the AI result.
@@ -437,7 +437,7 @@ def cmd_kosten(a):
     folder = Path(a.ordner)
     path = folder / "kosten.jsonl"
     if not path.exists():
-        sys.exit("Noch keine Kosten erfasst (kosten.jsonl fehlt).")
+        sys.exit("No costs recorded yet (kosten.jsonl is missing).")
     rows = [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
     by_model, by_case, judge_total = {}, {}, 0.0
     for r in rows:
@@ -450,11 +450,11 @@ def cmd_kosten(a):
         m["sec"] += r.get("seconds") or 0
         m["est"] += r["source"] != "openrouter"
         by_case[r["case"]] = by_case.get(r["case"], 0.0) + r["cost"]
-    print(f"{'Modell':44s} {'Bilder':>6s} {'Summe USD':>10s} {'je Bild':>9s} {'Sek./Bild':>9s}")
+    print(f"{'Model':44s} {'Images':>6s} {'Total USD':>10s} {'per image':>9s} {'Sec/image':>9s}")
     for model, m in sorted(by_model.items(), key=lambda kv: kv[1]["cost"] / max(kv[1]["n"], 1)):
-        print(f"{model:44s} {m['n']:6d} {m['cost']:10.4f} {m['cost'] / m['n']:9.4f} {m['sec'] / m['n']:9.1f}" + ("  (teils geschätzt)" if m["est"] else ""))
+        print(f"{model:44s} {m['n']:6d} {m['cost']:10.4f} {m['cost'] / m['n']:9.4f} {m['sec'] / m['n']:9.1f}" + ("  (partly estimated)" if m["est"] else ""))
     images = sum(m["cost"] for m in by_model.values())
-    print(f"\nBilder gesamt ${images:.4f}, Urteile ${judge_total:.4f}, Summe ${images + judge_total:.4f}")
+    print(f"\nImages total ${images:.4f}, judgements ${judge_total:.4f}, total ${images + judge_total:.4f}")
 
 
 def cmd_bericht(a):
@@ -480,9 +480,9 @@ if __name__ == "__main__":
     p = sub.add_parser("lauf")
     p.add_argument("ordner")
     p.add_argument("--modelle")
-    p.add_argument("--faelle", help="nur diese Fälle (Komma-getrennte IDs aus cases.json)")
+    p.add_argument("--faelle", help="only these cases (comma-separated IDs from cases.json)")
     p.add_argument("--probe", action="store_true")
-    p.add_argument("--max-kosten", type=float, default=MAX_COST_USD, dest="max_kosten", help="Abbruch, wenn die Kosten dieses Laufs diese Summe (USD) erreichen")
+    p.add_argument("--max-kosten", type=float, default=MAX_COST_USD, dest="max_kosten", help="abort when the cost of this run reaches this sum (USD)")
     p = sub.add_parser("urteil")
     p.add_argument("ordner")
     p.add_argument("--richter", default=JUDGE)

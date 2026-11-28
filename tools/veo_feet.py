@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
-"""Liest Füße im Video: große und kleine Zehe und Ferse beider Füße je Person (RTMPose, Halpe26, 26 Punkte).
+"""Reads feet in the video: big and small toe and heel of both feet per person (RTMPose, Halpe26, 26 points).
 
-ViTPose (tools/veo_keypoints.py) liefert nur 17 COCO-Punkte und endet am Knöchel. Wo die Fußspitze hinzeigt und wo die Sohle liegt, wurde bisher
-aus der Laufrichtung geschätzt und lag oft quer zum echten Schuh. Hier werden die Fußpunkte aus dem Bild gelesen. Halpe26 enthält die 17 COCO-Punkte
-(0 bis 16), dazu Kopf 17, Hals 18, Becken 19, große Zehe links 20 und rechts 21, kleine Zehe links 22 und rechts 23, Ferse links 24 und rechts 25.
+ViTPose (tools/veo_keypoints.py) delivers only 17 COCO points and ends at the ankle. Where the toe points and where the sole lies was so far
+estimated from the running direction and was often at right angles to the real boot. Here the foot points are read from the image. Halpe26 contains the 17 COCO points
+(0 to 16), plus head 17, neck 18, pelvis 19, big toe left 20 and right 21, small toe left 22 and right 23, heel left 24 and right 25.
 
-Modell: RTMPose-x Halpe26 (Apache-2.0, OpenMMLab), läuft über rtmlib und onnxruntime auf dem Prozessor; die Gewichte werden beim ersten
-Aufruf geladen und liegen danach im Zwischenspeicher von rtmlib. Es gehen keine Bilder oder Daten hinaus.
+Model: RTMPose-x Halpe26 (Apache-2.0, OpenMMLab), runs via rtmlib and onnxruntime on the CPU; the weights are loaded on the first
+call and are then kept in rtmlib's cache. No images or data leave the machine.
 
-Aufruf:
+Usage:
     .venv/bin/python tools/veo_feet.py VIDEO DETEKTIONEN.json [--kamera KAMERA.json] [--min-hoehe 60] [--von N --bis M] [--ausgabe DATEI.npz]
 
-Ausgabe (Standard: DETEKTIONEN.json.feet.npz), Zeilen wie in DETEKTIONEN.json.keypoints.npz (gleiche Reihenfolge der Boxen):
-    kp26   (N, 26, 3)  x, y in Pixeln der Linse, Sicherheit; alles 0 bei ausgelassenen Boxen
-    index  (Bilder, 2, 2)
+Output (default: DETEKTIONEN.json.feet.npz), rows as in DETEKTIONEN.json.keypoints.npz (same order of the boxes):
+    kp26   (N, 26, 3)  x, y in pixels of the lens, confidence; all 0 for skipped boxes
+    index  (frames, 2, 2)
 """
 import argparse
 import json
@@ -32,8 +32,8 @@ import video_io  # noqa: E402
 LENSES = ("left", "right")
 MODEL_URL = ("https://download.openmmlab.com/mmpose/v1/projects/rtmposev1/onnx_sdk/"
              "rtmpose-x_simcc-body7_pt-body7-halpe26_700e-384x288-7fb6e239_20230606.zip")
-INPUT = (288, 384)       # Breite, Höhe
-MIN_HEIGHT = 60          # Pixel Boxhöhe: darunter sind Füße im Bild nur wenige Pixel groß, das Ergebnis taugt nicht
+INPUT = (288, 384)       # width, height
+MIN_HEIGHT = 60          # pixels of box height: below that the feet are only a few pixels in the image, the result is useless
 FEET = {"lBigToe": 20, "rBigToe": 21, "lSmallToe": 22, "rSmallToe": 23, "lHeel": 24, "rHeel": 25}
 
 
@@ -73,9 +73,9 @@ def main(video, det_path, camera_path=None, min_height=MIN_HEIGHT, first=0, last
                     done += 1
             count += len(boxes)
         if fi % 10 == 0:
-            print(f"{fi + 1}/{len(frames)} Bilder, {done} Personen, {time.time() - began:.0f} s", end="\r", flush=True)
+            print(f"{fi + 1}/{len(frames)} frames, {done} people, {time.time() - began:.0f} s", end="\r", flush=True)
     np.savez_compressed(out_path, kp26=kp[:count], index=index)
-    print(f"\n{done} Personen in {last - first} Bildern gerechnet ({time.time() - began:.0f} s) -> {out_path}")
+    print(f"\n{done} people processed in {last - first} frames ({time.time() - began:.0f} s) -> {out_path}")
 
 
 if __name__ == "__main__":

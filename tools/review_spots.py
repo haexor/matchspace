@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
-"""Strittige Stellen einer Szene finden und für das Markierwerkzeug ablegen ({det}.reference.json).
+"""Find the disputed spots of a scene and store them for the review tool ({det}.reference.json).
 
-Gründe (specs/003-eigene-referenz/research.md R1):
-  - Verdeckung: Boxen zweier Spieler derselben Linse überlappen um mehr als OCCLUDE der kleineren Box;
-  - Spurende oder -beginn mitten auf dem Platz (mehr als INSIDE_M innerhalb der Linien, nicht am Szenenrand);
-  - Trennung oder Verbindung der Auswertung (Feature 002);
-  - Nummer prüfen (jeder Spieler mit Nummer, an seiner besten Rückenlesung) und Nummer unsicher;
-  - Veo sieht eine andere Person (nur mit --veo).
-Dazu Kontrollstellen ohne Grund, zufällig mit festem Startwert. Stellen mit gemeinsamen Spielern, die höchstens
-MERGE_S auseinanderliegen, werden eine, solange sie nicht länger als LONGEST_S wird. Vorhandene Antworten bleiben und werden über ihre Anker wiedergefunden.
+Reasons (specs/003-own-reference/research.md R1):
+  - occlusion: boxes of two players in the same lens overlap by more than OCCLUDE of the smaller box;
+  - track end or start in the middle of the pitch (more than INSIDE_M inside the lines, not at the scene edge);
+  - split or link of the analysis (feature 002);
+  - check number (every player with a number, at their best reading of the back) and number unsure;
+  - Veo sees a different person (only with --veo).
+Plus control spots without a reason, random with a fixed seed. Spots with shared players that are at most
+MERGE_S apart become one, as long as it does not grow longer than LONGEST_S. Existing answers stay and are found again through their anchors.
 
-Aufruf:
+Usage:
     .venv/bin/python tools/review_spots.py DETEKTIONEN.json KAMERA.json [--veo VEO_ORDNER VEO_ALIGN.json START_S] [--kontrolle 5]
 """
 import argparse
@@ -27,19 +27,19 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).parent))
 import reference as ref  # noqa: E402
 
-OCCLUDE = 0.3        # Anteil der kleineren Box, ab dem eine Überlappung als Verdeckung zählt
-GAP_S = 0.5          # s: kürzere Pausen einer Verdeckung gehören dazu
-WINDOW_S = 1.5       # s: Ausschnitt vor und nach der Stelle
-MERGE_S = 1.0        # s: Stellen mit gemeinsamen Spielern, die höchstens so weit auseinanderliegen, sind eine
-INSIDE_M = 1.0       # m: so weit innerhalb der Linien muss ein Spurende liegen
-NEAR_M = 5.0         # m: Spieler so nah an einem Spurende sind beteiligt
-LONGEST_S = 6.0      # s: Stellen wachsen beim Zusammenfassen höchstens auf diese Länge
-MAX_PLAYERS = 3      # und auf so viele Beteiligte; mehr überblickt man nicht, größere Gedränge werden mehrere Fragen
-SPLIT_FROM = 3       # Wären an einem Spurende mehr als so viele Spieler beteiligt, wird je Spieler eine Frage daraus
-CONTROL_AWAY_S = 2.0  # s: Kontrollstellen so weit weg von Stellen desselben Spielers
-CROP_MIN = 400       # px: kleinste Breite des Bildausschnitts (Spieler sind nur rund 25 × 60 px groß)
-CROP_PAD = 60        # px: Rand um die Boxen
-CROP_ASPECT = 1.6    # Breite : Höhe des Ausschnitts, immer gleich, damit die Ansicht groß und ruhig bleibt
+OCCLUDE = 0.3        # share of the smaller box from which an overlap counts as occlusion
+GAP_S = 0.5          # s: shorter pauses in an occlusion belong to it
+WINDOW_S = 1.5       # s: window before and after the spot
+MERGE_S = 1.0        # s: spots with shared players that are at most this far apart are one
+INSIDE_M = 1.0       # m: how far inside the lines a track end must lie
+NEAR_M = 5.0         # m: players this close to a track end are participants
+LONGEST_S = 6.0      # s: spots grow to at most this length when merged
+MAX_PLAYERS = 3      # and to this many participants; more cannot be taken in at once, larger scrums become several questions
+SPLIT_FROM = 3       # If more than this many players were involved at a track end, it becomes one question per player
+CONTROL_AWAY_S = 2.0  # s: control spots this far away from spots of the same player
+CROP_MIN = 400       # px: smallest width of the crop (players are only about 25 × 60 px)
+CROP_PAD = 60        # px: margin around the boxes
+CROP_ASPECT = 1.6    # width : height of the crop, always the same so the view stays large and calm
 LENS_SIZE = (2048, 1024)
 PRIORITY = {"split": 3.0, "link": 3.0, "veo": 3.0, "occlusion": 2.0, "end": 2.0, "start": 2.0,
             "number-unsure": 1.5, "number": 1.0, "control": 0.5}
@@ -64,7 +64,7 @@ def _runs(frames: Sequence[int], gap: int) -> list[tuple[int, int]]:
 
 
 class _Scene:
-    """Hilfsdaten: Erkennungen je Spieler, Spieler je Bild."""
+    """Helper data: detections per player, players per frame."""
 
     def __init__(self, identity: Mapping, boxes: Mapping, ground: Mapping, n_frames: int, lens_size=LENS_SIZE):
         self.fps = identity["fps"]
@@ -79,9 +79,9 @@ class _Scene:
                 self.at.setdefault(d[0], []).append((name, d))
 
     def near(self, frame: int, where, exclude: str) -> list[str]:
-        """Wer an einem Spurende übernommen haben könnte: Spieler, deren eigene Spur im Ausschnitt (± WINDOW_S)
-        näher als NEAR_M beginnt oder endet, der nächste zuerst. Wer einfach weiterläuft, gehört nicht dazu; ein
-        Tausch mit ihm wäre eine Verdeckung und damit eine eigene Stelle."""
+        """Who could have taken over at a track end: players whose own track begins or ends within the window (± WINDOW_S)
+        closer than NEAR_M, the nearest first. Anyone who simply keeps running is not included; a
+        swap with them would be an occlusion and thus a spot of its own."""
         found, w = {}, int(WINDOW_S * self.fps)
         for name, dets in self.dets.items():
             for d in (dets[0], dets[-1]):
@@ -92,7 +92,7 @@ class _Scene:
 
 
 def _crop(shown: Sequence[float], lens_size: Sequence[int]) -> list[int]:
-    """Bildausschnitt [x, y, Breite, Höhe] um die Boxen: festes Seitenverhältnis, mit Rand, innerhalb des Linsenbilds."""
+    """Crop [x, y, width, height] around the boxes: fixed aspect ratio, with margin, inside the lens image."""
     x1, y1, x2, y2 = shown
     lw, lh = lens_size
     cw = max(CROP_MIN, x2 - x1 + 2 * CROP_PAD, (y2 - y1 + 2 * CROP_PAD) * CROP_ASPECT)
@@ -110,7 +110,7 @@ def _spot(sc: _Scene, kinds: Sequence[str], frame: int, lo: int, hi: int, player
     seen = [d[1] for dets in window.values() for d in dets]
     if not seen:
         return None
-    lens = Counter(seen).most_common(1)[0][0]   # gezeigt wird eine Linse; Boxen der anderen fehlen dort
+    lens = Counter(seen).most_common(1)[0][0]   # one lens is shown; the boxes of the others are missing there
     before, after, letters = [], [], {}
     for name, dets in window.items():
         b = [d for d in dets if d[0] < frame]
@@ -140,10 +140,10 @@ def _spot(sc: _Scene, kinds: Sequence[str], frame: int, lo: int, hi: int, player
 def find_spots(identity: Mapping, boxes: Mapping, ground: Mapping, pitch: tuple[float, float], n_frames: int,
                best_back: Mapping[str, int] | None = None, unsure: Mapping[str, int] | None = None,
                veo: Sequence[tuple[int, str]] = (), lens_size: Sequence[int] = LENS_SIZE) -> list[ref.Spot]:
-    """Strittige Stellen, zeitlich geordnet. boxes, ground: (Bild, Linse, Box) -> Box im Bild bzw. Lage am Boden;
-    best_back: Spieler mit Nummer -> Bild der besten Rückenlesung; unsure: Spieler -> Bild; veo: (Bild, Spieler)."""
+    """Disputed spots, ordered by time. boxes, ground: (frame, lens, box) -> box in the frame / ground position;
+    best_back: player with number -> frame of the best reading of the back; unsure: player -> frame; veo: (frame, player)."""
     sc = _Scene(identity, boxes, ground, n_frames, lens_size)
-    fps, events = sc.fps, []                       # [lo, hi, Gründe, Spieler]
+    fps, events = sc.fps, []                       # [lo, hi, reasons, players]
     pairs: dict[tuple[str, str], list[int]] = {}
     for f, here in sc.at.items():
         for i, (a, da) in enumerate(here):
@@ -162,13 +162,13 @@ def find_spots(identity: Mapping, boxes: Mapping, ground: Mapping, pitch: tuple[
                 continue
             f = d[0] if kind == "start" else d[0] + 1
             others = sc.near(d[0], np.asarray((x, y)), name)
-            groups = [others] if 1 + len(others) <= SPLIT_FROM else [[o] for o in others]   # Gedränge: Paare
+            groups = [others] if 1 + len(others) <= SPLIT_FROM else [[o] for o in others]   # scrum: pairs
             events += [[f, f, {kind}, {name, *g}] for g in groups]
     for e in identity.get("events", []):
         events.append([e["frame"], e["frame"], {e["kind"]}, {p for p in e.get("players", []) if p in sc.dets}])
     for f, name in veo:
         events.append([f, f, {"veo"}, {name}])
-    merged: list[list] = []                        # [lo, hi, Gründe, Spieler, Mitte des ersten Ereignisses]
+    merged: list[list] = []                        # [lo, hi, reasons, players, midpoint of the first event]
     for e in sorted(events, key=lambda e: (e[0] + e[1]) / 2):
         mid = (e[0] + e[1]) / 2
         for m in merged:
@@ -181,7 +181,7 @@ def find_spots(identity: Mapping, boxes: Mapping, ground: Mapping, pitch: tuple[
         else:
             merged.append([e[0], e[1], set(e[2]), set(e[3]), mid])
     spots = [_spot(sc, sorted(m[2]), (m[0] + m[1] + 1) // 2, m[0], m[1], m[3]) for m in merged if m[3]]
-    # Ohne Beteiligte vorher oder nachher gibt es nichts zuzuordnen (eine Spur endet, niemand übernimmt)
+    # Without participants before or after there is nothing to assign (a track ends, nobody takes over)
     spots = [s for s in spots if s is not None and s.before and s.after]
     players = identity["players"]
     for name, f in (best_back or {}).items():
@@ -194,8 +194,8 @@ def find_spots(identity: Mapping, boxes: Mapping, ground: Mapping, pitch: tuple[
 
 def control_spots(identity: Mapping, boxes: Mapping, spots: Sequence[ref.Spot], n_frames: int, seed: int,
                   n: int = 5, lens_size: Sequence[int] = LENS_SIZE) -> list[ref.Spot]:
-    """n zufällige Stellen ohne Grund: ein Spieler, der 1,5 s vorher und nachher zu sehen ist, nicht nahe an einer
-    Stelle mit ihm. Mit demselben Startwert dieselben Stellen."""
+    """n random spots without a reason: a player who is visible 1.5 s before and after, not close to a
+    spot with them. The same seed gives the same spots."""
     sc = _Scene(identity, boxes, {}, n_frames, lens_size)
     w, away = int(WINDOW_S * sc.fps), CONTROL_AWAY_S * sc.fps
     busy: dict[str, list[int]] = {}
@@ -225,9 +225,9 @@ def control_spots(identity: Mapping, boxes: Mapping, spots: Sequence[ref.Spot], 
 
 def update(path: Path, scene: str, identity: Mapping, spots: list[ref.Spot], seed: int,
            auto=None) -> tuple[int, list[ref.Answer]]:
-    """Schreibt oder ergänzt die Referenzdatei; Antworten von Hand werden wiedergefunden, automatische (tools/
-    auto_answer.py) neu bestimmt. auto: Funktion (von Hand entschiedene Stellen) -> Antworten. Rückgabe (offen,
-    verwaist)."""
+    """Writes or extends the reference file; hand answers are found again, automatic ones (tools/
+    auto_answer.py) are determined anew. auto: function (spots decided by hand) -> answers. Returns (open,
+    orphaned)."""
     answers, orphaned = [], []
     if path.exists():
         old_spots, old_answers, seed = ref.from_json(json.loads(path.read_text()))
@@ -244,7 +244,7 @@ def update(path: Path, scene: str, identity: Mapping, spots: list[ref.Spot], see
 
 
 def load_scene(det_path: str, camera_path: str, identity: Mapping):
-    """Boxen und Bodenlagen (Mitte der Boxunterkante) aller Erkennungen der Zuordnung."""
+    """Boxes and ground positions (middle of the box's bottom edge) of all detections in the assignment."""
     import veo_camera
     det = json.loads(Path(det_path).read_text())
     cam = veo_camera.load(camera_path)
@@ -263,7 +263,7 @@ def load_scene(det_path: str, camera_path: str, identity: Mapping):
 
 
 def number_frames(det_path: str, identity: Mapping) -> tuple[dict, dict]:
-    """Bild der besten Rückenlesung je Spieler mit Nummer, und je Spieler mit unsicherer Nummer."""
+    """Frame of the best reading of the back per player with a number, and per player with an unsure number."""
     import jersey_reader
     cache = Path(f"{det_path}.numbers.npz")
     if not cache.exists():
@@ -311,16 +311,16 @@ def main(argv: list[str] | None = None) -> None:
     auto = auto_for(args.det, identity, spots)
     open_, orphaned = update(path, Path(args.det).name.split(".")[0], identity, spots, args.seed, auto)
     kinds = Counter(k for s in spots for k in s.kinds)
-    print(f"{len(spots)} Stellen ({', '.join(f'{k} {v}' for k, v in sorted(kinds.items()))}); offen {open_}"
-          + (f"; verwaiste Antworten {len(orphaned)}" if orphaned else ""))
+    print(f"{len(spots)} spots ({', '.join(f'{k} {v}' for k, v in sorted(kinds.items()))}); open {open_}"
+          + (f"; orphaned answers {len(orphaned)}" if orphaned else ""))
     saved = ref.from_json(json.loads(path.read_text()))[1]
-    print(f"automatisch beantwortet {sum(1 for a in saved if a.source == 'auto')}, "
-          f"von Hand {len({a.spot for a in saved if a.source == 'hand' and not a.repeat})}, offen {open_}")
+    print(f"answered automatically {sum(1 for a in saved if a.source == 'auto')}, "
+          f"by hand {len({a.spot for a in saved if a.source == 'hand' and not a.repeat})}, open {open_}")
     print(f"-> {path}")
 
 
 def auto_for(det_path: str, identity: Mapping, spots: Sequence[ref.Spot]):
-    """Funktion für update(): beantwortet die klaren Stellen aus den gelernten Bildmerkmalen; None ohne Zwischenspeicher."""
+    """Function for update(): answers the clear spots from the learned image features; None without a cache."""
     import appearance
     import auto_answer
     scene = appearance.read_cache(det_path)
@@ -335,7 +335,7 @@ def auto_for(det_path: str, identity: Mapping, spots: Sequence[ref.Spot]):
 
 
 def veo_changes(identity: Mapping, ground: Mapping, det: Mapping, veo_dir: str, align: str, start: str) -> list[tuple[int, str]]:
-    """Zweite Meinung: Bilder, an denen laut Veo ein Spieler für mindestens 1 s die Person wechselt."""
+    """Second opinion: frames at which, according to Veo, a player changes person for at least 1 s."""
     import jersey_eval
     import track_players
     at = jersey_eval.reference(veo_dir, align)

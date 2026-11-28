@@ -1,11 +1,11 @@
-"""Körperbau je Spieler aus dem Körpermodell (Hilfsmodul): Schulter- und Hüftbreite, Längen von Oberschenkel, Unterschenkel, Rumpf und Armen.
+"""Build of each player from the body model (helper module): shoulder and hip width, lengths of thigh, shank, trunk and arms.
 
-Die Größe eines Spielers kommt aus der Messung im Bild (tools/scene_positions.py), die Proportionen bisher aus einer einzigen Schablone
-(pose_limits.SHARE). Jeder Spieler ist aber anders breit und gebaut. tools/veo_body.py liefert je Bild 70 Punkte; ihre Abstände sind unabhängig von
-der Drehung des Körpers und damit je Bild ein Maß für den Bau. Hier: Abstände im Verhältnis zur Körperlänge (Oberschenkel + Unterschenkel + Rumpf),
-Median über alle Bilder des Spielers, dann im Verhältnis zum Median aller Spieler. Das Körpermodell schätzt den Bau aus rund 100 Pixeln und neigt
-zum Durchschnitt; gemeinsame Verzerrungen (etwa erwachsene Proportionen) fallen durch den Vergleich der Spieler untereinander heraus, und wenige
-Bilder ziehen den Wert zur Schablone hin.
+A player's height comes from the measurement in the image (tools/scene_positions.py), the proportions so far from a single template
+(pose_limits.SHARE). But every player is built differently and has a different width. tools/veo_body.py delivers 70 points per frame; their distances are independent of
+the rotation of the body and are thus a measure of the build per frame. Here: distances relative to the body length (thigh + shank + trunk),
+median over all frames of the player, then relative to the median of all players. The body model estimates the build from about 100 pixels and tends
+towards the average; common distortions (such as adult proportions) drop out by comparing the players with each other, and a few
+frames pull the value towards the template.
 """
 import numpy as np
 
@@ -13,15 +13,15 @@ from body_pose import (L_ELBOW, L_HIP, L_KNEE, L_ANKLE, L_SHOULDER, L_WRIST, NEC
                        R_WRIST)
 
 PARTS = ("shoulder", "hip", "thigh", "shank", "torso", "upperArm", "foreArm")
-MIN_ROWS = 15        # Bilder, ab denen ein Spieler zum Vergleichswert (Median aller Spieler) beiträgt
-MIN_BOX = 60.0       # Pixel Boxhöhe: darunter ist der Bau im Bild nicht zu erkennen
-SHRINK = 40.0        # Bilder: so viele Bilder wiegen so viel wie die Schablone (n / (n + SHRINK) Anteil der Messung)
-WIDTH_RANGE = (0.85, 1.2)    # Faktor auf Schulter- und Hüftbreite
-LENGTH_RANGE = (0.93, 1.07)  # Faktor auf Längen der Knochen
+MIN_ROWS = 15        # frames from which a player contributes to the reference value (median of all players)
+MIN_BOX = 60.0       # pixels of box height: below this the build is not recognisable in the image
+SHRINK = 40.0        # frames: this many frames weigh as much as the template (n / (n + SHRINK) share of the measurement)
+WIDTH_RANGE = (0.85, 1.2)    # factor on shoulder and hip width
+LENGTH_RANGE = (0.93, 1.07)  # factor on bone lengths
 
 
 def _ratios(kp: np.ndarray) -> np.ndarray:
-    """(n, 70, 3) -> (n, 7): PARTS, jeweils geteilt durch die Körperlänge (Oberschenkel + Unterschenkel + Rumpf)."""
+    """(n, 70, 3) -> (n, 7): PARTS, each divided by the body length (thigh + shank + trunk)."""
     d = lambda a, b: np.linalg.norm(kp[:, a] - kp[:, b], axis=1)
     mean = lambda a, b: (a + b) / 2
     pelvis = (kp[:, L_HIP] + kp[:, R_HIP]) / 2
@@ -35,8 +35,8 @@ def _ratios(kp: np.ndarray) -> np.ndarray:
 
 
 def measure(body: dict, min_box=MIN_BOX) -> dict:
-    """Bau je Spieler: {Kennung: {"rows": n, PARTS...: Faktor gegen den Durchschnitt aller Spieler (1 = durchschnittlich)}}.
-    body: Inhalt von veo_body.py mit ids. Spieler ohne verwertbare Bilder fehlen im Ergebnis."""
+    """Build per player: {identifier: {"rows": n, PARTS...: factor against the average of all players (1 = average)}}.
+    body: content of veo_body.py with ids. Players without usable frames are missing from the result."""
     if not len(body["player"]):
         return {}
     kp = np.asarray(body["kp3d"], float)
@@ -65,8 +65,8 @@ def measure(body: dict, min_box=MIN_BOX) -> dict:
 
 
 def apply(lengths: dict, build: dict | None) -> dict:
-    """Knochenlängen (pose_limits.bone_lengths) mit dem Bau des Spielers. Die Körperhöhe (Oberschenkel + Unterschenkel + Rumpf) bleibt die gemessene:
-    Was ein Teil länger ist, wird den anderen abgezogen. Ohne Bau unverändert."""
+    """Bone lengths (pose_limits.bone_lengths) with the player's build. The body height (thigh + shank + trunk) stays the measured one:
+    whatever one part is longer is taken off the others. Unchanged without a build."""
     if not build:
         return lengths
     out = dict(lengths)

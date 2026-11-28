@@ -1,19 +1,19 @@
-"""Rechenbausteine für den Detektorvergleich (tools/detector_bench.py): Schwelle, Kacheln, Boxen und Ballspuren zweier Modelle verbinden.
+"""Computation building blocks for the detector comparison (tools/detector_bench.py): threshold, tiles, merging the boxes and ball tracks of two models.
 
-Ohne Modelle und ohne Grafikkarte nutzbar, damit sie sich ohne die schweren Bibliotheken prüfen lassen.
+Usable without models and without a GPU, so they can be tested without the heavy libraries.
 """
 import numpy as np
 
-from veo_ball import MAX_SPEED   # m/s: schneller fliegt der Ball nicht; dieselbe Grenze wie bei der Ballsuche
+from veo_ball import MAX_SPEED   # m/s: the ball does not fly faster; same limit as in the ball search
 
 LENSES = ("left", "right")
-SAME_BOX_IOU = 0.55       # so stark müssen sich zwei Boxen überdecken, um dieselbe Person zu sein
-SINGLE_CONF = 0.5         # Box, die nur ein Modell sieht, zählt erst ab dieser Sicherheit
-REACH_SLACK_M = 0.7       # m: Spielraum auf die Strecke, die der Ball schaffen kann (Messrauschen)
+SAME_BOX_IOU = 0.55       # two boxes must overlap this much to be the same person
+SINGLE_CONF = 0.5         # a box only one model sees counts from this confidence upwards
+REACH_SLACK_M = 0.7       # m: allowance on the distance the ball can cover (measurement noise)
 
 
 def filter_by_confidence(det, threshold):
-    """Kopie der Personenerkennung (Format von tools/veo_detect.py) ohne Boxen unter der Schwelle (fünfter Wert)."""
+    """Copy of the person detection (format of tools/veo_detect.py) without boxes below the threshold (fifth value)."""
     frames = [{**fr, **{k: [b for b in fr[k] if b[4] >= threshold] for k in LENSES}} for fr in det["frames"]]
     return {**det, "frames": frames}
 
@@ -27,7 +27,7 @@ def box_iou(a, b):
 
 
 def greedy_nms(boxes, iou=0.5):
-    """Boxen (x1, y1, x2, y2, Sicherheit); behält je Gruppe überlappender Boxen die sicherste."""
+    """Boxes (x1, y1, x2, y2, confidence); keeps the most confident of each group of overlapping boxes."""
     kept = []
     for b in sorted(boxes, key=lambda x: -x[4]):
         if all(box_iou(b, k) < iou for k in kept):
@@ -36,9 +36,9 @@ def greedy_nms(boxes, iou=0.5):
 
 
 def tile_origins(length, size, overlap):
-    """Anfänge der Kacheln entlang einer Achse; die letzte Kachel schließt bündig mit dem Rand ab."""
+    """Starts of the tiles along an axis; the last tile ends flush with the edge."""
     if size <= 0 or not 0 <= overlap < 1:
-        raise ValueError("Kachelgröße muss positiv und die Überlappung in [0, 1) liegen")
+        raise ValueError("tile size must be positive and the overlap must lie in [0, 1)")
     if length <= size:
         return [0]
     step = max(1, int(size * (1 - overlap)))
@@ -55,7 +55,7 @@ def _fuse_lens(a, b, min_iou, single_conf):
                 best_iou, best = v, j
         if best_iou >= min_iou:
             used.add(best)
-            out.append([round((p + q) / 2, 1) for p, q in zip(box[:4], b[best][:4])] + [(box[4] + b[best][4]) / 2] + list(box[5:]))   # Sicherheit ungerundet
+            out.append([round((p + q) / 2, 1) for p, q in zip(box[:4], b[best][:4])] + [(box[4] + b[best][4]) / 2] + list(box[5:]))   # confidence unrounded
         elif box[4] >= single_conf:
             out.append(box)
     out += [other for j, other in enumerate(b) if j not in used and other[4] >= single_conf]
@@ -63,18 +63,18 @@ def _fuse_lens(a, b, min_iou, single_conf):
 
 
 def fuse_detections(a, b, min_iou=SAME_BOX_IOU, single_conf=SINGLE_CONF):
-    """Verschmilzt die Personenerkennungen zweier Modelle für dieselben Bilder: Boxen, die beide sehen, werden gemittelt
-    (Zusatzwerte wie die Trikotfarbe stammen von a); Boxen, die nur eines sieht, bleiben ab single_conf."""
+    """Merges the person detections of two models for the same frames: boxes both see are averaged
+    (extra values such as the shirt colour come from a); boxes only one sees are kept from single_conf upwards."""
     if len(a["frames"]) != len(b["frames"]):
-        raise ValueError("beide Erkennungen müssen dieselben Bilder abdecken")
+        raise ValueError("both detections must cover the same frames")
     if any(fa.get("frame") != fb.get("frame") for fa, fb in zip(a["frames"], b["frames"])):
-        raise ValueError("die Bildnummern beider Erkennungen stimmen nicht überein")
+        raise ValueError("the frame numbers of the two detections do not match")
     frames = [{**fa, **{k: _fuse_lens(fa[k], fb[k], min_iou, single_conf) for k in LENSES}} for fa, fb in zip(a["frames"], b["frames"])]
     return {**a, "frames": frames}
 
 
 def _reachable(pos, frame, point, fps):
-    """Schafft der Ball den Weg vom letzten bekannten Punkt davor und zum nächsten danach zu `point`?"""
+    """Can the ball make the way from the last known point before to `point` and on to the next one after?"""
     known = np.flatnonzero(~np.isnan(pos[:, 0]))
     before, after = known[known < frame], known[known > frame]
     for other, gap in ((before[-1:], lambda g: frame - g), (after[:1], lambda g: g - frame)):
@@ -85,10 +85,10 @@ def _reachable(pos, frame, point, fps):
 
 
 def merge_ball_tracks(primary, secondary, fps):
-    """Füllt Lücken der Ballspur `primary` (n, 2) mit Punkten von `secondary`, soweit der Ball sie von seinen bekannten
-    Nachbarpunkten aus erreichen kann. Rückgabe: (Spur, Anzahl ergänzter Bilder)."""
+    """Fills gaps of the ball track `primary` (n, 2) with points from `secondary`, as far as the ball can reach them from its known
+    neighbouring points. Returns: (track, number of added frames)."""
     if primary.shape != secondary.shape:
-        raise ValueError("beide Ballspuren müssen gleich viele Bilder haben")
+        raise ValueError("both ball tracks must have the same number of frames")
     merged = primary.copy()
     gaps = np.flatnonzero(np.isnan(primary[:, 0]) & ~np.isnan(secondary[:, 0]))
     added = 0

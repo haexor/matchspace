@@ -1,27 +1,27 @@
-"""Eigene Referenz einer Szene: Personen aus der Zuordnung der Auswertung und den Antworten an strittigen Stellen.
+"""Own reference of a scene: persons from the analysis's assignment and the answers at disputed spots.
 
-Reine Logik ohne Datei-, Video- oder Netzzugriff (specs/003-eigene-referenz/data-model.md, research.md R2):
-  - Jede strittige Stelle schneidet ihre Beteiligten in Abschnitte (vorher, nachher). Stellen zur Nummer schneiden
-    nicht.
-  - Eine Antwort verknüpft Abschnitte: Der Abschnitt nach der Stelle gehört zur Person eines Abschnitts davor, ist
-    eine andere Person oder ist unklar. Personen sind zusammenhängende Gruppen verknüpfter Abschnitte.
-  - Abschnitte ohne Antwort gelten als richtig zugeordnet (die bewusste Annahme „unauffällig heißt richtig“); nach
-    einer offenen oder unklaren Stelle zählt der folgende Abschnitt nicht.
-  - Antworten hängen an Bild, Linse und Box ihrer Beteiligten und werden nach einer neuen Auswertung darüber
-    wiedergefunden.
+Pure logic with no file, video or network access (specs/003-own-reference/data-model.md, research.md R2):
+  - Each disputed spot cuts its participants into segments (before, after). Spots about the number do not
+    cut.
+  - An answer links segments: the segment after the spot belongs to the person of a segment before it, is
+    another person, or is unclear. Persons are connected groups of linked segments.
+  - Segments without an answer count as correctly assigned (the deliberate assumption "unremarkable means correct"); after
+    an open or unclear spot the following segment does not count.
+  - Answers are attached to the frame, lens and box of their participants and are found again through them after a new
+    analysis.
 """
 from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass, field
 
-NO_CUT = ("number", "number-unsure")   # Stellen nur zur Nummer: kein Schnitt
-REFIND_IOU = 0.5                       # Überlappung der Anker-Boxen beim Wiederfinden
-REFIND_FRAMES = 15                     # so weit dürfen wiedergefundene Stellen zeitlich auseinanderliegen
+NO_CUT = ("number", "number-unsure")   # spots only about the number: no cut
+REFIND_IOU = 0.5                       # overlap of the anchor boxes when finding again
+REFIND_FRAMES = 15                     # refound spots may be this far apart in time
 
 
 @dataclass
 class Participant:
-    """Ein Spieler der Auswertung an einer Stelle; anchor: [Bild, Linse, Box, x1, y1, x2, y2] am Rand der Stelle."""
+    """A player of the analysis at a spot; anchor: [frame, lens, box, x1, y1, x2, y2] at the edge of the spot."""
     player: str
     letter: str
     anchor: list
@@ -53,20 +53,20 @@ class Answer:
     anchors: dict
     at: str
     repeat: bool = False
-    source: str = "hand"   # hand: vom Nutzer; auto: von der Auswertung beantwortet (tools/auto_answer.py)
+    source: str = "hand"   # hand: by the user; auto: answered by the analysis (tools/auto_answer.py)
 
 
 @dataclass
 class Persons:
-    of: dict             # (Bild, Linse, Box) -> Person
-    number: dict         # Person -> Nummer (vom Nutzer)
-    team: dict           # Person -> Mannschaft (Mehrheit der Erkennungen)
-    open: int            # offene Stellen
-    unclear: int         # Stellen mit mindestens einer unklaren Zuordnung
+    of: dict             # (frame, lens, box) -> person
+    number: dict         # person -> number (from the user)
+    team: dict           # person -> team (majority of the detections)
+    open: int            # open spots
+    unclear: int         # spots with at least one unclear assignment
 
 
 def mapping_of(spot: Spot, answer: Answer | None) -> dict:
-    """Zuordnung Buchstabe nachher -> Buchstabe vorher, "other" oder "unclear"."""
+    """Assignment letter after -> letter before, "other" or "unclear"."""
     if answer is None or answer.choice == "unclear":
         return {p.letter: "unclear" for p in spot.after}
     if answer.choice == "proposed":
@@ -104,7 +104,7 @@ class _Union:
 
 
 def persons(identity: Mapping, spots: Sequence[Spot], answers: Sequence[Answer]) -> Persons:
-    """Personen je Erkennung aus Zuordnung, Stellen und Antworten."""
+    """Persons per detection from assignment, spots and answers."""
     cuts: dict[str, set[int]] = {}
     for s in spots:
         if any(k in NO_CUT for k in s.kinds):
@@ -161,7 +161,7 @@ def persons(identity: Mapping, spots: Sequence[Spot], answers: Sequence[Answer])
 
 
 def conflicts(identity: Mapping, p: Persons) -> list[str]:
-    """Widersprüche der Referenz (FR-015) als Hinweise."""
+    """Contradictions of the reference (FR-015) as warnings."""
     out = []
     at: dict[tuple, int] = Counter((person, det[0]) for det, person in p.of.items())
     twice = sorted({person for (person, _), n in at.items() if n > 1}, key=str)
@@ -191,7 +191,7 @@ def _same(a: Sequence, b: Sequence) -> bool:
 
 
 def _match(s: Spot, t: Spot) -> dict[str, str] | None:
-    """Buchstaben von s -> Buchstaben von t, wenn jeder Beteiligte von s in t wiederzufinden ist."""
+    """Letters of s -> letters of t, if every participant of s can be found again in t."""
     letters = {}
     for side in ("before", "after"):
         for p in getattr(s, side):
@@ -205,7 +205,7 @@ def _match(s: Spot, t: Spot) -> dict[str, str] | None:
 
 
 def refind(old: Sequence[Spot], answers: Sequence[Answer], new: Sequence[Spot]) -> tuple[list[Answer], list[Answer]]:
-    """Antworten zu Stellen einer neuen Auswertung: über die Anker der Beteiligten. Rückgabe (übernommen, verwaist)."""
+    """Answers for the spots of a new analysis: via the participants' anchors. Returns (kept, orphaned)."""
     by_id = {s.id: s for s in old}
     kept, orphaned = [], []
     for a in answers:

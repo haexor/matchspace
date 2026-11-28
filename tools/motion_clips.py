@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
-"""Natürliche Bewegungsabläufe (Stehen, Gehen, Laufen) als Vorlage für die Körperhaltung (Hilfsmodul).
+"""Natural movement sequences (standing, walking, running) as a template for the pose (helper module).
 
-Das Körpermodell web/models/Xbot.glb bringt aufgezeichnete Bewegungen eines Menschen mit
-(Motion Capture, Mixamo): Stehen, Gehen, Laufen, jeweils auf der Stelle. Daraus werden die
-Richtungen der Knochen des 20-Gelenk-Skeletts gelesen und nach Schrittphase und Tempo
-abrufbar gemacht. Diese Vorlage füllt alles, was das Video nicht zeigt: verdeckte Spieler,
-nicht erkannte Gelenke, die Tiefe der Haltung. Sie ersetzt den früheren, von Hand gebauten
-Laufzyklus.
+The body model web/models/Xbot.glb comes with recorded movements of a human
+(motion capture, Mixamo): standing, walking, running, each in place. From these the
+directions of the bones of the 20-joint skeleton are read and made
+retrievable by step phase and speed. This template fills in everything the video does not show: occluded players,
+undetected joints, the depth of the pose. It replaces the earlier, hand-built
+run cycle.
 
-Phase 0 ist der Moment, in dem der linke Fuß vorn aufsetzt; ein Umlauf (2π) ist ein Doppelschritt.
-Körpersystem: x vorwärts, y links, z hoch.
+Phase 0 is the moment the left foot lands in front; one revolution (2π) is a double step.
+Body system: x forward, y left, z up.
 
-Zum Ansehen:
-    .venv/bin/python tools/motion_clips.py            # druckt Tempo und Schrittfrequenz der Vorlagen
+To have a look:
+    .venv/bin/python tools/motion_clips.py            # prints speed and step frequency of the templates
 """
 import json
 import math
@@ -28,17 +28,17 @@ from synth_poses import NAMES  # noqa: E402
 
 MODEL = Path(__file__).parent.parent / "web" / "models" / "Xbot.glb"
 PREFIX = "mixamorig:"
-SAMPLES = 48          # Stützstellen je Doppelschritt
+SAMPLES = 48          # sample points per double step
 I = {n: i for i, n in enumerate(NAMES)}
 PARENT = {"neck": "pelvis", "head": "neck", "nose": "head", "lShoulder": "neck", "rShoulder": "neck",
           "lElbow": "lShoulder", "rElbow": "rShoulder", "lWrist": "lElbow", "rWrist": "rElbow",
           "lHip": "pelvis", "rHip": "pelvis", "lKnee": "lHip", "rKnee": "rHip", "lAnkle": "lKnee", "rAnkle": "rKnee",
           "lHeel": "lAnkle", "rHeel": "rAnkle", "lToe": "lHeel", "rToe": "rHeel"}
 ORDER = [n for n in NAMES if n != "pelvis"]
-MAX_CADENCE = 1.75    # Doppelschritte je Sekunde im Sprint
+MAX_CADENCE = 1.75    # double steps per second in a sprint
 SPRINT = 8.0          # m/s
-STANDING = 0.5        # m/s: darunter steht der Spieler (die gemessene Bahn zittert um einige Dezimeter je Sekunde)
-GAIT_RAMP = 0.25      # m/s über STANDING, bis die Beine die volle Kniebeugung des Gangs zeigen
+STANDING = 0.5        # m/s: below this the player is standing (the measured path jitters by a few decimetres per second)
+GAIT_RAMP = 0.25      # m/s above STANDING until the legs show the full knee flexion of the gait
 
 
 def _quat_matrix(q):
@@ -66,7 +66,7 @@ class _Glb:
         return np.frombuffer(self.bin, np.float32, a["count"] * width, offset).reshape(a["count"], width)
 
     def world(self, local):
-        """local: {knoten: (t, q, s)} überschreibt die Ruhehaltung. Rückgabe: je Knoten (Drehung 3×3 samt Maßstab, Ort)."""
+        """local: {node: (t, q, s)} overrides the rest pose. Returns: per node (rotation 3×3 including scale, location)."""
         cache = {}
 
         def solve(i):
@@ -83,7 +83,7 @@ class _Glb:
         return solve
 
     def clip(self, name):
-        """Rückgabe: Zeiten (n) und je Zeit ein dict knoten -> (t, q, s)."""
+        """Returns: times (n) and per time a dict node -> (t, q, s)."""
         anim = next(a for a in self.g["animations"] if a["name"] == name)
         times, tracks = None, {}
         for ch in anim["channels"]:
@@ -110,9 +110,9 @@ class _Glb:
 
 
 def _joints(glb, local, rest_foot):
-    """20 Gelenke im Körpersystem (x vorwärts, y links, z hoch) aus einer Haltung des Modells."""
+    """20 joints in the body system (x forward, y left, z up) from a pose of the model."""
     solve = glb.world(local)
-    to_body = np.array([[0, 0, 1.0], [1.0, 0, 0], [0, 1.0, 0]])  # glTF: x links, y hoch, z vorwärts
+    to_body = np.array([[0, 0, 1.0], [1.0, 0, 0], [0, 1.0, 0]])  # glTF: x left, y up, z forward
 
     def at(name):
         return to_body @ solve(glb.index[PREFIX + name])[1]
@@ -129,7 +129,7 @@ def _joints(glb, local, rest_foot):
     for s, side in (("l", "Left"), ("r", "Right")):
         out[I[s + "Shoulder"]], out[I[s + "Elbow"]], out[I[s + "Wrist"]] = at(side + "Arm"), at(side + "ForeArm"), at(side + "Hand")
         out[I[s + "Knee"]], out[I[s + "Ankle"]] = at(side + "Leg"), at(side + "Foot")
-        # Sohle: in der Ruhehaltung waagerecht; Ferse 6 cm hinter, Spitze 19 cm vor dem Knöchel, beide 7 cm tiefer
+        # Sole: horizontal in the rest pose; heel 6 cm behind, toe 19 cm in front of the ankle, both 7 cm lower
         r = turn(side + "Foot") @ rest_foot[side].T
         out[I[s + "Heel"]] = out[I[s + "Ankle"]] + r @ np.array([-0.06, 0, -0.07])
         out[I[s + "Toe"]] = out[I[s + "Ankle"]] + r @ np.array([0.19, 0, -0.07])
@@ -145,10 +145,10 @@ def _directions(joints):
 
 
 def _cycle(glb, name, rest_foot):
-    """Ein Doppelschritt, auf SAMPLES Stützstellen gebracht, Phase 0 = linker Fuß setzt vorn auf. Rückgabe: Gelenke, Tempo, Dauer."""
+    """One double step, resampled to SAMPLES sample points, phase 0 = left foot lands in front. Returns: joints, speed, duration."""
     times, frames = glb.clip(name)
     joints = np.array([_joints(glb, f, rest_foot) for f in frames])
-    if np.allclose(joints[0], joints[-1], atol=0.02):   # letztes Bild wiederholt das erste
+    if np.allclose(joints[0], joints[-1], atol=0.02):   # the last frame repeats the first
         times, joints = times[:-1], joints[:-1]
         period = float(times[-1] - times[0] + (times[1] - times[0]))
     else:
@@ -161,7 +161,7 @@ def _cycle(glb, name, rest_foot):
     a = src.astype(int) % n
     w = (src - src.astype(int))[:, None, None]
     even = joints[a] * (1 - w) + joints[(a + 1) % n] * w
-    # Tempo: so schnell wandert der stehende Fuß gegenüber dem Becken nach hinten
+    # Speed: this is how fast the planted foot moves backwards relative to the pelvis
     rel = even - even[:, :1]
     back = []
     for foot in ("lAnkle", "rAnkle"):
@@ -191,13 +191,13 @@ class Clips:
         self.run_mean = self.run.mean(axis=0)
 
     def cadence(self, speed):
-        """Doppelschritte je Sekunde bei diesem Tempo (m/s)."""
+        """Double steps per second at this speed (m/s)."""
         speed = np.asarray(speed, float)
         return np.interp(speed, [0.0, self.walk_speed, self.run_speed, SPRINT],
                          [0.75 * self.walk_cadence, self.walk_cadence, self.run_cadence, MAX_CADENCE])
 
     def directions(self, phase, speed):
-        """Knochenrichtungen (..., 20, 3) im Körpersystem für Phase (rad) und Tempo (m/s); beide gleich geformt."""
+        """Bone directions (..., 20, 3) in the body system for phase (rad) and speed (m/s); both of the same shape."""
         phase, speed = np.asarray(phase, float), np.asarray(speed, float)
         pos = (phase % (2 * math.pi)) / (2 * math.pi) * SAMPLES
         a = pos.astype(int) % SAMPLES
@@ -206,7 +206,7 @@ class Clips:
         run = self.run[a] * (1 - w) + self.run[(a + 1) % SAMPLES] * w
         s = speed[..., None, None]
         to_run = np.clip((s - self.walk_speed) / (self.run_speed - self.walk_speed), 0, 1)
-        # über dem Tempo der Vorlage: Ausschlag um die mittlere Laufhaltung vergrößern
+        # above the speed of the template: enlarge the swing around the mean running pose
         extra = np.clip((s - self.run_speed) / self.run_speed, 0, 1) * 0.35
         fast = run + extra * (run - self.run_mean)
         slow = self._slow(walk, s)
@@ -216,15 +216,15 @@ class Clips:
         return d
 
     def _slow(self, walk, s):
-        """Langsames Gehen: kürzere Schritte, aber dieselbe Kniebeugung im Schwung wie beim Gehen.
+        """Slow walking: shorter steps, but the same knee flexion in the swing as when walking.
 
-        Mischt man Stehen und Gehen einfach, wird jeder Winkel kleiner, auch die Beugung des Knies; das Bein
-        schwingt dann steif wie eine Stelze. Hier wird nur der Ausschlag der Oberschenkel (und der Arme) auf
-        die kürzere Schrittlänge verkleinert. Unterschenkel und Fuß folgen mit den Winkeln des Gangs."""
+        If standing and walking are simply blended, every angle gets smaller, including the knee flexion; the leg
+        then swings stiff like a stilt. Here only the swing of the thighs (and arms) is reduced to
+        the shorter stride length. Lower leg and foot follow with the angles of the gait."""
         def unit(v):
             return v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-9)
 
-        def carry(u, v, w):  # dreht w mit der kürzesten Drehung, die u auf v legt
+        def carry(u, v, w):  # rotates w with the shortest rotation that takes u onto v
             k, c = np.cross(u, v), (u * v).sum(axis=-1, keepdims=True)
             return w * c + np.cross(k, w) + k * (k * w).sum(axis=-1, keepdims=True) / np.maximum(1 + c, 1e-6)
 
@@ -253,5 +253,5 @@ def load():
 
 if __name__ == "__main__":
     c = load()
-    print(f"Gehen: {c.walk_speed:.2f} m/s bei {c.walk_cadence:.2f} Doppelschritten/s; Laufen: {c.run_speed:.2f} m/s bei {c.run_cadence:.2f}")
-    print("Schrittfrequenz bei 0/2/4/6/8 m/s:", np.round(c.cadence([0, 2, 4, 6, 8]), 2))
+    print(f"Walking: {c.walk_speed:.2f} m/s at {c.walk_cadence:.2f} double steps/s; running: {c.run_speed:.2f} m/s at {c.run_cadence:.2f}")
+    print("Step frequency at 0/2/4/6/8 m/s:", np.round(c.cadence([0, 2, 4, 6, 8]), 2))

@@ -4,7 +4,7 @@ from pathlib import Path
 
 import numpy as np
 
-from tests import helpers  # noqa: F401  (macht tools/ importierbar)
+from tests import helpers  # noqa: F401  (makes tools/ importable)
 import ball_motion as bm
 import ball_physics as bp
 import own_scene
@@ -121,12 +121,12 @@ class AttachLimitTest(unittest.TestCase):
         return np.tile(ball, (T, 1)), feet
 
     def test_lateral_pull_is_small(self):
-        ball, feet = self.scene([0.0, 0.0], [0.6, 0.0])         # Fuß 0,6 m quer zur Blickrichtung (y)
+        ball, feet = self.scene([0.0, 0.0], [0.6, 0.0])         # foot 0.6 m across the viewing direction (y)
         out = own_scene.attach_ball(ball, feet, 25, None, eye=self.EYE)
         self.assertLessEqual(abs(out[6, 0] - ball[6, 0]), own_scene.MAX_LATERAL + 1e-6)
 
     def test_radial_pull_may_be_larger(self):
-        ball, feet = self.scene([0.0, 0.0], [0.0, 0.5])         # Fuß 0,5 m weiter hinten in Blickrichtung
+        ball, feet = self.scene([0.0, 0.0], [0.0, 0.5])         # foot 0.5 m further back in the viewing direction
         free = own_scene.attach_ball(ball, feet, 25, None)
         out = own_scene.attach_ball(ball, feet, 25, None, eye=self.EYE)
         self.assertGreater(out[6, 1], 0.1)
@@ -146,7 +146,7 @@ class FillRawTest(unittest.TestCase):
         direction = np.tile([0.0, 1.0, 0.0], (n, 1))
         rng = np.zeros(n)
         found = np.zeros(n, bool)
-        for f, y in found_at.items():                # Erkennung am Boden bei (0, y): Punkt = Ursprung + Richtung * Entfernung
+        for f, y in found_at.items():                # detection on the ground at (0, y): point = origin + direction * range
             rng[f] = y + 30.0
             found[f] = True
         return origin, direction, rng, found
@@ -169,7 +169,7 @@ class FillRawTest(unittest.TestCase):
         self.assertEqual(kind[8], bm.GROUND)
 
     def test_jump_is_not_taken_and_does_not_move_the_anchor(self):
-        got, _, kind = self.run_fill({5: bm.GROUND}, {8: 9.0, 9: 0.2})   # 9 m in 0,1 s: nein; danach wieder nah am Anker
+        got, _, kind = self.run_fill({5: bm.GROUND}, {8: 9.0, 9: 0.2})   # 9 m in 0.1 s: no; afterwards close to the anchor again
         self.assertEqual(kind[8], 0)
         self.assertEqual(kind[9], bm.GROUND)
 
@@ -190,7 +190,7 @@ class FillRawTest(unittest.TestCase):
         self.assertEqual(got, 0)
 
     def test_too_old_anchor_is_not_used(self):
-        got, _, _ = self.run_fill({0: bm.GROUND}, {25: 0.3})        # 0,83 s
+        got, _, _ = self.run_fill({0: bm.GROUND}, {25: 0.3})        # 0.83 s
         self.assertEqual(got, 0)
 
 
@@ -205,25 +205,25 @@ class BridgeTest(unittest.TestCase):
         return xy, z
 
     def test_plausible_gap_is_a_straight_roll(self):
-        xy, z = self.track(30, {4: (0.0, 0.0), 22: (7.2, 0.0)})     # 18 Bilder = 0,72 s: 10 m/s
+        xy, z = self.track(30, {4: (0.0, 0.0), 22: (7.2, 0.0)})     # 18 frames = 0.72 s: 10 m/s
         out, oz = bm.bridge(xy, z, self.FPS)
         self.assertFalse(np.isnan(out[10:22, 0]).any())
         self.assertTrue((np.diff(out[4:23, 0]) > 0).all())
-        self.assertGreater(oz[13], 0.0)                                # schnell und kurz: Flug mit Bogen
+        self.assertGreater(oz[13], 0.0)                                # fast and short: flight with an arc
 
     def test_slow_gap_stays_on_the_ground(self):
-        xy, z = self.track(40, {4: (0.0, 0.0), 19: (2.4, 0.0)})        # 0,6 s: 4 m/s
+        xy, z = self.track(40, {4: (0.0, 0.0), 19: (2.4, 0.0)})        # 0.6 s: 4 m/s
         out, oz = bm.bridge(xy, z, self.FPS)
         self.assertTrue((oz[5:19] == 0).all())
         self.assertFalse(np.isnan(out[5:19, 0]).any())
 
     def test_gap_over_a_second_is_not_invented(self):
-        xy, z = self.track(80, {4: (0.0, 0.0), 54: (10.0, 0.0)})      # 2 s, 5 m/s: glaubwürdig schnell, aber zu lange ungesehen
+        xy, z = self.track(80, {4: (0.0, 0.0), 54: (10.0, 0.0)})      # 2 s, 5 m/s: credibly fast, but unseen for too long
         out, _ = bm.bridge(xy, z, self.FPS)
         self.assertTrue(np.isnan(out[10:50, 0]).all())
 
     def test_impossible_speed_leaves_the_gap_empty(self):
-        xy, z = self.track(30, {4: (0.0, 0.0), 14: (20.0, 0.0)})    # 20 m in 0,4 s: 50 m/s
+        xy, z = self.track(30, {4: (0.0, 0.0), 14: (20.0, 0.0)})    # 20 m in 0.4 s: 50 m/s
         out, _ = bm.bridge(xy, z, self.FPS)
         self.assertTrue(np.isnan(out[5:14, 0]).all())
         np.testing.assert_allclose(out[4], [0.0, 0.0])
@@ -238,7 +238,7 @@ class BridgeTest(unittest.TestCase):
         xy, z = self.track(100, {30: (1.0, 2.0), 60: (1.0, 2.0)})
         out, _ = bm.bridge(xy, z, self.FPS)
         self.assertTrue(np.isnan(out[:5, 0]).all())
-        np.testing.assert_allclose(out[10], [1.0, 2.0])               # 1 s vor der ersten Lage gehalten
+        np.testing.assert_allclose(out[10], [1.0, 2.0])               # held for 1 s before the first position
         self.assertTrue(np.isnan(out[95, 0]))
         np.testing.assert_allclose(out[70], [1.0, 2.0])
 
@@ -249,7 +249,7 @@ class BridgeTest(unittest.TestCase):
 
 
 class FlightContactsTest(unittest.TestCase):
-    """Ein Wurf, vom Rand aus gesehen: Kontakte mitten im Flug sind keine, ein Knick der Bahn ist einer; der Flug reicht bis zum Abwurf."""
+    """A throw, seen from the edge: contacts in mid-flight are none, a kink in the path is one; the flight reaches back to the release."""
     FPS = 30.0
     CAM = np.array([0.0, -40.0, 8.0])
 
@@ -262,7 +262,7 @@ class FlightContactsTest(unittest.TestCase):
         t = np.arange(n) / self.FPS
         v = np.array([8.0, 1.0, 7.0])
         pts = np.array([0.0, 0.0, 1.0]) + t[:, None] * v - 0.5 * bp.G * (t ** 2)[:, None] * np.array([0.0, 0.0, 1.0])
-        if kick_at is not None:           # nach dem Kontakt eine andere Richtung (Tempo und Richtung ändern sich schlagartig)
+        if kick_at is not None:           # a different direction after the contact (speed and direction change abruptly)
             u = t[kick_at:] - t[kick_at]
             v2 = np.array([-5.0, 3.0, 4.0])
             pts[kick_at:] = pts[kick_at] + u[:, None] * v2 - 0.5 * bp.G * (u ** 2)[:, None] * np.array([0.0, 0.0, 1.0])
@@ -283,7 +283,7 @@ class FlightContactsTest(unittest.TestCase):
 
     def test_flight_reaches_back_to_the_release(self):
         pts = self.flight()
-        pts[:10] = pts[10]                # vorher liegt der Ball in der Hand
+        pts[:10] = pts[10]                # before that the ball is in the hand
         o, d, r = self.rays(pts)
         found = np.ones(len(r), bool)
         kind, fit = bp.choose(o[14:], d[14:], np.arange(14, len(r)) / self.FPS, r[14:])
@@ -297,9 +297,9 @@ class FlightContactsTest(unittest.TestCase):
 
 
 class _AirTruth(unittest.TestCase):
-    """Hilfe für die Flugtests: ein Schuss vom Boden mit bekannter Parabel (kein eigener Test)."""
+    """Helper for the flight tests: a shot from the ground with a known parabola (not a test of its own)."""
     FPS = 25.0
-    V = np.array([8.0, 2.0, 9.0])       # m/s: Abschuss aus dem Stand vom Boden, Flugdauer 2*9/9,81 = 1,83 s
+    V = np.array([8.0, 2.0, 9.0])       # m/s: launched from rest on the ground, flight duration 2*9/9.81 = 1.83 s
 
     def truth(self, t):
         c = ball_zero = bm.ball_physics.RADIUS
@@ -318,26 +318,26 @@ class _AirTruth(unittest.TestCase):
 
 
 class AirBridgeTest(_AirTruth):
-    """Ein Hochschuss: Der Anfang des Flugs ist zu sehen, dann nicht mehr; die Lücke wird aus der Wurfparabel gefüllt, wenn das Gesehene sie bestimmt."""
+    """A high shot: the start of the flight is visible, then not any more; the gap is filled from the projectile parabola if what was seen determines it."""
 
     def test_start_of_flight_seen_and_landing_seen_fills_the_arc(self):
         land = self.truth(1.83)[:2]
-        xy, z = self.build(range(0, 13), roll_to={f: land + [0.4 * (f - 50) / 25, 0] for f in range(50, 60)})     # Beginn 0–0,5 s, Ball wieder ab 2,0 s am Boden (Landung 1,83 s)
+        xy, z = self.build(range(0, 13), roll_to={f: land + [0.4 * (f - 50) / 25, 0] for f in range(50, 60)})     # start 0–0.5 s, ball on the ground again from 2.0 s (landing 1.83 s)
         out, oz = bm.bridge(xy, z, self.FPS)
         self.assertFalse(np.isnan(out[13:50, 0]).any())
-        self.assertGreater(oz[13:50].max(), 3.5)                         # der Scheitel liegt bei 4,1 m
+        self.assertGreater(oz[13:50].max(), 3.5)                         # the apex is at 4.1 m
         self.assertAlmostEqual(float(oz[34]), self.truth(34 / self.FPS)[2] - bm.ball_physics.RADIUS, delta=0.15)
 
     def test_long_unseen_roll_after_the_landing_stays_empty(self):
         land = self.truth(1.83)[:2]
-        xy, z = self.build(range(0, 13), roll_to={f: land + [3.0, 0] for f in range(90, 100)})     # Landung bei 1,83 s, nächste Lage erst bei 3,6 s
+        xy, z = self.build(range(0, 13), roll_to={f: land + [3.0, 0] for f in range(90, 100)})     # landing at 1.83 s, next position only at 3.6 s
         out, oz = bm.bridge(xy, z, self.FPS)
-        self.assertFalse(np.isnan(out[14:44, 0]).any())          # der Flug bis zur Landung wird gezeichnet
+        self.assertFalse(np.isnan(out[14:44, 0]).any())          # the flight up to the landing is drawn
         self.assertGreater(oz[14:44].max(), 3.5)
-        self.assertTrue(np.isnan(out[50:88, 0]).all())            # das Rollen danach nicht
+        self.assertTrue(np.isnan(out[50:88, 0]).all())            # the rolling afterwards is not
 
     def test_both_sides_in_the_air_one_parabola(self):
-        xy, z = self.build(list(range(0, 10)) + list(range(36, 44)))     # Lücke 0,4–1,4 s = 1 s
+        xy, z = self.build(list(range(0, 10)) + list(range(36, 44)))     # gap 0.4–1.4 s = 1 s
         out, oz = bm.bridge(xy, z, self.FPS)
         self.assertFalse(np.isnan(out[10:36, 0]).any())
         for f in (15, 25, 30):
@@ -351,9 +351,9 @@ class AirBridgeTest(_AirTruth):
 
     def test_flight_seen_only_after_the_gap_comes_from_the_ground_where_it_was(self):
         xy, z = self.build(range(0, 0))
-        xy[:6], z[:6] = np.array([0.0, 0.0]), 0.0                        # Ball liegt bis 0,2 s ruhig am Boden
-        for f in range(30, 40):                                           # Flug ab 1,2 s zu sehen
-            p = self.truth(f / self.FPS - 0.2 - 0.0)                       # Abschuss bei 0,2 s
+        xy[:6], z[:6] = np.array([0.0, 0.0]), 0.0                        # ball lies still on the ground until 0.2 s
+        for f in range(30, 40):                                           # flight visible from 1.2 s
+            p = self.truth(f / self.FPS - 0.2 - 0.0)                       # launch at 0.2 s
             if p[2] > bm.ball_physics.RADIUS + 0.3:
                 xy[f], z[f] = p[:2] - self.truth(0.0)[:2], p[2] - bm.ball_physics.RADIUS
         out, oz = bm.bridge(xy, z, self.FPS)
@@ -367,26 +367,26 @@ class AirBridgeTest(_AirTruth):
 
 
 class AirContactTest(_AirTruth):
-    """Ein hoher Ball wird per Kopf angenommen: Der Flug gilt bis zum Spieler, danach geht der Ball woanders hin als gerechnet."""
+    """A high ball is controlled with the head: the flight holds up to the player, afterwards the ball goes elsewhere than computed."""
     N = 100
 
     def players_at(self, *points):
         return np.tile(np.array(points, float)[None], (self.N, 1, 1))
 
     def mismatch(self, near=None):
-        """Flug bis 0,5 s gesehen; später Lage am Boden 6 m von der gerechneten Landung (14,6 / 3,7) entfernt, ab 2,0 s."""
+        """Flight seen until 0.5 s; later a ground position 6 m from the computed landing (14.6 / 3.7), from 2.0 s."""
         land = self.truth(1.83)[:2]
         return self.build(range(0, 13), roll_to={f: (land + [-6.0, 0.0] if near is None else near) for f in range(50, 60)})
 
     def test_flight_is_drawn_to_the_player_who_heads_it_then_goes_straight_to_the_next_seen_place(self):
         xy, z = self.mismatch()
-        head = self.truth(1.56)                                        # beim Abstieg in 2,3 m Höhe
+        head = self.truth(1.56)                                        # on the way down at 2.3 m height
         out, oz = bm.bridge(xy, z, self.FPS, self.players_at(head[:2], [40.0, 40.0]))
         contact = int(round(1.56 * self.FPS))
         self.assertFalse(np.isnan(out[13:50, 0]).any())
         for f in (20, 30, contact - 2):
             np.testing.assert_allclose(out[f], self.truth(f / self.FPS)[:2], atol=0.05)
-        self.assertLess(np.linalg.norm(out[contact + 1] - head[:2]), 1.5)    # danach nicht mehr auf der Parabel: gerade zur nächsten Lage
+        self.assertLess(np.linalg.norm(out[contact + 1] - head[:2]), 1.5)    # afterwards no longer on the parabola: straight to the next position
         self.assertGreater(np.linalg.norm(out[48] - self.truth(48 / self.FPS)[:2]), 3.0)
 
     def test_unknown_after_the_contact_when_the_next_place_is_too_far(self):
@@ -398,7 +398,7 @@ class AirContactTest(_AirTruth):
 
     def test_ball_flying_over_the_player_is_no_contact(self):
         xy, z = self.mismatch()
-        out, _ = bm.bridge(xy, z, self.FPS, self.players_at(self.truth(1.2)[:2]))     # dort in 3,8 m Höhe
+        out, _ = bm.bridge(xy, z, self.FPS, self.players_at(self.truth(1.2)[:2]))     # there at 3.8 m height
         self.assertTrue(np.isnan(out[14:49, 0]).all())
 
     def test_the_kicker_at_the_start_is_not_a_contact(self):
@@ -412,7 +412,7 @@ class AirContactTest(_AirTruth):
         self.assertTrue(np.isnan(out[14:49, 0]).all())
 
     def test_flight_seen_before_and_after_with_a_header_in_between(self):
-        # Flug 1 bis 0,5 s gesehen, Kopfball bei 1,56 s, danach Flug mit anderer Richtung ab 2,0 s gesehen (steigt wieder bis 2,6 s)
+        # flight 1 seen until 0.5 s, header at 1.56 s, then flight in a different direction seen from 2.0 s (rises again until 2.6 s)
         xy, z = self.build(range(0, 13))
         head = self.truth(1.56)
         for f in range(50, 60):
@@ -426,24 +426,24 @@ class AirContactTest(_AirTruth):
 
 
 class RawRescueTest(_AirTruth):
-    """Nach einem gerechneten Flug liegt der Ball wieder am Boden und ist zu sehen, die Rohspur kannte den Landeort aber nicht: Die Erkennungen schließen an."""
+    """After a computed flight the ball lies on the ground again and is visible, but the raw track did not know the landing place: the detections connect."""
     N = 100
 
     def scene(self, raw_frames, far=False):
         land = self.truth(1.83)[:2]
-        xy, z = self.build(range(0, 13), roll_to={f: land + [6.0, 0.0] for f in range(90, 100)})     # Beginn gesehen, Ball wieder ab 3,6 s am Boden
+        xy, z = self.build(range(0, 13), roll_to={f: land + [6.0, 0.0] for f in range(90, 100)})     # start seen, ball on the ground again from 3.6 s
         raw = np.full((self.N, 2), np.nan)
         for f in raw_frames:
-            raw[f] = land + [2.0 * (f / self.FPS - 1.83), 0.0] + ([30.0, 20.0] if far else 0)      # rollt langsam von der Landung weg
+            raw[f] = land + [2.0 * (f / self.FPS - 1.83), 0.0] + ([30.0, 20.0] if far else 0)      # rolls slowly away from the landing
         return xy, z, raw
 
     def test_detections_after_the_landing_fill_the_hidden_roll(self):
         xy, z, raw = self.scene(range(56, 67))
         out, oz = bm.bridge(xy, z, self.FPS, None, raw)
         np.testing.assert_allclose(out[56:67], raw[56:67], atol=1e-6)
-        self.assertFalse(np.isnan(out[47:67, 0]).any())            # Landung bis zur ersten Erkennung gerade verbunden
+        self.assertFalse(np.isnan(out[47:67, 0]).any())            # landing to the first detection connected in a straight line
         self.assertEqual(float(oz[60]), 0.0)
-        self.assertTrue(np.isnan(out[75:88, 0]).all())             # danach bis zur nächsten Lage 1 s und mehr: bleibt unbekannt
+        self.assertTrue(np.isnan(out[75:88, 0]).all())             # afterwards 1 s and more until the next position: stays unknown
 
     def test_without_detections_the_roll_stays_hidden(self):
         xy, z, raw = self.scene([])
@@ -461,7 +461,7 @@ class RawRescueTest(_AirTruth):
         self.assertTrue(np.isnan(out[50:88, 0]).all())
 
     def scene_short(self, raw_frames):
-        """Wie scene, aber die nächste gesehene Lage schon bei 3,2 s (nach der letzten Erkennung bei 2,64 s bleiben 0,56 s)."""
+        """Like scene, but the next seen position already at 3.2 s (after the last detection at 2.64 s, 0.56 s remain)."""
         land = self.truth(1.83)[:2]
         xy, z = self.build(range(0, 13), roll_to={f: land + [6.0, 0.0] for f in range(80, 90)})
         raw = np.full((self.N, 2), np.nan)
@@ -471,13 +471,13 @@ class RawRescueTest(_AirTruth):
 
     def test_after_the_last_detection_a_short_gap_is_joined_straight(self):
         xy, z, raw, _ = self.scene_short(range(56, 67))
-        out, _ = bm.bridge(xy, z, self.FPS, np.full((self.N, 1, 2), 50.0), raw)       # kein Spieler in der Nähe
+        out, _ = bm.bridge(xy, z, self.FPS, np.full((self.N, 1, 2), 50.0), raw)       # no player nearby
         self.assertFalse(np.isnan(out[56:80, 0]).any())
 
     def test_a_player_at_the_last_detection_keeps_the_rest_unknown(self):
         xy, z, raw, _ = self.scene_short(range(56, 67))
         players = np.full((self.N, 1, 2), 50.0)
-        players[60:80, 0] = raw[66] + [0.3, 0.0]                                       # steht am Ball, als er zuletzt zu sehen ist
+        players[60:80, 0] = raw[66] + [0.3, 0.0]                                       # stands at the ball when it was last seen
         out, _ = bm.bridge(xy, z, self.FPS, players, raw)
         self.assertFalse(np.isnan(out[56:67, 0]).any())
         self.assertTrue(np.isnan(out[68:79, 0]).all())
@@ -485,7 +485,7 @@ class RawRescueTest(_AirTruth):
     def test_a_gap_in_the_players_track_uses_his_nearest_known_place(self):
         xy, z, raw, _ = self.scene_short(range(56, 67))
         players = np.full((self.N, 1, 2), 50.0)
-        players[55:60, 0] = raw[66] + [0.3, 0.0]                                       # nur bis 2,4 s bekannt, am letzten Ball (2,64 s) fehlt er
+        players[55:60, 0] = raw[66] + [0.3, 0.0]                                       # known only until 2.4 s, missing at the last ball (2.64 s)
         players[60:80, 0] = np.nan
         out, _ = bm.bridge(xy, z, self.FPS, players, raw)
         self.assertTrue(np.isnan(out[68:79, 0]).all())

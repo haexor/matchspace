@@ -2,7 +2,7 @@ import unittest
 
 import numpy as np
 
-from tests import helpers  # noqa: F401  (macht tools/ importierbar)
+from tests import helpers  # noqa: F401  (makes tools/ importable)
 import body_colour as bc
 import body_pose as bp
 
@@ -11,7 +11,7 @@ NAMES = ["pelvis", "neck", "head", "nose", "lShoulder", "rShoulder", "lElbow", "
 
 
 def mhr_person():
-    """Ein Mensch (Kamerakoordinaten, y nach unten): Becken im Ursprung, Kopf oben (y negativ), Blick zur Kamera hin (-z)."""
+    """A person (camera coordinates, y downwards): pelvis at the origin, head on top (y negative), facing the camera (-z)."""
     kp = np.zeros((1, 70, 3))
     kp[0, bp.L_HIP], kp[0, bp.R_HIP] = (0.1, 0, 0), (-0.1, 0, 0)
     kp[0, bp.NECK] = (0, -0.5, 0)
@@ -31,7 +31,7 @@ class SkeletonTest(unittest.TestCase):
 
 class AxesTest(unittest.TestCase):
     def test_looking_along_y_with_pixels_right_and_down(self):
-        # Blick nach +y (Platz), Pixel nach rechts = +x, Pixel nach unten = -z
+        # View towards +y (pitch), pixel to the right = +x, pixel downwards = -z
         R = bp.camera_axes(np.array([0, 1.0, 0]), np.array([0.1, 1.0, 0]), np.array([0, 1.0, -0.1]))
         np.testing.assert_allclose(R[:, 0], (1, 0, 0), atol=1e-9)
         np.testing.assert_allclose(R[:, 1], (0, 0, -1), atol=1e-9)
@@ -57,15 +57,15 @@ class WorldJointsTest(unittest.TestCase):
 
     def test_person_stands_upright_in_the_world(self):
         out = bp.world_joints(self.body(), "a", 6, None, fake_rays, NAMES)
-        self.assertEqual(int(np.isnan(out[:, 0, 0]).sum()), 5)       # nur Bild 4 gehört zu "a"
+        self.assertEqual(int(np.isnan(out[:, 0, 0]).sum()), 5)       # only frame 4 belongs to "a"
         neck = out[4, NAMES.index("neck")]
-        self.assertGreater(neck[2], 0.45)                           # Hals über dem Becken
+        self.assertGreater(neck[2], 0.45)                           # neck above the pelvis
         self.assertLess(abs(neck[0]) + abs(neck[1]), 0.1)
 
     def test_left_stays_left(self):
         out = bp.world_joints(self.body(), "b", 6, None, fake_rays, NAMES)
         left, right = out[2, NAMES.index("lShoulder")], out[2, NAMES.index("rShoulder")]
-        # Mensch blickt zur Kamera (Kamera schaut nach +y): seine Linke liegt in der Welt bei -x? Kamera-x (rechts im Bild) bleibt Welt-x
+        # The person faces the camera (camera looks towards +y): their left lies in the world at -x? Camera x (right in the image) stays world x
         self.assertGreater(left[0], right[0])
 
     def test_unknown_player_gives_nothing(self):
@@ -80,7 +80,7 @@ class FeetPositionTest(unittest.TestCase):
 
     def rays(self, cam, lens, pixels):
         p = np.asarray(pixels, float).reshape(-1, 2)
-        d = np.column_stack([p[:, 0], np.ones(len(p)), p[:, 1]])        # Pixel = Steigung rechts, Steigung hoch
+        d = np.column_stack([p[:, 0], np.ones(len(p)), p[:, 1]])        # pixel = slope right, slope up
         return d / np.linalg.norm(d, axis=1, keepdims=True)
 
     def pixel(self, point):
@@ -88,7 +88,7 @@ class FeetPositionTest(unittest.TestCase):
         return [v[0] / v[1], v[2] / v[1]]
 
     def scene(self, ground_xy, rel):
-        """Körper mit Bodenpunkt ground_xy; rel: Gelenke relativ zum Bodenpunkt (7, 3); Rückgabe body, joints (6, 7, 3)."""
+        """Body with ground point ground_xy; rel: joints relative to the ground point (7, 3); returns body, joints (6, 7, 3)."""
         kp2d = np.zeros((1, 70, 2))
         world = rel + [ground_xy[0], ground_xy[1], 0.0]
         kp2d[0, bp.L_ANKLE], kp2d[0, bp.R_ANKLE] = self.pixel(world[1]), self.pixel(world[2])
@@ -116,14 +116,14 @@ class FeetPositionTest(unittest.TestCase):
 
     def test_only_the_foot_on_the_ground_counts(self):
         rel = self.REL.copy()
-        rel[[2, 4, 6], 2] += 0.5                      # rechter Fuß in der Luft
+        rel[[2, 4, 6], 2] += 0.5                      # right foot in the air
         body, joints = self.scene((2.0, 10.0), rel)
         out = bp.position_from_feet(body, "a", 6, self.CAM, self.rays, joints, self.NAMES)
         np.testing.assert_allclose(out[3], (2.0, 10.0), atol=1e-6)
 
 
 class AssignRowsTest(unittest.TestCase):
-    """Zwei Bahnen a, b; die Projektion legt Welt-x auf Pixel-x (Boxhöhe 200)."""
+    """Two paths a, b; the projection maps world x to pixel x (box height 200)."""
     project = staticmethod(lambda lens, pts: np.column_stack([pts[:, 0] * 100, np.full(len(pts), 100.0)]))
 
     def body(self, hips, origin, frames=None):
@@ -148,18 +148,18 @@ class AssignRowsTest(unittest.TestCase):
         self.assertEqual((moved, dropped), (2, 0))
 
     def test_the_same_person_found_twice_is_used_once(self):
-        # beide Boxen finden den Spieler b (Hüfte bei 300); a ist verdeckt
+        # both boxes find player b (hip at 300); a is occluded
         out, moved, dropped = bp.assign_rows(self.body([305, 298], [0, 1]), self.tracks(), self.project)
         self.assertEqual(len(out["player"]), 1)
         self.assertEqual(int(out["player"][0]), 1)
         self.assertEqual(dropped, 1)
 
     def test_one_person_found_twice_with_two_close_tracks_is_used_once(self):
-        # Bahnen von a und b nur 20 Pixel auseinander (Zweikampf), beide Boxen finden dieselbe Person bei x=100
+        # Paths of a and b only 20 pixels apart (duel), both boxes find the same person at x=100
         tracks = {"a": np.array([[1.0, 0.0]]), "b": np.array([[1.2, 0.0]])}
         out, _, dropped = bp.assign_rows(self.body([100, 101], [0, 1]), tracks, self.project)
         self.assertEqual(len(out["player"]), 1)
-        self.assertEqual(int(out["player"][0]), 0)        # a liegt genau bei der Hüfte
+        self.assertEqual(int(out["player"][0]), 0)        # a lies exactly at the hip
         self.assertEqual(dropped, 1)
 
     def test_a_person_far_from_every_track_is_dropped(self):
@@ -177,7 +177,7 @@ class AssignRowsTest(unittest.TestCase):
         self.assertEqual((len(out["player"]), dropped), (0, 1))
 
     def test_renamed_tracks_still_get_their_people(self):
-        tracks = {"x-1": np.array([[1.0, 0.0]]), "x-15": np.array([[3.0, 0.0]])}      # Kennungen seit dem Lesen geändert
+        tracks = {"x-1": np.array([[1.0, 0.0]]), "x-15": np.array([[3.0, 0.0]])}      # identifiers changed since reading
         out, _, dropped = bp.assign_rows(self.body([100, 300], [0, 1]), tracks, self.project)
         self.assertEqual(list(out["ids"]), ["x-1", "x-15"])
         self.assertEqual(list(out["player"]), [0, 1])
@@ -200,7 +200,7 @@ class FillGapsTest(unittest.TestCase):
         out, filled = bp.fill_gaps(d, np.ones(6, bool), 10)
         self.assertEqual(list(filled), [False, True, True, True, True, False])
         self.assertAlmostEqual(float(np.linalg.norm(out[2, 1])), 1.0)
-        self.assertGreater(out[4, 1, 0], out[1, 1, 0])        # dreht von z nach x
+        self.assertGreater(out[4, 1, 0], out[1, 1, 0])        # turns from z to x
 
     def test_a_gap_longer_than_allowed_is_left_open(self):
         d = self.directions(8)
@@ -230,7 +230,7 @@ class RefinePositionTest(unittest.TestCase):
         seen = pos + (0.5, 0.0) + rng.normal(0, 0.3, (n, 2))
         out = bp.refine_position(pos, seen, np.ones(n, bool))
         np.testing.assert_allclose((out - pos)[10:50].mean(axis=0), (0.5, 0.0), atol=0.12)
-        self.assertLess(float((out - pos)[10:50, 1].std()), 0.1)             # Rauschen wird nicht übernommen
+        self.assertLess(float((out - pos)[10:50, 1].std()), 0.1)             # noise is not copied
 
     def test_shift_is_capped(self):
         pos = np.zeros((30, 2))
@@ -254,11 +254,11 @@ class RefinePositionTest(unittest.TestCase):
 
 
 class ColourAssignTest(unittest.TestCase):
-    """Zwei Spieler stehen im Bild übereinander (rot vorn, grün dahinter); das Modell liest beide Boxen als dieselbe rote Person."""
+    """Two players stand on top of each other in the image (red in front, green behind); the model reads both boxes as the same red person."""
     RED, GREEN = np.array([0.6, 0.2]), np.array([0.25, 0.5])
 
     def setUp(self):
-        self.tracks = {"red": np.array([[10.0, 0.0]]), "green": np.array([[10.1, 0.0]])}   # fast aufeinander
+        self.tracks = {"red": np.array([[10.0, 0.0]]), "green": np.array([[10.1, 0.0]])}   # almost on top of each other
         self.project = lambda lens, pts: np.column_stack([pts[:, 0] * 50, pts[:, 1] * 50])
         hip = np.array([500.0, 0.0])
         kp = np.zeros((2, 70, 2))
@@ -268,7 +268,7 @@ class ColourAssignTest(unittest.TestCase):
                      "box": np.tile([450.0, -50.0, 550.0, 50.0], (2, 1)), "kp2d": kp, "row": np.arange(2)}
 
     def test_same_person_twice_goes_to_the_matching_jersey(self):
-        colours = np.array([self.RED, self.RED])            # beide Lesungen zeigen den roten Spieler
+        colours = np.array([self.RED, self.RED])            # both readings show the red player
         out, moved, dropped = bp.assign_rows(self.body, self.tracks, self.project, colours=colours, reference={"red": self.RED, "green": self.GREEN})
         self.assertEqual(len(out["player"]), 1)
         self.assertEqual(out["ids"][out["player"][0]], "red")
@@ -280,7 +280,7 @@ class ColourAssignTest(unittest.TestCase):
         self.assertEqual(dropped, 1)
 
     def test_each_reading_keeps_its_own_jersey(self):
-        self.body["kp2d"][1, 9:11] = [530.0, 0.0]          # zwei verschiedene Personen
+        self.body["kp2d"][1, 9:11] = [530.0, 0.0]          # two different people
         self.tracks["green"] = np.array([[10.6, 0.0]])
         colours = np.array([self.GREEN, self.RED])
         out, _, dropped = bp.assign_rows(self.body, self.tracks, self.project, colours=colours, reference={"red": self.RED, "green": self.GREEN})
@@ -311,7 +311,7 @@ class ColourModuleTest(unittest.TestCase):
         n = 14
         body = {"ids": np.array(["a", "b"]), "player": np.zeros(n, int), "frame": np.arange(n), "row": np.arange(n)}
         chroma = np.tile([0.6, 0.2], (n, 1))
-        chroma[:2] = [0.2, 0.5]                              # diese Lesungen stehen neben b: zählen nicht
+        chroma[:2] = [0.2, 0.5]                              # these readings stand next to b: do not count
         tracks = {"a": np.zeros((n, 2)), "b": np.full((n, 2), 50.0)}
         tracks["b"][:2] = [1.0, 0.0]
         ref = bc.references(body, chroma, tracks)
@@ -324,7 +324,7 @@ class ColourModuleTest(unittest.TestCase):
         chroma = np.vstack([np.tile([0.7, 0.1], (12, 1)), np.tile([0.5, 0.2], (12, 1)), np.tile([0.2, 0.6], (12, 1))])
         tracks = {"own-1": np.full((12, 2), 0.0), "own-2": np.full((12, 2), 20.0), "opponent-1": np.full((12, 2), 40.0)}
         ref = bc.references(body, chroma, tracks)
-        np.testing.assert_allclose(ref["own"], [0.6, 0.15])         # Mittel der beiden eigenen Bahnen
+        np.testing.assert_allclose(ref["own"], [0.6, 0.15])         # mean of the two own paths
         np.testing.assert_allclose(ref["opponent"], [0.2, 0.6])
 
 

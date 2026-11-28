@@ -1,9 +1,9 @@
-"""Haltung je Spieler (Stufen 4 und 5 von tools/veo_scene.py).
+"""Pose per player (stages 4 and 5 of tools/veo_scene.py).
 
-Je Spieler wird die Bewegung gesucht, die im Kamerabild auf den Gelenkpunkten liegt und in allem, was das Bild offen lässt
-(Tiefe, verdeckte Gelenke, Lücken), einer natürlichen Bewegung im Takt der sichtbaren Schritte folgt (tools/pose_fit.py).
-Danach Grenzen des Körpers (tools/pose_limits.py), Glättung, Boden: Jede Figur hat in jedem Bild ein vollständiges,
-mögliches Skelett. Stehende Füße bleiben an ihrer Stelle.
+For each player the motion is searched that lies on the keypoints in the camera image and, in everything the image leaves open
+(depth, occluded joints, gaps), follows a natural motion in step with the visible steps (tools/pose_fit.py).
+Then limits of the body (tools/pose_limits.py), smoothing, ground: every figure has a complete,
+possible skeleton in every frame. Standing feet stay in place.
 """
 import math
 import os
@@ -33,18 +33,18 @@ from scene_positions import DEFAULT_HEIGHT, OUT_FPS, smooth_track  # noqa: E402
 from scene_util import resample_keypoints, segments  # noqa: E402
 from synth_poses import JOINTS, NAMES  # noqa: E402
 
-SEEN_SHARE = 0.6      # Anteil erkannter Gelenke, ab dem ein Bild als "aus dem Video gelesen" zählt
+SEEN_SHARE = 0.6      # share of detected joints from which a frame counts as "read from the video"
 POSE_SCALE, MISSING, CHUNK_FRAMES = 0.001, -32768, 1500
 
 
 @dataclass
 class PoseResult:
-    """Ergebnis der Haltungsrechnung. buf: Gelenke aller Figuren, int16 in Stücken zu CHUNK_FRAMES Bildern; toes: Fußspitzen
-    für den Ball; views: 2D-Gelenkpunkte je Spieler im Takt der Ausgabe; die übrigen Felder sind Zähler für den Bericht."""
+    """Result of the pose computation. buf: joints of all figures, int16 in pieces of CHUNK_FRAMES frames; toes: toe tips
+    for the ball; views: 2D keypoints per player at the pace of the output; the remaining fields are counters for the report."""
     buf: array
     toes: list
     views: dict
-    hands: dict = field(default_factory=dict)   # Kennung -> (total, 2, 3) Handgelenke links, rechts (Meter), NaN wo der Spieler fehlt; für den Ball in der Hand
+    hands: dict = field(default_factory=dict)   # ID -> (total, 2, 3) wrists left, right (metres), NaN where the player is missing; for the ball in the hand
     estimated: int = 0
     present_total: int = 0
     summary: dict = field(default_factory=dict)
@@ -55,18 +55,18 @@ class PoseResult:
     slip_before: float = 0.0
     slip_after: float = 0.0
     slip_frames: int = 0
-    feet_from_video: int = 0   # Fuß-Bilder, deren Stellung aus dem Bild gesetzt wurde
-    body_frames: int = 0       # Spieler-Bilder, deren Haltung vom Körpermodell stammt (tools/veo_body.py)
-    position_shift: float = 0.0   # Summe der mittleren Verschiebung der Bahn durch die Hüfte des Körpermodells (m), über Spieler
+    feet_from_video: int = 0   # foot frames whose placement was set from the image
+    body_frames: int = 0       # player frames whose pose comes from the body model (tools/veo_body.py)
+    position_shift: float = 0.0   # sum of the mean shift of the path by the hip of the body model (m), over players
     position_players: int = 0
-    body_bridged: int = 0      # Spieler-Bilder, deren Haltung zwischen zwei gelesenen Bildern überbrückt wurde (verdeckt)
+    body_bridged: int = 0      # player frames whose pose was bridged between two read frames (occluded)
 
 
-GAP_SECONDS = 1.5   # s: so lange Lücken der Körpermodell-Haltung (verdeckter Spieler) werden zwischen den Nachbarbildern überbrückt
+GAP_SECONDS = 1.5   # s: gaps of the body-model pose (occluded player) up to this length are bridged between the neighbouring frames
 
 
 def load_body(run):
-    """Ergebnis des Körpermodells (DETEKTIONEN.json.body.npz von tools/veo_body.py) oder None."""
+    """Result of the body model (DETEKTIONEN.json.body.npz from tools/veo_body.py) or None."""
     path = Path(str(run.det_path) + ".body.npz")
     if not path.exists():
         return None
@@ -77,8 +77,8 @@ def load_body(run):
 
 
 def fit_poses(run, observed, smooth, joints, floor, game) -> PoseResult:
-    """Haltung je Figur: natürliche Bewegung entlang ihrer Bahn, im Kamerabild an die Gelenkpunkte angepasst; danach Grenzen
-    des Körpers, Glättung, Boden. Korrigiert game.xy (die Anpassung verschiebt die Bahn leicht)."""
+    """Pose per figure: natural motion along its path, fitted to the keypoints in the camera image; then limits
+    of the body, smoothing, ground. Corrects game.xy (the fit shifts the path slightly)."""
     n, cam, cam_pos, no_veo = run.n, run.cam, run.cam_pos, run.no_veo
     kp2d, boxed, body = joints.kp2d, joints.boxed, joints.body
     obs, base, xy, slots, ball, total, ratio = observed.obs, game.base, game.xy, game.slots, game.ball, game.total, game.ratio
@@ -88,21 +88,21 @@ def fit_poses(run, observed, smooth, joints, floor, game) -> PoseResult:
     ball_xy = xy[:, ball] if ball is not None else None
     median_height = float(np.median(list(body.values()))) if body else DEFAULT_HEIGHT
     body_data = load_body(run)
-    if body_data is not None:   # jede gelesene Person genau einer Bahn, jede Bahn höchstens einer Person
+    if body_data is not None:   # each read person to exactly one path, each path to at most one person
         by_id = {e["id"]: xy[:, i] for i, e in enumerate(base["entities"]) if e["kind"] == "player"}
         project = lambda lens, pts: veo_camera.project(cam, ("left", "right")[lens], pts)   # noqa: E731
         body_data["row"] = np.arange(len(body_data["player"]))
-        first, _, _ = body_pose.assign_rows(body_data, by_id, project)   # nach der Hüfte allein; daraus die Trikotfarbe je Bahn
+        first, _, _ = body_pose.assign_rows(body_data, by_id, project)   # by hip alone; from it the shirt colour per path
         colours = body_colour.torso_chroma(run.video, body_data)
         reference = body_colour.references(first, colours, by_id)
         body_data, moved, dropped = body_pose.assign_rows(body_data, by_id, project, colours=colours, reference=reference)
-        print(f"Körpermodell: {len(body_data['player'])} Personen den Bahnen zugeordnet, {moved} davon einer anderen Bahn als der Box; "
-              f"{dropped} aussortiert (zu weit von jeder Bahn, doppelt gefunden oder falsche Trikotfarbe; Trikotfarbe von {len(reference)} Mannschaften bekannt)", flush=True)
+        print(f"Body model: {len(body_data['player'])} persons assigned to the paths, {moved} of them to a different path than the box; "
+              f"{dropped} discarded (too far from every path, found twice or wrong shirt colour; shirt colour known for {len(reference)} teams)", flush=True)
     builds = body_build.measure(body_data) if body_data is not None else {}
     nearest = np.minimum(np.round(np.arange(total) * ratio).astype(int), n - 1)
     for slot, entity in enumerate(slots):
         pos = xy[:, entity].copy()
-        for a, b in segments(~np.isnan(pos[:, 0]), 1):   # Auftritte unter einer halben Sekunde: keine Figur (zu kurz für eine Haltung)
+        for a, b in segments(~np.isnan(pos[:, 0]), 1):   # appearances under half a second: no figure (too short for a pose)
             if b - a < MIN_APPEARANCE * OUT_FPS:
                 pos[a:b] = np.nan
         xy[:, entity] = pos
@@ -112,11 +112,11 @@ def fit_poses(run, observed, smooth, joints, floor, game) -> PoseResult:
         e = base["entities"][entity]
         key = (e["team"], int(e["id"].rsplit("-", 1)[1])) if no_veo else (e["team"], e["number"]) if "label" not in e else None
         lengths = pose_limits.bone_lengths(body.get(key, median_height))
-        if e["id"] in builds:   # Schulter, Hüfte, Beinlängen, Rumpf und Arme des Spielers statt der Schablone
+        if e["id"] in builds:   # shoulder, hip, leg lengths, trunk and arms of the player instead of the template
             e["build"] = {p: round(builds[e["id"]][p], 3) for p in body_build.PARTS}
             lengths = body_build.apply(lengths, builds[e["id"]])
         down, low, seen, h36 = np.zeros(total, bool), np.zeros(total, bool), np.zeros(total), None
-        foot_out = lens_feet = None   # Fußpunkte aus dem Bild im Takt der Ausgabe (tools/veo_feet.py), wenn vorhanden
+        foot_out = lens_feet = None   # foot points from the image at the pace of the output (tools/veo_feet.py), if available
         if key in smooth:
             low, down = smooth[key]["low"][nearest], smooth[key]["floor"][nearest]
             points = np.where(boxed[key][:, None, None], kp2d[key], np.nan)
@@ -124,19 +124,19 @@ def fit_poses(run, observed, smooth, joints, floor, game) -> PoseResult:
             if joints.foot2d is not None and key in joints.foot2d and (~np.isnan(joints.foot2d[key][:, 0, 0])).any():
                 foot_out, lens_feet = resample_keypoints(np.where(boxed[key][:, None, None], joints.foot2d[key], np.nan), obs[key][:, 0], total, ratio)
             target, weight = pose_fit.targets(kp_out)
-            weight = weight * overlap.weight_factor(obs, key)[nearest][:, None]   # überdeckt (Zweikampf): Gelenkpunkte unsicher
+            weight = weight * overlap.weight_factor(obs, key)[nearest][:, None]   # overlapped (duel): keypoints uncertain
             ref, A = pose_fit.linearize(cam, lens_out, pos)
             weight[down | ~present | np.isnan(ref[:, 0])] = 0
             result.views[e["id"]] = {"kp": kp_out.astype(np.float32), "lens": lens_out.astype(np.float32), "down": down,
                                      "lying": smooth[key]["down"][nearest], "share": smooth[key]["share"][nearest].astype(np.float32)}
-            if os.environ.get("MATCHSPACE_DEBUG"):  # Eingaben der Anpassung zum Nachstellen
+            if os.environ.get("MATCHSPACE_DEBUG"):  # inputs of the fit for reproduction
                 np.savez(f"{os.environ['MATCHSPACE_DEBUG']}.{e['id']}.npz", kp=kp_out, lens=lens_out, pos=pos, ball=ball_xy, down=down, low=low,
                          height=body.get(key, median_height), present=present)
             motion, backwards = pose_fit.natural_motion(pos, ball_xy, OUT_FPS, lengths, target, weight, A)
             lean = np.where(down, math.pi, np.where(low, math.radians(70), pose_limits.MAX_LEAN))
             fitted = pose_fit.fit(target, weight, ref, A, pos, cam_pos, lengths, motion, lean)
             pos = pos + fitted["shift"]
-            for a, b in segments(present, 9):   # die Korrektur der Anpassung darf die Bahn nicht unruhig oder unmöglich machen
+            for a, b in segments(present, 9):   # the correction from the fit must not make the path restless or impossible
                 pos[a:b] = track_limits.physical(smooth_track(pos[a:b], cam_pos, sideways=False), OUT_FPS)
             xy[:, entity] = pos
             h36, seen = fitted["h36m"], fitted["observed"]
@@ -150,26 +150,26 @@ def fit_poses(run, observed, smooth, joints, floor, game) -> PoseResult:
                 limited, changes = pose_limits.limit_joints(h36[a:b], lean[a:b, None])
                 result.stats.update(changes)
                 d[a:b] = pose_limits.directions_from_h36m(limited)
-        if down.any():   # fallen, liegen, aufstehen: Ablauf aus möglichen Haltungen, gesteuert von der gemessenen Körperhöhe
+        if down.any():   # falling, lying, getting up: sequence of possible poses, driven by the measured body height
             way = np.gradient(np.where(present[:, None], pos, np.nan), axis=0)
             lying_now = smooth[key]["down"][nearest] & down
             d = ground_motion.sequence(d, smooth[key]["share"][nearest], lying_now, down & present, way, OUT_FPS)
             result.grounded += int((down & present).sum())
         sam = seen_sam = np.zeros(total, bool)
-        if body_data is not None:   # Haltung vom Körpermodell, wo es den Spieler gelesen hat (außer am Boden: dort die bewährte Abfolge)
+        if body_data is not None:   # pose from the body model, where it has read the player (except on the ground: there the proven sequence)
             seen_by_model = pose_limits.directions_of(body_pose.world_joints(body_data, e["id"], total, cam, veo_camera.rays, NAMES))
             seen_sam = ~np.isnan(seen_by_model[:, 1, 0]) & present & ~down
-            seen_by_model, bridged = body_pose.fill_gaps(seen_by_model, present & ~down, int(GAP_SECONDS * OUT_FPS))   # verdeckt: zwischen den Nachbarn überbrücken
+            seen_by_model, bridged = body_pose.fill_gaps(seen_by_model, present & ~down, int(GAP_SECONDS * OUT_FPS))   # occluded: bridge between the neighbours
             sam = seen_sam | bridged
             d[sam] = seen_by_model[sam]
             result.body_frames += int(seen_sam.sum())
             result.body_bridged += int(bridged.sum())
         d = pose_limits.smooth_directions(pose_limits.limit_turn(d, OUT_FPS), OUT_FPS)
         allowed = lean if key in smooth else pose_limits.MAX_LEAN
-        d = pose_limits.limit_directions(d, allowed)   # Glätten kann Grenzen wieder verletzen
-        d, pos = pose_limits.balance_depth(d, lengths, pos, cam_pos, OUT_FPS, skip=down | sam)   # das Modell gibt die Neigung vor
+        d = pose_limits.limit_directions(d, allowed)   # smoothing can violate limits again
+        d, pos = pose_limits.balance_depth(d, lengths, pos, cam_pos, OUT_FPS, skip=down | sam)   # the model dictates the lean
         d = pose_limits.limit_directions(d, allowed)
-        if seen_sam.any():   # Position: im Zweikampf mischt die gemeinsame Box beide Spieler und hält sie auseinander; die Füße des Modells sind je Person gelesen
+        if seen_sam.any():   # position: in a duel the shared box mixes both players and keeps them apart; the model's feet are read per person
             seen_at = body_pose.position_from_feet(body_data, e["id"], total, cam, veo_camera.rays, pose_limits.build(d, lengths), NAMES)
             before = pos.copy()
             pos = body_pose.refine_position(pos, seen_at, seen_sam)
@@ -179,10 +179,10 @@ def fit_poses(run, observed, smooth, joints, floor, game) -> PoseResult:
             pos[a:b] = track_limits.physical(pos[a:b], OUT_FPS)
         xy[:, entity] = pos
         joint_pos, before, after, count = foot_planting.plant_feet(pose_limits.build(d, lengths), pos, OUT_FPS, lengths, skip=down)
-        # Das Festhalten der Füße kann die Hüfte überdehnen: Grenzen ein letztes Mal anwenden (der Fuß gibt dann nach)
+        # Pinning the feet can overstretch the hip: apply the limits one last time (the foot then yields)
         joint_pos = pose_limits.build(pose_limits.limit_directions(pose_limits.directions_of(joint_pos), allowed), lengths)
-        joint_pos = np.where(down[:, None, None], joint_pos, pose_selfcontact.keep_arms_out(joint_pos))   # Hände und Unterarme nicht durch den eigenen Rumpf (am Boden: andere Lage, bleibt)
-        if foot_out is not None and not sam.any():   # Ferse und Zehe aus dem Bild statt aus der Laufrichtung
+        joint_pos = np.where(down[:, None, None], joint_pos, pose_selfcontact.keep_arms_out(joint_pos))   # hands and forearms not through the own trunk (on the ground: different position, stays)
+        if foot_out is not None and not sam.any():   # heel and toe from the image instead of from the running direction
             joint_pos, fed = foot_fit.apply(joint_pos, pos, foot_out, lens_feet, cam, NAMES, veo_camera.rays)
             result.feet_from_video += fed
         for side in "lr":

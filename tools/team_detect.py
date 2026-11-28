@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""Mannschaftsdaten für tools/photo_ai.py selbst erkennen (teams.json), nichts von Hand eintragen.
+"""Detect the team data for tools/photo_ai.py automatically (teams.json), enter nothing by hand.
 
-  - Farben von Trikot, Hose, Stutzen und langen Unterziehärmeln aus der Videotextur der Spieler (Mittelwert über die Mannschaft, benannt nach der
-    nächsten Standardfarbe).
-  - Rückenschrift: aus entzerrten, übereinandergelegten Rückenbildern der Mannschaft (tools/team_text.py) liest ein Bildmodell nur, was wirklich zu sehen
-    ist; Buchstaben, die es nicht erkennt, bleiben `?`. Übernommen wird der Text nur bei Sicherheit >= MIN_CONFIDENCE und ohne `?`. Sonst bleibt die
-    Schrift leer: lieber kein Text als ein erfundener. (`backTextRead` hält fest, was gelesen wurde.)
-  - Vorderseite: schlicht (nichts erfinden).
+  - Colours of shirt, shorts, socks and long base-layer sleeves from the players' video texture (mean over the team, named after the
+    nearest standard colour).
+  - Back lettering: from rectified, superimposed back images of the team (tools/team_text.py) an image model reads only what is really
+    visible; letters it does not recognise stay `?`. The text is adopted only with confidence >= MIN_CONFIDENCE and without `?`. Otherwise the
+    lettering stays empty: better no text than an invented one. (`backTextRead` records what was read.)
+  - Front: plain (invent nothing).
 
-Aufruf:
+Usage:
     .venv/bin/python tools/team_detect.py SZENENORDNER AUSGABE_TEAMS.json [--ruecken ORDNER_von_team_text.py] [--kandidaten ORDNER_von_photo_candidates.py] [--ohne-lesen]
 """
 import argparse
@@ -26,11 +26,11 @@ import photo_ai_bench as bench  # noqa: E402
 import veo_looks as vl  # noqa: E402
 
 MIN_CONFIDENCE = 0.7
-HUES = [(15, "red"), (35, "orange"), (50, "yellow"), (95, "green"), (140, "light blue"), (165, "blue"), (200, "purple"), (235, "pink"), (255, "red")]   # Farbton 0..255 (OpenCV-Halbgrad * 255/180)
+HUES = [(15, "red"), (35, "orange"), (50, "yellow"), (95, "green"), (140, "light blue"), (165, "blue"), (200, "purple"), (235, "pink"), (255, "red")]   # hue 0..255 (OpenCV half-degrees * 255/180)
 
 
 def colour_name(bgr):
-    """Farbname nach Sättigung und Farbton: Video verschiebt Helligkeit und Weiß (bläulich, dunkel), der Farbton bleibt. Wenig Sättigung: weiß/grau/schwarz nach Helligkeit."""
+    """Colour name by saturation and hue: video shifts brightness and white (bluish, dark), the hue stays. Low saturation: white/grey/black by brightness."""
     h, sat, v = cv2.cvtColor(np.uint8([[np.clip(bgr, 0, 255)]]), cv2.COLOR_BGR2HSV_FULL)[0, 0].astype(float)
     if v < 55:
         return "black"
@@ -44,7 +44,7 @@ def segment_pixels(atlas, tx, ty, f, name, rows=(0.0, 1.0)):
     seg = next(s for s in vl.SEGMENTS if s[0] == name)
     x, y, w, h = (v * f for v in seg[1])
     px = atlas[ty + y + int(h * rows[0]):ty + y + int(h * rows[1]), tx + x:tx + x + w].reshape(-1, 3)
-    return px[px.sum(axis=1) > 45]          # unbelegte (schwarze) Texel weglassen
+    return px[px.sum(axis=1) > 45]          # leave out unoccupied (black) texels
 
 
 def colours(scene_dir):
@@ -74,7 +74,7 @@ def colours(scene_dir):
 
 
 def black_sleeves(cand_dir, team):
-    """Lange schwarze Ärmel: Anteil fast schwarzer Pixel an den Seiten des Rumpfbands in den echten Ausschnitten (Median über die Spieler); True/False/None (zu wenige)."""
+    """Long black sleeves: share of nearly black pixels at the sides of the torso band in the real crops (median over the players); True/False/None (too few)."""
     index = json.loads((Path(cand_dir) / "index.json").read_text())
     shares = []
     for p, v in index.items():
@@ -113,7 +113,7 @@ def vl_mask(im):
 
 
 def read_text(image_paths):
-    """Ein Bildmodell liest die Rückenschrift aus unscharfen Ausschnitten; nur Gesehenes, `?` für Unleserliches. -> (line1, line2, Sicherheit, Notiz)."""
+    """An image model reads the back lettering from blurry crops; only what is seen, `?` for what is illegible. -> (line1, line2, confidence, note)."""
     prompt = ("These are enlarged crops from the back of football shirts of ONE youth team (same print on every shirt): a club name in white letters above the player number, "
               "possibly a smaller second line. The images are very blurry (low-resolution video).\n"
               "Read ONLY what you can actually see. Do not guess or complete a name from your knowledge. Mark each letter you cannot read with '?'.\n"
@@ -129,7 +129,7 @@ def read_text(image_paths):
         data = json.loads(re.search(r"\{.*\}", text, re.S).group(0))
         return data.get("line1", ""), data.get("line2", ""), float(data.get("confidence", 0)), data.get("notes", "")
     except (LookupError, AttributeError, TypeError, ValueError) as err:   # not the asked JSON: nothing was read, the colours found so far still get written
-        return "", "", 0.0, f"Antwort nicht lesbar: {err}"
+        return "", "", 0.0, f"Answer not readable: {err}"
 
 
 def main(scene_dir, out_path, back_dir, cand_dir, read, infer=True):
@@ -142,7 +142,7 @@ def main(scene_dir, out_path, back_dir, cand_dir, read, infer=True):
         if not read:
             continue
         paths = []
-        if cand_dir:   # echte Rückenausschnitte der Mannschaft, Schriftband 6-fach vergrößert
+        if cand_dir:   # real back crops of the team, lettering band enlarged 6 times
             index = json.loads((Path(cand_dir) / "index.json").read_text())
             for p, v in index.items():
                 if v["team"] == team and "hinten" in v["views"]:
@@ -161,7 +161,7 @@ def main(scene_dir, out_path, back_dir, cand_dir, read, infer=True):
         lines = [t for t in (l1, l2) if t]
         if conf >= MIN_CONFIDENCE and lines and not any("?" in t for t in lines):
             entry["backText"] = lines
-        print(f"{team}: Schrift gelesen {lines or '-'} (Sicherheit {conf:.2f}) -> {'übernommen' if entry['backText'] else 'NICHT übernommen (unleserlich), keine Rückenschrift'}")
+        print(f"{team}: lettering read {lines or '-'} (confidence {conf:.2f}) -> {'adopted' if entry['backText'] else 'NOT adopted (illegible), no back lettering'}")
     Path(out_path).write_text(json.dumps(teams, indent=1, ensure_ascii=False))
     print(f"-> {out_path}: " + "; ".join(f"{t}: {e.get('shirt')}/{e.get('shorts')}/{e.get('socks')}" + (f" + {e['extra']}" if e.get('extra') else "") for t, e in teams.items()))
 

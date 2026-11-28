@@ -1,13 +1,13 @@
-"""Rückennummern je Spur und Spieler aus einzelnen Lesungen (tools/jersey_reader.py), ohne Fremddaten.
+"""Shirt numbers per track and player from individual readings (tools/jersey_reader.py), without third-party data.
 
-Reine Logik ohne Datei-, Video- oder Netzzugriff (außer load_squad):
-  1. vote: Je Spur stimmen die Lesungen über die Nummer ab. Eine Nummer gilt nur, wenn sie klar überwiegt,
-     von mehreren Zeitfenstern über mindestens eine Sekunde gestützt wird und die meisten Fenster sie lesen;
-     sonst bleibt die Spur „unbekannt“ (lieber unbekannt als falsch).
-  2. assign: Je Mannschaft trägt eine Nummer zur selben Zeit höchstens ein Spieler.
-  3. merge_by_number: Stücke einer Mannschaft mit derselben Nummer, die sich zeitlich nicht überlappen und
-     deren Lücke körperlich machbar ist, sind ein Spieler. Ein Stück mit schwächeren, aber klaren Lesungen
-     schließt sich einem schon sicher erkannten Spieler mit dieser Nummer an.
+Pure logic without file, video or network access (except load_squad):
+  1. vote: per track the readings vote on the number. A number only counts if it clearly prevails,
+     is backed by several time windows over at least one second and most windows read it;
+     otherwise the track stays "unknown" (better unknown than wrong).
+  2. assign: per team a number is worn by at most one player at the same time.
+  3. merge_by_number: track pieces of a team with the same number that do not overlap in time and
+     whose gap is physically feasible are one player. A piece with weaker but clear readings
+     joins an already confidently identified player with that number.
 """
 import json
 from collections.abc import Mapping, Sequence, Set
@@ -16,39 +16,39 @@ from pathlib import Path
 
 import numpy as np
 
-CLASSES = 100            # Klasse 0 = keine Nummer lesbar, Klasse n = Nummer n (1–99)
+CLASSES = 100            # class 0 = no number legible, class n = number n (1–99)
 NO_NUMBER = 0
 TEAMS = ("own", "opponent")
 NO_NUMBER_TEAMS = ("referee",)
-MAX_NO_NUMBER = 0.5      # Lesungen, die eher „keine Nummer“ sagen, zählen nicht
-WINDOW_S = 0.4           # Nachbarbilder sind kaum unabhängig: je Fenster zählt nur die beste Lesung
-EPS = 0.01               # Untergrenze der Wahrscheinlichkeit: eine einzelne Lesung kann eine Nummer nicht ausschließen
-MIN_CONFIDENCE = 0.9     # normierte Sicherheit, ab der eine Nummer vergeben wird
-MIN_WINDOWS = 5          # so viele Fenster müssen die Nummer als beste lesen (an Szene 705 eingestellt)
-MIN_SPAN_S = 1.0         # und zwischen dem ersten und letzten davon so viel Zeit liegen
-MIN_AGREEMENT = 0.7      # Anteil der zählenden Fenster, die die Nummer als beste lesen (15 gegen 1); an Szene 705 eingestellt
-MERGE_SPEED = 8.0        # m/s: schneller kann ein Spieler eine Lücke zwischen zwei Stücken nicht überbrücken
-POSITION_NOISE = 1.5     # m: so ungenau ist die Lage am Boden in Blickrichtung (Wechsel zwischen zwei Stücken)
-OVERLAP_S = 0.5          # s: so lange dürfen zwei Stücke gleichzeitig zu sehen sein und doch eine Person sein
-                         # (das Tracking übergibt einen Spieler oft mit ein paar Bildern Überschneidung)
-SURE = 0.7               # Fenster, in dem die beste Nummer mit mindestens dieser Wahrscheinlichkeit gelesen wird (Lesung "sicher")
-CONTRADICT_LEAD = 0.2    # Fenster widerspricht, wenn die beste Nummer unter CONTRADICT_LEAD liegt ...
-CONTRADICT_OTHER = 0.6   # ... und eine andere Nummer mindestens so sicher gelesen wird
-EVIDENCE_WINDOWS = 5     # Zweiter Weg zur Nummer: so viele sichere Fenster (über MIN_SPAN_S verteilt) ...
-EVIDENCE_CONTRA = 0.4    # ... bei höchstens diesem Anteil (an den sicheren) widersprechender Fenster. Unsichere Fenster (z. B. 15 gegen 75 bei halb
-                         # verdecktem Rücken) zählen weder dafür noch dagegen; die Mehrheit der Fenster entscheidet nicht allein.
-JOIN_CONFIDENCE = 0.9    # Ein Stück schließt sich einem schon sicher erkannten Spieler mit derselben Nummer an,
-JOIN_AGREEMENT = 0.5     # wenn seine eigenen Lesungen diese Nummer so klar stützen (weniger als für eine neue Nummer:
-JOIN_WINDOWS = 2         # dass es die Nummer in der Szene gibt, ist schon belegt)
+MAX_NO_NUMBER = 0.5      # readings that rather say "no number" do not count
+WINDOW_S = 0.4           # neighbouring frames are hardly independent: only the best reading counts per window
+EPS = 0.01               # lower bound of the probability: a single reading cannot rule out a number
+MIN_CONFIDENCE = 0.9     # normalised confidence from which a number is assigned
+MIN_WINDOWS = 5          # this many windows must read the number as best (tuned on scene 705)
+MIN_SPAN_S = 1.0         # and this much time must lie between the first and last of them
+MIN_AGREEMENT = 0.7      # share of the counted windows that read the number as best (15 against 1); tuned on scene 705
+MERGE_SPEED = 8.0        # m/s: a player cannot bridge a gap between two pieces faster than this
+POSITION_NOISE = 1.5     # m: this imprecise is the ground position along the viewing direction (switch between two pieces)
+OVERLAP_S = 0.5          # s: two pieces may be visible at the same time for this long and still be one person
+                         # (the tracking often hands a player over with a few frames of overlap)
+SURE = 0.7               # window in which the best number is read with at least this probability (reading "sure")
+CONTRADICT_LEAD = 0.2    # a window contradicts if the best number lies below CONTRADICT_LEAD ...
+CONTRADICT_OTHER = 0.6   # ... and another number is read at least this confidently
+EVIDENCE_WINDOWS = 5     # second way to the number: this many sure windows (spread over MIN_SPAN_S) ...
+EVIDENCE_CONTRA = 0.4    # ... with at most this share (of the sure ones) of contradicting windows. Unsure windows (e.g. 15 against 75 with a half
+                         # covered back) count neither for nor against; the majority of windows does not decide alone.
+JOIN_CONFIDENCE = 0.9    # A piece joins an already confidently identified player with the same number
+JOIN_AGREEMENT = 0.5     # if its own readings support this number this clearly (less than for a new number:
+JOIN_WINDOWS = 2         # that the number exists in the scene is already established)
 
 
 class SquadError(ValueError):
-    """Die Kaderdatei ist kein gültiger Kader (siehe specs/001-rueckennummern/contracts/squad-list.md)."""
+    """The squad file is not a valid squad (see specs/001-shirt-numbers/contracts/squad-list.md)."""
 
 
 @dataclass(frozen=True)
 class Reading:
-    """Eine Lesung eines Rückens: Wahrscheinlichkeiten über CLASSES Klassen (Summe 1), Gewicht 0,3 bis 1."""
+    """One reading of a back: probabilities over CLASSES classes (sum 1), weight 0.3 to 1."""
     track: str
     frame: int
     probs: np.ndarray
@@ -57,16 +57,16 @@ class Reading:
 
 @dataclass(frozen=True)
 class TrackNumber:
-    """Ergebnis der Abstimmung einer Spur."""
+    """Result of the vote of one track."""
     track: str
     team: str
-    ranked: list[tuple[int, float]]   # Nummern mit normierter Sicherheit, absteigend
-    windows: int                      # Fenster, deren beste Lesung die beste Nummer ist
-    span_s: float                     # Zeit zwischen dem ersten und letzten dieser Fenster
-    agreement: float                  # Anteil dieser Fenster an allen zählenden Fenstern
-    sure: int = 0                     # Fenster, die die beste Nummer sicher lesen (>= SURE)
-    sure_span_s: float = 0.0          # Zeit zwischen dem ersten und letzten dieser Fenster
-    contradicted: int = 0             # Fenster, die eine andere Nummer sicher lesen und die beste kaum
+    ranked: list[tuple[int, float]]   # numbers with normalised confidence, descending
+    windows: int                      # windows whose best reading is the best number
+    span_s: float                     # time between the first and last of these windows
+    agreement: float                  # share of these windows among all counted windows
+    sure: int = 0                     # windows that read the best number surely (>= SURE)
+    sure_span_s: float = 0.0          # time between the first and last of these windows
+    contradicted: int = 0             # windows that read another number surely and the best one hardly
 
     @property
     def by_majority(self) -> bool:
@@ -75,7 +75,7 @@ class TrackNumber:
 
     @property
     def by_evidence(self) -> bool:
-        """Viele sichere Lesungen über längere Zeit, kaum sichere Gegenstimmen: auch wenn viele unsichere Fenster dazwischen liegen."""
+        """Many sure readings over a longer time, hardly any sure dissenting ones: even if many unsure windows lie in between."""
         return (bool(self.ranked) and self.ranked[0][1] >= MIN_CONFIDENCE and self.sure >= EVIDENCE_WINDOWS
                 and self.sure_span_s >= MIN_SPAN_S and self.contradicted <= EVIDENCE_CONTRA * self.sure)
 
@@ -110,7 +110,7 @@ def _vote_track(track: str, team: str, readings: Sequence[Reading], fps: float,
     if not counted:
         return TrackNumber(track, team, [], 0, 0.0, 0.0)
     p = np.stack([r.probs[numbers] for r in counted])
-    total = p.sum(axis=1, keepdims=True)                 # nur erlaubte Nummern, je Lesung neu normiert
+    total = p.sum(axis=1, keepdims=True)                 # only allowed numbers, renormalised per reading
     p = np.where(total > 0, p / np.maximum(total, EPS), 1.0 / len(numbers))   # a reading with no weight on any allowed number says nothing (not 0/0)
     w = np.array([r.weight for r in counted])
     score = (w[:, None] * np.log(p + EPS)).sum(axis=0)
@@ -131,8 +131,8 @@ def _vote_track(track: str, team: str, readings: Sequence[Reading], fps: float,
 
 def vote(readings: Sequence[Reading], teams: Mapping[str, str], fps: float,
          squad: Mapping[str, frozenset[int]] | None = None) -> dict[str, TrackNumber]:
-    """Nummer je Spur. teams: Spur -> Mannschaft; Spuren von Schiedsrichtern bekommen kein Ergebnis.
-    squad: erlaubte Nummern je Mannschaft (fehlt eine Mannschaft, sind alle 1–99 erlaubt)."""
+    """Number per track. teams: track -> team; tracks of referees get no result.
+    squad: allowed numbers per team (if a team is missing, all of 1–99 are allowed)."""
     by_track: dict[str, list[Reading]] = {}
     for r in readings:
         by_track.setdefault(r.track, []).append(r)
@@ -146,24 +146,24 @@ def vote(readings: Sequence[Reading], teams: Mapping[str, str], fps: float,
 
 
 def load_squad(path: str | Path) -> dict[str, frozenset[int]]:
-    """Liest einen Kader {"own": [...], "opponent": [...]}; leere oder fehlende Listen erlauben alle Nummern."""
+    """Reads a squad {"own": [...], "opponent": [...]}; empty or missing lists allow all numbers."""
     try:
         data = json.loads(Path(path).read_text())
     except (OSError, json.JSONDecodeError) as err:
-        raise SquadError(f"Kader {path} nicht lesbar: {err}") from err
+        raise SquadError(f"Squad {path} not readable: {err}") from err
     if not isinstance(data, dict):
-        raise SquadError("Kader muss ein Objekt mit den Schlüsseln own und opponent sein")
+        raise SquadError("Squad must be an object with the keys own and opponent")
     unknown = set(data) - set(TEAMS)
     if unknown:
-        raise SquadError(f"Kader: unbekannte Schlüssel {sorted(unknown)} (erlaubt: own, opponent)")
+        raise SquadError(f"Squad: unknown keys {sorted(unknown)} (allowed: own, opponent)")
     out = {}
     for team, numbers in data.items():
         if not isinstance(numbers, list) or not all(isinstance(n, int) and not isinstance(n, bool) for n in numbers):
-            raise SquadError(f"Kader {team}: nur eine Liste ganzer Zahlen, keine Namen")
+            raise SquadError(f"Squad {team}: only a list of integers, no names")
         if any(not 1 <= n <= 99 for n in numbers):
-            raise SquadError(f"Kader {team}: Nummern müssen zwischen 1 und 99 liegen")
+            raise SquadError(f"Squad {team}: numbers must lie between 1 and 99")
         if len(set(numbers)) != len(numbers):
-            raise SquadError(f"Kader {team}: Nummer doppelt")
+            raise SquadError(f"Squad {team}: number duplicated")
         if numbers:
             out[team] = frozenset(numbers)
     return out
@@ -171,7 +171,7 @@ def load_squad(path: str | Path) -> dict[str, frozenset[int]]:
 
 @dataclass
 class Player:
-    """Ein Spieler: ein oder mehrere Spurstücke derselben Person, zeitlich ohne Überlappung."""
+    """A player: one or more track pieces of the same person, without overlap in time."""
     id: str
     team: str
     tracks: list[str] = field(default_factory=list)
@@ -180,18 +180,18 @@ class Player:
 
 
 def _overlap(a: Set[int], b: Set[int], fps: float) -> bool:
-    """Gleichzeitig zu sehen, länger als OVERLAP_S?"""
+    """Visible at the same time, for longer than OVERLAP_S?"""
     return len(a & b) > OVERLAP_S * fps
 
 
 def assign(votes: Mapping[str, TrackNumber], present: Mapping[str, Set[int]], fps: float) -> dict[str, int | None]:
-    """Nummer je Spur, ohne dass zwei zeitlich überlappende Spuren einer Mannschaft dieselbe tragen.
+    """Number per track, without two time-overlapping tracks of a team wearing the same one.
 
-    Je Mannschaft der Sicherheit nach absteigend: Eine Spur bekommt ihre Nummer, wenn keine überlappende Spur sie
-    schon hat; sonst bleibt sie unbekannt (eine zweite Nummer kann nach vote die Schwelle nie erreichen, weil die
-    Sicherheiten zusammen 1 ergeben). Spuren ohne Ergebnis (Schiedsrichter) bleiben unbekannt.
-    ponytail: gierig statt optimaler Zuordnung über alle Spuren; reicht bei rund 20 Spuren je Mannschaft, sonst
-    ganzzahlige Optimierung."""
+    Per team in descending order of confidence: a track gets its number if no overlapping track
+    has it already; otherwise it stays unknown (a second number can never reach the threshold after vote, because the
+    confidences sum to 1). Tracks without a result (referees) stay unknown.
+    ponytail: greedy instead of an optimal assignment over all tracks; enough at around 20 tracks per team, otherwise
+    integer optimisation."""
     out: dict[str, int | None] = {track: None for track in present}
     taken: dict[tuple[str, int], list[str]] = {}
     for track, v in sorted(votes.items(), key=lambda kv: -kv[1].confidence):
@@ -208,9 +208,9 @@ def assign(votes: Mapping[str, TrackNumber], present: Mapping[str, Set[int]], fp
 def merge_by_number(numbers: Mapping[str, int | None], votes: Mapping[str, TrackNumber],
                     positions: Mapping[str, Mapping[int, np.ndarray]], teams: Mapping[str, str],
                     fps: float) -> list[Player]:
-    """Spieler aus Spuren: Stücke einer Mannschaft mit derselben Nummer werden einer, wenn der Spieler an jedem
-    Wechsel zwischen ihnen nicht schneller als MERGE_SPEED laufen müsste (positions: Spur -> {Bild: Lage am Boden
-    in m}). Passt ein Stück nicht dazu, verliert es die Nummer und bleibt ein eigener, unbekannter Spieler."""
+    """Players from tracks: pieces of a team with the same number become one if the player would not have to run
+    faster than MERGE_SPEED at any switch between them (positions: track -> {frame: ground position
+    in m}). If a piece does not fit, it loses the number and stays a separate, unknown player."""
     present = {t: set(f) for t, f in positions.items()}
     spans = {t: (min(f), max(f)) for t, f in present.items()}
 
@@ -219,7 +219,7 @@ def merge_by_number(numbers: Mapping[str, int | None], votes: Mapping[str, Track
             return False
         seq = sorted([(f, a) for f in present[a] - present[b]] + [(f, b) for f in present[b] - present[a]])
         for (f0, t0), (f1, t1) in zip(seq, seq[1:]):
-            if t0 != t1:   # Wechsel: so weit, wie er in der Zeit kommt, plus Messrauschen
+            if t0 != t1:   # switch: as far as he gets in the time, plus measurement noise
                 d = float(np.linalg.norm(np.asarray(positions[t1][f1], float) - np.asarray(positions[t0][f0], float)))
                 if d > MERGE_SPEED * (f1 - f0) / fps + POSITION_NOISE:
                     return False
@@ -247,9 +247,9 @@ def merge_by_number(numbers: Mapping[str, int | None], votes: Mapping[str, Track
 
 def _join_fragments(players: list[Player], votes: Mapping[str, TrackNumber], spans: Mapping[str, tuple[int, int]],
                     feasible) -> None:
-    """Unbekannte Stücke an sicher erkannte Spieler hängen (ändert players): Die beste Nummer des Stücks muss
-    JOIN_* erfüllen, ein Spieler dieser Mannschaft mit der Nummer existieren, und das Stück darf keines seiner
-    Stücke zeitlich überlappen und muss von jedem erreichbar sein."""
+    """Attach unknown pieces to confidently identified players (modifies players): the piece's best number must
+    meet JOIN_*, a player of this team with the number must exist, and the piece must not overlap any of his
+    pieces in time and must be reachable from each."""
     known = {(p.team, p.number): p for p in players if p.number is not None}
     for p in [p for p in players if p.number is None and len(p.tracks) == 1]:
         v = votes.get(p.tracks[0])

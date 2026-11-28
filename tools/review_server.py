@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Lokaler Server für das Markierwerkzeug (web/review/): strittige Stellen einer Szene entscheiden.
+"""Local server for the review tool (web/review/): decide the disputed spots of a scene.
 
-Nur an 127.0.0.1, nur Standardbibliothek (specs/003-eigene-referenz/contracts/review-api.md). Liefert die Seite, das
-Szenenvideo (mit Range-Anfragen zum Springen) und die Stellen; jede Antwort wird sofort in {det}.reference.json
-gespeichert (temporäre Datei, dann umbenennen). Bilder verlassen den Rechner nicht.
+Bound to 127.0.0.1 only, standard library only (specs/003-own-reference/contracts/review-api.md). Serves the page, the
+scene video (with range requests for seeking) and the spots; every answer is saved immediately to {det}.reference.json
+(temporary file, then rename). Frames never leave the machine.
 
-Aufruf:
+Usage:
     .venv/bin/python tools/review_server.py SZENENVIDEO DETEKTIONEN.json [--port 8766]
 """
 import argparse
@@ -29,18 +29,18 @@ MAX_ANSWER_BYTES = 64 << 10
 
 
 class AnswerError(ValueError):
-    """Antwort passt nicht zur Stelle."""
+    """Answer does not fit the spot."""
 
 
 class Review:
-    """Zustand einer Szene: Referenzdatei, Zuordnung der Auswertung, Video."""
+    """State of a scene: reference file, assignment of the analysis, video."""
 
     def __init__(self, video: str | Path, det_path: str | Path, web: Path = WEB):
         self.video, self.web = Path(video), web
         self.path = Path(f"{det_path}.reference.json")
         for needed, made_by in ((Path(f"{det_path}.identity.json"), "tools/veo_scene.py"), (self.path, "tools/review_spots.py")):
             if not needed.exists():
-                sys.exit(f"{needed} fehlt; erst {made_by} laufen lassen.")
+                sys.exit(f"{needed} is missing; run {made_by} first.")
         self.identity = json.loads(Path(f"{det_path}.identity.json").read_text())
         det = json.loads(Path(det_path).read_text())
         self.fps, self.lens_size = det["fps"], det.get("lensSize")
@@ -102,7 +102,7 @@ class Review:
 
 def handler(review: Review):
     class Handler(BaseHTTPRequestHandler):
-        def log_message(self, *args):   # keine Zugriffsprotokolle auf der Konsole
+        def log_message(self, *args):   # no access logs on the console
             pass
 
         def send(self, code: int, body: bytes, kind: str, extra: dict | None = None) -> None:
@@ -145,7 +145,7 @@ def handler(review: Review):
             size = review.video.stat().st_size
             m = re.fullmatch(r"bytes=(\d*)-(\d*)", self.headers.get("Range", ""))
             if m and (m.group(1) or m.group(2)):
-                if m.group(1):   # offenes Ende: höchstens CHUNK Bytes je Antwort
+                if m.group(1):   # open end: at most CHUNK bytes per response
                     start = int(m.group(1))
                     end = min(int(m.group(2)) if m.group(2) else start + CHUNK - 1,
                               start + CHUNK - 1, size - 1)
@@ -190,7 +190,7 @@ def handler(review: Review):
 
 
 def make_server(review: Review, port: int = 8766) -> ThreadingHTTPServer:
-    """Server nur für den eigenen Rechner (127.0.0.1)."""
+    """Server for this machine only (127.0.0.1)."""
     return ThreadingHTTPServer(("127.0.0.1", port), handler(review))
 
 
@@ -202,8 +202,8 @@ def main(argv: list[str] | None = None) -> None:
     args = ap.parse_args(argv)
     review = Review(args.video, args.det)
     server = make_server(review, args.port)
-    print(f"{len(review.spots)} Stellen, offen {review.open()}. Im Browser öffnen: http://127.0.0.1:{server.server_port}/ "
-          "(beenden mit Strg+C; jede Antwort ist sofort gespeichert)", flush=True)
+    print(f"{len(review.spots)} spots, {review.open()} open. Open in the browser: http://127.0.0.1:{server.server_port}/ "
+          "(stop with Ctrl+C; every answer is saved immediately)", flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

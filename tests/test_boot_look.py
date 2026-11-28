@@ -2,7 +2,7 @@ import unittest
 
 import numpy as np
 
-from tests import helpers  # noqa: F401  (macht tools/ importierbar)
+from tests import helpers  # noqa: F401  (makes tools/ importable)
 import boot_look as bl
 
 GRASS = (30, 120, 40)       # BGR
@@ -40,7 +40,7 @@ class SharedColourTest(unittest.TestCase):
     def test_takes_the_more_distinct_colour(self):
         muddy = np.zeros((16, 16, 3), np.uint8)
         muddy[:] = GRASS
-        muddy[2:, 4:] = (90, 100, 110)                    # blasse Mischfarbe, aber mehr Texel
+        muddy[2:, 4:] = (90, 100, 110)                    # pale mixed colour, but more texels
         vivid = mosaic(0.4)
         colour = bl.shared_colour(muddy, vivid, SOCK)
         np.testing.assert_allclose(colour, ORANGE, atol=2)
@@ -59,7 +59,7 @@ class CleanFootTest(unittest.TestCase):
     def test_grass_pixels_become_boot_colour(self):
         out = bl.clean_foot(mosaic(), SOCK)
         self.assertEqual(out.shape, (16, 16, 3))
-        # kein Rasengrün mehr: Rot überwiegt, Grün ragt nirgends über Rot hinaus
+        # no grass green any more: red dominates, green nowhere exceeds red
         g, r = out[..., 1].astype(int), out[..., 2].astype(int)
         self.assertLess(float((g > r + 40).mean()), 0.01)
         self.assertGreater(float(r.mean()), 150)

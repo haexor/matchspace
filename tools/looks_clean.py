@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
-"""Videotextur der Spieler aufbereiten: Aufdruckfleck entfernen, Schuhe säubern, Atlas vergrößern.
+"""Prepare the players' video texture: remove the print blob, clean the boots, enlarge the atlas.
 
-Die Videotextur (tools/veo_looks.py) hat je Spieler nur 64 × 64 Texel für den ganzen Rumpf; der Aufdruck auf dem Rücken ist im Video rund 20 Pixel
-breit und wird dort zu einem verwischten Fleck samt Schmierstreifen. Der Viewer druckt die Rückennummer selbst scharf auf das Trikot (web/avatar.js,
-wo die Nummer bekannt ist). Dahinter stört der verwischte Fleck. Hier:
- 1. Der Fleck der Rückennummer (und was unter ihm an Aufdruck verschmiert ist) wird mit der Trikotfarbe ringsum überdeckt, aber nur bei Spielern mit
-    bekannter Nummer: Bei unbekannter Nummer zeigt der Fleck wenigstens, dass dort etwas gedruckt ist. Kleine Schrift (Verein, Sponsor) lässt sich aus
-    so wenigen Pixeln nicht lesen und wird nicht erfunden; ihr Schmierstreifen verschwindet mit.
- 2. Die Fußkachel wird in der Schuhfarbe neu gemalt (tools/boot_look.py): kein Mosaik aus Schuh, Socke und Rasen.
- 3. Der Atlas wird vergrößert, Körperteil für Körperteil und waagrecht umlaufend (keine Kante an der Naht): Weniger Treppen, nicht mehr Information.
+The video texture (tools/veo_looks.py) has only 64 × 64 texels per player for the whole torso; the print on the back is about 20 pixels wide
+in the video and becomes a smeared blob with smear streaks there. The viewer prints the shirt number itself, sharp, onto the shirt (web/avatar.js,
+where the number is known). The smeared blob gets in the way behind it. Here:
+ 1. The blob of the shirt number (and whatever print is smeared beneath it) is covered with the surrounding shirt colour, but only for players with a
+    known number: With an unknown number the blob at least shows that something is printed there. Small lettering (club, sponsor) cannot be read from
+    so few pixels and is not invented; its smear streak disappears with it.
+ 2. The foot tile is repainted in the boot colour (tools/boot_look.py): no mosaic of boot, sock and grass.
+ 3. The atlas is enlarged, body part by body part and wrapping horizontally (no edge at the seam): fewer stair steps, not more information.
 
-Aufruf (nach tools/veo_looks.py):
+Usage (after tools/veo_looks.py):
     .venv/bin/python tools/looks_clean.py SZENENORDNER [--faktor 4]
-Schreibt looks.png in größerer Auflösung neu und passt meta.looks an (tile, Rechtecke; Eintrag "cleaned"). Bricht ab, wenn es schon gelaufen ist.
+Rewrites looks.png at a higher resolution and adjusts meta.looks (tile, rectangles; entry "cleaned"). Aborts if it has already run.
 """
 import argparse
 import json
@@ -26,11 +26,11 @@ sys.path.insert(0, str(Path(__file__).parent))
 import boot_look  # noqa: E402
 
 TORSO = "torso"
-ROWS = (0.2, 0.9)             # Anteil der Kachelhöhe, in dem Aufdruck gesucht wird
-COLS = (0.30, 0.70)           # Anteil der Kachelbreite um den Rücken (Naht liegt nach dem Rollen in der Mitte)
-MIN_DELTA = 35.0              # Helligkeitsunterschied zum Trikot, ab dem ein Texel zum Aufdruck zählt
-SMEAR = 0.6                   # Schmierstreifen und Hof: schon ab diesem Anteil von MIN_DELTA
-MIN_PIXELS = 12               # kleinster Fleck, der als Nummer gilt
+ROWS = (0.2, 0.9)             # fraction of the tile height in which print is searched for
+COLS = (0.30, 0.70)           # fraction of the tile width around the back (the seam lies in the middle after rolling)
+MIN_DELTA = 35.0              # brightness difference to the shirt from which a texel counts as print
+SMEAR = 0.6                   # smear streak and halo: already from this fraction of MIN_DELTA
+MIN_PIXELS = 12               # smallest blob that counts as a number
 
 
 def luminance(img):
@@ -38,8 +38,8 @@ def luminance(img):
 
 
 def print_mask(torso):
-    """Aufdruck auf dem Rücken in der Rumpfkachel (h, w, 3 BGR): Maske (h, w) in Texeln der gerollten Kachel (Naht in der Mitte) oder None, wenn kein
-    Fleck von mindestens MIN_PIXELS Texeln zu sehen ist. Heller Aufdruck auf dunklem Trikot oder umgekehrt."""
+    """Print on the back in the torso tile (h, w, 3 BGR): mask (h, w) in texels of the rolled tile (seam in the middle) or None if no
+    blob of at least MIN_PIXELS texels is visible. Light print on a dark shirt or vice versa."""
     h, w = torso.shape[:2]
     lum = luminance(np.roll(torso.astype(float), w // 2, axis=1))
     r0, r1, c0, c1 = int(ROWS[0] * h), int(ROWS[1] * h), int(COLS[0] * w), int(COLS[1] * w)
@@ -55,7 +55,7 @@ def print_mask(torso):
 
 
 def erase(torso_hi, mask, factor, grow=2):
-    """Maske (Texel der kleinen gerollten Kachel) samt Hof in der vergrößerten, gerollten Kachel (h, w, 3 float) mit der Trikotfarbe ringsum überdecken."""
+    """Cover the mask (texels of the small rolled tile) including its halo in the enlarged, rolled tile (h, w, 3 float) with the surrounding shirt colour."""
     big = cv2.resize(mask.astype(np.uint8), (torso_hi.shape[1], torso_hi.shape[0]), interpolation=cv2.INTER_NEAREST)
     area = cv2.dilate(big, np.ones((2 * grow * factor + 1,) * 2, np.uint8)) > 0
     ring = (cv2.dilate(big, np.ones((4 * grow * factor + 1,) * 2, np.uint8)) > 0) & ~area
@@ -67,7 +67,7 @@ def erase(torso_hi, mask, factor, grow=2):
 
 
 def clean_back(torso_hi, torso_lo, factor):
-    """Rückenaufdruck aus der vergrößerten Rumpfkachel entfernen. Rückgabe (Kachel, True) oder (unverändert, False), wenn kein Fleck zu sehen war."""
+    """Remove the back print from the enlarged torso tile. Returns (tile, True) or (unchanged, False) if no blob was visible."""
     mask = print_mask(torso_lo)
     if mask is None:
         return torso_hi, False
@@ -77,7 +77,7 @@ def clean_back(torso_hi, torso_lo, factor):
 
 
 def upscale_atlas(atlas, tile, columns, segments, factor):
-    """Atlas (H, W, 3) mit Kacheln tile × tile: jedes Körperteil für sich vergrößern, waagrecht umlaufend (die Teile sind Zylinder: Naht ohne Kante)."""
+    """Atlas (H, W, 3) with tiles tile × tile: enlarge each body part on its own, wrapping horizontally (the parts are cylinders: seam without an edge)."""
     rows = atlas.shape[0] // tile
     out = np.zeros((rows * tile * factor, columns * tile * factor, 3), atlas.dtype)
     pad = 2
@@ -93,7 +93,7 @@ def upscale_atlas(atlas, tile, columns, segments, factor):
 
 
 def clean_boots(atlas, tile, columns, segments, count):
-    """Fußkacheln aller Spieler und Mannschaften in sauberer Schuhfarbe neu malen (tools/boot_look.py); Rückgabe: Zahl der geänderten Kacheln."""
+    """Repaint the foot tiles of all players and teams in a clean boot colour (tools/boot_look.py); returns: number of changed tiles."""
     rect = {s["name"]: s["rect"] for s in segments}
     changed = 0
     for k in range(count):
@@ -118,9 +118,9 @@ def main(scene_dir, factor, keep_print=False):
     meta = json.loads((scene_dir / "meta.json").read_text())
     looks = meta.get("looks")
     if not looks:
-        raise SystemExit("keine Videotextur in der Szene (tools/veo_looks.py zuerst)")
+        raise SystemExit("no video texture in the scene (run tools/veo_looks.py first)")
     if looks.get("cleaned"):
-        raise SystemExit("schon aufbereitet; die Szene neu bauen (tools/veo_scene.py), dann dieses Werkzeug")
+        raise SystemExit("already prepared; rebuild the scene (tools/veo_scene.py), then run this tool")
     tile, columns, segments = looks["tile"], looks["columns"], looks["segments"]
     atlas = cv2.imread(str(scene_dir / looks["file"]))
     count = max([*looks["players"].values(), *looks.get("teams", {}).values()], default=-1) + 1
@@ -145,7 +145,7 @@ def main(scene_dir, factor, keep_print=False):
         s["rect"] = [v * factor for v in s["rect"]]
     looks["cleaned"] = {"factor": factor, "numberBlobErased": erased, "boots": boots, "printKept": keep_print}
     (scene_dir / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1))
-    print(f"Atlas {atlas.shape[1]}x{atlas.shape[0]} -> {big.shape[1]}x{big.shape[0]}; Schuhkacheln neu gemalt: {boots}; Nummernfleck entfernt: {', '.join(erased) or 'keiner'}")
+    print(f"Atlas {atlas.shape[1]}x{atlas.shape[0]} -> {big.shape[1]}x{big.shape[0]}; boot tiles repainted: {boots}; number blob removed: {', '.join(erased) or 'none'}")
 
 
 if __name__ == "__main__":
@@ -153,7 +153,7 @@ if __name__ == "__main__":
     ap.add_argument("scene")
     ap.add_argument("--faktor", type=int, default=4)
     ap.add_argument("--aufdruck-behalten", action="store_true",
-                    help="Rückenaufdruck (Nummer, Schriftzug) nicht überdecken: für scharfe Ansichtentexturen (veo_looks.py --ansichten), in denen er lesbar ist; "
-                         "der Viewer druckt dann keine eigene Nummer (meta.looks.cleaned.printKept)")
+                    help="do not cover the back print (number, lettering): for sharp view textures (veo_looks.py --ansichten), in which it is legible; "
+                         "the viewer then prints no number of its own (meta.looks.cleaned.printKept)")
     a = ap.parse_args()
     main(a.scene, a.faktor, a.aufdruck_behalten)

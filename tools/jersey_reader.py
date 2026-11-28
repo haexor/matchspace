@@ -1,21 +1,21 @@
 #!/usr/bin/env python3
-"""Liest Rückennummern aus dem Video, mit einem eigenen kleinen Netz, das lokal läuft.
+"""Reads shirt numbers from the video, with a small network of our own that runs locally.
 
-  1. Ausschnitte: Aus den Gelenkpunkten jeder Erkennung ({det}.keypoints.npz, tools/veo_keypoints.py) wird der
-     Rücken geschnitten, wenn der Spieler der Kamera den Rücken zeigt (linke Schulter im Bild links der
-     rechten), von knapp über der Schulterlinie bis zur Hüfte, entzerrt auf 40×32 Pixel in Graustufen.
-  2. Lesen: Ein kleines Faltungsnetz gibt Wahrscheinlichkeiten über 100 Klassen (0 = keine Nummer lesbar,
-     1–99). Trainiert wird es nur auf künstlichen Rücken (tools/jersey_synth.py) und auf Vorderansichten aus
-     den eigenen Videos als „keine Nummer“; Fremddaten (Veo) fließen nicht ein.
-  3. Die Lesungen je Erkennung landen in {det}.numbers.npz (keine Bilder). Über die Nummer je Spur stimmt
-     tools/jersey_identity.py ab.
+  1. Crops: from the keypoints of each detection ({det}.keypoints.npz, tools/veo_keypoints.py) the back is
+     cut out when the player shows their back to the camera (left shoulder in the image left of the
+     right one), from just above the shoulder line down to the hip, rectified to 40×32 pixels in greyscale.
+  2. Reading: a small convolutional network gives probabilities over 100 classes (0 = no number legible,
+     1–99). It is trained only on artificial backs (tools/jersey_synth.py) and on front views from
+     our own videos as "no number"; third-party data (Veo) does not flow in.
+  3. The readings per detection end up in {det}.numbers.npz (no images). tools/jersey_identity.py votes on
+     the number per track.
 
-Kein Bild verlässt den Rechner; Prüfausschnitte (--crops) nur unter data/work/.
+No image leaves the machine; check crops (--crops) only under data/work/.
 
-Aufruf:
+Usage:
     .venv/bin/python tools/jersey_reader.py train [--out models/jersey-digits.pt] [--negatives DET.json ...] [--seed 0]
-        Nachtrainieren an sicheren eigenen Lesungen: --init MODELL --pseudo DET.json ... --camera KAMERA.json
-    .venv/bin/python tools/jersey_reader.py read SZENENVIDEO DETEKTIONEN.json KAMERA.json [--crops ORDNER]
+        Retrain on confident readings of our own: --init MODEL --pseudo DET.json ... --camera KAMERA.json
+    .venv/bin/python tools/jersey_reader.py read SCENEVIDEO DETECTIONS.json KAMERA.json [--crops FOLDER]
 """
 import argparse
 import json
@@ -38,24 +38,24 @@ REPO = Path(__file__).resolve().parent.parent
 MODEL = REPO / "models" / "jersey-digits.pt"
 CROP_H, CROP_W = jersey_synth.CROP_H, jersey_synth.CROP_W
 L_SHOULDER, R_SHOULDER, L_HIP, R_HIP = 5, 6, 11, 12
-MIN_CONF = 0.3        # Mindestsicherheit von Schultern und Hüften
-MIN_DX = 2.0          # px: so weit muss die linke Schulter links der rechten liegen (Rücken zur Kamera)
-MIN_HEIGHT = 18.0     # px Schulter bis Hüfte: darunter wird nicht gelesen
-FULL_HEIGHT = 28.0    # px: ab hier zählt eine Lesung voll
-MIN_WEIGHT = 0.3      # Gewicht einer Lesung bei MIN_HEIGHT
-ABOVE, BELOW = 0.15, 0.05   # Ausschnitt: so viel Rumpfhöhe über der Schulter- und unter der Hüftlinie
-HALF_WIDTH = (0.7, 0.45)    # halbe Breite: größer aus 0,7 × Schulterabstand und 0,45 × Rumpfhöhe
-EVERY = 2             # jedes wievielte Bild gelesen wird
+MIN_CONF = 0.3        # minimum confidence of shoulders and hips
+MIN_DX = 2.0          # px: how far left of the right shoulder the left one must lie (back to the camera)
+MIN_HEIGHT = 18.0     # px shoulder to hip: below this nothing is read
+FULL_HEIGHT = 28.0    # px: from here on a reading counts fully
+MIN_WEIGHT = 0.3      # weight of a reading at MIN_HEIGHT
+ABOVE, BELOW = 0.15, 0.05   # crop: this much torso height above the shoulder line and below the hip line
+HALF_WIDTH = (0.7, 0.45)    # half width: the larger of 0.7 × shoulder distance and 0.45 × torso height
+EVERY = 2             # every how many frames is read
 CACHE_FORMAT = 2.0
-PSEUDO_CONFIDENCE = 0.98   # Selbsttraining: nur Spuren, deren Nummer der Leser schon so sicher
-PSEUDO_AGREEMENT = 0.8     # und so einig bestimmt hat
-TTA = ((0, 0, 1.0), (-1, 0, 1.0), (1, 0, 1.0), (0, 0, 0.93), (0, 0, 1.07))   # Verschiebung x, y in px und Maßstab
+PSEUDO_CONFIDENCE = 0.98   # self-training: only tracks whose number the reader has already determined this
+PSEUDO_AGREEMENT = 0.8     # confidently and with this much agreement
+TTA = ((0, 0, 1.0), (-1, 0, 1.0), (1, 0, 1.0), (0, 0, 0.93), (0, 0, 1.07))   # shift x, y in px and scale
 
 
-# ---------- Ausschnitte ----------
+# ---------- Crops ----------
 
 def is_back_view(kp: np.ndarray) -> bool:
-    """Zeigt der Spieler der Kamera den Rücken? Die Nase hilft nicht: das Posenmodell meldet sie auch von hinten."""
+    """Does the player show their back to the camera? The nose does not help: the pose model reports it from behind too."""
     if min(kp[L_SHOULDER, 2], kp[R_SHOULDER, 2], kp[L_HIP, 2], kp[R_HIP, 2]) < MIN_CONF:
         return False
     return bool(kp[L_SHOULDER, 0] < kp[R_SHOULDER, 0] - MIN_DX)
@@ -79,7 +79,7 @@ def back_height(kp: np.ndarray) -> float:
 
 
 def back_quad(kp: np.ndarray) -> np.ndarray:
-    """Viereck des Rückens im Bild (oben links, oben rechts, unten rechts, unten links), entlang der Rumpfachse."""
+    """Quadrilateral of the back in the frame (top left, top right, bottom right, bottom left), along the torso axis."""
     shoulders, hips = _axis(kp)
     down = hips - shoulders
     h = max(np.linalg.norm(down), 1e-6)
@@ -93,7 +93,7 @@ def back_quad(kp: np.ndarray) -> np.ndarray:
 
 
 def crop_back(image: np.ndarray, quad: np.ndarray) -> np.ndarray:
-    """Entzerrter Graustufenausschnitt CROP_H × CROP_W mit gestrecktem Kontrast."""
+    """Rectified greyscale crop CROP_H × CROP_W with stretched contrast."""
     dst = np.float32([[0, 0], [CROP_W, 0], [CROP_W, CROP_H], [0, CROP_H]])
     m = cv2.getPerspectiveTransform(quad.astype(np.float32), dst)
     gray = image if image.ndim == 2 else cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
@@ -102,7 +102,7 @@ def crop_back(image: np.ndarray, quad: np.ndarray) -> np.ndarray:
 
 
 def back_crop(image: np.ndarray, kp: np.ndarray) -> np.ndarray | None:
-    """Ausschnitt des Rückens oder None, wenn er zu klein ist."""
+    """Crop of the back, or None if it is too small."""
     if back_height(kp) < MIN_HEIGHT:
         return None
     return crop_back(image, back_quad(kp))
@@ -114,15 +114,15 @@ def reading_weight(height_px: float) -> float:
 
 
 def check_private_dir(path: str | Path) -> Path:
-    """Ausschnitte und Berichte dürfen nur unter data/work/ liegen (nicht eingecheckt, nicht im Viewer)."""
+    """Crops and reports may only live under data/work/ (not checked in, not in the viewer)."""
     p = Path(path)
     p = (p if p.is_absolute() else Path.cwd() / p).resolve()
     if not p.is_relative_to((REPO / "data" / "work").resolve()):
-        raise ValueError(f"{path} liegt nicht unter data/work/; Ausschnitte von Spielern bleiben dort")
+        raise ValueError(f"{path} is not under data/work/; crops of players stay there")
     return p
 
 
-# ---------- Netz ----------
+# ---------- Network ----------
 
 def build_net():
     import torch.nn as nn
@@ -159,8 +159,8 @@ def predict(net, device, crops: np.ndarray, chunk: int = 2048) -> np.ndarray:
 
 
 def predict_steady(net, device, crops: np.ndarray) -> np.ndarray:
-    """Jeden Ausschnitt leicht verschoben und skaliert mehrfach lesen und mitteln: ungenaue Gelenkpunkte
-    verschieben den Ausschnitt um ein, zwei Pixel; das soll die Lesung nicht kippen."""
+    """Read each crop several times, slightly shifted and scaled, and average: imprecise keypoints
+    shift the crop by a pixel or two; that should not flip the reading."""
     if not len(crops):
         return predict(net, device, crops)
     out = np.zeros((len(crops), CLASSES), np.float64)
@@ -185,7 +185,7 @@ def synth_set(n: int, seed: int) -> tuple[np.ndarray, np.ndarray]:
 
 
 def front_crops(det_path: str | Path, limit: int = 20000) -> np.ndarray:
-    """Vorderansichten aus einer eigenen Szene als Beispiele für „keine Nummer“ (nur im Speicher)."""
+    """Front views from one of our own scenes as examples for "no number" (in memory only)."""
     det = json.loads(Path(det_path).read_text())
     kp_all = np.load(f"{det_path}.keypoints.npz")
     kp, index = kp_all["kp"], kp_all["index"]
@@ -209,7 +209,7 @@ def front_crops(det_path: str | Path, limit: int = 20000) -> np.ndarray:
 
 
 def crops_at(video: str | Path, det_path: str | Path, wanted: set[tuple[int, int, int]]) -> dict:
-    """Rückenausschnitte der gewünschten Erkennungen (Bild, Linse, Box), nur im Speicher."""
+    """Back crops of the wanted detections (frame, lens, box), in memory only."""
     kp_all = np.load(f"{det_path}.keypoints.npz")
     kp, index = kp_all["kp"], kp_all["index"]
     last = max((w[0] for w in wanted), default=-1)
@@ -234,8 +234,8 @@ def crops_at(video: str | Path, det_path: str | Path, wanted: set[tuple[int, int
 
 
 def pseudo_crops(det_path: str, camera_path: str, model_path: str | Path = MODEL) -> tuple[np.ndarray, np.ndarray]:
-    """Selbsttraining ohne Fremddaten: Rücken aus Spuren, deren Nummer der Leser schon sehr sicher und einig
-    bestimmt hat, mit dieser Nummer als Klasse. Bringt dem Netz die echte Trikotschrift bei."""
+    """Self-training without third-party data: backs from tracks whose number the reader has already determined
+    very confidently and with agreement, with that number as the class. Teaches the network the real shirt lettering."""
     import veo_camera
     from own_scene import own_identities
     import jersey_identity
@@ -253,7 +253,7 @@ def pseudo_crops(det_path: str, camera_path: str, model_path: str | Path = MODEL
               if (int(f), int(li), int(j)) in owner and p[NO_NUMBER] < MAX_NO_NUMBER}
     crops = crops_at(video, det_path, wanted)
     keys = sorted(crops)
-    print(f"Selbsttraining aus {det_path}: Nummern {sorted(set(label.values()))}, {len(keys)} Rücken", flush=True)
+    print(f"Self-training from {det_path}: numbers {sorted(set(label.values()))}, {len(keys)} backs", flush=True)
     return (np.array([crops[k] for k in keys], np.uint8).reshape(-1, CROP_H, CROP_W),
             np.array([owner[k] for k in keys], np.int64))
 
@@ -268,14 +268,14 @@ def train(out: Path, negatives: list[str], seed: int, samples: int, epochs: int,
     if real:
         neg = np.concatenate(real)
         x, y = np.concatenate([x, neg]), np.concatenate([y, np.full(len(neg), NO_NUMBER)])
-        print(f"{len(neg)} Vorderansichten aus eigenen Szenen als „keine Nummer“", flush=True)
+        print(f"{len(neg)} front views from our own scenes as \"no number\"", flush=True)
     found = [pseudo_crops(p, camera, init or MODEL) for p in pseudo]
     if found:
         px, py = np.concatenate([f[0] for f in found]), np.concatenate([f[1] for f in found])
-        repeat = max(int(0.1 * len(x) / max(len(px), 1)), 1)   # echte Rücken etwa ein Zehntel des Trainings
+        repeat = max(int(0.1 * len(x) / max(len(px), 1)), 1)   # real backs about a tenth of the training
         x, y = np.concatenate([x] + [px] * repeat), np.concatenate([y] + [py] * repeat)
     xv, yv = synth_set(10000, seed + 1)
-    print(f"{len(x)} Trainingsausschnitte, {len(xv)} zum Prüfen ({time.time() - began:.0f} s)", flush=True)
+    print(f"{len(x)} training crops, {len(xv)} for checking ({time.time() - began:.0f} s)", flush=True)
     device = "cuda" if torch.cuda.is_available() else "cpu"
     net = build_net().to(device)
     if init:
@@ -298,23 +298,23 @@ def train(out: Path, negatives: list[str], seed: int, samples: int, epochs: int,
             sched.step()
         net.eval()
         acc = float((predict(net, device, xv).argmax(1) == yv).mean())
-        print(f"  Runde {epoch + 1}/{epochs}: Verlust {loss.item():.3f}, Treffer auf Prüfsatz {acc:.1%}", flush=True)
+        print(f"  Round {epoch + 1}/{epochs}: loss {loss.item():.3f}, hits on check set {acc:.1%}", flush=True)
     out.parent.mkdir(parents=True, exist_ok=True)
     torch.save(net.state_dict(), out)
     print(f"-> {out} ({time.time() - began:.0f} s)")
     return acc
 
 
-# ---------- Lesen ----------
+# ---------- Reading ----------
 
 @dataclass
 class SceneReadings:
-    """Lesungen aller Rücken einer Szene, je Erkennung (Bild, Linse, Box)."""
+    """Readings of all backs in a scene, per detection (frame, lens, box)."""
     frame: np.ndarray    # int32[R]
     lens: np.ndarray     # int8[R]
     box: np.ndarray      # int32[R]
     probs: np.ndarray    # float16[R, CLASSES]
-    height: np.ndarray   # float32[R], Schulter bis Hüfte in px
+    height: np.ndarray   # float32[R], shoulder to hip in px
 
 
 def _stamp(video, det_path, model_path) -> np.ndarray:
@@ -324,7 +324,7 @@ def _stamp(video, det_path, model_path) -> np.ndarray:
 
 def read_scene(video: str | Path, det_path: str | Path, model_path: str | Path = MODEL,
                crops_dir: str | Path | None = None) -> SceneReadings:
-    """Liest alle Rücken der Szene (jedes EVERY-te Bild); Zwischenspeicher {det}.numbers.npz."""
+    """Reads all backs of the scene (every EVERY-th frame); cache {det}.numbers.npz."""
     cache = Path(f"{det_path}.numbers.npz")
     stamp = _stamp(video, det_path, model_path)
     if cache.exists() and crops_dir is None:
@@ -374,7 +374,7 @@ def _write_crops(folder: Path, crops: list[np.ndarray], readings: SceneReadings)
 
 
 def readings_for_tracks(scene: SceneReadings, tracks: Mapping[str, Mapping[int, np.ndarray]]) -> list[Reading]:
-    """Lesungen den Spuren zuordnen: Spurzeile r mit Linse r[3] und Boxnummer r[8] (tools/track_players.detections)."""
+    """Assign readings to the tracks: track row r with lens r[3] and box number r[8] (tools/track_players.detections)."""
     owner = {}
     for track, frames in tracks.items():
         for f, r in frames.items():
@@ -396,9 +396,9 @@ def main(argv: list[str] | None = None) -> None:
     t.add_argument("--seed", type=int, default=0)
     t.add_argument("--samples", type=int, default=400000)
     t.add_argument("--epochs", type=int, default=12)
-    t.add_argument("--pseudo", nargs="*", default=[], help="Szenen fürs Selbsttraining (DETEKTIONEN.json)")
-    t.add_argument("--camera", help="Kamera der Szenen fürs Selbsttraining")
-    t.add_argument("--init", type=Path, help="mit diesem Modell beginnen (Nachtrainieren)")
+    t.add_argument("--pseudo", nargs="*", default=[], help="scenes for self-training (DETEKTIONEN.json)")
+    t.add_argument("--camera", help="camera of the scenes for self-training")
+    t.add_argument("--init", type=Path, help="start from this model (retraining)")
     r = sub.add_parser("read")
     r.add_argument("video")
     r.add_argument("det")
@@ -410,7 +410,7 @@ def main(argv: list[str] | None = None) -> None:
         try:
             train(args.out, args.negatives, args.seed, args.samples, args.epochs, args.pseudo, args.camera, args.init)
         except jersey_synth.FontNotFound as err:
-            sys.exit(f"Keine Schrift für die Trainingsbilder: {err}")
+            sys.exit(f"No font for the training images: {err}")
         return
     if args.crops:
         check_private_dir(args.crops)
@@ -425,11 +425,11 @@ def main(argv: list[str] | None = None) -> None:
     named = {f"{TEAM_OF_COLOUR.get(tr['colour'], 'opponent')}-{k}": tr["frames"] for k, tr in enumerate(tracks)}
     teams = {name: name.split("-")[0] for name in named}
     votes = jersey_identity.vote(readings_for_tracks(scene, named), teams, det["fps"])
-    print(f"{len(scene.frame)} Rücken gelesen in {time.time() - began:.0f} s")
+    print(f"{len(scene.frame)} backs read in {time.time() - began:.0f} s")
     for name, v in sorted(votes.items(), key=lambda kv: -kv[1].windows):
         if v.ranked:
-            print(f"  {name:16s} {str(v.number or '?'):>3s}  beste {v.ranked[0][0]:2d} ({v.ranked[0][1]:.2f}), "
-                  f"Fenster {v.windows}, über {v.span_s:.1f} s, Einigkeit {v.agreement:.0%}")
+            print(f"  {name:16s} {str(v.number or '?'):>3s}  best {v.ranked[0][0]:2d} ({v.ranked[0][1]:.2f}), "
+                  f"windows {v.windows}, over {v.span_s:.1f} s, agreement {v.agreement:.0%}")
 
 
 if __name__ == "__main__":

@@ -2,7 +2,7 @@ import unittest
 
 import numpy as np
 
-from tests import helpers  # noqa: F401  (macht tools/ importierbar)
+from tests import helpers  # noqa: F401  (makes tools/ importable)
 import ball_physics as bp
 
 CAM = np.array([0.0, -37.0, 5.5])
@@ -10,7 +10,7 @@ FPS = 30.0
 
 
 def rays_to(points, noise=0.0, seed=0):
-    """Sehstrahlen von der Kamera zu Punkten (n, 3) mit Richtungsrauschen in rad."""
+    """Viewing rays from the camera to points (n, 3) with direction noise in rad."""
     rng = np.random.default_rng(seed)
     d = points - CAM
     d = d / np.linalg.norm(d, axis=1, keepdims=True)
@@ -36,7 +36,7 @@ def roll(p0, v, decel, n):
 
 class FlightFitTest(unittest.TestCase):
     def test_recovers_height_of_a_lob(self):
-        t, pts = flight([5, -15, 0.11], [8, 3, 8], 40)      # Scheitel rund 3,3 m
+        t, pts = flight([5, -15, 0.11], [8, 3, 8], 40)      # apex around 3.3 m
         o, d, r = rays_to(pts, noise=2e-4)
         f = bp.fit(o, d, t, r, "flight")
         np.testing.assert_allclose(f.at(t)[:, 2], pts[:, 2], atol=0.35)
@@ -54,7 +54,7 @@ class FlightFitTest(unittest.TestCase):
         self.assertIsNone(bp.fit(o, d, t, r, "flight"))
 
     def test_flight_straight_at_the_camera_is_uncertain(self):
-        t, pts = flight([0, -15, 0.11], [0, -10, 8], 40)     # genau auf die Kamera zu
+        t, pts = flight([0, -15, 0.11], [0, -10, 8], 40)     # exactly towards the camera
         o, d, r = rays_to(pts, noise=2e-4)
         side_t, side_pts = flight([0, -15, 0.11], [12, 0, 8], 40)
         so, sd, sr = rays_to(side_pts, noise=2e-4)
@@ -73,7 +73,7 @@ class ChooseTest(unittest.TestCase):
         kind, f = bp.choose(o, d, t, r)
         self.assertEqual(kind, "ground")
         self.assertAlmostEqual(f.at(t[10])[2], bp.RADIUS, places=3)
-        self.assertLess(f.a[0], 0)                              # bremst
+        self.assertLess(f.a[0], 0)                              # decelerates
 
     def test_ground_fit_recovers_deceleration(self):
         t, pts = roll([5, -15, 0], [8, 0, 0], 1.2, 40)
@@ -81,7 +81,7 @@ class ChooseTest(unittest.TestCase):
         self.assertAlmostEqual(f.a[0], -1.2, delta=0.1)
 
     def test_impossibly_fast_roll_is_unknown_not_ground(self):
-        # ein hoher Flug genau auf die Kamera zu, nur 8 Bilder: weder Flug (zu unsicher) noch Rollen (50 m/s) ist plausibel
+        # a high flight exactly towards the camera, only 8 frames: neither flight (too uncertain) nor rolling (50 m/s) is plausible
         t, pts = flight([0, -15, 0.11], [0, -10, 9], 8)
         o, d, r = rays_to(pts, noise=2e-4)
         self.assertEqual(bp.choose(o, d, t, r)[0], "unknown")
@@ -109,7 +109,7 @@ class InsideTest(unittest.TestCase):
 
 class BounceTest(unittest.TestCase):
     def test_bounce_splits_the_track(self):
-        # Fall aus 2 m: erst Flug, nach dem Aufprall zweiter Bogen mit halber Geschwindigkeit
+        # fall from 2 m: first flight, after the impact a second arc at half the speed
         n1 = 12
         t1, p1 = flight([5, -15, 2.0], [6, 0, 0], n1)
         v_hit = np.sqrt(2 * bp.G * (2.0 - bp.RADIUS))

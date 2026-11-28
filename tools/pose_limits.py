@@ -1,25 +1,25 @@
 #!/usr/bin/env python3
-"""Hält Körperhaltungen in dem Bereich, den ein menschlicher Körper hergibt (Hilfsmodul).
+"""Keeps poses within the range a human body allows (helper module).
 
-Eine aus dem Video gelesene Haltung kann Dinge zeigen, die es nicht gibt: Knie, die nach vorn
-durchknicken, einen Rumpf in der Waagerechten, Arme, die in einem Bild um 90° springen.
-Dieses Modul lässt so etwas nicht durch, egal was die Messung liefert:
+A pose read from the video can show things that do not exist: knees that buckle
+forwards, a trunk in the horizontal, arms that jump by 90° in one frame.
+This module lets nothing like that through, whatever the measurement delivers:
 
-  1. Gelenkgrenzen je Bild: Rumpfneigung, Hüfte, Knie (beugt nur nach hinten, höchstens
-     150°), Schultergürtel, Oberarm, Ellbogen, Kopf.
-  2. Feste Knochenlängen je Spieler.
-  3. Zeit: Jeder Knochen dreht sich höchstens so schnell, wie ein Mensch es kann, dazu eine
-     Glättung. Sprünge von Bild zu Bild verschwinden.
-  4. Boden: Kein Körperteil liegt unter dem Rasen, der tiefste Punkt steht auf. Dass ein Fuß, der
-     aufsteht, an seiner Stelle bleibt (kein Rutschen), regelt tools/foot_planting.py.
+  1. Joint limits per frame: trunk lean, hip, knee (bends only backwards, at most
+     150°), shoulder girdle, upper arm, elbow, head.
+  2. Fixed bone lengths per player.
+  3. Time: each bone turns at most as fast as a human can, plus smoothing.
+     Jumps from frame to frame disappear.
+  4. Ground: no body part lies below the grass, the lowest point stands on it. That a foot that
+     is planted stays in its place (no sliding) is handled by tools/foot_planting.py.
 
-Die Grenzen sind bewusst großzügig (Sportler, Grätschen, Schüsse). Für Spieler am Boden
-(gefoult, gestürzt, sitzend) entfällt die Grenze für die Rumpfneigung; der Körper liegt dann
-mit seiner Dicke auf dem Rasen auf. Ob ein Spieler am Boden ist, entscheidet nicht dieses
-Modul, sondern die Messung (tools/veo_scene.py: Höhe und Form der erkannten Box).
+The limits are deliberately generous (athletes, slide tackles, shots). For players on the ground
+(fouled, fallen, sitting) the limit on trunk lean is dropped; the body then lies
+on the grass with its thickness. Whether a player is on the ground is not decided by this
+module but by the measurement (tools/veo_scene.py: height and shape of the detected box).
 
-Skelette: H36M (17 Gelenke, Zwischenformat) und MatchSpace (20 Gelenke, synth_poses.NAMES).
-Achsen: x, y waagerecht, z hoch; Positionen relativ zum Becken.
+Skeletons: H36M (17 joints, intermediate format) and MatchSpace (20 joints, synth_poses.NAMES).
+Axes: x, y horizontal, z up; positions relative to the pelvis.
 """
 import math
 from pathlib import Path
@@ -31,8 +31,8 @@ from scipy.signal import butter, filtfilt
 sys.path.insert(0, str(Path(__file__).parent))
 from synth_poses import NAMES  # noqa: E402
 
-# H36M: 0 Becken, 1-3 rechtes Bein, 4-6 linkes Bein, 7 Wirbelsäule, 8 Brust, 9 Hals/Nase, 10 Scheitel,
-# 11-13 linker Arm, 14-16 rechter Arm
+# H36M: 0 pelvis, 1-3 right leg, 4-6 left leg, 7 spine, 8 chest, 9 neck/nose, 10 top of head,
+# 11-13 left arm, 14-16 right arm
 H_PARENT = [0, 0, 1, 2, 0, 4, 5, 0, 7, 8, 9, 8, 11, 12, 8, 14, 15]
 H_MIRROR = [0, 4, 5, 6, 1, 2, 3, 7, 8, 9, 10, 14, 15, 16, 11, 12, 13]
 I = {n: i for i, n in enumerate(NAMES)}
@@ -40,20 +40,20 @@ PARENT = {"neck": "pelvis", "head": "neck", "nose": "head", "lShoulder": "neck",
           "lElbow": "lShoulder", "rElbow": "rShoulder", "lWrist": "lElbow", "rWrist": "rElbow",
           "lHip": "pelvis", "rHip": "pelvis", "lKnee": "lHip", "rKnee": "rHip", "lAnkle": "lKnee", "rAnkle": "rKnee",
           "lHeel": "lAnkle", "rHeel": "rAnkle", "lToe": "lHeel", "rToe": "rHeel"}
-ORDER = [n for n in NAMES if n != "pelvis"]  # NAMES ist so sortiert, dass Vorgänger zuerst kommen
-# Höchste Drehgeschwindigkeit je Knochen (rad/s) und Grenzfrequenz der Glättung (Hz), nach dem Gelenk am Ende
+ORDER = [n for n in NAMES if n != "pelvis"]  # NAMES is sorted so that predecessors come first
+# Highest turning speed per bone (rad/s) and cut-off frequency of the smoothing (Hz), by the joint at the end
 SPEED = {"neck": (6, 3), "head": (10, 4), "nose": (10, 4), "Shoulder": (8, 3), "Elbow": (18, 5), "Wrist": (25, 6),
          "Hip": (6, 3), "Knee": (15, 5), "Ankle": (25, 6), "Heel": (30, 6), "Toe": (30, 6)}
 DEG = math.pi / 180
 MAX_LEAN = 35 * DEG
-SHOULDER_DROOP = 18 * DEG   # Schultergelenke liegen etwas unter dem Halsansatz
-# Körpermaße als Anteil der "Kette" Bein (Hüfte-Knie-Knöchel) plus Rumpf (Hüft- bis Schulterlinie). Die Kette ist das,
-# was sich an den erkannten Gelenkpunkten am verlässlichsten messen lässt; die Anteile sind an den Gelenkpunkten aller
-# Spieler einer Szene gemessen (Streuung zwischen Spielern rund 0,01) und passen zu üblichen Körpermaßen
-# (Hüftgelenk auf gut halber Körperhöhe).
-CHAIN_SHARE = 0.775       # Kette als Anteil der Körpergröße (Schulterhöhe minus Knöchelhöhe)
+SHOULDER_DROOP = 18 * DEG   # shoulder joints lie slightly below the base of the neck
+# Body proportions as a share of the "chain" leg (hip-knee-ankle) plus trunk (hip line to shoulder line). The chain is what
+# can be measured most reliably from the detected keypoints; the shares are measured on the keypoints of all
+# players in a scene (spread between players about 0.01) and fit common body proportions
+# (hip joint at a little over half the body height).
+CHAIN_SHARE = 0.775       # chain as a share of body height (shoulder height minus ankle height)
 SHARE = {"thigh": 0.311, "shank": 0.305, "torso": 0.387, "upperArm": 0.200, "foreArm": 0.170,
-         "shoulderWidth": 0.225, "hipWidth": 0.155, "head": 0.151}   # head: Kopfmitte über der Schulterlinie
+         "shoulderWidth": 0.225, "hipWidth": 0.155, "head": 0.151}   # head: head centre above the shoulder line
 
 
 def unit(v):
@@ -65,7 +65,7 @@ def dot(a, b):
 
 
 def clamp_cone(d, axis, limit):
-    """Dreht Richtungen d so weit zur Achse, dass der Winkel höchstens limit beträgt."""
+    """Rotates directions d towards the axis until the angle is at most limit."""
     c = np.clip(dot(d, axis), -1, 1)
     angle = np.arccos(c)
     perp = unit(d - c * axis)
@@ -74,7 +74,7 @@ def clamp_cone(d, axis, limit):
 
 
 def rotate_to(v, a, b):
-    """Dreht Vektoren v (..., 3) mit der kürzesten Drehung, die die Einheitsrichtung a auf b bringt."""
+    """Rotates vectors v (..., 3) with the shortest rotation that takes the unit direction a to b."""
     axis = np.cross(a, b)
     sin = np.linalg.norm(axis, axis=-1, keepdims=True)
     k = axis / np.maximum(sin, 1e-9)
@@ -84,10 +84,10 @@ def rotate_to(v, a, b):
 
 
 def limit_leg(t, sk, left, up, fwd, out):
-    """Oberschenkel t und Unterschenkel sk (n, 3) in den Grenzen von Hüfte und Knie.
+    """Thigh t and shank sk (n, 3) within the limits of hip and knee.
 
-    Oberschenkel: nach vorn bis 120°, nach hinten 30°, abspreizen 50°, zur Mitte 20° (out zeigt vom
-    Körper weg). Knie: beugt nur nach hinten (0 bis 150°); die Beugeebene darf sich um ±35° drehen."""
+    Thigh: forwards up to 120°, backwards 30°, spreading out 50°, towards the middle 20° (out points away
+    from the body). Knee: bends only backwards (0 to 150°); the bending plane may rotate by ±35°."""
     beta = np.clip(np.arcsin(np.clip(dot(t, out), -1, 1)), -20 * DEG, 50 * DEG)
     alpha = np.clip(np.arctan2(dot(t, fwd), -dot(t, up)), -30 * DEG, 120 * DEG)
     t2 = np.cos(beta) * (np.sin(alpha) * fwd - np.cos(alpha) * up) + np.sin(beta) * out
@@ -100,7 +100,7 @@ def limit_leg(t, sk, left, up, fwd, out):
 
 
 def limit_arm(u, w, out, chest, up):
-    """Oberarm u und Unterarm w (n, 3): nicht quer durch den Körper, nicht hoch hinter den Rücken, Ellbogen höchstens 150°."""
+    """Upper arm u and forearm w (n, 3): not across the body, not high behind the back, elbow at most 150°."""
     uo, uf, uu = dot(u, out), dot(u, chest), dot(u, up)
     uo = np.where((uo < -0.5) & (uf < 0.5), -0.5, uo)
     uu = np.where((uf < 0) & (uu > 0.2), 0.2, uu)
@@ -110,10 +110,10 @@ def limit_arm(u, w, out, chest, up):
 
 
 def limit_directions(d, max_lean=MAX_LEAN):
-    """Gelenkgrenzen für Knochenrichtungen des 20-Gelenk-Skeletts (T, 20, 3); NaN-Zeilen bleiben.
+    """Joint limits for bone directions of the 20-joint skeleton (T, 20, 3); NaN rows are kept.
 
-    Letzter Schritt vor dem Aufbau der Figur: Glätten über die Zeit kann Grenzen wieder verletzen
-    (Oberschenkel und Rumpf werden je für sich geglättet). max_lean: Zahl oder je Bild (T,)."""
+    Last step before building the figure: smoothing over time can violate limits again
+    (thigh and trunk are each smoothed on their own). max_lean: number or per frame (T,)."""
     out = d.copy()
     ok = ~np.isnan(d[:, I["neck"], 0])
     if not ok.any():
@@ -131,7 +131,7 @@ def limit_directions(d, max_lean=MAX_LEAN):
     for side, away in (("l", left), ("r", -left)):
         knee, ankle = I[side + "Knee"], I[side + "Ankle"]
         t2, s2 = limit_leg(x[:, knee], x[:, ankle], left, up, fwd, away)
-        for foot in (I[side + "Heel"], I[side + "Toe"]):          # der Fuß dreht mit dem Unterschenkel mit
+        for foot in (I[side + "Heel"], I[side + "Toe"]):          # the foot turns along with the shank
             x[:, foot] = rotate_to(x[:, foot], x[:, ankle], s2)
         x[:, knee], x[:, ankle] = t2, s2
     line = unit(x[:, I["lShoulder"]] - x[:, I["rShoulder"]])
@@ -152,17 +152,17 @@ def limit_directions(d, max_lean=MAX_LEAN):
 
 
 def limit_joints(p, max_lean=MAX_LEAN):
-    """Gelenkgrenzen je Bild für H36M-Haltungen (T, 17, 3). Rückgabe: Haltungen, Zähler der Eingriffe.
+    """Joint limits per frame for H36M poses (T, 17, 3). Returns: poses, counters of the interventions.
 
-    max_lean: größte Rumpfneigung gegen die Senkrechte, eine Zahl oder je Bild (T, 1); für
-    Spieler am Boden π (keine Grenze)."""
+    max_lean: largest trunk lean from the vertical, a number or per frame (T, 1); for
+    players on the ground π (no limit)."""
     lengths = np.linalg.norm(p - p[:, H_PARENT], axis=2, keepdims=True)
     stats = {}
 
     def changed(name, before, after):
         stats[name] = stats.get(name, 0) + int((np.arccos(np.clip(dot(unit(before), unit(after)), -1, 1)) > 3 * DEG).sum())
 
-    # Rumpf: höchstens MAX_LEAN gegen die Senkrechte. Der ganze Körper wird mitgedreht.
+    # Trunk: at most MAX_LEAN from the vertical. The whole body is rotated along.
     up = unit(p[:, 8] - p[:, 0])
     z = np.broadcast_to([0, 0, 1.0], up.shape)
     target = clamp_cone(up, z, max_lean)
@@ -180,9 +180,9 @@ def limit_joints(p, max_lean=MAX_LEAN):
     fwd = np.cross(left, up)
     d = {j: unit(p[:, j] - p[:, H_PARENT[j]]) for j in range(1, 17)}
 
-    # Becken: Hüftlinie quer zum Rumpf
+    # Pelvis: hip line across the trunk
     d[4], d[1] = left, -left
-    # Wirbelsäule: geht nahezu gerade vom Becken zur Brust
+    # Spine: runs almost straight from the pelvis to the chest
     d[7] = clamp_cone(d[7], up, 20 * DEG)
     d[8] = clamp_cone(d[8], up, 20 * DEG)
 
@@ -192,15 +192,15 @@ def limit_joints(p, max_lean=MAX_LEAN):
         changed("Knie", d[ankle], s2)
         d[knee], d[ankle] = t2, s2
 
-    # Schultergürtel: gegen das Becken um höchstens 45° verdreht und 20° gekippt
+    # Shoulder girdle: rotated at most 45° and tilted 20° against the pelvis
     line = unit(p[:, 11] - p[:, 14])
     twist = np.clip(np.arctan2(dot(line, fwd), dot(line, left)), -45 * DEG, 45 * DEG)
     tilt = np.clip(np.arcsin(np.clip(dot(line, up), -1, 1)), -20 * DEG, 20 * DEG)
     line2 = np.cos(tilt) * (np.cos(twist) * left + np.sin(twist) * fwd) + np.sin(tilt) * up
     changed("Schultergürtel", line, line2)
     d[11], d[14] = line2, -line2
-    flat = unit(line2 - dot(line2, up) * up)   # Schulterlinie ohne Kippung: rechtwinklig zu Rumpf und Brust
-    chest = np.cross(flat, up)  # nach vorn aus der Brust
+    flat = unit(line2 - dot(line2, up) * up)   # shoulder line without tilt: at right angles to trunk and chest
+    chest = np.cross(flat, up)  # forwards out of the chest
 
     for elbow, wrist, out in ((12, 13, flat), (15, 16, -flat)):
         u2, w2 = limit_arm(d[elbow], d[wrist], out, chest, up)
@@ -208,7 +208,7 @@ def limit_joints(p, max_lean=MAX_LEAN):
         changed("Ellbogen", d[wrist], w2)
         d[elbow], d[wrist] = u2, w2
 
-    # Hals und Kopf: höchstens 45° gegen den Rumpf
+    # Neck and head: at most 45° from the trunk
     d9 = clamp_cone(d[9], up, 45 * DEG)
     d10 = clamp_cone(d[10], up, 45 * DEG)
     changed("Kopf", d[10], d10)
@@ -221,11 +221,11 @@ def limit_joints(p, max_lean=MAX_LEAN):
 
 
 def bone_lengths(height):
-    """Knochenlängen des 20-Gelenk-Skeletts für eine Körpergröße in Metern."""
+    """Bone lengths of the 20-joint skeleton for a body height in metres."""
     chain = CHAIN_SHARE * height
     foot = height / 1.70
-    shoulder = 0.5 * SHARE["shoulderWidth"] * chain / math.cos(SHOULDER_DROOP)   # Halsansatz -> Schultergelenk
-    drop = math.sin(SHOULDER_DROOP) * shoulder                                    # Halsansatz liegt über der Schulterlinie
+    shoulder = 0.5 * SHARE["shoulderWidth"] * chain / math.cos(SHOULDER_DROOP)   # base of neck -> shoulder joint
+    drop = math.sin(SHOULDER_DROOP) * shoulder                                    # base of neck lies above the shoulder line
     hip = 0.5 * SHARE["hipWidth"] * chain
     return {"neck": SHARE["torso"] * chain + drop, "head": SHARE["head"] * chain - drop, "nose": 0.10 * foot,
             "lShoulder": shoulder, "rShoulder": shoulder, "lElbow": SHARE["upperArm"] * chain, "rElbow": SHARE["upperArm"] * chain,
@@ -235,18 +235,18 @@ def bone_lengths(height):
 
 
 def directions_from_h36m(p):
-    """H36M-Haltungen (T, 17, 3) -> Knochenrichtungen des 20-Gelenk-Skeletts (T, 20, 3); Becken bleibt 0.
+    """H36M poses (T, 17, 3) -> bone directions of the 20-joint skeleton (T, 20, 3); pelvis stays 0.
 
-    Fersen und Fußspitzen misst das 3D-Modell nicht. Aufrecht zeigen die Füße in Körperrichtung,
-    bei angehobenem Fuß hängt die Spitze nach unten. Am Boden stehen sie rechtwinklig vom
-    Unterschenkel ab, in Richtung der Brust."""
+    Heels and toes are not measured by the 3D model. Upright, the feet point in the body's direction,
+    with a raised foot the toe hangs downwards. On the ground they stand out at right angles from the
+    shank, in the direction of the chest."""
     T = len(p)
     d = np.zeros((T, 20, 3))
     z = np.array([0, 0, 1.0])
     up = unit(p[:, 8] - p[:, 0])
     left = unit(p[:, 4] - p[:, 1])
     upright = up[:, 2:3] > 0.7
-    chest = unit(np.cross(left, up))  # aus der Brust heraus
+    chest = unit(np.cross(left, up))  # out of the chest
     fwd = np.where(upright, unit(np.cross(left, z)), chest)
     head_centre = (p[:, 9] + p[:, 10]) / 2
     d[:, I["neck"]] = up
@@ -264,11 +264,11 @@ def directions_from_h36m(p):
         d[:, I[side + "Knee"]] = unit(p[:, kn] - p[:, hip])
         shank = unit(p[:, an] - p[:, kn])
         d[:, I[side + "Ankle"]] = shank
-        # aufrecht: Der tiefere Knöchel steht, der höhere Fuß hängt mit der Spitze nach unten
+        # upright: the lower ankle stands, the higher foot hangs with its toe downwards
         lift = np.clip((p[:, an, 2] - np.minimum(p[:, 3, 2], p[:, 6, 2])) * 3.0, 0, 0.9)[:, None]
         toe_up = unit(np.cos(lift) * fwd - np.sin(lift) * z)
-        sole_up = -unit(np.cross(np.cross(toe_up, z), toe_up))  # von der Sohle weg nach unten
-        # am Boden: Fuß rechtwinklig zum Unterschenkel
+        sole_up = -unit(np.cross(np.cross(toe_up, z), toe_up))  # away from the sole, downwards
+        # on the ground: foot at right angles to the shank
         toe_down = unit(chest - dot(chest, shank) * shank)
         toe = np.where(upright, toe_up, toe_down)
         sole = np.where(upright, sole_up, shank)
@@ -278,7 +278,7 @@ def directions_from_h36m(p):
 
 
 def lying_pose(heading):
-    """Ersatzhaltung für einen Spieler am Boden ohne erkennbare Gelenke: gestreckt auf dem Rücken, Kopf in Richtung heading (2)."""
+    """Substitute pose for a player on the ground without recognisable joints: stretched out on the back, head in the direction heading (2)."""
     hd = np.array([heading[0], heading[1], 0.0])
     left = np.cross(hd, [0, 0, 1.0])
     p = np.zeros((17, 3))
@@ -296,7 +296,7 @@ def lying_pose(heading):
 
 
 def smooth_directions(d, fps):
-    """Begrenzt je Knochen die Drehgeschwindigkeit und glättet; d: (T, 20, 3), NaN = Spieler nicht da."""
+    """Limits the turning speed per bone and smooths; d: (T, 20, 3), NaN = player not present."""
     out = d.copy()
     present = ~np.isnan(d[:, 1, 0])
     edges = np.flatnonzero(np.diff(np.r_[False, present, False].astype(int)))
@@ -326,17 +326,17 @@ def smooth_directions(d, fps):
     return out
 
 
-# Abstand der Gelenkmitte vom Rasen, wenn das Körperteil aufliegt (halbe Dicke); Fuß: Sohle.
+# Distance of the joint centre from the grass when the body part rests on it (half the thickness); foot: sole.
 CLEARANCE = np.array([{"pelvis": 0.11, "neck": 0.11, "head": 0.11, "nose": 0.03, "Shoulder": 0.07, "Elbow": 0.045, "Wrist": 0.04,
                        "Hip": 0.09, "Knee": 0.06, "Ankle": 0.07, "Heel": 0.0, "Toe": 0.0}[n if n in ("pelvis", "neck", "head", "nose") else n[1:]]
                       for n in NAMES])
 
 
 def build(d, lengths):
-    """Knochenrichtungen (T, 20, 3) und Längen -> Gelenkpositionen relativ zum Bodenpunkt unter dem Becken.
+    """Bone directions (T, 20, 3) and lengths -> joint positions relative to the ground point below the pelvis.
 
-    Der tiefste Punkt des Körpers liegt auf dem Rasen auf: im Stand die Sohle, am Boden Rücken,
-    Becken, Knie oder was sonst unten ist, jeweils mit der halben Dicke des Körperteils."""
+    The lowest point of the body rests on the grass: standing, the sole; on the ground, back,
+    pelvis, knee or whatever else is at the bottom, each with half the thickness of the body part."""
     T = len(d)
     p = np.zeros((T, 20, 3))
     for name in ORDER:
@@ -347,10 +347,10 @@ def build(d, lengths):
 
 
 def limit_turn(d, fps, fastest=540 * DEG):
-    """Begrenzt, wie schnell sich der Körper um die Hochachse dreht (rad/s); d: (T, 20, 3), NaN = nicht da.
+    """Limits how fast the body turns about the vertical axis (rad/s); d: (T, 20, 3), NaN = not present.
 
-    Aus einem Laufweg abgeleitete Blickrichtungen springen, wenn der Spieler fast steht. Die Drehung des
-    Beckens wird vorwärts und rückwärts begrenzt und der ganze Körper mitgedreht."""
+    Facing directions derived from a path jump when the player is almost standing. The rotation of the
+    pelvis is limited forwards and backwards and the whole body is rotated along."""
     out = d.copy()
     for a, b in runs(~np.isnan(d[:, 1, 0]), 3):
         left = d[a:b, I["lHip"]] - d[a:b, I["rHip"]]
@@ -370,7 +370,7 @@ def limit_turn(d, fps, fastest=540 * DEG):
 
 
 def directions_of(joints):
-    """Knochenrichtungen (T, 20, 3) aus Gelenkpositionen (T, 20, 3); Becken bleibt 0."""
+    """Bone directions (T, 20, 3) from joint positions (T, 20, 3); pelvis stays 0."""
     d = np.zeros_like(joints)
     for name in ORDER:
         d[:, I[name]] = unit(joints[:, I[name]] - joints[:, I[PARENT[name]]])
@@ -379,16 +379,16 @@ def directions_of(joints):
 
 
 def balance_depth(d, lengths, positions, eye, fps, skip=None, rounds=3):
-    """Stellt die Figur in Blickrichtung der Kamera ins Gleichgewicht.
+    """Brings the figure into balance along the camera's viewing direction.
 
-    Wie weit sich ein Spieler zur Kamera hin oder von ihr weg neigt, sieht eine Kamera nicht. Die
-    Neigung in dieser Richtung wird deshalb so gewählt, dass er nicht umfällt: Der Schwerpunkt liegt im
-    Mittel über den stehenden Füßen, verschoben um das, was Beschleunigung und Kurvenlauf verlangen.
-    Jedes Gelenk wird dazu in Blickrichtung verschoben, umso weiter, je höher es liegt (Scherung): Die
-    Füße bleiben, wo sie sind, und beide am Boden; der Bodenpunkt unter dem Becken wandert mit.
-    d: (T, 20, 3), positions: (T, 2), eye: Kamerastandort, skip: Bilder ohne Eingriff (Spieler am Boden).
-    Ohne Kamerastandort (eye None: Haltung nur aus dem Laufweg erzeugt, nichts gemessen) wird in jede
-    Richtung ausgeglichen. Rückgabe: neue Richtungen und neue Bodenpunkte."""
+    How far a player leans towards or away from the camera, a camera cannot see. The
+    lean in this direction is therefore chosen so that the player does not fall over: the centre of mass lies on
+    average over the standing feet, shifted by what acceleration and cornering demand.
+    To do so every joint is shifted along the viewing direction, the further the higher it is (shear): the
+    feet stay where they are, and both on the ground; the ground point below the pelvis moves along.
+    d: (T, 20, 3), positions: (T, 2), eye: camera position, skip: frames without intervention (player on the ground).
+    Without a camera position (eye None: pose generated only from the path, nothing measured) the balance is
+    corrected in every direction. Returns: new directions and new ground points."""
     import check_motion
     out, positions = d.copy(), positions.copy()
     ok = ~np.isnan(d[:, 1, 0]) & ~np.isnan(positions[:, 0])
@@ -402,20 +402,20 @@ def balance_depth(d, lengths, positions, eye, fps, skip=None, rounds=3):
         with np.errstate(invalid="ignore"):
             _, off = check_motion.balance(joints[:, None], names, np.where(ok[:, None], positions, np.nan)[:, None], fps)
         error = off[:, 0] if view is None else (off[:, 0] * view).sum(axis=1, keepdims=True) * view
-        slope = -error / np.maximum(joints[:, I["pelvis"], 2:3], 0.4)                    # Verschiebung je Meter Höhe (T, 2)
+        slope = -error / np.maximum(joints[:, I["pelvis"], 2:3], 0.4)                    # shift per metre of height (T, 2)
         slope = np.where(np.isnan(slope) | ~ok[:, None], 0.0, slope)
         slope *= np.minimum(1.0, 0.4 / np.maximum(np.linalg.norm(slope, axis=1, keepdims=True), 1e-9))
         if skip is not None:
             slope[skip] = 0.0
         if len(slope) > 12:
             slope = filtfilt(bb, aa, slope, axis=0)
-        height = np.maximum(joints[:, :, 2] - 0.07, 0.0)                                 # ab Knöchelhöhe
+        height = np.maximum(joints[:, :, 2] - 0.07, 0.0)                                 # from ankle height
         joints[:, :, :2] += height[:, :, None] * slope[:, None, :]
         feet = [I[n] for n in NAMES if n.endswith(("Heel", "Toe"))]
         fresh = directions_of(joints)
-        fresh[:, feet] = out[:, feet]                                                    # Füße bleiben flach
+        fresh[:, feet] = out[:, feet]                                                    # feet stay flat
         out = np.where(ok[:, None, None], fresh, out)
-        positions[ok] += (slope * height[:, I["pelvis"], None])[ok]                      # Becken wandert, Füße bleiben im Feld
+        positions[ok] += (slope * height[:, I["pelvis"], None])[ok]                      # pelvis moves, feet stay in the pitch
     return out, positions
 
 

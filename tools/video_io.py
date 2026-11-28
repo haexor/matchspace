@@ -7,5 +7,5 @@ def open_video(path) -> cv2.VideoCapture:
     """The opened video; OSError if it cannot be read (wrong path, missing codec)."""
     cap = cv2.VideoCapture(str(path))
     if not cap.isOpened():
-        raise OSError(f"Video nicht lesbar: {path}")
+        raise OSError(f"Video cannot be read: {path}")
     return cap

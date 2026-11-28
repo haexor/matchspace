@@ -1,4 +1,4 @@
-"""Macht die Werkzeuge unter tools/ für die Tests importierbar (sie sind kein Paket)."""
+"""Makes the tools under tools/ importable for the tests (they are not a package)."""
 import sys
 from pathlib import Path
 

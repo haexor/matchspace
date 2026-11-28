@@ -1,13 +1,13 @@
 import unittest
 
-from tests import helpers  # noqa: F401  (macht tools/ importierbar)
+from tests import helpers  # noqa: F401  (makes tools/ importable)
 import reference as ref
 
 BOX = [10, 10, 20, 40]
 
 
 def identity(**players):
-    """players: Name -> (Mannschaft, [Bilder], Boxnummer); eine Linse (0)."""
+    """players: name -> (team, [frames], box number); one lens (0)."""
     return {"fps": 10, "players": {name: {"team": team, "keeper": False, "number": None,
                                           "detections": [[f, 0, box] for f in frames]}
                                    for name, (team, frames, box) in players.items()}}
@@ -27,7 +27,7 @@ def answer(sid, choice, mapping=None, numbers=None, repeat=False):
 
 
 def swap_scene():
-    """a und b laufen 0–99; bei Bild 50 kreuzen sie sich."""
+    """a and b run 0–99; at frame 50 they cross."""
     ident = identity(a=("own", range(100), 0), b=("own", range(100), 1))
     s = spot("s1", 50, [part("a", "A", 49, 0), part("b", "B", 49, 1)], [part("a", "A", 50, 0), part("b", "B", 50, 1)])
     return ident, s
@@ -86,7 +86,7 @@ class PersonsTest(unittest.TestCase):
     def test_number_spot_does_not_cut(self):
         ident = identity(a=("own", range(100), 0))
         s = spot("n1", 50, [part("a", "A", 49, 0)], [part("a", "A", 50, 0)], kinds=("number",))
-        p = ref.persons(ident, [s], [])          # offen: schneidet nicht, schließt nichts aus
+        p = ref.persons(ident, [s], [])          # open: does not cut, excludes nothing
         self.assertEqual(p.of[(10, 0, 0)], p.of[(80, 0, 0)])
 
 

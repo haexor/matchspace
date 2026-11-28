@@ -5,7 +5,7 @@ from pathlib import Path
 
 import numpy as np
 
-from tests import helpers  # noqa: F401  (macht tools/ importierbar)
+from tests import helpers  # noqa: F401  (makes tools/ importable)
 import scene_output
 
 
@@ -15,7 +15,7 @@ class BallEventsTest(unittest.TestCase):
         self.det = str(Path(self.tmp.name) / "x.det.json")
         self.entities = [{"id": "own-2", "kind": "player"}, {"id": "own-9", "kind": "player"}, {"id": "ball", "kind": "ball"}]
         self.xy = np.zeros((100, 3, 2))
-        self.xy[:, 0] = [10.0, -27.0]      # nah am Ball
+        self.xy[:, 0] = [10.0, -27.0]      # close to the ball
         self.xy[:, 1] = [40.0, 0.0]
         self.xy[:, 2] = [10.5, -27.5]
 

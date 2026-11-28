@@ -9,12 +9,12 @@ import cv2
 import numpy as np
 import torch
 
-from tests import helpers  # noqa: F401  (macht tools/ importierbar)
+from tests import helpers  # noqa: F401  (makes tools/ importable)
 import appearance
 
 
 class TinyNet(torch.nn.Module):
-    """Ersatz für DINOv2: gleiche Ausgabeform (pooler_output, last_hidden_state), ohne Download."""
+    """Stand-in for DINOv2: same output shape (pooler_output, last_hidden_state), without a download."""
 
     def __init__(self):
         super().__init__()
@@ -32,14 +32,14 @@ def tiny_model():
 
 
 def write_scene(folder: Path, frames: int = 4) -> tuple[Path, Path]:
-    """Winziges Zwei-Linsen-Video mit einer Box je Linse, dazu Detektionen und Gelenkpunkte."""
+    """Tiny two-lens video with one box per lens, plus detections and keypoints."""
     w, h = 64, 64
     video = folder / "scene.mp4"
     out = cv2.VideoWriter(str(video), cv2.VideoWriter_fourcc(*"mp4v"), 25, (w, 2 * h))
     for f in range(frames):
         image = np.full((2 * h, w, 3), 40, np.uint8)
-        image[10:50, 20:36] = (0, 0, 200)          # rote Person oben (Linse links)
-        image[h + 10:h + 50, 30:46] = (200, 0, 0)  # blaue Person unten (Linse rechts)
+        image[10:50, 20:36] = (0, 0, 200)          # red person at the top (left lens)
+        image[h + 10:h + 50, 30:46] = (200, 0, 0)  # blue person at the bottom (right lens)
         out.write(image)
     out.release()
     boxes = {"left": [[20, 10, 36, 50, 0.9, 0]], "right": [[30, 10, 46, 50, 0.9, 1]]}
@@ -48,9 +48,9 @@ def write_scene(folder: Path, frames: int = 4) -> tuple[Path, Path]:
     det_path = folder / "scene.det.json"
     det_path.write_text(json.dumps(det))
     kp = np.zeros((2 * frames, 17, 3), np.float32)
-    kp[:, 5:7] = (28, 15, 0.9)    # Schultern
-    kp[:, 15:17] = (28, 48, 0.9)  # Knöchel
-    kp[1::2, :, 2] = 0.1          # zweite Person: unsicher, keine Größe
+    kp[:, 5:7] = (28, 15, 0.9)    # shoulders
+    kp[:, 15:17] = (28, 48, 0.9)  # ankles
+    kp[1::2, :, 2] = 0.1          # second person: unsure, no size
     index = np.array([[[2 * f, 2 * f + 1], [2 * f + 1, 2 * f + 2]] for f in range(frames)])
     np.savez(f"{det_path}.keypoints.npz", kp=kp, index=index, colour=np.zeros(2 * frames))
     return video, det_path

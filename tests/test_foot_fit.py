@@ -2,7 +2,7 @@ import unittest
 
 import numpy as np
 
-from tests import helpers  # noqa: F401  (macht tools/ importierbar)
+from tests import helpers  # noqa: F401  (makes tools/ importable)
 import foot_fit as ff
 
 NAMES = ["pelvis", "lAnkle", "rAnkle", "lHeel", "rHeel", "lToe", "rToe"]
@@ -11,7 +11,7 @@ CAM = {"lenses": {"left": {"centre": EYE}, "right": {"centre": EYE}}}
 
 
 def fake_rays(cam, name, pixels):
-    """Pixel = (Steigung nach rechts, Steigung nach oben) einer Blickrichtung mit y = 1."""
+    """Pixel = (slope to the right, slope upwards) of a viewing direction with y = 1."""
     p = np.asarray(pixels, float).reshape(-1, 2)
     d = np.column_stack([p[:, 0], np.ones(len(p)), p[:, 1]])
     return d / np.linalg.norm(d, axis=1, keepdims=True)
@@ -24,11 +24,11 @@ def pixel_of(point):
 
 def joints_template(n=6):
     j = np.zeros((n, len(NAMES), 3))
-    j[:, 1] = (-0.1, 0.0, 0.12)    # linker Knöchel
+    j[:, 1] = (-0.1, 0.0, 0.12)    # left ankle
     j[:, 2] = (0.1, 0.0, 0.12)
-    j[:, 3] = j[:, 1] + (0.0, -0.06, -0.07)   # Ferse (Vorlage, zeigt nach hinten)
+    j[:, 3] = j[:, 1] + (0.0, -0.06, -0.07)   # heel (template, points backwards)
     j[:, 4] = j[:, 2] + (0.0, -0.06, -0.07)
-    j[:, 5] = j[:, 3] + (0.0, 0.25, 0.0)      # Zehe (Vorlage: nach vorn)
+    j[:, 5] = j[:, 3] + (0.0, 0.25, 0.0)      # toe (template: forwards)
     j[:, 6] = j[:, 4] + (0.0, 0.25, 0.0)
     return j
 
@@ -63,8 +63,8 @@ class MergeTest(unittest.TestCase):
 
     def test_both_sure_are_averaged_legs_favour_rtm(self):
         out = ff.merge_keypoints(self.kp(100, 0.9), self.kp(110, 0.9))
-        self.assertAlmostEqual(out[0, 0, 0], 105.0)                   # Schulter: gleich
-        self.assertGreater(out[0, 15, 0], 105.0)                      # Knöchel: näher an RTMPose
+        self.assertAlmostEqual(out[0, 0, 0], 105.0)                   # shoulder: equal
+        self.assertGreater(out[0, 15, 0], 105.0)                      # ankle: closer to RTMPose
 
     def test_only_rtm_sure_takes_rtm(self):
         out = ff.merge_keypoints(self.kp(100, 0.1), self.kp(110, 0.8))
@@ -102,7 +102,7 @@ class FootPointsTest(unittest.TestCase):
 
 class ApplyTest(unittest.TestCase):
     def observed(self, j, i, side):
-        """Wahre Fußpunkte als Bildpunkte: Fuß dreht um 45° nach außen."""
+        """True foot points as image points: foot turns 45° outwards."""
         ankle = j[i, 1 + side]
         heel = ankle + (0.03 * (1 if side else -1), -0.05, -0.07)
         toe = heel + np.array([0.18 * (1 if side else -1), 0.18, 0.0])
@@ -123,7 +123,7 @@ class ApplyTest(unittest.TestCase):
         self.assertGreater(changed, 0)
         for side, (heel_i, toe_i) in enumerate(((3, 5), (4, 6))):
             heel, toe = truth[(3, side)]
-            # Länge Knöchel-Ferse bleibt; die Zehe zeigt jetzt schräg nach außen wie in Wahrheit
+            # Length ankle-heel stays; the toe now points diagonally outwards as in truth
             self.assertAlmostEqual(np.linalg.norm(out[3, heel_i] - j[3, 1 + side]), np.linalg.norm(j[3, heel_i] - j[3, 1 + side]), places=5)
             self.assertAlmostEqual(np.linalg.norm(out[3, toe_i] - out[3, heel_i]), 0.25, places=5)
             truth_dir = (toe - heel) / np.linalg.norm(toe - heel)
@@ -148,7 +148,7 @@ class ApplyTest(unittest.TestCase):
         j[:, 1:3, 2] = 0.05
         j[:, 3:5, 2] = -0.02
         out, _ = ff.apply(j, np.zeros((6, 2)), np.zeros((6, 4, 3)), np.zeros(6), CAM, NAMES, fake_rays)
-        # Mittelpunkt von Ferse und Zehe liegt mindestens einen Kugelradius hoch: die Sohle steckt nicht im Rasen
+        # Centre of heel and toe lies at least one sphere radius high: the sole is not stuck in the grass
         self.assertTrue((out[:, 3:5, 2] >= ff.SOLE["Heel"] - 1e-9).all())
         self.assertTrue((out[:, 5:, 2] >= ff.SOLE["Toe"] - 1e-9).all())
 

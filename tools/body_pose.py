@@ -1,11 +1,11 @@
-"""Körperhaltung aus dem Körpermodell (tools/veo_body.py) in unser 20-Gelenk-Skelett und in Weltrichtungen (Hilfsmodul).
+"""Pose from the body model (tools/veo_body.py) into our 20-joint skeleton and into world directions (helper module).
 
-veo_body.py liefert je Person und Bild 70 Punkte (MHR70) in den Kamerakoordinaten ihres Bildausschnitts: x nach rechts, y nach unten, z in Blickrichtung. Hier:
- 1. Auswahl und Mittelung der Punkte auf unsere 20 Gelenke (to_skeleton),
- 2. Drehung aus dem Ausschnitt in die Welt (camera_axes): Die Achsen des Ausschnitts sind die wirklichen Blickrichtungen durch den Mittelpunkt und
-    die Nachbarpixel; so stimmt die Drehung auch bei der Linsenverzerrung am Bildrand,
- 3. Knochenrichtungen (pose_limits.directions_of) für die bestehende Kette aus Glättung, Grenzen und Boden. Die Längen der Knochen und die Lage
-    auf dem Platz kommen nicht vom Modell, sondern aus der gemessenen Körpergröße und der Bahn: Das Modell liefert nur, wie der Körper steht.
+veo_body.py delivers 70 points (MHR70) per person and frame in the camera coordinates of their crop: x to the right, y downwards, z in the viewing direction. Here:
+ 1. Selection and averaging of the points onto our 20 joints (to_skeleton),
+ 2. Rotation from the crop into the world (camera_axes): the axes of the crop are the true viewing directions through the centre and
+    the neighbouring pixels; so the rotation is also correct with the lens distortion at the image edge,
+ 3. Bone directions (pose_limits.directions_of) for the existing chain of smoothing, limits and ground. The bone lengths and the position
+    on the pitch do not come from the model but from the measured body height and the path: the model only delivers how the body stands.
 """
 import numpy as np
 
@@ -14,7 +14,7 @@ NOSE, L_EAR, R_EAR, L_SHOULDER, R_SHOULDER, L_ELBOW, R_ELBOW, L_HIP, R_HIP = 0, 
 L_KNEE, R_KNEE, L_ANKLE, R_ANKLE = 11, 12, 13, 14
 L_BIG_TOE, L_SMALL_TOE, L_HEEL, R_BIG_TOE, R_SMALL_TOE, R_HEEL = 15, 16, 17, 18, 19, 20
 R_WRIST, L_WRIST, NECK = 41, 62, 69
-PIXEL_STEP = 8.0     # Pixel: Abstand der Nachbarpixel, aus denen die Achsen des Ausschnitts folgen
+PIXEL_STEP = 8.0     # pixels: distance of the neighbouring pixels from which the axes of the crop follow
 
 
 def unit(v):
@@ -22,8 +22,8 @@ def unit(v):
 
 
 def to_skeleton(kp: np.ndarray, names: list) -> np.ndarray:
-    """(n, 70, 3) -> (n, 20, 3) in der Reihenfolge von names (synth_poses.NAMES). Becken = Mitte der Hüften, Kopf = Mitte der Ohren,
-    Zehe = Mitte von großer und kleiner Zehe."""
+    """(n, 70, 3) -> (n, 20, 3) in the order of names (synth_poses.NAMES). Pelvis = middle of the hips, head = middle of the ears,
+    toe = middle of big and small toe."""
     kp = np.asarray(kp, float)
     pick = {
         "pelvis": (kp[:, L_HIP] + kp[:, R_HIP]) / 2, "neck": kp[:, NECK], "head": (kp[:, L_EAR] + kp[:, R_EAR]) / 2, "nose": kp[:, NOSE],
@@ -37,8 +37,8 @@ def to_skeleton(kp: np.ndarray, names: list) -> np.ndarray:
 
 
 def camera_axes(centre_ray, right_ray, down_ray) -> np.ndarray:
-    """Matrix (3, 3), deren Spalten die Achsen x (rechts), y (unten), z (Blick) des Ausschnitts in Weltkoordinaten sind. Aus den Blickrichtungen durch
-    den Mittelpunkt des Ausschnitts und durch ein Pixel rechts und ein Pixel darunter."""
+    """Matrix (3, 3) whose columns are the axes x (right), y (down), z (view) of the crop in world coordinates. From the viewing directions through
+    the centre of the crop and through one pixel to the right and one pixel below."""
     z = unit(np.asarray(centre_ray, float))
     x = unit(right_ray - (right_ray @ z) * z)
     y = down_ray - (down_ray @ z) * z
@@ -47,8 +47,8 @@ def camera_axes(centre_ray, right_ray, down_ray) -> np.ndarray:
 
 
 def world_joints(body: dict, entity_id: str, total: int, cam, rays, names: list, lens_names=("left", "right")) -> np.ndarray:
-    """Gelenke (total, 20, 3) relativ zum Becken in Weltachsen (x, y Platz, z oben); NaN, wo keine Person gelesen wurde.
-    body: Inhalt von veo_body.py mit zusätzlich ids (Spieler je Zeile nach Index); rays(cam, linse, pixel) -> Richtungen (veo_camera.rays)."""
+    """Joints (total, 20, 3) relative to the pelvis in world axes (x, y pitch, z up); NaN where no person was read.
+    body: content of veo_body.py with additionally ids (player per row by index); rays(cam, lens, pixel) -> directions (veo_camera.rays)."""
     out = np.full((total, len(names), 3), np.nan)
     ids = list(body["ids"])
     rows = np.flatnonzero(np.array([ids[p] for p in body["player"]]) == entity_id) if len(body["player"]) else []
@@ -66,34 +66,34 @@ def world_joints(body: dict, entity_id: str, total: int, cam, rays, names: list,
     return out
 
 
-MAX_SHIFT = 1.0      # m: so weit darf die Korrektur der Position höchstens gehen (darüber ist eher das Modell falsch als die Bahn)
-SMOOTH_FRAMES = 5.0  # Bilder: Glättung der Korrektur (Gauß); das Pixelrauschen springt, der Fehler der Bahn im Zweikampf bleibt über Sekunden
+MAX_SHIFT = 1.0      # m: the correction of the position may go at most this far (beyond that the model is more likely wrong than the path)
+SMOOTH_FRAMES = 5.0  # frames: smoothing of the correction (Gaussian); the pixel noise jumps, the path error in a duel stays for seconds
 
 
-HIP_HEIGHT = 0.85    # m: Höhe der Hüfte, in der die Bahn ins Bild gelegt wird (nur zur Zuordnung; ein paar Zentimeter spielen dort keine Rolle)
-COLOUR_REJECT = 0.12   # Farbart-Abstand (Anteile von Rot und Grün): so viel näher am Trikot einer anderen Mannschaft als an dem der Bahn, und die Lesung gehört nicht zu ihr
-MIN_APART = 0.15     # Anteil der Boxhöhe: so nah dürfen die gelesenen Hüften zweier Personen im selben Bild nicht sein (dieselbe Person doppelt gefunden)
-ASSIGN_GATE = 0.35   # Anteil der Boxhöhe: so weit darf eine gelesene Hüfte von der erwarteten Hüfte einer Bahn entfernt sein
+HIP_HEIGHT = 0.85    # m: hip height at which the path is placed into the image (only for the assignment; a few centimetres do not matter there)
+COLOUR_REJECT = 0.12   # chromaticity distance (shares of red and green): this much closer to the shirt of another team than to that of the path, and the reading does not belong to it
+MIN_APART = 0.15     # share of the box height: the read hips of two people in the same frame must not be this close (the same person found twice)
+ASSIGN_GATE = 0.35   # share of the box height: a read hip may be this far from the expected hip of a path
 
 
 def assign_rows(body: dict, tracks: dict, project, gate=ASSIGN_GATE, hip_height=HIP_HEIGHT, colours=None, reference=None, colour_weight=1.0) -> tuple:
-    """Jede gelesene Person genau einer Bahn zuordnen, jede Bahn höchstens einer Person (ein Spieler existiert nur einmal).
-    Das Modell liest jede Box für sich; steht der gesuchte Spieler fast ganz hinter einem anderen, findet es den anderen. Hier wird je Bild und
-    Linse alles zusammen entschieden: Kosten = Abstand der gelesenen Hüfte zur erwarteten Hüfte der Bahn (Bahn auf Hüfthöhe ins Bild gelegt) in
-    Boxhöhen; das Verfahren (Ungarisch) wählt die Zuordnung mit der kleinsten Summe, Paare über gate fallen weg. So wird eine vertauschte Person der
-    richtigen Bahn zugeordnet, und eine doppelt gefundene bleibt bei der Bahn, die besser passt; die andere Bahn gilt in diesem Bild als verdeckt.
-    Liegen zwei gelesene Hüften näher als MIN_APART Boxhöhen, ist es dieselbe Person: Es bleibt die, die besser zu ihrer Bahn passt; die andere Bahn
-    gilt als verdeckt (auch wenn beide Bahnen nah beieinander liegen und jede für sich zur Hüfte passen würde).
-    Mit colours ((n, 2) Farbart des Rumpfs je Lesung, tools/body_colour.py) und reference ({Mannschaft: Farbart des Trikots}, Mannschaft = Teil der Kennung vor dem Bindestrich) zählt auch die Trikotfarbe: Die Kosten
-    steigen um colour_weight mal den Farbabstand zur Bahn. Im Zweikampf liest das Modell oft die vordere Person doppelt; nach der Hüfte allein fiele sie
-    manchmal der falschen Bahn zu, die Farbe weist sie dem richtigen Trikot zu.
-    tracks: {Kennung: (total, 2) Bodenpunkt}; project(linse, (n, 3) Punkte der Welt) -> (n, 2) Pixel der Linse.
-    Rückgabe: (body mit neuem player je Zeile (Index in ids = Kennungen der Bahnen) ohne die nicht zugeordneten, Zahl umgehängter Zeilen, Zahl aussortierter Zeilen)."""
+    """Assign each read person to exactly one path, each path to at most one person (a player exists only once).
+    The model reads each box on its own; if the player sought stands almost entirely behind another, it finds the other. Here everything is decided together per frame and
+    lens: cost = distance of the read hip to the expected hip of the path (path placed into the image at hip height) in
+    box heights; the method (Hungarian) chooses the assignment with the smallest sum, pairs beyond gate are dropped. This way a swapped person is assigned to the
+    right path, and one found twice stays with the path that fits better; the other path counts as occluded in this frame.
+    If two read hips are closer than MIN_APART box heights, it is the same person: the one that fits its path better stays; the other path
+    counts as occluded (even if both paths are close together and each on its own would fit the hip).
+    With colours ((n, 2) chromaticity of the trunk per reading, tools/body_colour.py) and reference ({team: chromaticity of the shirt}, team = part of the identifier before the hyphen) the shirt colour counts too: the cost
+    rises by colour_weight times the colour distance to the path. In a duel the model often reads the front person twice; by the hip alone it would
+    sometimes fall to the wrong path, the colour assigns it to the right shirt.
+    tracks: {identifier: (total, 2) ground point}; project(lens, (n, 3) world points) -> (n, 2) pixels of the lens.
+    Returns: (body with a new player per row (index in ids = identifiers of the paths) without the unassigned ones, number of reassigned rows, number of discarded rows)."""
     from scipy.optimize import linear_sum_assignment
     n = len(body["player"])
     if not n:
         return body, 0, 0
-    origin = list(body["ids"])        # Kennungen beim Lesen; Spieler werden nur nach Bahnen benannt, die Kennung darf sich seither geändert haben
+    origin = list(body["ids"])        # identifiers at reading time; players are named only after paths, the identifier may have changed since
     ids = list(tracks)
     index = {i: k for k, i in enumerate(ids)}
     hip = (body["kp2d"][:, L_HIP] + body["kp2d"][:, R_HIP]) / 2
@@ -109,7 +109,7 @@ def assign_rows(body: dict, tracks: dict, project, gate=ASSIGN_GATE, hip_height=
             continue
         expected = np.asarray(project(lens, np.array([[*tracks[i][f], hip_height] for i in names])), float)
         cost = np.linalg.norm(hip[rows][:, None, :] - expected[None, :, :], axis=2) / height[rows][:, None]
-        for a, r in enumerate(rows):   # bei gleichem Abstand gewinnt die Bahn, deren Box es war
+        for a, r in enumerate(rows):   # at equal distance the path whose box it was wins
             if origin[body["player"][r]] in names:
                 cost[a, names.index(origin[body["player"][r]])] -= 0.02
         hip_cost = cost.copy()
@@ -119,15 +119,15 @@ def assign_rows(body: dict, tracks: dict, project, gate=ASSIGN_GATE, hip_height=
             for b, name in enumerate(names):
                 team = name.split("-")[0]
                 others = [d for t, d in dist.items() if t != team]
-                if team in dist and others:       # wie viel näher die Lesung dem Trikot einer anderen Mannschaft ist als dem eigenen
+                if team in dist and others:       # how much closer the reading is to the shirt of another team than to its own
                     cdiff[:, b] = np.nan_to_num(np.maximum(dist[team] - np.min(others, axis=0), 0.0), nan=0.0)
         cost = np.where(np.isnan(hip_cost), 1e6, hip_cost + colour_weight * cdiff)
         for a, b in zip(*linear_sum_assignment(np.minimum(cost, 1e3))):
-            if hip_cost[a, b] <= gate and cdiff[a, b] <= COLOUR_REJECT:   # falsche Trikotfarbe: nicht diese Bahn
+            if hip_cost[a, b] <= gate and cdiff[a, b] <= COLOUR_REJECT:   # wrong shirt colour: not this path
                 keep[rows[a]] = True
                 player[rows[a]] = index[names[b]]
                 best[rows[a]] = cost[a, b]
-        for i in rows:   # dieselbe Person doppelt: die schlechter passende fällt weg
+        for i in rows:   # same person twice: the one that fits worse is dropped
             for j in rows:
                 if i < j and keep[i] and keep[j] and np.linalg.norm(hip[i] - hip[j]) < MIN_APART * min(height[i], height[j]):
                     keep[i if best[i] > best[j] else j] = False
@@ -139,9 +139,9 @@ def assign_rows(body: dict, tracks: dict, project, gate=ASSIGN_GATE, hip_height=
 
 
 def fill_gaps(directions: np.ndarray, present: np.ndarray, max_gap: int) -> tuple:
-    """Knochenrichtungen (T, 20, 3) mit NaN in den Bildern ohne gelesene Haltung: Lücken bis max_gap Bilder zwischen zwei gelesenen Bildern
-    (verdeckter Spieler, der sich nicht in Luft auflöst) werden zwischen den Nachbarn überbrückt (Richtungen gemischt und normiert), solange
-    der Spieler da ist (present). Davor und danach wird nichts erfunden. Rückgabe: (Richtungen, Maske der überbrückten Bilder)."""
+    """Bone directions (T, 20, 3) with NaN in the frames without a read pose: gaps of up to max_gap frames between two read frames
+    (an occluded player who does not vanish into thin air) are bridged between the neighbours (directions blended and normalised) as long as
+    the player is there (present). Nothing is invented before or after. Returns: (directions, mask of the bridged frames)."""
     out = directions.copy()
     seen = ~np.isnan(directions[:, 1, 0])
     filled = np.zeros(len(directions), bool)
@@ -160,17 +160,17 @@ def fill_gaps(directions: np.ndarray, present: np.ndarray, max_gap: int) -> tupl
     return out, filled
 
 
-GROUND_Z = 0.12      # m: Fußpunkte unter dieser Höhe stehen auf dem Rasen; nur sie legen die Tiefe fest (ihre Höhe ist bekannt)
+GROUND_Z = 0.12      # m: foot points below this height stand on the grass; only they fix the depth (their height is known)
 FOOT_POINTS = (("lAnkle", (L_ANKLE,)), ("rAnkle", (R_ANKLE,)), ("lHeel", (L_HEEL,)), ("rHeel", (R_HEEL,)),
                ("lToe", (L_BIG_TOE, L_SMALL_TOE)), ("rToe", (R_BIG_TOE, R_SMALL_TOE)))
 
 
 def position_from_feet(body: dict, entity_id: str, total: int, cam, rays, joints: np.ndarray, names: list, lens_names=("left", "right")) -> np.ndarray:
-    """Bodenpunkt des Spielers (total, 2) aus seinen Füßen im Bild: Für jeden Fußpunkt (Knöchel, Ferse, Zehe), der nach der Haltung auf dem Rasen steht
-    (Höhe unter GROUND_Z), trifft der Sehstrahl durch den Bildpunkt des Modells die Ebene in dieser Höhe; abzüglich des Versatzes des Punkts zum Bodenpunkt
-    (joints (total, 20, 3): Gelenke relativ zum Bodenpunkt, Höhe absolut) ergibt das den Bodenpunkt, gemittelt über die Fußpunkte. Die Höhe eines Fußes am
-    Boden ist auf einen Zentimeter bekannt; beim Becken (Höhe nur auf Zentimeter genau) würde dieselbe Rechnung die Tiefe um Dezimeter verschieben,
-    weil die Kamera flach auf den Platz sieht. NaN, wo keine Person gelesen wurde oder kein Fuß am Boden stand."""
+    """Ground point of the player (total, 2) from their feet in the image: for each foot point (ankle, heel, toe) that stands on the grass according to the pose
+    (height below GROUND_Z), the viewing ray through the model's image point hits the plane at this height; minus the offset of the point to the ground point
+    (joints (total, 20, 3): joints relative to the ground point, height absolute) this gives the ground point, averaged over the foot points. The height of a foot on the
+    ground is known to a centimetre; for the pelvis (height only known to within centimetres) the same calculation would shift the depth by decimetres,
+    because the camera looks flat onto the pitch. NaN where no person was read or no foot was on the ground."""
     out = np.full((total, 2), np.nan)
     ids = list(body["ids"])
     rows = np.flatnonzero(np.array([ids[p] for p in body["player"]]) == entity_id) if len(body["player"]) else []
@@ -197,9 +197,9 @@ def position_from_feet(body: dict, entity_id: str, total: int, cam, rays, joints
 
 
 def refine_position(pos: np.ndarray, seen: np.ndarray, use: np.ndarray, max_shift=MAX_SHIFT, sigma=SMOOTH_FRAMES) -> np.ndarray:
-    """Bahn pos (total, 2) um den geglätteten Unterschied zu den im Bild gesehenen Beckenpunkten seen korrigieren, in den Bildern use.
-    Nur der langsame Teil des Unterschieds geht ein (Pixelrauschen in der Tiefe wäre sonst Zittern); er wird auf max_shift begrenzt.
-    Lücken im Unterschied werden von den Nachbarn überbrückt."""
+    """Correct the path pos (total, 2) by the smoothed difference to the pelvis points seen in the image, seen, in the frames use.
+    Only the slow part of the difference is used (pixel noise in depth would otherwise be jitter); it is limited to max_shift.
+    Gaps in the difference are bridged from the neighbours."""
     from scipy.ndimage import gaussian_filter1d
     diff = seen - pos
     ok = use & ~np.isnan(diff[:, 0]) & ~np.isnan(pos[:, 0])
@@ -212,7 +212,7 @@ def refine_position(pos: np.ndarray, seen: np.ndarray, use: np.ndarray, max_shif
     norm = np.linalg.norm(smooth, axis=1, keepdims=True)
     smooth = smooth * np.minimum(1.0, max_shift / np.maximum(norm, 1e-9))
     span = np.zeros(len(pos), bool)
-    span[idx[ok].min(): idx[ok].max() + 1] = True        # nur zwischen dem ersten und letzten gesehenen Bild, nicht davor und dahinter erfinden
+    span[idx[ok].min(): idx[ok].max() + 1] = True        # only between the first and last frame seen, do not invent anything before or after
     use_frames = use & span & ~np.isnan(pos[:, 0])
     out[use_frames] += smooth[use_frames]
     return out
