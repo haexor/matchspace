@@ -55,7 +55,7 @@ def _fuse_lens(a, b, min_iou, single_conf):
                 best_iou, best = v, j
         if best_iou >= min_iou:
             used.add(best)
-            out.append([round((p + q) / 2, 1) for p, q in zip(box[:5], b[best][:5])] + list(box[5:]))
+            out.append([round((p + q) / 2, 1) for p, q in zip(box[:4], b[best][:4])] + [(box[4] + b[best][4]) / 2] + list(box[5:]))   # Sicherheit ungerundet
         elif box[4] >= single_conf:
             out.append(box)
     out += [other for j, other in enumerate(b) if j not in used and other[4] >= single_conf]

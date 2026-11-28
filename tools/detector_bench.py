@@ -86,8 +86,8 @@ def cmd_detect(a):
             break
         left, right = detect(image[:half]), detect(image[half:])
         if a.aufgabe == "person":
-            frames.append({"frame": index, "t": index / fps, "left": [[round(v, 1) for v in b] for b in left],
-                           "right": [[round(v, 1) for v in b] for b in right]})
+            frames.append({"frame": index, "t": index / fps, "left": [[round(v, 1) for v in b[:4]] + [b[4]] for b in left],
+                           "right": [[round(v, 1) for v in b[:4]] + [b[4]] for b in right]})
         else:
             frames.append([[li, (b[0] + b[2]) / 2, (b[1] + b[3]) / 2, b[4]] for li, boxes in enumerate((left, right)) for b in boxes])
         index += 1

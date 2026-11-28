@@ -65,6 +65,13 @@ class FuseTest(unittest.TestCase):
         out = df.fuse_detections(a, b)["frames"][0]["left"]
         self.assertEqual(out, [[1.0, 0.0, 11.0, 20.0, 0.7, 1]])
 
+    def test_confidence_is_not_rounded_when_averaging(self):
+        a = det([frame(left=[(0, 0, 10, 20, 0.26)])])
+        b = det([frame(left=[(0, 0, 10, 20, 0.26)])])
+        out = df.fuse_detections(a, b)["frames"][0]["left"]
+        self.assertAlmostEqual(out[0][4], 0.26)
+        self.assertEqual(len(df.filter_by_confidence(df.fuse_detections(a, b), 0.3)["frames"][0]["left"]), 0)
+
     def test_single_model_boxes_need_the_single_confidence(self):
         a = det([frame(left=[(0, 0, 10, 20, 0.45), (100, 0, 110, 20, 0.55)])])
         b = det([frame(left=[(200, 0, 210, 20, 0.49), (300, 0, 310, 20, 0.9)])])
