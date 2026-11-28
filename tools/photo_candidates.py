@@ -9,8 +9,8 @@ The choice is made from the scene data (pose, camera), without decoding the fram
 Among the best candidates the sharpest frame wins (variance of the Laplacian filter in the torso area).
 
 Usage:
-    .venv/bin/python tools/photo_candidates.py VIDEO DETEKTIONEN.json KAMERA.json HINTERGRUND.png SZENENORDNER AUSGABEORDNER [--spieler own-6 ...]
-Writes AUSGABEORDNER/SPIELER/ANSICHT.png, AUSGABEORDNER/index.json and an overview AUSGABEORDNER/uebersicht.png.
+    .venv/bin/python tools/photo_candidates.py VIDEO DETECTIONS.json CAMERA.json BACKGROUND.png SCENE_DIR OUTPUT_DIR [--players own-6 ...]
+Writes OUTPUT_DIR/PLAYER/VIEW.png, OUTPUT_DIR/index.json and an overview OUTPUT_DIR/overview.png.
 """
 import argparse
 import json
@@ -25,7 +25,7 @@ import veo_camera  # noqa: E402
 import veo_looks as vl  # noqa: E402
 import video_io  # noqa: E402
 
-VIEWS = ("hinten", "vorn", "links", "rechts")
+VIEWS = ("back", "front", "left", "right")
 MIN_FACING = 0.8          # cos of the angle between the viewing direction to the player and the desired side of the torso (≈ 37°)
 MIN_HEIGHT = 60           # pixels: smaller players yield too little
 MAX_OVERLAP = 0.04        # share of the player's box that other figures may cover
@@ -70,7 +70,7 @@ def candidates(sc, player):
         front = vl.unit(np.cross(left, up))
         centre = cam["lenses"][lens_name]["centre"]
         view = vl.unit(centre - (hip + sh) / 2)
-        facing = {"vorn": float(front @ view), "hinten": float(-front @ view), "links": float(left @ view), "rechts": float(-left @ view)}
+        facing = {"front": float(front @ view), "back": float(-front @ view), "left": float(left @ view), "right": float(-left @ view)}
         # overlap with other figures in the same frame
         overlap = 0.0
         area = (rect[2] - rect[0]) * (rect[3] - rect[1])
@@ -116,7 +116,7 @@ def main(video, det_path, camera_path, background_path, scene_dir, out_dir, only
         return lens[y0:y1, x0:x1].copy(), (x0, y0, x1, y1)
 
     index_path = out_dir / "index.json"
-    # a run for some players (--spieler) keeps the others: the AI step reads only this index
+    # a run for some players (--players) keeps the others: the AI step reads only this index
     index = json.loads(index_path.read_text()) if only and index_path.exists() else {}
     sheet_rows = []
     for player in sc["players"]:
@@ -154,16 +154,16 @@ def main(video, det_path, camera_path, background_path, scene_dir, out_dir, only
     if sheet_rows:
         width = max(r.shape[1] for r in sheet_rows)
         sheet = np.vstack([np.pad(r, ((0, 0), (0, width - r.shape[1]), (0, 0))) for r in sheet_rows])
-        cv2.imwrite(str(out_dir / "uebersicht.png"), sheet)
+        cv2.imwrite(str(out_dir / "overview.png"), sheet)
     print(f"-> {out_dir}")
 
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    for name in ("video", "detektionen", "kamera", "hintergrund", "szenenordner", "ausgabe"):
+    for name in ("video", "detections", "camera", "background", "scene", "output"):
         ap.add_argument(name)
-    ap.add_argument("--spieler", nargs="*")
-    ap.add_argument("--min-hoehe", type=int, dest="min_hoehe", help=f"smallest player height in the frame in pixels (default {MIN_HEIGHT})")
+    ap.add_argument("--players", nargs="*")
+    ap.add_argument("--min-height", type=int, dest="min_height", help=f"smallest player height in the frame in pixels (default {MIN_HEIGHT})")
     ap.add_argument("--min-frontal", type=float, dest="min_frontal", help=f"smallest frontality (cos, default {MIN_FACING})")
     a = ap.parse_args()
-    main(a.video, a.detektionen, a.kamera, a.hintergrund, a.szenenordner, a.ausgabe, set(a.spieler or []), a.min_hoehe, a.min_frontal)
+    main(a.video, a.detections, a.camera, a.background, a.scene, a.output, set(a.players or []), a.min_height, a.min_frontal)

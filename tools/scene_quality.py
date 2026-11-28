@@ -3,13 +3,13 @@
 
 All measurement accuracy depends on the resolution: the ball is only a few pixels in size, a player far away under 60 pixels tall. There ball and
 pose are not reliable (the ball jitters by metres in depth, joints are too small). The viewer therefore loads a scene only if it is
-near and the ball does not jump (meta.json: `quality.ok`); with `&ferne=1` it can still be opened.
+near and the ball does not jump (meta.json: `quality.ok`); with `&far=1` it can still be opened.
 
 Measured from the finished scene (paths and camera): per frame with a ball the nearest player (at most NEAR_BALL_M away); his head/foot height
 (1.7 m and 0 m above his position) is projected into the panorama, the height in pixels averaged (median). From NEAR_PX the scene counts as near
 (the throw scene is at about 85, the best near scene above 110; the ranking in tools/scene_finder.py measures the same from the boxes).
 
-Usage:  .venv/bin/python tools/scene_quality.py SZENE_ORDNER KAMERA.json   (writes `quality` to meta.json)
+Usage:  .venv/bin/python tools/scene_quality.py SCENE_DIR CAMERA.json   (writes `quality` to meta.json)
 """
 import json
 import sys
@@ -85,7 +85,7 @@ def main(scene_dir, camera_path) -> dict:
     meta = json.loads(path.read_text())
     meta["quality"] = q
     path.write_text(json.dumps(meta, indent=2, ensure_ascii=False) + "\n")
-    print(f"{scene_dir}: player at the ball {q['leadHeightPx']} px tall -> {'near' if q['near'] else 'FAR'}, ball jumps {q['ballJumps']} -> {'ok' if q['ok'] else 'viewer loads only with &ferne=1'}")
+    print(f"{scene_dir}: player at the ball {q['leadHeightPx']} px tall -> {'near' if q['near'] else 'FAR'}, ball jumps {q['ballJumps']} -> {'ok' if q['ok'] else 'viewer loads only with &far=1'}")
     return q
 
 

@@ -31,7 +31,7 @@ def answer(url=PNG_URL, cost=0.02):
 
 
 def ledger_of(folder):
-    path = Path(folder) / "kosten.jsonl"
+    path = Path(folder) / "costs.jsonl"
     return [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
 
 
@@ -70,7 +70,7 @@ class PaidImageTest(unittest.TestCase):
 
     def paid(self, **request):
         with mock.patch.object(bench, "request", **request):
-            return bench.paid_image(self.folder, "x-hinten", MODEL, "p", PNG_URL, estimate=0.05)
+            return bench.paid_image(self.folder, "x-back", MODEL, "p", PNG_URL, estimate=0.05)
 
     def test_an_image_is_booked_with_the_reported_cost(self):
         paid = self.paid(return_value=answer())
@@ -86,7 +86,7 @@ class PaidImageTest(unittest.TestCase):
 
     def test_no_answer_in_time_is_booked_with_the_estimate(self):
         paid = self.paid(side_effect=TimeoutError("timed out"))
-        self.assertEqual((paid.cost, paid.source, paid.retry), (0.05, "geschätzt", False))
+        self.assertEqual((paid.cost, paid.source, paid.retry), (0.05, "estimated", False))
         self.assertEqual(len(ledger_of(self.folder)), 1)
 
     def test_a_refusal_costs_nothing_and_is_final(self):
@@ -123,11 +123,11 @@ class KeyTest(unittest.TestCase):
 class PriceTest(unittest.TestCase):
     def test_only_complete_lines_of_charged_images_count(self):
         with tempfile.TemporaryDirectory() as tmp:
-            ledger = Path(tmp) / "kosten.jsonl"
-            entry = {"kind": "bild", "model": "lab/painter", "source": "openrouter"}
+            ledger = Path(tmp) / "costs.jsonl"
+            entry = {"kind": "image", "model": "lab/painter", "source": "openrouter"}
             ledger.write_text("\n".join([json.dumps({**entry, "cost": 0.04}), json.dumps({**entry, "cost": 0.06}),
-                                         json.dumps({**entry, "cost": 0.0, "ok": False}), json.dumps({**entry, "cost": 0.0, "source": "unbekannt"}),
-                                         '{"kind": "bild", "model": "lab/pai']))
+                                         json.dumps({**entry, "cost": 0.0, "ok": False}), json.dumps({**entry, "cost": 0.0, "source": "unknown"}),
+                                         '{"kind": "image", "model": "lab/pai']))
             with mock.patch.object(photo_ai, "BENCH_LEDGER", ledger):
                 self.assertEqual(photo_ai.price_stats("lab/painter"), (0.05, 0.04, 0.06))
 
@@ -144,8 +144,8 @@ class RunLimitTest(unittest.TestCase):
         for k in range(5):
             player = f"own-{k + 2}"
             (cand / player).mkdir(parents=True)
-            cv2.imwrite(str(cand / player / "hinten.png"), np.full((40, 20, 3), 90 + k, np.uint8))
-            index[player] = {"team": "own", "views": {"hinten": {}}}
+            cv2.imwrite(str(cand / player / "back.png"), np.full((40, 20, 3), 90 + k, np.uint8))
+            index[player] = {"team": "own", "views": {"back": {}}}
         (cand / "index.json").write_text(json.dumps(index))
         (self.root / "teams.json").write_text(json.dumps({"own": {"shirt": "red", "shorts": "black", "socks": "red"}}))
         self.calls = 0
@@ -158,8 +158,8 @@ class RunLimitTest(unittest.TestCase):
             self.calls += 1
             return answer(None, cost=0.02)
 
-        args = argparse.Namespace(kandidaten=str(self.root / "cand"), teams=str(self.root / "teams.json"), ausgabe=str(self.root / "out"), ansichten="hinten",
-                                  spieler=None, modell="lab/painter", ersatz="lab/second", max_kosten=limit, trocken=False)
+        args = argparse.Namespace(candidates=str(self.root / "cand"), teams=str(self.root / "teams.json"), output=str(self.root / "out"), views="back",
+                                  players=None, model="lab/painter", fallback="lab/second", max_cost=limit, dry_run=False)
         with mock.patch.object(bench, "request", request), mock.patch.object(photo_ai, "BENCH_LEDGER", self.root / "none.jsonl"), \
                 mock.patch.object(photo_ai.time, "sleep"), redirect_stdout(io.StringIO()):
             photo_ai.cmd_run(args)
@@ -178,11 +178,11 @@ class KitSheetLimitTest(unittest.TestCase):
     def test_a_model_dearer_than_the_limit_is_refused_before_the_call(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            (root / "ki" / "own-6").mkdir(parents=True)
-            cv2.imwrite(str(root / "ki" / "own-6" / "vorn.png"), np.full((40, 20, 3), 90, np.uint8))
+            (root / "ai" / "own-6").mkdir(parents=True)
+            cv2.imwrite(str(root / "ai" / "own-6" / "front.png"), np.full((40, 20, 3), 90, np.uint8))
             (root / "teams.json").write_text(json.dumps({"own": {"shirt": "red", "shorts": "black", "socks": "red"}}))
-            args = argparse.Namespace(team="own", ki=str(root / "ki"), teams=str(root / "teams.json"), referenz=["own-6"], ausgabe=str(root / "kit"),
-                                      modell="lab/painter", max_kosten=0.03, neu=False, trocken=False, szene=None)
+            args = argparse.Namespace(team="own", ai_dir=str(root / "ai"), teams=str(root / "teams.json"), reference=["own-6"], output=str(root / "kit"),
+                                      model="lab/painter", max_cost=0.03, redo=False, dry_run=False, scene=None)
             with mock.patch.object(bench, "image_models", return_value=[MODEL]), mock.patch.object(bench, "generate_image") as called:
                 with self.assertRaises(SystemExit):
                     kit_sheet.main(args)

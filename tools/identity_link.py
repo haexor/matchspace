@@ -16,7 +16,7 @@ referees among each other, visible at the same time for longer than OVERLAP_S, s
 unreachable, different sure numbers.
 
 Usage (for checking):
-    .venv/bin/python tools/identity_link.py SCENEVIDEO DETECTIONS.json KAMERA.json
+    .venv/bin/python tools/identity_link.py SCENEVIDEO DETECTIONS.json CAMERA.json
 """
 import math
 import sys
@@ -362,15 +362,15 @@ def main(argv: list[str] | None = None) -> None:
     import veo_camera
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("video")
-    ap.add_argument("det")
+    ap.add_argument("detections")
     ap.add_argument("camera")
     args = ap.parse_args(argv)
-    det = json.loads(Path(args.det).read_text())
+    det = json.loads(Path(args.detections).read_text())
     cam = veo_camera.load(args.camera)
     identities = own_scene.own_identities(det, cam, len(det["frames"]), args.video)
-    scene = jersey_reader.read_scene(args.video, args.det) if jersey_reader.MODEL.exists() else None
+    scene = jersey_reader.read_scene(args.video, args.detections) if jersey_reader.MODEL.exists() else None
     report: list[str] = []
-    players = own_scene.split_and_link(identities, args.video, args.det, cam, det["fps"], scene, report=report)
+    players = own_scene.split_and_link(identities, args.video, args.detections, cam, det["fps"], scene, report=report)
     print("\n".join(report))
     print(f"-> {len(players)} players")
 

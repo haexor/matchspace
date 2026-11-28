@@ -6,7 +6,7 @@ with its height (circle on the ground, line to the ball). If skeleton and video 
 visual check for pose (arms, legs, feet at the ball) and ball path.
 
 Usage:
-    .venv/bin/python tools/scene_overlay.py SZENE_ORDNER KAMERA.json VIDEO AUSGABE.jpg ZEIT_S [ZEIT_S ...] [--spieler KENNUNG] [--ausschnitt 560]
+    .venv/bin/python tools/scene_overlay.py SCENE_DIR CAMERA.json VIDEO OUTPUT.jpg TIME_S [TIME_S ...] [--player ID] [--crop 560]
 """
 import argparse
 import json
@@ -109,19 +109,19 @@ def main():
     ap.add_argument("scene")
     ap.add_argument("camera")
     ap.add_argument("video")
-    ap.add_argument("out")
+    ap.add_argument("output")
     ap.add_argument("times", type=float, nargs="+")
-    ap.add_argument("--spieler", default=None)
-    ap.add_argument("--ausschnitt", type=int, default=560)
+    ap.add_argument("--player", default=None)
+    ap.add_argument("--crop", type=int, default=560)
     a = ap.parse_args()
     meta, tracks = load_scene(a.scene)
     cam = veo_camera.load(a.camera)
-    focus = next((i for i, e in enumerate(meta["entities"]) if e["id"] == a.spieler), None) if a.spieler else None
-    tiles = [t for t in (draw(a.scene, meta, tracks, cam, a.video, t, focus, a.ausschnitt) for t in a.times) if t is not None]
+    focus = next((i for i, e in enumerate(meta["entities"]) if e["id"] == a.player), None) if a.player else None
+    tiles = [t for t in (draw(a.scene, meta, tracks, cam, a.video, t, focus, a.crop) for t in a.times) if t is not None]
     cols = min(2, len(tiles))
     rows = [np.hstack(tiles[i:i + cols] + [np.zeros_like(tiles[0])] * (cols - len(tiles[i:i + cols]))) for i in range(0, len(tiles), cols)]
-    cv2.imwrite(a.out, np.vstack(rows))
-    print(f"-> {a.out}")
+    cv2.imwrite(a.output, np.vstack(rows))
+    print(f"-> {a.output}")
 
 
 if __name__ == "__main__":

@@ -6,16 +6,16 @@ enlarged crop and delivers clearly more complete points there than a model that 
 the whole image at once. The result depends only on the boxes from tools/veo_detect.py,
 not on the assignment to players, and is therefore computed once per scene.
 
-With --kamera only people are processed whose foot point lies on the pitch or at most --rand
+With --camera only people are processed whose foot point lies on the pitch or at most --margin
 metres beside it (spectators and bench drop out, that is about half of all boxes). The
 remaining boxes get empty points. Crops and evaluation of the heatmaps run on the
 GPU and batched over several frames.
 
 Usage:
-    .venv/bin/python tools/veo_keypoints.py VIDEO DETEKTIONEN.json [--kamera KAMERA.json] [--rand 2.0]
-                                            [--modell models/vitpose-plus-base] [--ausgabe DATEI.npz]
+    .venv/bin/python tools/veo_keypoints.py VIDEO DETECTIONS.json [--camera CAMERA.json] [--margin 2.0]
+                                            [--model models/vitpose-plus-base] [--output FILE.npz]
 
-Output (default: DETEKTIONEN.json.keypoints.npz):
+Output (default: DETECTIONS.json.keypoints.npz):
     kp      (N, 17, 3)  x, y in pixels of the lens, confidence 0..1; all 0 for skipped boxes
     colour  (N,)        colour class of the torso as in tools/veo_colors.py, -1 none, -2 not determinable
     index   (frames, 2, 2)  per frame and lens: first and last+1 row in kp, order as the boxes
@@ -217,10 +217,10 @@ def main(video, det_path, camera_path=None, margin=2.0, model_dir=None, out_path
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("video")
-    parser.add_argument("detektionen")
-    parser.add_argument("--kamera", help="camera file from veo_camera.py: only process people on the pitch")
-    parser.add_argument("--rand", type=float, default=2.0, help="this many metres beside the pitch still count")
-    parser.add_argument("--modell", help=f"folder with the ViTPose weights (default {MODEL_DIR})")
-    parser.add_argument("--ausgabe")
+    parser.add_argument("detections")
+    parser.add_argument("--camera", help="camera file from veo_camera.py: only process people on the pitch")
+    parser.add_argument("--margin", type=float, default=2.0, help="this many metres beside the pitch still count")
+    parser.add_argument("--model", help=f"folder with the ViTPose weights (default {MODEL_DIR})")
+    parser.add_argument("--output")
     args = parser.parse_args()
-    main(args.video, args.detektionen, args.kamera, args.rand, args.modell, args.ausgabe)
+    main(args.video, args.detections, args.camera, args.margin, args.model, args.output)

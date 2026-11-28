@@ -7,10 +7,10 @@ wears in addition (base layer, gloves, boots: tools/kit_player.py). The image AI
 the pieces separately on a neutral background: shirt front and back (without number), shorts front and back, socks. The sheet is the texture of the garment shells (web/garments.js).
 
 Usage (key OPENROUTER_API_KEY from the environment or .env in the project folder):
-    python tools/kit_sheet.py MANNSCHAFT KI_ORDNER TEAMS.json --referenz SPIELER --ausgabe ORDNER [--modell M] [--max-kosten 0.5] [--neu] [--trocken]
-    python tools/kit_sheet.py MANNSCHAFT KI_ORDNER TEAMS.json --referenz SPIELER --ausgabe ORDNER --szene web/data/SZENE     # put an existing sheet into the scene
-KI_ORDNER is the folder of photo_ai.py (SPIELER/hinten.png, vorn.png, links.png, rechts.png), TEAMS.json the same file as there (colours per team).
-Writes ORDNER/MANNSCHAFT_kit.png and records cost in ORDNER/kosten.jsonl; a second call with the same input costs nothing (--neu forces a new one).
+    python tools/kit_sheet.py TEAM AI_DIR TEAMS.json --reference PLAYER --output FOLDER [--model M] [--max-cost 0.5] [--redo] [--dry-run]
+    python tools/kit_sheet.py TEAM AI_DIR TEAMS.json --reference PLAYER --output FOLDER --scene web/data/SCENE     # put an existing sheet into the scene
+AI_DIR is the folder of photo_ai.py (PLAYER/back.png, front.png, left.png, right.png), TEAMS.json the same file as there (colours per team).
+Writes FOLDER/TEAM_kit.png and records cost in FOLDER/costs.jsonl; a second call with the same input costs nothing (--redo forces a new one).
 """
 import argparse
 import hashlib
@@ -27,7 +27,7 @@ import photo_ai as ai  # noqa: E402
 import photo_ai_bench as bench  # noqa: E402
 
 ASPECT = "1:1"
-VIEWS = ("vorn", "hinten", "links", "rechts")
+VIEWS = ("front", "back", "left", "right")
 
 
 def prompt_for(team):
@@ -206,18 +206,18 @@ def remove_specks(sheet, boxes):
 
 
 def to_scene(sheet_path, scene_dir, team):
-    """Put the kit sheet into a scene (web/data/SZENE/kit/MANNSCHAFT.png with continued edges) and enter rectangles in meta.json (looks.kit.teams): the viewer shows them by default."""
+    """Put the kit sheet into a scene (web/data/SCENE/kit/TEAM.png with continued edges) and enter rectangles in meta.json (looks.kit.teams): the viewer shows them by default."""
     sheet = cv2.imread(str(sheet_path))
     boxes = boxes_of(sheet)
     if boxes is None:
-        sys.exit(f"{sheet_path}: exactly six garments not found; generate the sheet again (--neu)")
+        sys.exit(f"{sheet_path}: exactly six garments not found; generate the sheet again (--redo)")
     scene_dir = Path(scene_dir)
     (scene_dir / "kit").mkdir(exist_ok=True)
     x, y, w, h = boxes["shirtFront"]
     background = np.median(sheet[5:25, 5:25].reshape(-1, 3), axis=0)
     shape = shirt_shape(np.linalg.norm(sheet[y:y + h, x:x + w].astype(float) - background, axis=2) > 18)
     if shape is None:
-        sys.exit(f"{sheet_path}: shirt shape not readable (no sleeve found); generate the sheet again (--neu)")
+        sys.exit(f"{sheet_path}: shirt shape not readable (no sleeve found); generate the sheet again (--redo)")
     for key in ("shortsFront", "shortsBack"):
         bx, by, bw, bh = boxes[key]
         shape[key] = shorts_shape(np.linalg.norm(sheet[by:by + bh, bx:bx + bw].astype(float) - background, axis=2) > 18)
@@ -230,53 +230,53 @@ def to_scene(sheet_path, scene_dir, team):
 
 
 def main(a):
-    out = Path(a.ausgabe) / f"{a.team}_kit.png"
-    if a.szene:
-        return to_scene(out, a.szene, a.team)
-    folder = Path(a.ausgabe)
+    out = Path(a.output) / f"{a.team}_kit.png"
+    if a.scene:
+        return to_scene(out, a.scene, a.team)
+    folder = Path(a.output)
     folder.mkdir(parents=True, exist_ok=True)
     team = json.loads(Path(a.teams).read_text())[a.team]
-    refs = [Path(a.ki) / s / f"{v}.png" for s in a.referenz for v in VIEWS if (Path(a.ki) / s / f"{v}.png").exists()]
+    refs = [Path(a.ai_dir) / s / f"{v}.png" for s in a.reference for v in VIEWS if (Path(a.ai_dir) / s / f"{v}.png").exists()]
     if not refs:
-        sys.exit(f"No views of {a.referenz} in {a.ki}")
+        sys.exit(f"No views of {a.reference} in {a.ai_dir}")
     prompt = prompt_for(team)
-    digest = hashlib.sha256((prompt + a.modell + "".join(hashlib.sha256(r.read_bytes()).hexdigest() for r in refs)).encode()).hexdigest()[:16]
+    digest = hashlib.sha256((prompt + a.model + "".join(hashlib.sha256(r.read_bytes()).hexdigest() for r in refs)).encode()).hexdigest()[:16]
     meta_path = folder / f"{a.team}_kit.json"
-    if out.exists() and meta_path.exists() and json.loads(meta_path.read_text()).get("digest") == digest and not a.neu:
+    if out.exists() and meta_path.exists() and json.loads(meta_path.read_text()).get("digest") == digest and not a.redo:
         print(f"already present (same input): {out}, costs nothing")
         return
-    if a.trocken:
+    if a.dry_run:
         print(prompt)
-        print(f"\nInput: {len(refs)} views; model {a.modell}")
+        print(f"\nInput: {len(refs)} views; model {a.model}")
         return
     known = {m["id"]: m for m in bench.image_models()}
-    if a.modell not in known:
-        sys.exit(f"Unknown to OpenRouter: {a.modell}")
-    price = float((known[a.modell].get("pricing") or {}).get("image") or 0)
-    if price > a.max_kosten:   # refuse before the paid call, not after it
-        sys.exit(f"{a.modell} costs {price:.3f} USD per image according to the price list, above the limit of {a.max_kosten:.2f} USD (--max-kosten).")
-    paid = bench.paid_image(folder, a.team, known[a.modell], prompt, bench.data_url(refs[0], bench.INPUT_HEIGHT), [bench.data_url(r, bench.INPUT_HEIGHT) for r in refs[1:]],
+    if a.model not in known:
+        sys.exit(f"Unknown to OpenRouter: {a.model}")
+    price = float((known[a.model].get("pricing") or {}).get("image") or 0)
+    if price > a.max_cost:   # refuse before the paid call, not after it
+        sys.exit(f"{a.model} costs {price:.3f} USD per image according to the price list, above the limit of {a.max_cost:.2f} USD (--max-cost).")
+    paid = bench.paid_image(folder, a.team, known[a.model], prompt, bench.data_url(refs[0], bench.INPUT_HEIGHT), [bench.data_url(r, bench.INPUT_HEIGHT) for r in refs[1:]],
                             aspect=ASPECT, kind="kit", estimate=price)
     if paid.raw is None:
         sys.exit(f"{a.team}: no kit sheet ({paid.error}); booked {paid.cost:.4f} USD")
     cost = paid.cost
-    if cost > a.max_kosten:
-        print(f"Warning: cost {cost:.3f} USD above the limit of {a.max_kosten:.2f} USD")
+    if cost > a.max_cost:
+        print(f"Warning: cost {cost:.3f} USD above the limit of {a.max_cost:.2f} USD")
     out.write_bytes(paid.raw)
-    meta_path.write_text(json.dumps({"digest": digest, "model": a.modell, "cost": cost, "inputs": [str(r) for r in refs], "prompt": prompt}, indent=1, ensure_ascii=False))
+    meta_path.write_text(json.dumps({"digest": digest, "model": a.model, "cost": cost, "inputs": [str(r) for r in refs], "prompt": prompt}, indent=1, ensure_ascii=False))
     print(f"{a.team}: ${cost:.4f} -> {out}")
 
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("team")
-    ap.add_argument("ki")
+    ap.add_argument("ai_dir")
     ap.add_argument("teams")
-    ap.add_argument("--referenz", nargs="+", required=True, help="players of this team whose views serve as input")
-    ap.add_argument("--ausgabe", required=True)
-    ap.add_argument("--modell", default=ai.MODEL)
-    ap.add_argument("--max-kosten", type=float, default=0.5)
-    ap.add_argument("--neu", action="store_true")
-    ap.add_argument("--trocken", action="store_true")
-    ap.add_argument("--szene", help="scene folder (web/data/SZENE): put an existing sheet there and enter rectangles in meta.json, without calling the AI")
+    ap.add_argument("--reference", nargs="+", required=True, help="players of this team whose views serve as input")
+    ap.add_argument("--output", required=True)
+    ap.add_argument("--model", default=ai.MODEL)
+    ap.add_argument("--max-cost", type=float, default=0.5)
+    ap.add_argument("--redo", action="store_true")
+    ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--scene", help="scene folder (web/data/SCENE): put an existing sheet there and enter rectangles in meta.json, without calling the AI")
     main(ap.parse_args())

@@ -17,7 +17,7 @@ and the camera calibration. Tracking happens on the ground in metres, both lense
 The tracking does not know shirt numbers; tracks are named after team and running number.
 
 Usage (for checking; tools/veo_scene.py uses track()):
-    .venv/bin/python tools/track_players.py DETEKTIONEN.json KAMERA.json [VEO_ORDNER VEO_ALIGN.json START_S]
+    .venv/bin/python tools/track_players.py DETECTIONS.json CAMERA.json [VEO_DIR VEO_ALIGN.json START_S]
 With Veo arguments it only compares: coverage of the Veo players and swaps.
 """
 import json

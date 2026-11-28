@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Small web server for the image AI report (tools/photo_ai_bench.py bericht): serves the folder and accepts the stars from the report (POST /sterne
--> sterne.json in the folder) so they do not live only in the browser. Usage: python tools/bench_server.py ORDNER [--port 8778]"""
+"""Small web server for the image AI report (tools/photo_ai_bench.py report): serves the folder and accepts the stars from the report (POST /stars
+-> stars.json in the folder) so they do not live only in the browser. Usage: python tools/bench_server.py FOLDER [--port 8778]"""
 import argparse
 import functools
 import http.server
@@ -34,7 +34,7 @@ def handler(directory):
         def do_POST(self):
             if not self.addressed_here():
                 return self.send_error(403)
-            if self.path != "/sterne":
+            if self.path != "/stars":
                 return self.send_error(404)
             try:
                 length = int(self.headers.get("Content-Length", 0))
@@ -47,7 +47,7 @@ def handler(directory):
                 json.loads(body)
             except ValueError:
                 return self.send_error(400)
-            target = Path(directory) / "sterne.json"
+            target = Path(directory) / "stars.json"
             tmp = target.with_suffix(".json.tmp")
             tmp.write_bytes(body)
             tmp.replace(target)
@@ -58,7 +58,7 @@ def handler(directory):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("ordner")
+    ap.add_argument("folder")
     ap.add_argument("--port", type=int, default=8778)
     a = ap.parse_args()
-    http.server.ThreadingHTTPServer(("127.0.0.1", a.port), handler(a.ordner)).serve_forever()
+    http.server.ThreadingHTTPServer(("127.0.0.1", a.port), handler(a.folder)).serve_forever()

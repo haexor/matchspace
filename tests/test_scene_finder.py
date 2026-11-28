@@ -64,10 +64,10 @@ class ScoreTest(unittest.TestCase):
             near = sf.score_clip(*clip(120, 0.9), {})
             far = sf.score_clip(*clip(50, 0.9), {})
             blind = sf.score_clip(*clip(120, 0.2), {})
-        self.assertGreater(near["punkte"], far["punkte"])
-        self.assertGreater(near["punkte"], blind["punkte"])
-        self.assertEqual(near["ballfuehrerHoehePx"], 120.0)
-        self.assertEqual(near["ballanteil"], 0.9)
+        self.assertGreater(near["points"], far["points"])
+        self.assertGreater(near["points"], blind["points"])
+        self.assertEqual(near["ballCarrierHeightPx"], 120.0)
+        self.assertEqual(near["ballShare"], 0.9)
         self.assertEqual(near["zone"], 1.0)
 
     def test_the_seam_costs_points(self):
@@ -78,13 +78,13 @@ class ScoreTest(unittest.TestCase):
                 f["left"][0][0], f["left"][0][2] = 2000.0, 2046.0   # box reaches up to the edge of the lens image
             ball["pixel"][:, 1] = 2023.0
             cut = sf.score_clip(det, ball, {})
-        self.assertEqual(cut["nahtanteil"], 1.0)
-        self.assertLess(cut["punkte"], clean["punkte"])
+        self.assertEqual(cut["seamShare"], 1.0)
+        self.assertLess(cut["points"], clean["points"])
 
     def test_no_ball_no_points(self):
         det, ball = clip(120, 0.0)
         with on_ground(0.0, 0.0):
-            self.assertEqual(sf.score_clip(det, ball, {})["punkte"], 0.0)
+            self.assertEqual(sf.score_clip(det, ball, {})["points"], 0.0)
 
 
 if __name__ == "__main__":

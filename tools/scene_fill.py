@@ -17,8 +17,8 @@ a sudden reappearance. Here every scene (viewer format, `tracks.bin` + `poses/`)
 Every filled stretch is listed in meta.json under `filled` (id -> [[from, to], ...] in frames, inclusive): this is an assumption, not a measurement.
 
 Usage:
-    .venv/bin/python tools/scene_fill.py SZENENORDNER [--ausgabe ORDNER]
-Without --ausgabe the scene is overwritten in place; the original files are kept once as `tracks.bin.vor-fill` and `poses.vor-fill/`.
+    .venv/bin/python tools/scene_fill.py SCENE_DIR [--output FOLDER]
+Without --output the scene is overwritten in place; the original files are kept once as `tracks.bin.pre-fill` and `poses.pre-fill/`.
 """
 import argparse
 import json
@@ -312,11 +312,11 @@ def fill_scene(scene, out=None, backup=True):
     # write
     out.mkdir(parents=True, exist_ok=True)
     if out == scene and backup:
-        backup_file = scene / (meta["tracks"]["file"] + ".vor-fill")
+        backup_file = scene / (meta["tracks"]["file"] + ".pre-fill")
         if not backup_file.exists():
             shutil.copy(scene / meta["tracks"]["file"], backup_file)
             if poses and (scene / "poses").exists():
-                shutil.copytree(scene / "poses", scene / "poses.vor-fill")
+                shutil.copytree(scene / "poses", scene / "poses.pre-fill")
     elif out != scene:
         for item in scene.iterdir():
             if item.name not in ("meta.json", meta["tracks"]["file"], "poses") and not (out / item.name).exists():
@@ -339,10 +339,10 @@ def fill_scene(scene, out=None, backup=True):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("szene")
-    ap.add_argument("--ausgabe")
+    ap.add_argument("scene")
+    ap.add_argument("--output")
     a = ap.parse_args()
-    report = fill_scene(a.szene, a.ausgabe)
+    report = fill_scene(a.scene, a.output)
     for target, source, n in report["merged"]:
         print(f"joined: {target} <- {source} ({n} frames)")
     for who, n in report["dropped"]:

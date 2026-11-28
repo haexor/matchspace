@@ -166,7 +166,7 @@ def limit_joints(p, max_lean=MAX_LEAN):
     up = unit(p[:, 8] - p[:, 0])
     z = np.broadcast_to([0, 0, 1.0], up.shape)
     target = clamp_cone(up, z, max_lean)
-    changed("Rumpfneigung", up, target)
+    changed("Trunk lean", up, target)
     axis = np.cross(up, target)
     s = np.linalg.norm(axis, axis=1, keepdims=True)
     k = axis / np.maximum(s, 1e-9)
@@ -188,8 +188,8 @@ def limit_joints(p, max_lean=MAX_LEAN):
 
     for hip, knee, ankle, out in ((4, 5, 6, left), (1, 2, 3, -left)):
         t2, s2 = limit_leg(d[knee], d[ankle], left, up, fwd, out)
-        changed("Hüfte", d[knee], t2)
-        changed("Knie", d[ankle], s2)
+        changed("Hip", d[knee], t2)
+        changed("Knee", d[ankle], s2)
         d[knee], d[ankle] = t2, s2
 
     # Shoulder girdle: rotated at most 45° and tilted 20° against the pelvis
@@ -197,21 +197,21 @@ def limit_joints(p, max_lean=MAX_LEAN):
     twist = np.clip(np.arctan2(dot(line, fwd), dot(line, left)), -45 * DEG, 45 * DEG)
     tilt = np.clip(np.arcsin(np.clip(dot(line, up), -1, 1)), -20 * DEG, 20 * DEG)
     line2 = np.cos(tilt) * (np.cos(twist) * left + np.sin(twist) * fwd) + np.sin(tilt) * up
-    changed("Schultergürtel", line, line2)
+    changed("Shoulder girdle", line, line2)
     d[11], d[14] = line2, -line2
     flat = unit(line2 - dot(line2, up) * up)   # shoulder line without tilt: at right angles to trunk and chest
     chest = np.cross(flat, up)  # forwards out of the chest
 
     for elbow, wrist, out in ((12, 13, flat), (15, 16, -flat)):
         u2, w2 = limit_arm(d[elbow], d[wrist], out, chest, up)
-        changed("Oberarm", d[elbow], u2)
-        changed("Ellbogen", d[wrist], w2)
+        changed("Upper arm", d[elbow], u2)
+        changed("Elbow", d[wrist], w2)
         d[elbow], d[wrist] = u2, w2
 
     # Neck and head: at most 45° from the trunk
     d9 = clamp_cone(d[9], up, 45 * DEG)
     d10 = clamp_cone(d[10], up, 45 * DEG)
-    changed("Kopf", d[10], d10)
+    changed("Head", d[10], d10)
     d[9], d[10] = d9, d10
 
     out = np.zeros_like(p)

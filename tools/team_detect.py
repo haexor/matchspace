@@ -9,7 +9,7 @@
   - Front: plain (invent nothing).
 
 Usage:
-    .venv/bin/python tools/team_detect.py SZENENORDNER AUSGABE_TEAMS.json [--ruecken ORDNER_von_team_text.py] [--kandidaten ORDNER_von_photo_candidates.py] [--ohne-lesen]
+    .venv/bin/python tools/team_detect.py SCENE_DIR OUTPUT_TEAMS.json [--back-text FOLDER_FROM_team_text.py] [--candidates FOLDER_FROM_photo_candidates.py] [--no-read]
 """
 import argparse
 import base64
@@ -80,7 +80,7 @@ def black_sleeves(cand_dir, team):
     for p, v in index.items():
         if v["team"] != team:
             continue
-        for view in ("hinten", "vorn"):
+        for view in ("back", "front"):
             if view not in v["views"]:
                 continue
             im = cv2.imread(str(Path(cand_dir) / p / f"{view}.png"))
@@ -145,15 +145,15 @@ def main(scene_dir, out_path, back_dir, cand_dir, read, infer=True):
         if cand_dir:   # real back crops of the team, lettering band enlarged 6 times
             index = json.loads((Path(cand_dir) / "index.json").read_text())
             for p, v in index.items():
-                if v["team"] == team and "hinten" in v["views"]:
-                    im = cv2.imread(str(Path(cand_dir) / p / "hinten.png"))
+                if v["team"] == team and "back" in v["views"]:
+                    im = cv2.imread(str(Path(cand_dir) / p / "back.png"))
                     h = im.shape[0]
                     out = Path(out_path).parent / "team-text" / f"{p}_band.png"
                     out.parent.mkdir(parents=True, exist_ok=True)
                     cv2.imwrite(str(out), cv2.resize(im[int(h * 0.18):int(h * 0.50)], None, fx=6, fy=6, interpolation=cv2.INTER_CUBIC))
                     paths.append(out)
-        if back_dir and (Path(back_dir) / f"{team}_ruecken.png").exists():
-            paths.append(Path(back_dir) / f"{team}_ruecken.png")
+        if back_dir and (Path(back_dir) / f"{team}_back.png").exists():
+            paths.append(Path(back_dir) / f"{team}_back.png")
         if not paths:
             continue
         l1, l2, conf, notes = read_text(paths[:6])
@@ -168,10 +168,10 @@ def main(scene_dir, out_path, back_dir, cand_dir, read, infer=True):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("szenenordner")
-    ap.add_argument("ausgabe")
-    ap.add_argument("--ruecken")
-    ap.add_argument("--kandidaten")
-    ap.add_argument("--ohne-lesen", action="store_true")
+    ap.add_argument("scene")
+    ap.add_argument("output")
+    ap.add_argument("--back-text")
+    ap.add_argument("--candidates")
+    ap.add_argument("--no-read", action="store_true")
     a = ap.parse_args()
-    main(a.szenenordner, a.ausgabe, a.ruecken, a.kandidaten, not a.ohne_lesen)
+    main(a.scene, a.output, a.back_text, a.candidates, not a.no_read)

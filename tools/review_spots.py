@@ -11,7 +11,7 @@ Plus control spots without a reason, random with a fixed seed. Spots with shared
 MERGE_S apart become one, as long as it does not grow longer than LONGEST_S. Existing answers stay and are found again through their anchors.
 
 Usage:
-    .venv/bin/python tools/review_spots.py DETEKTIONEN.json KAMERA.json [--veo VEO_ORDNER VEO_ALIGN.json START_S] [--kontrolle 5]
+    .venv/bin/python tools/review_spots.py DETECTIONS.json CAMERA.json [--veo VEO_DIR VEO_ALIGN.json START_S] [--control 5]
 """
 import argparse
 import hashlib
@@ -292,24 +292,24 @@ def number_frames(det_path: str, identity: Mapping) -> tuple[dict, dict]:
 def main(argv: list[str] | None = None) -> None:
     import jersey_reader
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("det")
+    ap.add_argument("detections")
     ap.add_argument("camera")
-    ap.add_argument("--veo", nargs=3, metavar=("VEO_ORDNER", "VEO_ALIGN", "START_S"))
-    ap.add_argument("--kontrolle", type=int, default=5)
+    ap.add_argument("--veo", nargs=3, metavar=("VEO_DIR", "VEO_ALIGN", "START_S"))
+    ap.add_argument("--control", type=int, default=5)
     ap.add_argument("--seed", type=int, default=1)
     args = ap.parse_args(argv)
-    path = jersey_reader.check_private_dir(f"{args.det}.reference.json")
-    identity = json.loads(Path(f"{args.det}.identity.json").read_text())
-    det, cam, boxes, ground = load_scene(args.det, args.camera, identity)
-    best, unsure = number_frames(args.det, identity)
+    path = jersey_reader.check_private_dir(f"{args.detections}.reference.json")
+    identity = json.loads(Path(f"{args.detections}.identity.json").read_text())
+    det, cam, boxes, ground = load_scene(args.detections, args.camera, identity)
+    best, unsure = number_frames(args.detections, identity)
     veo = veo_changes(identity, ground, det, *args.veo) if args.veo else []
     n = len(det["frames"])
     spots = find_spots(identity, boxes, ground, (cam["pitch"]["length"], cam["pitch"]["width"]), n, best, unsure, veo,
                        det.get("lensSize", LENS_SIZE))
-    spots += control_spots(identity, boxes, spots, n, args.seed, args.kontrolle, det.get("lensSize", LENS_SIZE))
+    spots += control_spots(identity, boxes, spots, n, args.seed, args.control, det.get("lensSize", LENS_SIZE))
     spots.sort(key=lambda s: (s.frame, s.id))
-    auto = auto_for(args.det, identity, spots)
-    open_, orphaned = update(path, Path(args.det).name.split(".")[0], identity, spots, args.seed, auto)
+    auto = auto_for(args.detections, identity, spots)
+    open_, orphaned = update(path, Path(args.detections).name.split(".")[0], identity, spots, args.seed, auto)
     kinds = Counter(k for s in spots for k in s.kinds)
     print(f"{len(spots)} spots ({', '.join(f'{k} {v}' for k, v in sorted(kinds.items()))}); open {open_}"
           + (f"; orphaned answers {len(orphaned)}" if orphaned else ""))

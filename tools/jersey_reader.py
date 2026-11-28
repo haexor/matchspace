@@ -13,9 +13,9 @@
 No image leaves the machine; check crops (--crops) only under data/work/.
 
 Usage:
-    .venv/bin/python tools/jersey_reader.py train [--out models/jersey-digits.pt] [--negatives DET.json ...] [--seed 0]
-        Retrain on confident readings of our own: --init MODEL --pseudo DET.json ... --camera KAMERA.json
-    .venv/bin/python tools/jersey_reader.py read SCENEVIDEO DETECTIONS.json KAMERA.json [--crops FOLDER]
+    .venv/bin/python tools/jersey_reader.py train [--output models/jersey-digits.pt] [--negatives DETECTIONS.json ...] [--seed 0]
+        Retrain on confident readings of our own: --init MODEL --pseudo DETECTIONS.json ... --camera CAMERA.json
+    .venv/bin/python tools/jersey_reader.py read SCENEVIDEO DETECTIONS.json CAMERA.json [--crops FOLDER]
 """
 import argparse
 import json
@@ -391,24 +391,24 @@ def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
     t = sub.add_parser("train")
-    t.add_argument("--out", type=Path, default=MODEL)
+    t.add_argument("--output", type=Path, default=MODEL)
     t.add_argument("--negatives", nargs="*", default=[])
     t.add_argument("--seed", type=int, default=0)
     t.add_argument("--samples", type=int, default=400000)
     t.add_argument("--epochs", type=int, default=12)
-    t.add_argument("--pseudo", nargs="*", default=[], help="scenes for self-training (DETEKTIONEN.json)")
+    t.add_argument("--pseudo", nargs="*", default=[], help="scenes for self-training (DETECTIONS.json)")
     t.add_argument("--camera", help="camera of the scenes for self-training")
     t.add_argument("--init", type=Path, help="start from this model (retraining)")
     r = sub.add_parser("read")
     r.add_argument("video")
-    r.add_argument("det")
+    r.add_argument("detections")
     r.add_argument("camera")
     r.add_argument("--crops")
     r.add_argument("--model", default=str(MODEL))
     args = ap.parse_args(argv)
     if args.cmd == "train":
         try:
-            train(args.out, args.negatives, args.seed, args.samples, args.epochs, args.pseudo, args.camera, args.init)
+            train(args.output, args.negatives, args.seed, args.samples, args.epochs, args.pseudo, args.camera, args.init)
         except jersey_synth.FontNotFound as err:
             sys.exit(f"No font for the training images: {err}")
         return
@@ -419,8 +419,8 @@ def main(argv: list[str] | None = None) -> None:
     import veo_camera
     from own_scene import TEAM_OF_COLOUR
     began = time.time()
-    scene = read_scene(args.video, args.det, args.model, args.crops)
-    det = json.loads(Path(args.det).read_text())
+    scene = read_scene(args.video, args.detections, args.model, args.crops)
+    det = json.loads(Path(args.detections).read_text())
     tracks = track_players.track(det, veo_camera.load(args.camera))
     named = {f"{TEAM_OF_COLOUR.get(tr['colour'], 'opponent')}-{k}": tr["frames"] for k, tr in enumerate(tracks)}
     teams = {name: name.split("-")[0] for name in named}

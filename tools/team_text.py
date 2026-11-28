@@ -3,10 +3,10 @@
 
 A single frame gives only an illegible smudge of it (lettering 3 px thick). Here the back region (shoulder line to about mid-back) is rectified from many
 frames of many players of a team (shoulders and hips from the pose), aligned to one another (ECC, translation only) and averaged.
-Result per team: ORDNER/TEAM_ruecken.png (mean), TEAM_einzeln.png (contributing images) and TEAM.json (number of frames, quality).
+Result per team: FOLDER/TEAM_back.png (mean), TEAM_single.png (contributing images) and TEAM.json (number of frames, quality).
 
 Usage:
-    .venv/bin/python tools/team_text.py AUSGABEORDNER --szene VIDEO DET.json KAMERA.json HINTERGRUND.png SZENENORDNER [--szene ...] [--bilder 60]
+    .venv/bin/python tools/team_text.py OUTPUT_DIR --scene VIDEO DETECTIONS.json CAMERA.json BACKGROUND.png SCENE_DIR [--scene ...] [--frames 60]
 """
 import argparse
 import json
@@ -85,7 +85,7 @@ def collect(video, det_path, camera_path, background_path, scene_dir, count):
     H, n = sc["H"], sc["n"]
     teams = {}
     for player in sc["players"]:
-        cands = pc.candidates(sc, player)["hinten"]
+        cands = pc.candidates(sc, player)["back"]
         teams.setdefault(player["team"], []).extend((c[0], player, c) for c in cands if c[4] >= MIN_FACING)
     out = {}
     for team, items in teams.items():
@@ -129,18 +129,18 @@ def main(scenes, out_dir, count):
             continue
         patches = [i[0] for i in items]
         mean, aligned, weights = align_stack(patches)
-        cv2.imwrite(str(out_dir / f"{team}_ruecken.png"), cv2.resize(mean, None, fx=2, fy=2, interpolation=cv2.INTER_CUBIC))
+        cv2.imwrite(str(out_dir / f"{team}_back.png"), cv2.resize(mean, None, fx=2, fy=2, interpolation=cv2.INTER_CUBIC))
         order = np.argsort(-weights)[:4]
-        cv2.imwrite(str(out_dir / f"{team}_einzeln.png"), np.hstack([patches[i] for i in order] + [mean]))
+        cv2.imwrite(str(out_dir / f"{team}_single.png"), np.hstack([patches[i] for i in order] + [mean]))
         players = sorted({i[1] for i in items})
         (out_dir / f"{team}.json").write_text(json.dumps({"images": len(patches), "sources": players, "weights": [round(float(w), 3) for w in weights]}, indent=1))
-        print(f"{team}: {len(patches)} frames from {len(players)} sources -> {out_dir / (team + '_ruecken.png')}")
+        print(f"{team}: {len(patches)} frames from {len(players)} sources -> {out_dir / (team + '_back.png')}")
 
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("ausgabe")
-    ap.add_argument("--szene", nargs=5, action="append", metavar=("VIDEO", "DET", "KAMERA", "HINTERGRUND", "SZENENORDNER"), required=True, help="repeatable: all scenes together")
-    ap.add_argument("--bilder", type=int, default=60, help="contributions per team and scene")
+    ap.add_argument("output")
+    ap.add_argument("--scene", nargs=5, action="append", metavar=("VIDEO", "DETECTIONS", "CAMERA", "BACKGROUND", "SCENE_DIR"), required=True, help="repeatable: all scenes together")
+    ap.add_argument("--frames", type=int, default=60, help="contributions per team and scene")
     a = ap.parse_args()
-    main(a.szene, a.ausgabe, a.bilder)
+    main(a.scene, a.output, a.frames)

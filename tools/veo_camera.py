@@ -21,7 +21,7 @@ penalty area, goal area, goalpost bottom and top). The camera position starts fr
 of possible positions behind the touchline; Veo's camera position and Veo's corners are not used.
 
 Usage:
-    .venv/bin/python tools/veo_camera.py VIDEO HANDPUNKTE.json CAMERA_ALIGNMENT.json AUSGABE.json [KONTROLLBILD.jpg]
+    .venv/bin/python tools/veo_camera.py VIDEO LANDMARKS.json CAMERA_ALIGNMENT.json OUTPUT.json [CHECK_IMAGE.jpg]
 
 VIDEO may also be a finished background image. Other tools use load(), project(),
 rays() and to_ground(). World coordinates: metres, origin at the centre spot, x along the pitch, y across (away from
@@ -393,11 +393,11 @@ def main(video, landmarks_path, veo_path, out_path, check=None):
 
     cam = fit.camera(x)
     result = {"pitch": {"length": float(x[6]), "width": float(x[7])}, "position": x[3:6].tolist(), "rotation": x[0:3].tolist(), "lensSize": fit.size,
-              "model": "Welt -> Kamera: rotation (Drehvektor), position. Kamera -> Linse: R, t. Lochkamera K = fx, fy, cx, cy im Sensorbild mit "
-                       "Verzeichnung dist = k1..k6: Faktor (1 + k1 r² + k2 r⁴ + k3 r⁶) / (1 + k4 r² + k5 r⁴ + k6 r⁶). "
-                       "Sensor -> Bildhälfte: u = (us - map0) / map1, v = (vs - map2) / map3; unterhalb der Zeile map4 ist v um map5 gestaucht.",
+              "model": "World -> camera: rotation (rotation vector), position. Camera -> lens: R, t. Pinhole camera K = fx, fy, cx, cy in the sensor image with "
+                       "distortion dist = k1..k6: factor (1 + k1 r² + k2 r⁴ + k3 r⁶) / (1 + k4 r² + k5 r⁴ + k6 r⁶). "
+                       "Sensor -> image half: u = (us - map0) / map1, v = (vs - map2) / map3; below row map4, v is compressed by map5.",
               "lenses": {lens: {k: np.asarray(cam["lenses"][lens][k], float).tolist() for k in ("R", "t", "K", "dist", "map")} for lens in LENSES},
-              "fit": {"start": "Handpunkte, Raster ohne Veo", "linesFound": len(expected) - len(missing), "linesExpected": len(expected), "lineMedianPx": float(np.median(r)), "lineP90Px": float(np.percentile(r, 90)),
+              "fit": {"start": "hand-picked points, grid without Veo", "linesFound": len(expected) - len(missing), "linesExpected": len(expected), "lineMedianPx": float(np.median(r)), "lineP90Px": float(np.percentile(r, 90)),
                       "landmarkMedianPx": float(np.median(hand(x))), "landmarkMaxPx": float(hand(x).max())}}
     lines = model_lines(x[6], x[7], step=0.04)
     for lens in LENSES:

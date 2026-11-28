@@ -8,7 +8,7 @@ inside the trunk any more. Bone lengths stay, only the direction changes, and on
 Axes as in tools/pose_limits.py: poses (T, 20, 3) in the order synth_poses.NAMES, z up.
 
 tools/scene_poses.py applies it when building a scene. For a finished scene that was built without this step (without recomputing the poses):
-    .venv/bin/python tools/pose_selfcontact.py SZENENORDNER AUSGABEORDNER
+    .venv/bin/python tools/pose_selfcontact.py SCENE_DIR OUTPUT_DIR
 """
 import argparse
 import json
@@ -155,8 +155,8 @@ def fix_scene(scene, out):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("szene")
-    ap.add_argument("ausgabe")
+    ap.add_argument("scene")
+    ap.add_argument("output")
     a = ap.parse_args()
-    before, after = fix_scene(a.szene, a.ausgabe)
-    print(f"Player frames with an arm more than 3 cm inside the trunk: {before} -> {after}  ({a.ausgabe})")
+    before, after = fix_scene(a.scene, a.output)
+    print(f"Player frames with an arm more than 3 cm inside the trunk: {before} -> {after}  ({a.output})")

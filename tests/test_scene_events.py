@@ -65,5 +65,17 @@ class BallEventsTest(unittest.TestCase):
         self.assertEqual(out["events"][0]["frame"], 99)
 
 
+class SceneSourceTest(unittest.TestCase):
+    def test_a_scene_from_own_tracking_says_so_in_a_field(self):
+        source = scene_output.scene_source("Match", 705.0, no_veo=True)
+        self.assertIs(source["ownTracking"], True)
+        self.assertEqual(source["name"], "Match, scene from video second 705")
+
+    def test_a_scene_with_veo_positions_has_no_such_field(self):
+        source = scene_output.scene_source("Match", 705.4, no_veo=False)
+        self.assertNotIn("ownTracking", source)
+        self.assertIn("Veo", source["notes"])
+
+
 if __name__ == "__main__":
     unittest.main()

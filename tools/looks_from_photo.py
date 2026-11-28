@@ -10,8 +10,8 @@ blended. Only texels that no photo sees (for example the chest if there is only 
 Arms: The avatar stands in a T pose, the arms in the photo hang down; each arm bone is rotated and scaled in the image plane from the T position to the direction of the pose points (shoulder, elbow, wrist).
 
 Usage:
-    .venv/bin/python tools/looks_from_photo.py SZENENORDNER NETZ.pkl --ausgabe ORDNER (--spieler own-5 [--hinten FOTO.png] [--vorn FOTO.png] [--links FOTO.png] [--rechts FOTO.png] | --ki KI_ORDNER) [--debug PREFIX]
-SZENENORDNER: scene with an already computed and cleaned texture (looks.png at 4× size, tools/looks_clean.py --aufdruck-behalten).
+    .venv/bin/python tools/looks_from_photo.py SCENE_DIR MESH.pkl --output OUTPUT_DIR (--player own-5 [--back PHOTO.png] [--front PHOTO.png] [--left PHOTO.png] [--right PHOTO.png] | --ai-dir AI_DIR) [--debug PREFIX]
+SCENE_DIR: scene with an already computed and cleaned texture (looks.png at 4× size, tools/looks_clean.py --keep-print).
 """
 import argparse
 import json
@@ -27,23 +27,23 @@ import avatar_mesh  # noqa: E402
 import veo_looks as vl  # noqa: E402
 
 POSE_MODEL = Path(__file__).resolve().parent.parent / "models" / "yolo11x-pose.pt"
-SIGN = {"hinten": -1.0, "vorn": 1.0}     # u = u_c + SIGN · x · sx: player-left (avatar +x) lies on the left in the image from behind, on the right from the front
+SIGN = {"back": -1.0, "front": 1.0}     # u = u_c + SIGN · x · sx: player-left (avatar +x) lies on the left in the image from behind, on the right from the front
 ARMS = {"upperarm_l": ("upperarm_l", "lowerarm_l", 5, 7), "lowerarm_l": ("lowerarm_l", "hand_l", 7, 9),
         "upperarm_r": ("upperarm_r", "lowerarm_r", 6, 8), "lowerarm_r": ("lowerarm_r", "hand_r", 8, 10)}   # segment: (joint start, joint end on the avatar, pose point start, end)
 BG_DELTA = 7.0            # Lab distance to a background pixel of the same row below which a pixel in the mask counts as background
 GRASS_DELTA = 22.0         # Lab distance to the grass below which a pixel counts as grass
 SEAM = 0.08                # seam between two photos: this much frontality (cos) of leeway in which they are blended
-FACE = {"hinten": np.array([0.0, 0.0, -1.0]), "vorn": np.array([0.0, 0.0, 1.0]),
-        "links": np.array([1.0, 0.0, 0.0]), "rechts": np.array([-1.0, 0.0, 0.0])}   # direction from the player to the camera (avatar: +z front, +x left)
-SIDES = ("links", "rechts")
+FACE = {"back": np.array([0.0, 0.0, -1.0]), "front": np.array([0.0, 0.0, 1.0]),
+        "left": np.array([1.0, 0.0, 0.0]), "right": np.array([-1.0, 0.0, 0.0])}   # direction from the player to the camera (avatar: +z front, +x left)
+SIDES = ("left", "right")
 ARM_BAND = 0.17            # this wide (m, with margin) the hanging arm including the sleeve edge lies in the photo (the photo sees no torso there)
 FRONTAL_BIAS = 0.25        # front/back photos depict more accurately than the side photos: they keep priority far towards the side (otherwise patches at the seam)
 HEAD_SIDE_NZ = 0.2         # head: side photos only for the lateral strip (ears, temples); in the face they put eyes and nose offset next to it (two noses, four eyes)
 TORSO_MIN_FACING = 0.3      # torso from the front/back photo only where the surface faces the photo (cos)
 TORSO_FILL = "inpaint"       # torso gaps (covered by the arm): "inpaint" (smooth gradient from the edge) or "median"
 INPAINT_FLAG = cv2.INPAINT_TELEA
-FLECK_AREA = 150           # texels: smaller dark flecks in the ear region are filled
-FLECK_LUMA = 60            # brightness (0 to 255) below which a texel counts as dark (hair, stroke at the ear)
+SPECK_AREA = 150           # texels: smaller dark specks in the ear region are filled
+SPECK_LUMA = 60            # brightness (0 to 255) below which a texel counts as dark (hair, stroke at the ear)
 EAR_ZONE = ((0.066, 1.55, 1.745), (0.052, 1.55, 1.715))      # m: ear region on the head as cut-outs (distance from the median plane from, height from to; rest pose); eyes and brows lie within 0.05 and above 1.715 m respectively
 EAR_MESH_X, EAR_MESH_Y = 0.075, (1.64, 1.73)      # m: ear mesh (distance from the median plane from, height from to; rest pose)
 FACE_Z, FACE_TOP, FACE_X = (0.0, 0.03), (1.75, 1.79), (0.082, 0.1)      # m: face surface on the head (front: z from, up to height, distance from the median plane up to); transitions soft
@@ -102,19 +102,19 @@ def arm_band(kp, conf, scale, shape):
     return band > 0
 
 
-def remove_ear_flecks(tile, zone):
-    """Fill small (connected area under FLECK_AREA texels) and thin (under about 5 texels wide) dark flecks in the ear region `zone` (bool like tile) from their surroundings. There lie strands of hair, ear rims and
+def remove_ear_specks(tile, zone):
+    """Fill small (connected area under SPECK_AREA texels) and thin (under about 5 texels wide) dark specks in the ear region `zone` (bool like tile) from their surroundings. There lie strands of hair, ear rims and
     earring of the side photo, which stand as black spikes on the cheek in front of the ear; large dark areas (hair) remain."""
-    dark = (cv2.cvtColor(tile, cv2.COLOR_BGR2GRAY) < FLECK_LUMA).astype(np.uint8)
+    dark = (cv2.cvtColor(tile, cv2.COLOR_BGR2GRAY) < SPECK_LUMA).astype(np.uint8)
     count, labels, stats, _ = cv2.connectedComponentsWithStats(dark, connectivity=8)
-    small = np.isin(labels, [i for i in range(1, count) if stats[i, cv2.CC_STAT_AREA] < FLECK_AREA])
+    small = np.isin(labels, [i for i in range(1, count) if stats[i, cv2.CC_STAT_AREA] < SPECK_AREA])
     wide = cv2.morphologyEx(dark, cv2.MORPH_OPEN, np.ones((5, 5), np.uint8))      # thin strokes attached to the hair belong to one large connected area: they drop out too
     thin = (dark > 0) & ~(cv2.dilate(wide, np.ones((5, 5), np.uint8)) > 0)
-    fleck = (small | thin) & zone
-    if not fleck.any():
+    speck = (small | thin) & zone
+    if not speck.any():
         return tile
-    fleck = cv2.dilate(fleck.astype(np.uint8), np.ones((3, 3), np.uint8))
-    return cv2.inpaint(tile, fleck, 3, cv2.INPAINT_TELEA)
+    speck = cv2.dilate(speck.astype(np.uint8), np.ones((3, 3), np.uint8))
+    return cv2.inpaint(tile, speck, 3, cv2.INPAINT_TELEA)
 
 
 def paint_ear(tile, ear, cheek):
@@ -146,7 +146,7 @@ def back_patch(fm, image, yc, half=BACK_HALF, size=BACK_CELL):
 
 
 def garment_cleanup(tile, wear, ok, P, skin_lab, skin_bgr):
-    """Remove holes, spikes and flecks in shirt, shorts and socks: The mesh knows per texel what is worn there (`wear`: shirt, shorts, socks; metres, positive = covered, like
+    """Remove holes, spikes and specks in shirt, shorts and socks: The mesh knows per texel what is worn there (`wear`: shirt, shorts, socks; metres, positive = covered, like
     `fields` in web/avatar.js). Texels of a garment that are skin-coloured or (for light fabric) black get the fabric colour (median of the remaining texels of the piece); texels without
     clothing (legs between shorts and socks, knee) get the player's skin colour throughout. The photo does not hit hem and hip exactly, and what the arm or another player covers stood as skin
     or black in the fabric (spikes at the hem, stripes at the hip, tears at the knee). Real patterns (stripes, number, collar) are neither skin-coloured nor black and remain."""
@@ -266,11 +266,11 @@ def fit_side(mesh, photo_path, view):
     sh, hip = levels[3], levels[2]
     scale = (hip["v"] - sh["v"]) / (sh["y"] - hip["y"])
     hip_u = np.mean([kp[i][0] for i in (11, 12) if conf[i] >= 0.3] or [hip["u"]])
-    expected = -1.0 if view == "links" else 1.0
+    expected = -1.0 if view == "left" else 1.0
     direction = expected
     if conf[0] >= 0.3 and abs(kp[0][0] - hip_u) > 0.01 * mask.shape[1]:
         direction = 1.0 if kp[0][0] > hip_u else -1.0
-    actual = "links" if direction < 0 else "rechts"
+    actual = "left" if direction < 0 else "right"
     top_rows = ys < v_top + 0.08 * (ys.max() - v_top)
     top = {"y": float(world[head, 1].max()), "z": J["Head"][2], "v": v_top, "u": float(np.median(xs[top_rows]))}
     levels.append(top)
@@ -407,7 +407,7 @@ def snap_inside(inner):
 def skin_reference(fits, images):
     """Skin colour (Lab) of the player from the cheeks and nose of a photo with a face (front, otherwise a side); None if none shows a face.
     It serves only to find the neck in the photo (pixels with skin hue): no colour value is taken over."""
-    for view in ("vorn", "links", "rechts"):
+    for view in ("front", "left", "right"):
         fm = fits.get(view)
         if fm is None or min(fm["conf"][0], fm["conf"][1], fm["conf"][2]) < 0.5:
             continue
@@ -508,7 +508,7 @@ def main(scene_dir, player, photos, mesh_path, out_dir, debug=None):
         ok = ~np.isnan(P[:, 0])
         base = atlas[ty + y:ty + y + h, tx + x:tx + x + w].reshape(-1, 3).astype(np.float32)
         cands = []                      # per photo: (rank of the texel (frontality, front/back photo preferred), colour, valid)
-        arm_view = next((v for v in ("vorn", "hinten") if v in fits and not fits[v].get("side")), None)   # arms from ONE photo: otherwise spikes at the seam (sleeve length differs)
+        arm_view = next((v for v in ("front", "back") if v in fits and not fits[v].get("side")), None)   # arms from ONE photo: otherwise spikes at the seam (sleeve length differs)
         for view, fm in fits.items():
             if name in ARMS and view != arm_view:
                 continue
@@ -611,7 +611,7 @@ def main(scene_dir, player, photos, mesh_path, out_dir, debug=None):
             tile_new[:int(HEAD_NECK_T * h)] = tile_new[int(HEAD_NECK_T * h)]      # neck base at the head: continue the row above it (there the shirt showed through as a jagged ring)
             px, py = np.abs(np.nan_to_num(P[:, 0])), np.nan_to_num(P[:, 1])
             ear_zone = (ok & np.any([(px > x0) & (py > y0) & (py < y1) for x0, y0, y1 in EAR_ZONE], axis=0)).reshape(h, w)
-            tile_new = remove_ear_flecks(tile_new, ear_zone)
+            tile_new = remove_ear_specks(tile_new, ear_zone)
         if coverage >= FILL_MIN_COVERAGE:
             hole = (ok & ~has).reshape(h, w).astype(np.uint8)
             if hole.any():
@@ -635,7 +635,7 @@ def main(scene_dir, player, photos, mesh_path, out_dir, debug=None):
                 tile_new = model_face(tile_new, (h, w), P, ok, face_colour)
             tile_new = paint_ear(tile_new, ear_mesh.reshape(h, w), cheek.reshape(h, w))
             ear_zone = (ok & np.any([(px > x0) & (py > y0) & (py < y1) for x0, y0, y1 in EAR_ZONE], axis=0)).reshape(h, w)
-            tile_new = remove_ear_flecks(tile_new, ear_zone)      # remnants (single dark points at the ear rim) after painting
+            tile_new = remove_ear_specks(tile_new, ear_zone)      # remnants (single dark points at the ear rim) after painting
         if name in GARMENT_SEGMENTS and skin_bgr is not None and mesh.wear is not None:
             wear = mesh.texel_wear(index)
             tile_new = garment_cleanup(tile_new, wear, ok, P, skin_lab, skin_bgr)
@@ -648,7 +648,7 @@ def main(scene_dir, player, photos, mesh_path, out_dir, debug=None):
         if item.name != "looks.png" and not (out_dir / item.name).exists():
             (shutil.copytree if item.is_dir() else shutil.copy2)(item, out_dir / item.name)
     cv2.imwrite(str(out_dir / "looks.png"), out)
-    back = fits.get("hinten")
+    back = fits.get("back")
     if back is not None and not back.get("side"):
         yc = float((J["upperarm_l"][1] + J["upperarm_r"][1]) / 2 + J["pelvis"][1]) / 2 + BACK_LIFT      # (shoulder height + hip) / 2 plus lift (the number sits higher than the middle of the back)
         backs_path = scene_dir / "backs.png"
@@ -656,7 +656,7 @@ def main(scene_dir, player, photos, mesh_path, out_dir, debug=None):
         rows_needed = (len(looks["players"]) + BACK_COLUMNS - 1) // BACK_COLUMNS
         if sheet is None or sheet.shape[0] < rows_needed * BACK_CELL:
             sheet = np.zeros((rows_needed * BACK_CELL, BACK_COLUMNS * BACK_CELL, 4), np.uint8)
-        patch = back_patch(back, images["hinten"], yc)
+        patch = back_patch(back, images["back"], yc)
         by, bx = (k // BACK_COLUMNS) * BACK_CELL, (k % BACK_COLUMNS) * BACK_CELL
         sheet[by:by + BACK_CELL, bx:bx + BACK_CELL, :3] = patch
         sheet[by:by + BACK_CELL, bx:bx + BACK_CELL, 3] = 255
@@ -691,14 +691,14 @@ def main(scene_dir, player, photos, mesh_path, out_dir, debug=None):
         cv2.imwrite(f"{debug}_atlas.png", np.hstack([atlas[ty:ty + tile, tx:tx + tile], out[ty:ty + tile, tx:tx + tile]]))
 
 
-def all_players(scene_dir, ki_dir, mesh_path, out_dir):
-    """Lay all players for whom tools/photo_ai.py has produced views (KI_ORDNER/index.json) one after another into the same output scene."""
-    index = json.loads((Path(ki_dir) / "index.json").read_text())
+def all_players(scene_dir, ai_dir, mesh_path, out_dir):
+    """Lay all players for whom tools/photo_ai.py has produced views (AI_DIR/index.json) one after another into the same output scene."""
+    index = json.loads((Path(ai_dir) / "index.json").read_text())
     known = json.loads((Path(scene_dir) / "meta.json").read_text())["looks"]["players"]
     src = scene_dir
     skipped = []
     for player, views in index.items():
-        photos = {v: Path(ki_dir) / player / f"{v}.png" for v in ("hinten", "vorn", "links", "rechts") if views.get(v, {}).get("ok")}
+        photos = {v: Path(ai_dir) / player / f"{v}.png" for v in ("back", "front", "left", "right") if views.get(v, {}).get("ok")}
         if not photos or player not in known:
             continue
         print(f"== {player}: {', '.join(photos)}", flush=True)
@@ -715,21 +715,21 @@ def all_players(scene_dir, ki_dir, mesh_path, out_dir):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("szenenordner")
-    ap.add_argument("netz")
-    ap.add_argument("--spieler")
-    ap.add_argument("--ki", help="folder from tools/photo_ai.py: take over all players in it (instead of --spieler/--hinten/--vorn)")
-    ap.add_argument("--hinten")
-    ap.add_argument("--vorn")
-    ap.add_argument("--links")
-    ap.add_argument("--rechts")
-    ap.add_argument("--ausgabe", required=True)
+    ap.add_argument("scene")
+    ap.add_argument("mesh")
+    ap.add_argument("--player")
+    ap.add_argument("--ai-dir", help="folder from tools/photo_ai.py: take over all players in it (instead of --player/--back/--front)")
+    ap.add_argument("--back")
+    ap.add_argument("--front")
+    ap.add_argument("--left")
+    ap.add_argument("--right")
+    ap.add_argument("--output", required=True)
     ap.add_argument("--debug")
     a = ap.parse_args()
-    if a.ki:
-        all_players(a.szenenordner, a.ki, a.netz, a.ausgabe)
+    if a.ai_dir:
+        all_players(a.scene, a.ai_dir, a.mesh, a.output)
         sys.exit(0)
-    photos = {v: p for v, p in (("hinten", a.hinten), ("vorn", a.vorn), ("links", a.links), ("rechts", a.rechts)) if p}
-    if not (a.spieler and photos):
-        sys.exit("give --spieler and at least --hinten or --vorn (or --ki ORDNER).")
-    main(a.szenenordner, a.spieler, photos, a.netz, a.ausgabe, a.debug)
+    photos = {v: p for v, p in (("back", a.back), ("front", a.front), ("left", a.left), ("right", a.right)) if p}
+    if not (a.player and photos):
+        sys.exit("give --player and at least --back or --front (or --ai-dir AI_DIR).")
+    main(a.scene, a.player, photos, a.mesh, a.output, a.debug)

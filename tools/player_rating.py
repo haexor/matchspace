@@ -11,8 +11,8 @@ From this two things arise, both only from measured values, nothing is estimated
 A short scene (seconds) says little about stamina and rating: the values are meant for whole matches and are not output when there is too little time.
 
 Usage:
-    .venv/bin/python tools/player_rating.py SZENENORDNER [--schreiben]
---schreiben stores `profile` (ratings, match) per player in meta.json; the viewer (web/spielen.html) reads the values from there.
+    .venv/bin/python tools/player_rating.py SCENE_DIR [--write]
+--write stores `profile` (ratings, match) per player in meta.json; the viewer (web/spielen.html) reads the values from there.
 """
 import argparse
 import json
@@ -158,24 +158,24 @@ def analyse(scene_dir):
 
 
 def main(a):
-    meta, result = analyse(a.szene)
+    meta, result = analyse(a.scene)
     for pid, r in result.items():
         s = r["stats"]
         top = f"{s['topSpeed'] * 3.6:.1f} km/h" if s["topSpeed"] else "–"
         print(f"{pid:16s} {s['seconds']:6.1f} s  {s['distance']:7.1f} m  Top speed {top:>10s}  Sprints {s['sprints']:2d}  Contacts {s['touches']:2d}  Values {r['ratings']}  Rating {r['match']}")
-    if a.schreiben:
+    if a.write:
         for e in meta["entities"]:
             if e["id"] in result:
                 r = result[e["id"]]
                 e["profile"] = {"ratings": r["ratings"], "match": {"rating": r["match"], "seconds": round(r["stats"]["seconds"], 1), "distance": round(r["stats"]["distance"], 1),
                                                                   "topSpeed": None if r["stats"]["topSpeed"] is None else round(r["stats"]["topSpeed"], 2),
                                                                   "sprints": r["stats"]["sprints"], "touches": r["stats"]["touches"]}}
-        (Path(a.szene) / "meta.json").write_text(json.dumps(meta, indent=2, ensure_ascii=False) + "\n")
+        (Path(a.scene) / "meta.json").write_text(json.dumps(meta, indent=2, ensure_ascii=False) + "\n")
         print("-> meta.json (profile per player)")
 
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("szene")
-    ap.add_argument("--schreiben", action="store_true")
+    ap.add_argument("scene")
+    ap.add_argument("--write", action="store_true")
     main(ap.parse_args())

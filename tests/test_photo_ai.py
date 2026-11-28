@@ -25,23 +25,23 @@ def case(view, number):
 
 class PromptTest(unittest.TestCase):
     def test_unknown_number_without_text_gives_plain_back(self):
-        p = bench.prompt_for(case("hinten", "?"), TEAM)
+        p = bench.prompt_for(case("back", "?"), TEAM)
         self.assertIn("completely plain", p)
         self.assertNotIn("player number", p)
 
     def test_known_number_and_text(self):
-        p = bench.prompt_for(case("hinten", "7"), dict(TEAM, backText=["SV Test"]))
+        p = bench.prompt_for(case("back", "7"), dict(TEAM, backText=["SV Test"]))
         self.assertIn('"7"', p)
         self.assertIn('"SV Test"', p)
 
     def test_known_number_without_text_adds_no_lettering(self):
-        p = bench.prompt_for(case("hinten", "7"), TEAM)
+        p = bench.prompt_for(case("back", "7"), TEAM)
         self.assertIn('"7"', p)
         self.assertNotIn("above it", p)
 
     def test_front_is_plain_by_default(self):
-        self.assertIn("completely plain", bench.prompt_for(case("vorn", "7"), TEAM))
-        self.assertIn("a crest", bench.prompt_for(case("vorn", "7"), dict(TEAM, front="a crest")))
+        self.assertIn("completely plain", bench.prompt_for(case("front", "7"), TEAM))
+        self.assertIn("a crest", bench.prompt_for(case("front", "7"), dict(TEAM, front="a crest")))
 
 
 class PlanTest(unittest.TestCase):
@@ -53,25 +53,25 @@ class PlanTest(unittest.TestCase):
     def make(self, folder):
         d = Path(folder)
         (d / "own-6").mkdir(parents=True)
-        cv2.imwrite(str(d / "own-6" / "hinten.png"), np.full((60, 30, 3), 90, np.uint8))
-        (d / "index.json").write_text(json.dumps({"own-6": {"team": "own", "views": {"hinten": {}}}}))
+        cv2.imwrite(str(d / "own-6" / "back.png"), np.full((60, 30, 3), 90, np.uint8))
+        (d / "index.json").write_text(json.dumps({"own-6": {"team": "own", "views": {"back": {}}}}))
         return d
 
     def test_jobs_digest_changes_with_input_and_prompt_and_cache_hits(self):
         with tempfile.TemporaryDirectory() as tmp:
             d = self.make(tmp)
-            jobs = photo_ai.jobs(d, {"own": TEAM}, ("hinten", "vorn"), set())
-            self.assertEqual([j["case"]["id"] for j in jobs], ["own-6-hinten"])       # vorn: no crop
-            again = photo_ai.jobs(d, {"own": TEAM}, ("hinten",), set())
+            jobs = photo_ai.jobs(d, {"own": TEAM}, ("back", "front"), set())
+            self.assertEqual([j["case"]["id"] for j in jobs], ["own-6-back"])       # front: no crop
+            again = photo_ai.jobs(d, {"own": TEAM}, ("back",), set())
             self.assertEqual(jobs[0]["digest"], again[0]["digest"])
-            other = photo_ai.jobs(d, {"own": dict(TEAM, backText=["FC X"])}, ("hinten",), set())
+            other = photo_ai.jobs(d, {"own": dict(TEAM, backText=["FC X"])}, ("back",), set())
             self.assertNotEqual(jobs[0]["digest"], other[0]["digest"])
-            out = Path(tmp) / "ki"
+            out = Path(tmp) / "ai"
             (out / "own-6").mkdir(parents=True)
-            (out / "own-6" / "hinten.png").write_bytes(b"x")
-            index = {"own-6": {"hinten": {"ok": True, "model": photo_ai.MODEL, "digest": jobs[0]["digest"]}}}
+            (out / "own-6" / "back.png").write_bytes(b"x")
+            index = {"own-6": {"back": {"ok": True, "model": photo_ai.MODEL, "digest": jobs[0]["digest"]}}}
             self.assertTrue(photo_ai.cached(index, jobs[0], photo_ai.MODEL, out))
-            fallback_index = {"own-6": {"hinten": dict(index["own-6"]["hinten"], model=photo_ai.FALLBACK)}}
+            fallback_index = {"own-6": {"back": dict(index["own-6"]["back"], model=photo_ai.FALLBACK)}}
             self.assertTrue(photo_ai.cached(fallback_index, jobs[0], (photo_ai.MODEL, photo_ai.FALLBACK), out))
             self.assertFalse(photo_ai.cached(fallback_index, jobs[0], photo_ai.MODEL, out))
             self.assertFalse(photo_ai.cached(index, other[0], photo_ai.MODEL, out))
@@ -80,32 +80,32 @@ class PlanTest(unittest.TestCase):
     def test_front_gets_back_as_reference_once_it_exists(self):
         with tempfile.TemporaryDirectory() as tmp:
             d = self.make(tmp)
-            cv2.imwrite(str(d / "own-6" / "vorn.png"), np.full((60, 30, 3), 120, np.uint8))
+            cv2.imwrite(str(d / "own-6" / "front.png"), np.full((60, 30, 3), 120, np.uint8))
             index = json.loads((d / "index.json").read_text())
-            index["own-6"]["views"]["vorn"] = {}
+            index["own-6"]["views"]["front"] = {}
             (d / "index.json").write_text(json.dumps(index))
-            out = Path(tmp) / "ki"
-            front = lambda: [j for j in photo_ai.jobs(d, {"own": TEAM}, ("hinten", "vorn"), set(), out) if j["case"]["view"] == "vorn"][0]   # noqa: E731
+            out = Path(tmp) / "ai"
+            front = lambda: [j for j in photo_ai.jobs(d, {"own": TEAM}, ("back", "front"), set(), out) if j["case"]["view"] == "front"][0]   # noqa: E731
             self.assertEqual(front()["refs"], [])
             (out / "own-6").mkdir(parents=True)
-            (out / "own-6" / "hinten.png").write_bytes(cv2.imencode(".png", np.zeros((8, 8, 3), np.uint8))[1].tobytes())
+            (out / "own-6" / "back.png").write_bytes(cv2.imencode(".png", np.zeros((8, 8, 3), np.uint8))[1].tobytes())
             self.assertEqual(len(front()["refs"]), 1)
             self.assertIn("Image 2", front()["prompt"])
 
     def test_side_view_gets_front_and_back_as_references_and_a_facing_direction(self):
         with tempfile.TemporaryDirectory() as tmp:
             d = self.make(tmp)
-            for v in ("vorn", "links"):
+            for v in ("front", "left"):
                 cv2.imwrite(str(d / "own-6" / f"{v}.png"), np.full((60, 30, 3), 120, np.uint8))
             index = json.loads((d / "index.json").read_text())
-            index["own-6"]["views"].update({"vorn": {}, "links": {}})
+            index["own-6"]["views"].update({"front": {}, "left": {}})
             (d / "index.json").write_text(json.dumps(index))
-            out = Path(tmp) / "ki"
+            out = Path(tmp) / "ai"
             (out / "own-6").mkdir(parents=True)
-            for v in ("vorn", "hinten"):
+            for v in ("front", "back"):
                 (out / "own-6" / f"{v}.png").write_bytes(cv2.imencode(".png", np.zeros((8, 8, 3), np.uint8))[1].tobytes())
-            side = [j for j in photo_ai.jobs(d, {"own": TEAM}, ("links",), set(), out)][0]
-            self.assertEqual([r.name for r in side["refs"]], ["vorn.png", "hinten.png"])
+            side = [j for j in photo_ai.jobs(d, {"own": TEAM}, ("left",), set(), out)][0]
+            self.assertEqual([r.name for r in side["refs"]], ["front.png", "back.png"])
             self.assertIn("Image 2 shows the same player from the front", side["prompt"])
             self.assertIn("Image 3 shows the same player from behind", side["prompt"])
             self.assertIn("toward the left edge", side["prompt"])
@@ -115,7 +115,7 @@ class CostTest(unittest.TestCase):
     def test_cost_prefers_openrouter_figure(self):
         self.assertEqual(bench.cost_of({"cost": 0.012}, {}), (0.012, "openrouter"))
         cost, source = bench.cost_of({"prompt_tokens": 1000, "completion_tokens": 10}, {"prompt": "0.000001", "completion": "0.00001"})
-        self.assertEqual(source, "geschätzt")
+        self.assertEqual(source, "estimated")
         self.assertAlmostEqual(cost, 0.0011)
 
 
@@ -131,7 +131,7 @@ class PhotoMappingTest(unittest.TestCase):
         joints = {"upperarm_l": np.array([0.2, 1.4, 0.0]), "lowerarm_l": np.array([0.5, 1.4, 0.0]), "hand_l": np.array([0.8, 1.4, 0.0])}
         kp = np.zeros((17, 2))
         kp[5], kp[7], kp[9] = (400, 300), (400, 600), (400, 900)
-        fm = {"kp": kp, "conf": np.ones(17), "view": "hinten"}
+        fm = {"kp": kp, "conf": np.ones(17), "view": "back"}
         pts = np.array([[0.2, 1.4, 0.0], [0.5, 1.4, 0.0], [0.35, 1.45, 0.0]])        # shoulder, elbow, middle 5 cm above
         u, v = lfp.project_arm(fm, "upperarm_l", pts, joints)
         self.assertAlmostEqual(u[0], 400, delta=1e-6)
@@ -144,13 +144,13 @@ class PhotoMappingTest(unittest.TestCase):
     def test_unsure_keypoints_skip_the_arm(self):
         conf = np.ones(17)
         conf[7] = 0.2
-        fm = {"kp": np.zeros((17, 2)), "conf": conf, "view": "vorn"}
+        fm = {"kp": np.zeros((17, 2)), "conf": conf, "view": "front"}
         joints = {"upperarm_l": np.zeros(3), "lowerarm_l": np.array([0.3, 0, 0]), "hand_l": np.array([0.6, 0, 0])}
         self.assertIsNone(lfp.project_arm(fm, "upperarm_l", np.zeros((1, 3)), joints))
 
     def test_side_view_maps_depth_to_the_image_width_in_the_facing_direction(self):
         # side view: figure looks towards the left of the image (dir −1), 100 px per metre; front (+z) lies left of the plane centre
-        fm = {"side": True, "dir": -1.0, "scale": 100.0, "view": "links",
+        fm = {"side": True, "dir": -1.0, "scale": 100.0, "view": "left",
               "y": np.array([0.0, 1.0, 2.0]), "v": np.array([500.0, 300.0, 100.0]), "u": np.array([400.0, 400.0, 400.0]), "z": np.array([0.0, 0.0, 0.0])}
         pts = np.array([[0.0, 1.0, 0.0], [0.0, 1.0, 0.2], [0.0, 1.0, -0.1], [5.0, 1.0, 0.0]])
         u, v = lfp.project(fm, pts)
@@ -161,9 +161,9 @@ class PhotoMappingTest(unittest.TestCase):
         self.assertAlmostEqual(u[3], 400.0)         # width (x) plays no role in the side view
 
     def test_camera_directions_of_the_four_views(self):
-        self.assertEqual(list(lfp.FACE["links"]), [1.0, 0.0, 0.0])      # camera left of the player: avatar +x
-        self.assertEqual(list(lfp.FACE["hinten"]), [0.0, 0.0, -1.0])
-        self.assertEqual(set(lfp.FACE), {"hinten", "vorn", "links", "rechts"})
+        self.assertEqual(list(lfp.FACE["left"]), [1.0, 0.0, 0.0])      # camera left of the player: avatar +x
+        self.assertEqual(list(lfp.FACE["back"]), [0.0, 0.0, -1.0])
+        self.assertEqual(set(lfp.FACE), {"back", "front", "left", "right"})
 
     def test_snap_inside_moves_gap_pixels_to_the_nearest_sleeve_pixel(self):
         inner = np.zeros((20, 20), bool)
@@ -228,16 +228,16 @@ class AllPlayersTest(unittest.TestCase):
 
     def run_all(self, outcomes):
         with tempfile.TemporaryDirectory() as tmp:
-            scene, ki = Path(tmp) / "scene", Path(tmp) / "ki"
+            scene, ai_dir = Path(tmp) / "scene", Path(tmp) / "ai"
             scene.mkdir()
-            ki.mkdir()
+            ai_dir.mkdir()
             (scene / "meta.json").write_text(json.dumps({"looks": {"players": {"own-6": 0, "own-7": 1}}}))
-            (ki / "index.json").write_text(json.dumps({p: {"vorn": {"ok": True}} for p in ("own-6", "own-7")}))
+            (ai_dir / "index.json").write_text(json.dumps({p: {"front": {"ok": True}} for p in ("own-6", "own-7")}))
             with mock.patch.object(lfp, "main", side_effect=outcomes) as main, redirect_stdout(io.StringIO()):
-                return lfp.all_players(scene, ki, "mesh.pkl", Path(tmp) / "out"), main.call_count
+                return lfp.all_players(scene, ai_dir, "mesh.pkl", Path(tmp) / "out"), main.call_count
 
     def test_a_player_with_an_unusable_photo_is_skipped_and_reported(self):
-        skipped, calls = self.run_all([lfp.UnusablePhoto("vorn.png: no person found"), None])
+        skipped, calls = self.run_all([lfp.UnusablePhoto("front.png: no person found"), None])
         self.assertEqual((skipped, calls), (["own-6"], 2))
 
     def test_any_other_error_stops_the_run(self):

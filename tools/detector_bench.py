@@ -4,19 +4,19 @@
 In the end what is measured is what counts: the own tracking (tools/track_players.py, against Veo as a second opinion) and the own
 ball search (tools/veo_ball.py). The detection itself only runs here if a method is missing; for YOLO there is tools/veo_detect.py.
 
-    detector_bench.py erkennen VIDEO AUSGABE.json --verfahren sahi|rfdetr|rfdetr-ganz [--gewichte W.pt] [--aufgabe person|ball]
-                      [--kachel 640] [--ueberlapp 0.25] [--bildgroesse 1280] [--schwelle 0.2] [--rf RFDETRMedium] [--bilder N]
-        Person: output like veo_detect.py (then tools/veo_colors.py). Ball: raw hits for DETEKTIONEN.json.ballcands.json.
-    detector_bench.py messen DETEKTIONEN.json KAMERA.json VEO_ORDNER VEO_ALIGN.json START_S [--schwellen 0.2,0.3,0.4]
+    detector_bench.py detect VIDEO OUTPUT.json --method sahi|rfdetr|rfdetr-whole [--weights W.pt] [--task person|ball]
+                      [--tile 640] [--overlap 0.25] [--image-size 1280] [--threshold 0.2] [--rf RFDETRMedium] [--frames N]
+        Person: output like veo_detect.py (then tools/veo_colors.py). Ball: raw hits for DETECTIONS.json.ballcands.json.
+    detector_bench.py measure DETECTIONS.json CAMERA.json VEO_DIR VEO_ALIGN.json START_S [--thresholds 0.2,0.3,0.4]
         Tracking per confidence threshold, with coverage, purity and identity switches against Veo.
-    detector_bench.py verschmelzen A.json B.json AUSGABE.json [--einzel 0.5]
+    detector_bench.py fuse A.json B.json OUTPUT.json [--single 0.5]
         Merge the person detections of two models before tracking.
-    detector_bench.py ball-verbinden A.ball.npz B.ball.npz AUSGABE.npz [BASIS_SPIEL START_S]
+    detector_bench.py ball-merge A.ball.npz B.ball.npz OUTPUT.npz [BASE_MATCH START_S]
         Fill gaps of ball track A with hits from B (only where the ball can reach them); for measuring only, veo_scene.py does not read it.
-        BASIS_SPIEL and START_S as for veo_ball.py: distance to Veo's ball track.
+        BASE_MATCH and START_S as for veo_ball.py: distance to Veo's ball track.
 
 SAHI, RF-DETR and their dependencies do not belong in the project's environment (RF-DETR pulls its own versions of torch and
-transformers); `erkennen` runs in its own environment. All other commands run in the project's environment.
+transformers); `detect` runs in its own environment. All other commands run in the project's environment.
 Licences: SAHI MIT, RF-DETR (sizes Nano to Large) Apache-2.0, Ultralytics weights AGPL-3.0.
 """
 import argparse
@@ -71,22 +71,22 @@ def rfdetr_detector(variant, task, size, overlap, threshold, whole_lens):
 
 def cmd_detect(a):
     import cv2
-    if a.verfahren == "sahi":
-        detect = sahi_detector(a.gewichte, a.aufgabe, a.kachel, a.ueberlapp, a.bildgroesse, a.schwelle, a.geraet)
+    if a.method == "sahi":
+        detect = sahi_detector(a.weights, a.task, a.tile, a.overlap, a.image_size, a.threshold, a.device)
     else:
-        detect = rfdetr_detector(a.rf, a.aufgabe, a.kachel, a.ueberlapp, a.schwelle, a.verfahren == "rfdetr-ganz")
+        detect = rfdetr_detector(a.rf, a.task, a.tile, a.overlap, a.threshold, a.method == "rfdetr-whole")
     cap = video_io.open_video(a.video)
     if not cap.isOpened():
         sys.exit(f"Video cannot be opened: {a.video}")
     fps = cap.get(cv2.CAP_PROP_FPS)
     half = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT)) // 2
     frames, index = [], 0
-    while a.bilder == 0 or index < a.bilder:
+    while a.frames == 0 or index < a.frames:
         ok, image = cap.read()
         if not ok:
             break
         left, right = detect(image[:half]), detect(image[half:])
-        if a.aufgabe == "person":
+        if a.task == "person":
             frames.append({"frame": index, "t": index / fps, "left": [[round(v, 1) for v in b[:4]] + [b[4]] for b in left],
                            "right": [[round(v, 1) for v in b[:4]] + [b[4]] for b in right]})
         else:
@@ -95,28 +95,28 @@ def cmd_detect(a):
         if index % 150 == 0:
             print(f"{index} frames", flush=True)
     out = ({"video": a.video, "fps": fps, "lensSize": [int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)), half], "frames": frames}
-           if a.aufgabe == "person" else frames)
-    Path(a.ausgabe).write_text(json.dumps(out))
+           if a.task == "person" else frames)
+    Path(a.output).write_text(json.dumps(out))
     cap.release()
-    print(f"{index} frames -> {a.ausgabe}")
+    print(f"{index} frames -> {a.output}")
 
 
 def cmd_measure(a):
     import track_players
     import veo_camera
-    det = json.loads(Path(a.detektionen).read_text())
-    cam = veo_camera.load(a.kamera)
-    for threshold in (float(t) for t in a.schwellen.split(",")):
+    det = json.loads(Path(a.detections).read_text())
+    cam = veo_camera.load(a.camera)
+    for threshold in (float(t) for t in a.thresholds.split(",")):
         filtered = fusion.filter_by_confidence(det, threshold)
         result = track_players.track(filtered, cam)
         print(f"Confidence >= {threshold}: {len(result)} tracks")
-        track_players.compare_veo(result, filtered, a.veo_ordner, a.veo_align, a.start)
+        track_players.compare_veo(result, filtered, a.veo_dir, a.veo_align, a.start)
 
 
 def cmd_fuse(a):
-    fused = fusion.fuse_detections(json.loads(Path(a.a).read_text()), json.loads(Path(a.b).read_text()), single_conf=a.einzel)
-    Path(a.ausgabe).write_text(json.dumps(fused))
-    print(f"-> {a.ausgabe}")
+    fused = fusion.fuse_detections(json.loads(Path(a.a).read_text()), json.loads(Path(a.b).read_text()), single_conf=a.single)
+    Path(a.output).write_text(json.dumps(fused))
+    print(f"-> {a.output}")
 
 
 def cmd_ball_merge(a):
@@ -128,40 +128,40 @@ def cmd_ball_merge(a):
     merged, added = fusion.merge_ball_tracks(first["pos"], second["pos"], fps)
     print(f"Ball in {int((~np.isnan(first['pos'][:, 0])).sum())} frames (A), {int((~np.isnan(second['pos'][:, 0])).sum())} (B), "
           f"{int((~np.isnan(merged[:, 0])).sum())} merged of {len(merged)}; {added} frames added from B")
-    if a.basis_spiel:
-        veo_ball.compare_veo(merged, fps, a.basis_spiel, float(a.start))
-    np.savez_compressed(a.ausgabe, pos=merged, fps=fps)
-    print(f"-> {a.ausgabe}")
+    if a.base_match:
+        veo_ball.compare_veo(merged, fps, a.base_match, float(a.start))
+    np.savez_compressed(a.output, pos=merged, fps=fps)
+    print(f"-> {a.output}")
 
 
 def build_parser():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    sub = p.add_subparsers(dest="befehl", required=True)
-    d = sub.add_parser("erkennen")
-    d.add_argument("video"); d.add_argument("ausgabe")
-    d.add_argument("--verfahren", choices=["sahi", "rfdetr", "rfdetr-ganz"], required=True)
-    d.add_argument("--gewichte", default="models/yolo11m.pt")
-    d.add_argument("--aufgabe", choices=["person", "ball"], default="person")
-    d.add_argument("--kachel", type=int, default=640); d.add_argument("--ueberlapp", type=float, default=0.25)
-    d.add_argument("--bildgroesse", type=int, default=1280); d.add_argument("--schwelle", type=float, default=0.2)
-    d.add_argument("--geraet", default="cuda:0", help="device for SAHI, e.g. cuda:0 or cpu"); d.add_argument("--rf", default="RFDETRMedium"); d.add_argument("--bilder", type=int, default=0)
+    sub = p.add_subparsers(dest="cmd", required=True)
+    d = sub.add_parser("detect")
+    d.add_argument("video"); d.add_argument("output")
+    d.add_argument("--method", choices=["sahi", "rfdetr", "rfdetr-whole"], required=True)
+    d.add_argument("--weights", default="models/yolo11m.pt")
+    d.add_argument("--task", choices=["person", "ball"], default="person")
+    d.add_argument("--tile", type=int, default=640); d.add_argument("--overlap", type=float, default=0.25)
+    d.add_argument("--image-size", type=int, default=1280); d.add_argument("--threshold", type=float, default=0.2)
+    d.add_argument("--device", default="cuda:0", help="device for SAHI, e.g. cuda:0 or cpu"); d.add_argument("--rf", default="RFDETRMedium"); d.add_argument("--frames", type=int, default=0)
     d.set_defaults(run=cmd_detect)
-    m = sub.add_parser("messen")
-    m.add_argument("detektionen"); m.add_argument("kamera"); m.add_argument("veo_ordner"); m.add_argument("veo_align"); m.add_argument("start")
-    m.add_argument("--schwellen", default="0.2,0.3,0.4")
+    m = sub.add_parser("measure")
+    m.add_argument("detections"); m.add_argument("camera"); m.add_argument("veo_dir"); m.add_argument("veo_align"); m.add_argument("start")
+    m.add_argument("--thresholds", default="0.2,0.3,0.4")
     m.set_defaults(run=cmd_measure)
-    f = sub.add_parser("verschmelzen")
-    f.add_argument("a"); f.add_argument("b"); f.add_argument("ausgabe")
-    f.add_argument("--einzel", type=float, default=fusion.SINGLE_CONF)
+    f = sub.add_parser("fuse")
+    f.add_argument("a"); f.add_argument("b"); f.add_argument("output")
+    f.add_argument("--single", type=float, default=fusion.SINGLE_CONF)
     f.set_defaults(run=cmd_fuse)
-    b = sub.add_parser("ball-verbinden")
-    b.add_argument("a"); b.add_argument("b"); b.add_argument("ausgabe"); b.add_argument("basis_spiel", nargs="?"); b.add_argument("start", nargs="?")
+    b = sub.add_parser("ball-merge")
+    b.add_argument("a"); b.add_argument("b"); b.add_argument("output"); b.add_argument("base_match", nargs="?"); b.add_argument("start", nargs="?")
     b.set_defaults(run=cmd_ball_merge)
     return p
 
 
 if __name__ == "__main__":
     args = build_parser().parse_args()
-    if args.befehl == "ball-verbinden" and bool(args.basis_spiel) != bool(args.start):
-        sys.exit("BASIS_SPIEL and START_S belong together")
+    if args.cmd == "ball-merge" and bool(args.base_match) != bool(args.start):
+        sys.exit("BASE_MATCH and START_S belong together")
     args.run(args)

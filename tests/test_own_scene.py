@@ -89,11 +89,11 @@ class PlayerEntityTest(unittest.TestCase):
 
     def test_unknown_number_keeps_track_name(self):
         e = own_scene.player_entity(("own", own_scene.OWN_ID + 4), False, 4)
-        self.assertEqual(e, {"id": "own-1004", "kind": "player", "team": "own", "label": "S4"})
+        self.assertEqual(e, {"id": "own-1004", "kind": "player", "team": "own", "label": "T4"})
 
     def test_unknown_keeper(self):
         e = own_scene.player_entity(("own", own_scene.OWN_ID + 1), True, 1)
-        self.assertEqual((e["label"], e["role"]), ("TW", "goalkeeper"))
+        self.assertEqual((e["label"], e["role"]), ("GK", "goalkeeper"))
         self.assertNotIn("number", e)
 
     def test_ids_round_trip_without_overlap(self):

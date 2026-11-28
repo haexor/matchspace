@@ -6,7 +6,7 @@ Gaps within a piece (ball not visible) are filled by the fitted path and marked 
 a piece the path extends to the contact. Where there is too little track for a fit or neither rolling nor flight is plausible, the position stays empty (identifier "unknown"):
 the ground position would be heavily distorted for a ball in the air.
 
-Usage:  .venv/bin/python tools/ball_motion.py KAMERA.json DETEKTIONEN.json   (reads DETEKTIONEN.json.ball.npz, writes .ball3d.npz)
+Usage:  .venv/bin/python tools/ball_motion.py CAMERA.json DETECTIONS.json   (reads DETECTIONS.json.ball.npz, writes .ball3d.npz)
 """
 import sys
 from dataclasses import dataclass, field, replace

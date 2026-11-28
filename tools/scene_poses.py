@@ -66,7 +66,7 @@ GAP_SECONDS = 1.5   # s: gaps of the body-model pose (occluded player) up to thi
 
 
 def load_body(run):
-    """Result of the body model (DETEKTIONEN.json.body.npz from tools/veo_body.py) or None."""
+    """Result of the body model (DETECTIONS.json.body.npz from tools/veo_body.py) or None."""
     path = Path(str(run.det_path) + ".body.npz")
     if not path.exists():
         return None

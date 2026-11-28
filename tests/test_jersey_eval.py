@@ -65,7 +65,7 @@ class MatchReferenceTest(unittest.TestCase):
 class ReportFolderTest(unittest.TestCase):
     def test_report_outside_data_work_is_refused(self):
         with self.assertRaises(ValueError):
-            jersey_reader.check_private_dir("web/data/bericht.json")
+            jersey_reader.check_private_dir("web/data/report.json")
 
 
 BOX = [10, 10, 20, 40]

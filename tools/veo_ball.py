@@ -17,9 +17,9 @@ Where the ball cannot be seen (hidden at the foot, blurred in flight), tools/veo
 The ground position comes from the centre of the ball in the frame, assumed at ball height above the grass. A
 high ball therefore appears too far from the camera; flight heights are not yet determined.
 
-Usage (writes DETEKTIONEN.json.ball.npz; tools/veo_scene.py reads it if present):
-    .venv/bin/python tools/veo_ball.py SZENENVIDEO DETEKTIONEN.json KAMERA.json [BASIS_SPIEL START_S]
-BASIS_SPIEL and START_S only for comparison with Veo's ball track.
+Usage (writes DETECTIONS.json.ball.npz; tools/veo_scene.py reads it if present):
+    .venv/bin/python tools/veo_ball.py SCENEVIDEO DETECTIONS.json CAMERA.json [BASE_MATCH START_S]
+BASE_MATCH and START_S only for comparison with Veo's ball track.
 """
 import json
 import sys

@@ -70,7 +70,7 @@ class ServerTest(unittest.TestCase):
     def test_contradiction_comes_back_as_warning(self):
         r = json.loads(self.post({"spot": "s1", "choice": "mapped", "mapping": {"A": "A", "B": "A"}}).read())
         self.assertTrue(r["ok"])
-        self.assertTrue(any("zwei Orten" in w for w in r["warnings"]))
+        self.assertTrue(any("two places" in w for w in r["warnings"]))
 
     def test_bad_answer_is_refused(self):
         for body in ({"spot": "s1", "choice": "maybe"}, {"spot": "nope", "choice": "proposed"},

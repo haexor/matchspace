@@ -245,9 +245,9 @@ def piece_features(scene: SceneLooks, where: Mapping[tuple[int, int, int], int],
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("video")
-    ap.add_argument("det")
+    ap.add_argument("detections")
     args = ap.parse_args(argv)
-    scene = read_scene(args.video, args.det)
+    scene = read_scene(args.video, args.detections)
     if scene is not None:
         print(f"{len(scene.frame)} detections described, size is sure for {np.isfinite(scene.height).mean():.0%} of them")
 

@@ -11,7 +11,7 @@ where the number is known). The smeared blob gets in the way behind it. Here:
  3. The atlas is enlarged, body part by body part and wrapping horizontally (no edge at the seam): fewer stair steps, not more information.
 
 Usage (after tools/veo_looks.py):
-    .venv/bin/python tools/looks_clean.py SZENENORDNER [--faktor 4]
+    .venv/bin/python tools/looks_clean.py SCENE_DIR [--factor 4]
 Rewrites looks.png at a higher resolution and adjusts meta.looks (tile, rectangles; entry "cleaned"). Aborts if it has already run.
 """
 import argparse
@@ -151,9 +151,9 @@ def main(scene_dir, factor, keep_print=False):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("scene")
-    ap.add_argument("--faktor", type=int, default=4)
-    ap.add_argument("--aufdruck-behalten", action="store_true",
-                    help="do not cover the back print (number, lettering): for sharp view textures (veo_looks.py --ansichten), in which it is legible; "
+    ap.add_argument("--factor", type=int, default=4)
+    ap.add_argument("--keep-print", action="store_true",
+                    help="do not cover the back print (number, lettering): for sharp view textures (veo_looks.py --views), in which it is legible; "
                          "the viewer then prints no number of its own (meta.looks.cleaned.printKept)")
     a = ap.parse_args()
-    main(a.scene, a.faktor, a.aufdruck_behalten)
+    main(a.scene, a.factor, a.keep_print)

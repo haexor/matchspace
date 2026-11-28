@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Own match folder without Veo: from a small match description (spiel.json) and the camera.
+"""Own match folder without Veo: from a small match description (match.json) and the camera.
 
 Replaces the Veo base match as the foundation for scenes (specs/003-own-reference/contracts/match-description.md):
 periods with kick-off in the video and clock, pitch dimensions, teams. No movement data and no person names.
 Aerial image and backdrop are written afterwards by tools/veo_ground.py and tools/veo_backdrop.py into the same folder.
 
 Usage:
-    .venv/bin/python tools/own_match.py SPIEL.json KAMERA.json SPIELORDNER
+    .venv/bin/python tools/own_match.py MATCH.json CAMERA.json MATCH_DIR
 """
 import json
 import re
@@ -24,7 +24,7 @@ class DescriptionError(ValueError):
 
 
 def load_description(path: str | Path) -> dict:
-    """Reads and checks spiel.json: only name, teams (own, opponent, referee with name and #rrggbb), periods ascending."""
+    """Reads and checks match.json: only name, teams (own, opponent, referee with name and #rrggbb), periods ascending."""
     try:
         data = json.loads(Path(path).read_text())
     except (OSError, json.JSONDecodeError) as error:
@@ -70,7 +70,7 @@ def build_meta(desc: Mapping, pitch: Mapping) -> dict:
                     for p in desc["periods"]],
         "entities": [{"id": "ball", "kind": "ball"}],
         "tracks": dict(TRACKS),
-        "source": {"name": desc["name"], "notes": "Eigener Spielordner ohne Veo (tools/own_match.py); nur Grundlage für Szenen."},
+        "source": {"name": desc["name"], "notes": "Own match folder without Veo (tools/own_match.py); only a base for scenes."},
     }
 
 

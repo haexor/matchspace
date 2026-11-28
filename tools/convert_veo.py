@@ -7,12 +7,12 @@ Tracks with a detected shirt number are merged per team and number,
 tracks without a number are chained into anonymous players ("?").
 
 Veo gives positions as a share of a quadrilateral made of four clicked corners and assumes
-a pitch length of 105 m. With VEO_ALIGN (tools/veo_align.py) and KAMERA (tools/veo_camera.py)
+a pitch length of 105 m. With VEO_ALIGN (tools/veo_align.py) and CAMERA (tools/veo_camera.py)
 the positions are converted to the real, self-measured pitch. Without these
 two files Veo's dimensions apply; distances and speeds are then only as good as Veo's assumption.
 
 Usage:
-    python3 tools/convert_veo.py data/raw/veo/DATUM/export.json web/data/NAME [VEO_ALIGN.json KAMERA.json]
+    python3 tools/convert_veo.py data/raw/veo/DATE/export.json web/data/NAME [VEO_ALIGN.json CAMERA.json]
 """
 import json
 import math
@@ -145,7 +145,7 @@ def main(export_path, out_dir, align_path=None, camera_path=None):
         group = person["group"]
         counters[group] += 1
         if group == "referee":
-            entities.append({"id": f"referee-{counters[group]}", "kind": "player", "team": "referee", "number": 0, "label": "SR"})
+            entities.append({"id": f"referee-{counters[group]}", "kind": "player", "team": "referee", "number": 0, "label": "REF"})
         elif person["number"] is None:
             entities.append({"id": f"{group}-x{counters[(group, 'x')] + 1}", "kind": "player", "team": group, "number": 0, "label": "?"})
             counters[(group, "x")] += 1
@@ -210,9 +210,9 @@ def main(export_path, out_dir, align_path=None, camera_path=None):
         "frames": total,
         "pitch": {"length": length, "width": width, "markings": "standard"},
         "teams": {
-            "own": {"name": "Wir", "color": colors.get(match.get("ownColor"), "#d7263d")},
-            "opponent": {"name": "Gegner", "color": colors.get(match.get("opponentColor"), "#1b65d6")},
-            "referee": {"name": "Schiedsrichter", "color": "#f2c200"},
+            "own": {"name": "Own", "color": colors.get(match.get("ownColor"), "#d7263d")},
+            "opponent": {"name": "Opponent", "color": colors.get(match.get("opponentColor"), "#1b65d6")},
+            "referee": {"name": "Referee", "color": "#f2c200"},
         },
         "periods": meta_periods,
         "entities": entities,
@@ -220,10 +220,10 @@ def main(export_path, out_dir, align_path=None, camera_path=None):
                    "scale": SCALE, "missing": MISSING},
         "source": {
             "name": f"Veo, {match.get('ageGroup', '')} {str(match.get('date', ''))[:10]}".strip(),
-            "notes": "Veo-Positionsdaten (ca. 2,5 Hz), auf 25 Hz interpoliert. Keine Ballhöhe. "
-                     "Rückennummern laut Veo-Erkennung, '?' = Spur ohne erkannte Nummer. "
-                     + ("Positionen auf den selbst ausgemessenen Platz umgerechnet." if measured
-                        else "Platzmaße laut Veo (Länge pauschal 105 m), nicht nachgemessen."),
+            "notes": "Veo position data (about 2.5 Hz), interpolated to 25 Hz. No ball height. "
+                     "Jersey numbers as detected by Veo, '?' = track without a detected number. "
+                     + ("Positions converted to the self-measured pitch." if measured
+                        else "Pitch dimensions as given by Veo (length flat 105 m), not re-measured."),
         },
     }
     (out_dir / "meta.json").write_text(json.dumps(meta, indent=2, ensure_ascii=False) + "\n")

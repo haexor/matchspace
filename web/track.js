@@ -18,11 +18,11 @@ try {
   $('status').textContent = `Spieldaten unter ${base} nicht gefunden. Siehe README.`;
   throw err;
 }
-// Distant scenes (player with the ball under ~80 px) or scenes with a bouncing ball are not reliable: open only with &ferne=1.
-if (meta.quality && !meta.quality.ok && query.get('ferne') !== '1') {
+// Distant scenes (player with the ball under ~80 px) or scenes with a bouncing ball are not reliable: open only with &far=1.
+if (meta.quality && !meta.quality.ok && query.get('far') !== '1') {
   const q = meta.quality;
   const why = !q.near ? `zu fern (Spieler am Ball ${q.leadHeightPx ?? '?'} px hoch, nötig ab ${q.minPx})` : `Ball springt in ${q.ballJumps} Bildern`;
-  $('status').textContent = `Szene nicht geladen: ${why}. Mit &ferne=1 trotzdem öffnen.`;
+  $('status').textContent = `Szene nicht geladen: ${why}. Mit &far=1 trotzdem öffnen.`;
   throw new Error('Szene nicht zuverlässig');
 }
 export const N = meta.frames;

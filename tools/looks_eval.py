@@ -9,10 +9,10 @@ real detail lowers it. "Aligned" means: before the comparison each body part of 
 texture (so only the content of the texture counts, not the pose error in the individual frame).
 
 Usage (collect frames and geometry once, takes one pass like veo_looks.py):
-    .venv/bin/python tools/looks_eval.py sammeln SZENENVIDEO DETEKTIONEN.json KAMERA.json HINTERGRUND.png SZENENORDNER AUSGABE.pkl SPIELER...
+    .venv/bin/python tools/looks_eval.py collect SCENEVIDEO DETECTIONS.json CAMERA.json BACKGROUND.png SCENE_DIR OUTPUT.pkl PLAYER...
 and measure (computes only from the collected file):
-    .venv/bin/python tools/looks_eval.py messen AUSGABE.pkl [BILDORDNER] [--masken]
-(--masken: additionally compute person masks with models/yolo11x-seg.pt and measure the variant "mit Personenmaske")
+    .venv/bin/python tools/looks_eval.py measure OUTPUT.pkl [IMAGE_DIR] [--masks]
+(--masks: additionally compute person masks with models/yolo11x-seg.pt and measure the variant "with person mask")
 """
 import pickle
 import sys
@@ -223,7 +223,7 @@ def refined(observations, index, segment, steps=3, power=0.0):
 
 def error(tex, coverage, observations, index, segment, aligned, sharp_test=False):
     """Mean absolute colour deviation (over channels and spots, weighted) of the test frames from the texture, separated by body-part group."""
-    groups = {"Rumpf": ("torso",), "Kopf": ("head",), "Arme": ("upperarm", "lowerarm"), "Beine": ("thigh", "calf")}
+    groups = {"Trunk": ("torso",), "Head": ("head",), "Arms": ("upperarm", "lowerarm"), "Legs": ("thigh", "calf")}
     names = np.array([s.split("_")[0] for s in SEG_NAMES])
     sums = {g: [0.0, 0.0] for g in groups}
     qs, _ = quality(observations)
@@ -263,18 +263,18 @@ def measure(pkl_path, image_dir=None, masks=False):
     if masks:
         for pid, obs in pack["data"].items():
             print(f"Masks {pid}: {add_masks(obs)} of {len(obs)}", flush=True)
-    variants = {"Mittel (bisher)": lambda tr: build(tr, index, segment),
-                "mit Personenmaske": lambda tr: build(tr, index, segment, use_mask=True),
-                "Güte hoch 2": lambda tr: build(tr, index, segment, power=2),
-                "Güte hoch 4": lambda tr: build(tr, index, segment, power=4),
-                "Güte hoch 8": lambda tr: build(tr, index, segment, power=8),
-                "Ansichten: je 3 Bilder": lambda tr: build_views(tr, index, segment, 4, 3),
-                "Ansichten: je 1 Bild": lambda tr: build_views(tr, index, segment, 4, 1),
-                "beste 12 je Stelle": lambda tr: build_best(tr, index, segment, 12),
-                "beste 6 je Stelle": lambda tr: build_best(tr, index, segment, 6),
-                "beste 3 je Stelle": lambda tr: build_best(tr, index, segment, 3),
-                "ausgerichtet + beste 6": lambda tr: aligned_best(tr, index, segment, 6),
-                "ausgerichtet + Güte hoch 4": lambda tr: refined(tr, index, segment, 3, power=4)}
+    variants = {"mean (so far)": lambda tr: build(tr, index, segment),
+                "with person mask": lambda tr: build(tr, index, segment, use_mask=True),
+                "quality power 2": lambda tr: build(tr, index, segment, power=2),
+                "quality power 4": lambda tr: build(tr, index, segment, power=4),
+                "quality power 8": lambda tr: build(tr, index, segment, power=8),
+                "views: 3 frames each": lambda tr: build_views(tr, index, segment, 4, 3),
+                "views: 1 frame each": lambda tr: build_views(tr, index, segment, 4, 1),
+                "best 12 per spot": lambda tr: build_best(tr, index, segment, 12),
+                "best 6 per spot": lambda tr: build_best(tr, index, segment, 6),
+                "best 3 per spot": lambda tr: build_best(tr, index, segment, 3),
+                "aligned + best 6": lambda tr: aligned_best(tr, index, segment, 6),
+                "aligned + quality power 4": lambda tr: refined(tr, index, segment, 3, power=4)}
     rows = {v: [] for v in variants}
     for pid, obs in pack["data"].items():
         train = [o for o in obs if not is_test(o["f"])]
@@ -324,10 +324,10 @@ def measure(pkl_path, image_dir=None, masks=False):
 
 
 if __name__ == "__main__":
-    args = [a for a in sys.argv if a != "--masken"]
-    if len(args) >= 9 and args[1] == "sammeln":
+    args = [a for a in sys.argv if a != "--masks"]
+    if len(args) >= 9 and args[1] == "collect":
         collect(*args[2:8], args[8:])
-    elif len(args) in (3, 4) and args[1] == "messen":
-        measure(*args[2:], masks="--masken" in sys.argv)
+    elif len(args) in (3, 4) and args[1] == "measure":
+        measure(*args[2:], masks="--masks" in sys.argv)
     else:
         sys.exit(__doc__)

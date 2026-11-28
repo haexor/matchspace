@@ -2,13 +2,13 @@
 """Check run "without Veo": runs a tool and aborts as soon as it opens Veo data.
 
 A Python audit hook (sys.addaudithook) checks every opening of files and folders. Forbidden are data/raw/veo/
-and the folders given with --verbiete (e.g. the Veo base match). Individual files of the recording itself can
-be released with --erlaube. Folders that merely have "veo" in their name (scene outputs) are not affected.
+and the folders given with --forbid (e.g. the Veo base match). Individual files of the recording itself can
+be released with --allow. Folders that merely have "veo" in their name (scene outputs) are not affected.
 Limit: what libraries open in C (e.g. OpenCV a video) is not seen by the hook; therefore the tool's
 arguments are checked as well.
 
 Usage:
-    .venv/bin/python tools/no_veo_check.py [--verbiete ORDNER …] [--erlaube DATEI …] WERKZEUG.py [ARGUMENTE …]
+    .venv/bin/python tools/no_veo_check.py [--forbid FOLDER …] [--allow FILE …] TOOL.py [ARGUMENTS …]
 """
 import os
 import runpy
@@ -25,9 +25,9 @@ class VeoAccess(PermissionError):
 
 def parse(argv: list[str]) -> tuple[list[Path], set[Path], list[str]]:
     forbidden, allowed = list(DEFAULT), set()
-    while argv and argv[0] in ("--verbiete", "--erlaube"):
+    while argv and argv[0] in ("--forbid", "--allow"):
         flag, value, argv = argv[0], argv[1], argv[2:]
-        (forbidden.append if flag == "--verbiete" else allowed.add)(Path(value).resolve())
+        (forbidden.append if flag == "--forbid" else allowed.add)(Path(value).resolve())
     if not argv:
         raise SystemExit(__doc__)
     return forbidden, allowed, argv

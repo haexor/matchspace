@@ -12,7 +12,7 @@ offset), and a list of the spots where Veo and the reference see different switc
 the scene.
 
 Usage:
-    .venv/bin/python tools/jersey_eval.py DETEKTIONEN.json KAMERA.json [--veo VEO_ORDNER VEO_ALIGN.json START_S] [--bericht BERICHT.json] [--lesezeit S]
+    .venv/bin/python tools/jersey_eval.py DETECTIONS.json CAMERA.json [--veo VEO_DIR VEO_ALIGN.json START_S] [--report REPORT.json] [--read-seconds S]
 """
 import argparse
 import json
@@ -207,18 +207,18 @@ def disagreements(own: Mapping, veo: Mapping, fps: float) -> list[dict]:
 
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("det")
+    ap.add_argument("detections")
     ap.add_argument("camera")
-    ap.add_argument("--veo", nargs=3, metavar=("VEO_ORDNER", "VEO_ALIGN", "START_S"))
-    ap.add_argument("--bericht")
-    ap.add_argument("--lesezeit", type=float)
+    ap.add_argument("--veo", nargs=3, metavar=("VEO_DIR", "VEO_ALIGN", "START_S"))
+    ap.add_argument("--report")
+    ap.add_argument("--read-seconds", type=float)
     args = ap.parse_args(argv)
-    report_path = jersey_reader.check_private_dir(args.bericht) if args.bericht else None
-    for needed, made_by in ((Path(f"{args.det}.identity.json"), "tools/veo_scene.py"), (Path(f"{args.det}.reference.json"), "tools/review_spots.py")):
+    report_path = jersey_reader.check_private_dir(args.report) if args.report else None
+    for needed, made_by in ((Path(f"{args.detections}.identity.json"), "tools/veo_scene.py"), (Path(f"{args.detections}.reference.json"), "tools/review_spots.py")):
         if not needed.exists():
             sys.exit(f"{needed} is missing; run {made_by} first.")
-    identity = json.loads(Path(f"{args.det}.identity.json").read_text())
-    data = json.loads(Path(f"{args.det}.reference.json").read_text())
+    identity = json.loads(Path(f"{args.detections}.identity.json").read_text())
+    data = json.loads(Path(f"{args.detections}.reference.json").read_text())
     spots, answers, _ = ref.from_json(data)
     if data.get("identityStamp") != identity.get("stamp"):
         print("Note: the spots belong to an older evaluation; run tools/review_spots.py first.", flush=True)
@@ -230,11 +230,11 @@ def main(argv: list[str] | None = None) -> None:
     report = {"scene": data["scene"], "reference": coverage(spots, answers, persons),
               "own": {**identity_metrics(matched, fps), **number_report(identity, matched, persons, fps)},
               "duplicateFrames": duplicate_frames(present, numbers, {n: identity["players"][n]["team"] for n in present}),
-              "readSeconds": args.lesezeit}
+              "readSeconds": args.read_seconds}
     if args.veo:
         import review_spots
         import track_players
-        det, _, _, ground = review_spots.load_scene(args.det, args.camera, identity)
+        det, _, _, ground = review_spots.load_scene(args.detections, args.camera, identity)
         at = reference(args.veo[0], args.veo[1])
         truth = [at(float(args.veo[2]) + fr["t"]) for fr in det["frames"]]
         positions = {n: {d[0]: np.asarray(ground[tuple(d)]) for d in identity["players"][n]["detections"]} for n in present}

@@ -7,7 +7,7 @@ placeholder for matches for which only positions exist. It does not show shots, 
 saves.
 
 Usage:
-    .venv/bin/python tools/synth_poses.py web/data/game1 [MINUTEN]
+    .venv/bin/python tools/synth_poses.py web/data/game1 [MINUTES]
 """
 import json
 import math
@@ -95,7 +95,7 @@ def main(match_dir, minutes=None):
     meta["version"] = 1
     meta["poses"] = {
         "synthetic": True,
-        "source": "Natürliche Bewegung aus den Laufwegen (tools/synth_poses.py, Vorlagen aus tools/motion_clips.py)",
+        "source": "Natural motion from the running paths (tools/synth_poses.py, templates from tools/motion_clips.py)",
         "path": "poses/{chunk}.bin",
         "chunkFrames": CHUNK_FRAMES,
         "chunks": chunks,

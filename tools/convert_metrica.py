@@ -13,7 +13,7 @@ from array import array
 from pathlib import Path
 
 MISSING = -32768
-SCALE = 0.01  # 1 Einheit = 1 cm
+SCALE = 0.01  # 1 unit = 1 cm
 PITCH_LENGTH = 105.0
 PITCH_WIDTH = 68.0
 
@@ -89,8 +89,8 @@ def main(home_csv, away_csv, out_dir):
         "frames": frames,
         "pitch": {"length": PITCH_LENGTH, "width": PITCH_WIDTH, "markings": "standard"},
         "teams": {
-            "home": {"name": "Heim", "color": "#d7263d"},
-            "away": {"name": "Gast", "color": "#1b65d6"},
+            "home": {"name": "Home", "color": "#d7263d"},
+            "away": {"name": "Away", "color": "#1b65d6"},
         },
         "periods": periods,
         "entities": entities,
@@ -104,7 +104,7 @@ def main(home_csv, away_csv, out_dir):
         "source": {
             "name": "Metrica Sports Sample Data, Sample Game 1",
             "url": "https://github.com/metrica-sports/sample-data",
-            "notes": "Anonymisiert. Keine Ballhöhe, keine Körperposen.",
+            "notes": "Anonymised. No ball height, no body poses.",
         },
     }
     (out_dir / "meta.json").write_text(json.dumps(meta, indent=2, ensure_ascii=False) + "\n")

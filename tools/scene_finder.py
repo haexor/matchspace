@@ -4,17 +4,17 @@
 In the panorama players are only 45 to 125 pixels tall and the ball 4 to 9 pixels; foot contact, shooting technique and duels
 can only be read in the near zone (strip along the camera-side touchline, without the seam between the two lens images). Two stages:
 
-  vorauswahl   from the base match (Veo's positions, only as a rough preselection of time windows; Veo's ball is smoothed and
+  preselect    from the base match (Veo's positions, only as a rough preselection of time windows; Veo's ball is smoothed and
                says nothing about contacts) the windows with the ball in the near zone and players at the ball. Only for these
                are video clips fetched.
-  bewerten     own measurements per fetched clip (person detection and own ball search, tools/veo_detect.py and
+  rank         own measurements per fetched clip (person detection and own ball search, tools/veo_detect.py and
                tools/veo_ball.py): ball share, proximity, height of the ball carrier in pixels, participants, contacts. From these
                points and a ranking.
 
 Usage:
-    .venv/bin/python tools/scene_finder.py vorauswahl BASIS_SPIEL [ANZAHL]
-    .venv/bin/python tools/scene_finder.py bewerten KAMERA.json AUSGABE.json ABSCHNITT_DET.json [...]
-(next to each DET.json lies the .ball.npz; the scene name is in the name of the detection file)
+    .venv/bin/python tools/scene_finder.py preselect BASE_MATCH [COUNT]
+    .venv/bin/python tools/scene_finder.py rank CAMERA.json OUTPUT.json SEGMENT_DETECTIONS.json [...]
+(next to each DETECTIONS.json lies the .ball.npz; the scene name is in the name of the detection file)
 """
 import json
 import sys
@@ -141,9 +141,9 @@ def score_clip(det: dict, ball: dict, cam: dict) -> dict:
     contacts = kicks(pos[:n], fps)
     # proximity (player height of the ball carrier) and ball share enter multiplicatively: without the ball or without resolution there is nothing to measure
     points = share * min(carrier / FULL_HEIGHT_PX, 1.0) * (1.0 - 0.5 * cut) * (0.5 + 0.15 * min(people, 3) + 0.05 * min(contacts, 6))
-    return {"punkte": round(points, 3), "fensterStartS": round(s0 / fps, 1), "fensterS": round(n / fps, 1),
-            "ballanteilGesamt": round(overall, 3), "ballanteil": round(share, 3), "zone": round(zone, 3), "ballfuehrerHoehePx": round(carrier, 1),
-            "nahtanteil": round(cut, 3), "beteiligte": round(people, 1), "moeglicheKontakte": contacts, "bilder": n}
+    return {"points": round(points, 3), "windowStartS": round(s0 / fps, 1), "windowS": round(n / fps, 1),
+            "ballShareOverall": round(overall, 3), "ballShare": round(share, 3), "zone": round(zone, 3), "ballCarrierHeightPx": round(carrier, 1),
+            "seamShare": round(cut, 3), "involved": round(people, 1), "possibleContacts": contacts, "frames": n}
 
 
 def rank(cam_path, out_path, det_paths) -> list:
@@ -153,20 +153,20 @@ def rank(cam_path, out_path, det_paths) -> list:
         det = json.loads(Path(path).read_text())
         ball = dict(np.load(f"{path}.ball.npz"))
         name = Path(path).name.removesuffix(".det.json")
-        rows.append({"szene": name, **score_clip(det, ball, cam)})
-    rows.sort(key=lambda r: -r["punkte"])
+        rows.append({"scene": name, **score_clip(det, ball, cam)})
+    rows.sort(key=lambda r: -r["points"])
     Path(out_path).write_text(json.dumps(rows, indent=2, ensure_ascii=False) + "\n")
     return rows
 
 
 def main(argv: list) -> None:
-    if len(argv) >= 2 and argv[0] == "vorauswahl":
+    if len(argv) >= 2 and argv[0] == "preselect":
         for points, second, zone, duel, dribble in preselect(argv[1], int(argv[2]) if len(argv) > 2 else 15):
             print(f"Video {second:7.0f} s  Points {points:.2f}  Zone {zone:.2f}  Duel {duel:.2f}  Ball at player {dribble:.2f}")
-    elif len(argv) >= 4 and argv[0] == "bewerten":
+    elif len(argv) >= 4 and argv[0] == "rank":
         for r in rank(argv[1], argv[2], argv[3:]):
-            print(f"{r['szene']:>14}  Points {r['punkte']:.2f}  Ball {r['ballanteil']:.0%} (clip {r['ballanteilGesamt']:.0%}, from {r['fensterStartS']:.0f} s)  Zone {r['zone']:.0%}  "
-                  f"Ball carrier {r['ballfuehrerHoehePx']:.0f} px  Seam {r['nahtanteil']:.0%}  involved {r['beteiligte']:.1f}  Contacts {r['moeglicheKontakte']}")
+            print(f"{r['scene']:>14}  Points {r['points']:.2f}  Ball {r['ballShare']:.0%} (clip {r['ballShareOverall']:.0%}, from {r['windowStartS']:.0f} s)  Zone {r['zone']:.0%}  "
+                  f"Ball carrier {r['ballCarrierHeightPx']:.0f} px  Seam {r['seamShare']:.0%}  involved {r['involved']:.1f}  Contacts {r['possibleContacts']}")
     else:
         sys.exit(__doc__)
 
