@@ -7,6 +7,7 @@ Veo nimmt 105 m Länge an. Deshalb werden die Anteile hier mit einer eigenen Abb
 Meter umgerechnet, die tools/veo_align.py an unseren Erkennungen bestimmt.
 """
 import json
+from collections import Counter
 from pathlib import Path
 
 import numpy as np
@@ -49,9 +50,14 @@ def build_tracks(export, H):
                 is_own = (o[1] in (0, 1)) == (period["own_side"] == "left")
                 team = "own" if is_own else "opponent"
                 cls = -1 if o[1] in (0, 2) else (own if is_own else opp)
-            tr = tracks.setdefault(o[0], {"pts": [], "cls": cls, "team": team, "jersey": int(o[4])})
+            tr = tracks.setdefault(o[0], {"pts": [], "cls": cls, "team": team, "numbers": Counter()})
             tr["pts"].append((t, o[2], o[3]))
+            if int(o[4]) >= 0:
+                tr["numbers"][int(o[4])] += 1
     for tr in tracks.values():
+        numbers = tr.pop("numbers")
+        # the number the track carries most often, as tools/convert_veo.py names the player: a track often starts without one
+        tr["jersey"] = numbers.most_common(1)[0][0] if numbers else -1
         pts = np.array(sorted(tr["pts"]))
         tr["pts"] = np.column_stack([pts[:, 0], to_metres(H, pts[:, 1:])])
     return tracks

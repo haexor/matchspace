@@ -64,7 +64,7 @@ def read_base(base_dir) -> tuple:
     x = np.array(raw, float).reshape(T, E, 3)
     x = np.where(x == meta["tracks"]["missing"], np.nan, x * meta["tracks"]["scale"])[:, :, :2]
     ball = next(i for i, e in enumerate(meta["entities"]) if e["kind"] == "ball")
-    players = [i for i, e in enumerate(meta["entities"]) if e["kind"] == "player"]
+    players = [i for i, e in enumerate(meta["entities"]) if e["kind"] == "player" and e.get("team") != "referee"]
     return x[:, ball], x[:, players], meta["fps"], meta["periods"]
 
 

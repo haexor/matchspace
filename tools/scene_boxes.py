@@ -166,6 +166,8 @@ def veo_observations(run, ground) -> Observed:
             obs.setdefault(key, np.full((n, 9), np.nan))[fi] = row[1:10]   # letzte Spalte: Nummer der Box im Bild
             direct += bool(row[10])
     total_boxes = sum(len(b) for b in best)
+    if not total_boxes:   # wrong scene start, wrong alignment or another match: the statistics below would fail without saying why
+        sys.exit("Keine Box ließ sich einer Veo-Spur mit Rückennummer zuordnen; Szenenstart und Veo-Abgleich (veo_align.json) prüfen.")
     veo_error = np.array([row[0] for b in best for row in b.values()])
     print(f"{total_boxes} Boxen mit Rückennummer, davon {total_boxes - direct} nur über die Verkettung; "
           f"Abstand Veo-Position zu unserem Fußpunkt: Median {np.median(veo_error):.2f} m, 90 % unter {np.percentile(veo_error, 90):.2f} m", flush=True)

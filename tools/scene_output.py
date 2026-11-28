@@ -32,7 +32,7 @@ def nearest_player(xy: np.ndarray, entities: list, ball: int, frame: int, reach:
         return None
     dist = np.linalg.norm(xy[frame] - pos, axis=1)
     for i, e in enumerate(entities):
-        if i == ball or e["kind"] != "player":
+        if i == ball or e["kind"] != "player" or e.get("team") == "referee":
             dist[i] = np.inf
     dist = np.where(np.isnan(dist), np.inf, dist)
     k = int(np.argmin(dist))
@@ -152,7 +152,8 @@ def write_scene(run, game, result) -> None:
         looks = json.loads(old_meta.read_text()).get("looks")
         if looks:
             meta["looks"] = looks
-    meta.update(ball_events(det_path, xy, meta["entities"], ball, held=carried))
+    if ball is not None:
+        meta.update(ball_events(det_path, xy, meta["entities"], ball, held=carried))
     if carried:
         meta["ballHeld"] = carried
     if ball is not None:
