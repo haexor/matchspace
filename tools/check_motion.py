@@ -25,6 +25,7 @@ Aufruf:
 Gibt je Regel die Zahl der Spieler-Bilder und die schlimmsten Stellen aus (Spieler, Sekunde), damit man
 sie im Viewer ansehen kann: ?match=...&t=SEKUNDE&mode=follow&player=SPIELER
 """
+import argparse
 import json
 import sys
 import warnings
@@ -34,6 +35,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
 import pose_selfcontact  # noqa: E402
+import scene_util  # noqa: E402
 
 DEG = np.pi / 180
 MAX_SPEED, MAX_ACCEL, MAX_STEP = 9.0, 9.0, 0.5
@@ -66,8 +68,8 @@ def average(x, w):
     """Gleitendes Mittel über w Bilder entlang der Zeit, NaN zählt nicht mit; NaN, wo weniger als 60 % gültig sind."""
     good = ~np.isnan(x)
     kernel = np.ones(w)
-    total = np.apply_along_axis(lambda c: np.convolve(c, kernel, "same"), 0, np.where(good, x, 0.0))
-    count = np.apply_along_axis(lambda c: np.convolve(c, kernel, "same"), 0, good.astype(float))
+    total = np.apply_along_axis(lambda c: scene_util.convolve_same(c, kernel), 0, np.where(good, x, 0.0))
+    count = np.apply_along_axis(lambda c: scene_util.convolve_same(c, kernel), 0, good.astype(float))
     return np.where(count >= 0.6 * w, total / np.maximum(count, 1), np.nan)
 
 
@@ -230,10 +232,11 @@ def report(result, listing=6):
 
 
 if __name__ == "__main__":
-    args = [a for a in sys.argv[1:] if not a.startswith("--")]
-    listing = int(sys.argv[sys.argv.index("--liste") + 1]) if "--liste" in sys.argv else 6
-    if "--liste" in sys.argv:
-        args.remove(sys.argv[sys.argv.index("--liste") + 1])
-    if len(args) not in (1, 3):
-        sys.exit(__doc__)
-    report(check(*args), listing)
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("spielordner")
+    ap.add_argument("window", nargs="*", metavar="START_S ENDE_S")
+    ap.add_argument("--liste", type=int, default=6)
+    a = ap.parse_args()
+    if len(a.window) not in (0, 2):
+        ap.error("START_S und ENDE_S nur zusammen angeben")
+    report(check(a.spielordner, *a.window), a.liste)

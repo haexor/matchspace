@@ -14,6 +14,12 @@ def running_median(values, window):
             return np.array([np.nanmedian(values[max(0, i - half):i + half + 1]) for i in range(len(values))])
 
 
+def convolve_same(x, kernel):
+    """np.convolve(x, kernel, "same") that keeps the length of x also when x is shorter than the kernel (numpy then returns the kernel's length)."""
+    start = (len(kernel) - 1) // 2
+    return np.convolve(x, kernel, "full")[start:start + len(x)]
+
+
 def segments(mask, minimum):
     """Zusammenhängende Abschnitte (Anfang, Ende ausschließlich), in denen mask wahr ist und die mindestens minimum lang sind."""
     start = None

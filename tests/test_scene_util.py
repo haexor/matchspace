@@ -96,5 +96,15 @@ class ResampleKeypointsTest(unittest.TestCase):
         self.assertTrue(np.isnan(out).all() and np.isnan(lens).all())
 
 
+class ConvolveSameTest(unittest.TestCase):
+    def test_equals_numpy_for_a_series_longer_than_the_kernel(self):
+        x, kernel = np.arange(20.0) ** 2, np.hanning(7)
+        np.testing.assert_allclose(su.convolve_same(x, kernel), np.convolve(x, kernel, "same"))
+
+    def test_keeps_the_length_of_a_series_shorter_than_the_kernel(self):
+        out = su.convolve_same(np.ones(3), np.ones(11))
+        np.testing.assert_allclose(out, [3.0, 3.0, 3.0])
+
+
 if __name__ == "__main__":
     unittest.main()

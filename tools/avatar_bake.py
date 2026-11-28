@@ -79,9 +79,10 @@ def main():
                 print(f"  Bild {f}: {len(frames[f])} Figuren [{time.time() - began:.0f} s]", flush=True)
         browser.close()
     server.shutdown()
-    pickle.dump({"static": {k: np.array(v) if k != "bones" else v for k, v in static.items()},
-                 "frames": {f: {k: {m: np.array(x, np.float64) for m, x in d.items()} for k, d in fr.items()} for f, fr in frames.items()}},
-                open(a.ausgabe, "wb"), protocol=4)
+    with open(a.ausgabe, "wb") as out:
+        pickle.dump({"static": {k: np.array(v) if k != "bones" else v for k, v in static.items()},
+                     "frames": {f: {k: {m: np.array(x, np.float64) for m, x in d.items()} for k, d in fr.items()} for f, fr in frames.items()}},
+                    out, protocol=4)
     print(f"-> {a.ausgabe} ({len(frames)} Bilder), {time.time() - began:.0f} s")
 
 

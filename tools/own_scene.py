@@ -17,6 +17,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).parent))
 import identity_link  # noqa: E402
 import jersey_identity  # noqa: E402
+import scene_util  # noqa: E402
 import track_players  # noqa: E402
 
 BALL_GAP = 2.0        # s: so lange Lücken der eigenen Ballspur werden gerade überbrückt
@@ -93,9 +94,7 @@ def attach_ball(ball_xy: np.ndarray, feet: np.ndarray, fps: float, active: np.nd
             shift[t] = float(np.clip(along, -MAX_RADIAL, MAX_RADIAL)) * radial + side
     kernel = np.hanning(7)[1:-1]
     kernel /= kernel.sum()
-    if len(shift) < len(kernel):   # np.convolve(..., "same") would return more samples than the scene has
-        return ball_xy + shift
-    shift = np.column_stack([np.convolve(shift[:, a], kernel, "same") for a in range(2)])   # nicht von Bild zu Bild springen
+    shift = np.column_stack([scene_util.convolve_same(shift[:, a], kernel) for a in range(2)])   # nicht von Bild zu Bild springen
     return ball_xy + shift
 
 
