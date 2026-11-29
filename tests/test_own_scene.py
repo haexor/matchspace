@@ -150,3 +150,53 @@ class IdentityFileTest(unittest.TestCase):
         changed = self.players()
         changed["own-7"][3][6] = self.row(0, 4)
         self.assertNotEqual(a, self.write(changed)["stamp"])
+
+
+class AttachActiveTest(unittest.TestCase):
+    def test_the_pull_stays_inside_the_active_window_plus_the_smoothing_reach(self):
+        T = 40
+        feet = np.zeros((T, 1, 2))
+        ball = np.tile([0.5, 0.0], (T, 1))
+        active = np.zeros(T, bool)
+        active[18:23] = True
+        out = own_scene.attach_ball(ball, feet, 25, active)
+        pulled = np.linalg.norm(out - ball, axis=1) > 1e-9
+        self.assertLess(np.linalg.norm(out[20]), 0.5)
+        # the shift is smoothed over a 5-frame kernel (reach 2 frames), so it spills just beside the window and no further
+        self.assertTrue(pulled[16:25].all())
+        self.assertFalse(pulled[:16].any() or pulled[25:].any())
+        np.testing.assert_allclose(out[5], ball[5])
+        np.testing.assert_allclose(out[35], ball[35])
+
+    def test_none_means_everywhere(self):
+        T = 40
+        feet = np.zeros((T, 1, 2))
+        ball = np.tile([0.5, 0.0], (T, 1))
+        np.testing.assert_allclose(own_scene.attach_ball(ball, feet, 25, None), own_scene.attach_ball(ball, feet, 25))
+
+
+class AttachLimitTest(unittest.TestCase):
+    EYE = np.array([0.0, -30.0])
+
+    def scene(self, ball, toe):
+        T = 12
+        feet = np.full((T, 1, 2), np.nan)
+        feet[:] = toe
+        return np.tile(ball, (T, 1)), feet
+
+    def test_lateral_pull_is_small(self):
+        ball, feet = self.scene([0.0, 0.0], [0.6, 0.0])         # foot 0.6 m across the viewing direction (y)
+        out = own_scene.attach_ball(ball, feet, 25, None, eye=self.EYE)
+        self.assertLessEqual(abs(out[6, 0] - ball[6, 0]), own_scene.MAX_LATERAL + 1e-6)
+
+    def test_radial_pull_may_be_larger(self):
+        ball, feet = self.scene([0.0, 0.0], [0.0, 0.5])         # foot 0.5 m further back in the viewing direction
+        free = own_scene.attach_ball(ball, feet, 25, None)
+        out = own_scene.attach_ball(ball, feet, 25, None, eye=self.EYE)
+        self.assertGreater(out[6, 1], 0.1)
+        self.assertLessEqual(out[6, 1], free[6, 1] + 1e-6)
+
+    def test_without_eye_nothing_changes(self):
+        ball, feet = self.scene([0.0, 0.0], [0.6, 0.0])
+        a = own_scene.attach_ball(ball, feet, 25, None)
+        self.assertGreater(abs(a[6, 0]), own_scene.MAX_LATERAL)

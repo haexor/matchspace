@@ -1,4 +1,7 @@
+import json
+import tempfile
 import unittest
+from pathlib import Path
 
 from tests import helpers  # noqa: F401  (makes tools/ importable)
 import reference as ref
@@ -150,6 +153,30 @@ class JsonTest(unittest.TestCase):
         new = spot("t9", 50, [part("a", "A", 49, 0)], [part("a", "A", 50, 0)])
         kept, orphaned = ref.refind([old], [answer("s1", "swapped")], [new])
         self.assertEqual((kept, [a.spot for a in orphaned]), ([], ["s1"]))
+
+
+class SaveTest(unittest.TestCase):
+    def test_writes_json_with_a_newline_and_leaves_no_temporary_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "scene.reference.json"
+            ref.save(path, {"scene": "Müller", "answers": []})
+            self.assertEqual(path.read_text(), '{"scene": "Müller", "answers": []}\n')       # not escaped to ASCII
+            self.assertEqual([p.name for p in Path(tmp).iterdir()], ["scene.reference.json"])
+
+    def test_replaces_the_old_file_and_accepts_a_string_path(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "r.json"
+            path.write_text("old")
+            ref.save(str(path), {"seed": 3})
+            self.assertEqual(json.loads(path.read_text()), {"seed": 3})
+
+    def test_a_failing_write_keeps_the_old_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "r.json"
+            path.write_text("old")
+            with self.assertRaises(TypeError):
+                ref.save(path, {"seed": object()})
+            self.assertEqual(path.read_text(), "old")
 
 
 if __name__ == "__main__":

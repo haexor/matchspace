@@ -6,7 +6,6 @@ Then limits of the body (tools/pose_limits.py), smoothing, ground: every figure 
 possible skeleton in every frame. Standing feet stay in place.
 """
 import math
-import os
 import sys
 from array import array
 from collections import Counter
@@ -31,10 +30,9 @@ import veo_camera  # noqa: E402
 from own_scene import MIN_APPEARANCE  # noqa: E402
 from scene_positions import DEFAULT_HEIGHT, OUT_FPS, smooth_track  # noqa: E402
 from scene_util import resample_keypoints, segments  # noqa: E402
-from synth_poses import JOINTS, NAMES  # noqa: E402
+from synth_poses import CHUNK_FRAMES, JOINTS, MISSING, NAMES, POSE_SCALE  # noqa: E402
 
 SEEN_SHARE = 0.6      # share of detected joints from which a frame counts as "read from the video"
-POSE_SCALE, MISSING, CHUNK_FRAMES = 0.001, -32768, 1500
 
 
 @dataclass
@@ -129,9 +127,6 @@ def fit_poses(run, observed, smooth, joints, floor, game) -> PoseResult:
             weight[down | ~present | np.isnan(ref[:, 0])] = 0
             result.views[e["id"]] = {"kp": kp_out.astype(np.float32), "lens": lens_out.astype(np.float32), "down": down,
                                      "lying": smooth[key]["down"][nearest], "share": smooth[key]["share"][nearest].astype(np.float32)}
-            if os.environ.get("MATCHSPACE_DEBUG"):  # inputs of the fit for reproduction
-                np.savez(f"{os.environ['MATCHSPACE_DEBUG']}.{e['id']}.npz", kp=kp_out, lens=lens_out, pos=pos, ball=ball_xy, down=down, low=low,
-                         height=body.get(key, median_height), present=present)
             motion, backwards = pose_fit.natural_motion(pos, ball_xy, OUT_FPS, lengths, target, weight, A)
             lean = np.where(down, math.pi, np.where(low, math.radians(70), pose_limits.MAX_LEAN))
             fitted = pose_fit.fit(target, weight, ref, A, pos, cam_pos, lengths, motion, lean)

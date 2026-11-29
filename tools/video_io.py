@@ -2,6 +2,8 @@
 writes an empty result or cache that later runs take for real."""
 import cv2
 
+VIDEO_FPS = 30000 / 1001   # frame rate of the Veo videos (29.97 Hz)
+SCENE_FPS = 25             # frame rate of the scenes; scene_positions.OUT_FPS is the same number (video_io cannot import it: cycle via veo_camera)
 
 def open_video(path) -> cv2.VideoCapture:
     """The opened video; OSError if it cannot be read (wrong path, missing codec)."""

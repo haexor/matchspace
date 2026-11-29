@@ -39,13 +39,6 @@ def hand_distances(origin, direction, hands: np.ndarray) -> np.ndarray:
     return out
 
 
-def held_by(origin, direction, hands: np.ndarray) -> tuple:
-    """For one frame: (index of the player, distance) whose hand is closest to the ray, or (-1, distance) if none is closer than HELD_TOL."""
-    d = hand_distances(origin, direction, hands)
-    k = int(np.argmin(d)) if len(d) else -1
-    return (k, float(d[k])) if k >= 0 and d[k] <= HELD_TOL else (-1, float(d[k]) if k >= 0 else float("inf"))
-
-
 def runs(owner: np.ndarray, min_frames: int = MIN_FRAMES, max_gap: int = MAX_GAP) -> list:
     """Runs of the same owner (index >= 0; -1 = none, -2 = no ray): (from, to exclusive, player). Gaps of up to max_gap frames of the same person
     are bridged, runs with fewer than min_frames hits are discarded."""

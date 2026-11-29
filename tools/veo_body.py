@@ -29,26 +29,26 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
 import veo_camera  # noqa: E402
-from scene_overlay import LENSES, VIDEO_FPS, load_scene  # noqa: E402
+from scene_overlay import load_scene  # noqa: E402
 import video_io  # noqa: E402
 
 REPO = "facebook/sam-3d-body-dinov3"
 HEAD = 1.6               # m: height for the box above the foot point
 BOX_H, BOX_W = 1.05, 1.1  # factor on the player's image height: height and width of the box (wide enough for lunges)
 MIN_HEIGHT = 50          # pixels: a smaller player is too coarse for the model
-LENS_W, LENS_H = 2048, 1024
 
 
 def player_boxes(cam, tracks, f, players):
     """Per player with a position in frame f: (index, lens, box in pixels of the lens). The box comes from the path."""
     out = []
+    width, height = cam["lensSize"]
     for e in players:
         p = tracks[f, e]
         if np.isnan(p[0]):
             continue
-        for li, name in enumerate(LENSES):
+        for li, name in enumerate(veo_camera.LENSES):
             foot, head = veo_camera.project(cam, name, [[p[0], p[1], 0.0], [p[0], p[1], HEAD]])
-            if np.isnan(foot).any() or np.isnan(head).any() or not (0 <= foot[0] < LENS_W and 0 <= foot[1] < LENS_H):
+            if np.isnan(foot).any() or np.isnan(head).any() or not (0 <= foot[0] < width and 0 <= foot[1] < height):
                 continue
             h = abs(foot[1] - head[1]) * BOX_H
             cx, cy = foot[0], (foot[1] + head[1]) / 2
@@ -73,7 +73,7 @@ def main(scene, camera, video, out_path, code, first, last, min_height):
     model, cfg = load_sam_3d_body_hf(REPO)
     est = SAM3DBodyEstimator(model, cfg)
     cap = video_io.open_video(video)
-    ratio = VIDEO_FPS / 25
+    ratio = video_io.VIDEO_FPS / video_io.SCENE_FPS
     last = meta["frames"] if last is None else min(last, meta["frames"])
     rows = {k: [] for k in ("player", "frame", "lens", "box", "kp3d", "kp2d", "cam_t", "focal")}
     began = time.time()

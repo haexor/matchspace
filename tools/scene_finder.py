@@ -18,14 +18,13 @@ Usage:
 """
 import json
 import sys
-from array import array
 from pathlib import Path
 
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
+import track_file  # noqa: E402
 import veo_camera  # noqa: E402
-from scene_boxes import LENSES  # noqa: E402
 
 NEAR_X = (5.0, 24.0)       # m: absolute pitch x; below that lies the seam between the lens images, above it things get small
 NEAR_Y = (-27.5, -9.0)     # m: strip along the camera-side touchline
@@ -57,12 +56,7 @@ def read_base(base_dir) -> tuple:
     """Ball (T, 2), players (T, N, 2) in metres from the base match, plus fps and the halves."""
     base_dir = Path(base_dir)
     meta = json.loads((base_dir / "meta.json").read_text())
-    E, T = len(meta["entities"]), meta["frames"]
-    raw = array("h")
-    with open(base_dir / meta["tracks"]["file"], "rb") as f:
-        raw.fromfile(f, T * E * 3)
-    x = np.array(raw, float).reshape(T, E, 3)
-    x = np.where(x == meta["tracks"]["missing"], np.nan, x * meta["tracks"]["scale"])[:, :, :2]
+    x = track_file.read_tracks(base_dir, meta)[:, :, :2]
     ball = next(i for i, e in enumerate(meta["entities"]) if e["kind"] == "ball")
     players = [i for i, e in enumerate(meta["entities"]) if e["kind"] == "player" and e.get("team") != "referee"]
     return x[:, ball], x[:, players], meta["fps"], meta["periods"]
@@ -120,7 +114,7 @@ def score_clip(det: dict, ball: dict, cam: dict) -> dict:
     heights, seam, involved = [], [], []
     for i in np.flatnonzero(found):
         li = int(pix[i, 0])
-        rows = frames[i][LENSES[li]]
+        rows = frames[i][veo_camera.LENSES[li]]
         if not rows:
             continue
         boxes = np.array([r[:4] for r in rows], float)
@@ -130,8 +124,8 @@ def score_clip(det: dict, ball: dict, cam: dict) -> dict:
         if near[k] > CARRIER_PX:
             continue
         heights.append(boxes[k, 3] - boxes[k, 1])
-        seam.append(boxes[k, 2] > 2048 - SEAM_PX if li == 0 else boxes[k, 0] < SEAM_PX)
-        feet = np.array([veo_camera.to_ground(cam, LENSES[li], [[c[0], c[1]]], 0.0)[0][0] for c in centre])
+        seam.append(boxes[k, 2] > det.get("lensSize", veo_camera.LENS_SIZE)[0] - SEAM_PX if li == 0 else boxes[k, 0] < SEAM_PX)
+        feet = np.array([veo_camera.to_ground(cam, veo_camera.LENSES[li], [[c[0], c[1]]], 0.0)[0][0] for c in centre])
         involved.append(int((np.linalg.norm(feet - pos[i], axis=1) < NEAR_BALL_M).sum()))
     share = float(found.mean()) if n else 0.0
     zone = float(in_zone(pos[:n])[found].mean()) if found.any() else 0.0

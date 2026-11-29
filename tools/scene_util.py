@@ -1,6 +1,7 @@
 """Pure array helpers of the scene computation (tools/veo_scene.py): median, segments, holding gaps, converting the frame rate.
 
-No file, video or network access. Tests: tests/test_scene_util.py.
+Also the leaf helpers that the pose and track modules share (unit vectors, box overlap). Imports nothing but numpy, so any
+tool can use it without a cycle. No file, video or network access. Tests: tests/test_scene_util.py.
 """
 import numpy as np
 
@@ -12,6 +13,20 @@ def running_median(values, window):
         with warnings.catch_warnings():
             warnings.simplefilter("ignore", RuntimeWarning)
             return np.array([np.nanmedian(values[max(0, i - half):i + half + 1]) for i in range(len(values))])
+
+
+def unit(v):
+    """Vectors scaled to length 1 along the last axis (a vector shorter than 1e-9 is scaled by 1e-9 instead, so zero stays zero)."""
+    return v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-9)
+
+
+def box_iou(a, b):
+    """Intersection over union of two boxes (x1, y1, x2, y2); 0 if they have no area."""
+    ix = max(0.0, min(a[2], b[2]) - max(a[0], b[0]))
+    iy = max(0.0, min(a[3], b[3]) - max(a[1], b[1]))
+    inter = ix * iy
+    union = (a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - inter
+    return inter / union if union > 0 else 0.0
 
 
 def convolve_same(x, kernel):

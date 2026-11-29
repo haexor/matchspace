@@ -16,15 +16,14 @@ import argparse
 import hashlib
 import json
 import sys
-import time
 from pathlib import Path
 
 import cv2
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
+import image_api as api  # noqa: E402
 import photo_ai as ai  # noqa: E402
-import photo_ai_bench as bench  # noqa: E402
 
 ASPECT = "1:1"
 VIEWS = ("front", "back", "left", "right")
@@ -249,14 +248,14 @@ def main(a):
         print(prompt)
         print(f"\nInput: {len(refs)} views; model {a.model}")
         return
-    known = {m["id"]: m for m in bench.image_models()}
+    known = {m["id"]: m for m in api.image_models()}
     if a.model not in known:
         sys.exit(f"Unknown to OpenRouter: {a.model}")
     price = float((known[a.model].get("pricing") or {}).get("image") or 0)
     if price > a.max_cost:   # refuse before the paid call, not after it
         sys.exit(f"{a.model} costs {price:.3f} USD per image according to the price list, above the limit of {a.max_cost:.2f} USD (--max-cost).")
-    paid = bench.paid_image(folder, a.team, known[a.model], prompt, bench.data_url(refs[0], bench.INPUT_HEIGHT), [bench.data_url(r, bench.INPUT_HEIGHT) for r in refs[1:]],
-                            aspect=ASPECT, kind="kit", estimate=price)
+    paid = api.paid_image(folder, a.team, known[a.model], prompt, api.data_url(refs[0], api.INPUT_HEIGHT), [api.data_url(r, api.INPUT_HEIGHT) for r in refs[1:]],
+                          aspect=ASPECT, kind="kit", estimate=price)
     if paid.raw is None:
         sys.exit(f"{a.team}: no kit sheet ({paid.error}); booked {paid.cost:.4f} USD")
     cost = paid.cost

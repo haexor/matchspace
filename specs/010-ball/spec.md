@@ -208,7 +208,8 @@ FR-014 and FR-022 (inferred marking).
 | `tools/ball_look.py` | White share of a hit | `tests/test_ball_look.py` |
 | `tools/ball_gapfill.py` | Local crop search, expected spot, rounds | `tests/test_ball_gapfill.py` |
 | `tools/ball_physics.py` | Rolling and flight fit on rays, uncertainty, model choice, split | `tests/test_ball_physics.py` |
-| `tools/ball_motion.py` | Pieces between contacts, continuity, bridging, computed flights | `tests/test_ball_motion.py` |
+| `tools/ball_motion.py` | Pieces between contacts, continuity, fit to viewing rays | `tests/test_ball_motion.py` |
+| `tools/ball_output.py` | Output track at the output rate, gap closing (bridging, computed flights, raw rescue) | `tests/test_ball_output.py` |
 | `tools/ball_events.py` | Contact search, kind, nearest foot (`assign`) | `tests/test_ball_events.py` |
 | `tools/ball_carry.py` | Ball in hands from ray and wrists | `tests/test_ball_carry.py` |
 | `tools/ball_outlook.py` | Parabola per flight, continuation, goal verdict, throw-ins | `tests/test_ball_outlook.py` |

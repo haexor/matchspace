@@ -42,6 +42,7 @@ from scipy.spatial.transform import Rotation
 import video_io
 
 LENSES = ("left", "right")
+LENS_SIZE = (2048, 1024)   # width, height in pixels of one lens image (the size of a camera file is cam["lensSize"]; this is the default)
 BOX, BOX_W, SIX, SIX_W, RADIUS, SPOT = 16.5, 40.32, 5.5, 18.32, 9.15, 11.0
 GOAL_W, GOAL_H = 7.32, 2.44
 MAP_START = (0.0, 1.895, 0.0, 1.476, 608.7, 2.011)  # offset u, scale u, offset v, scale v, kink row, compression
@@ -354,7 +355,7 @@ def main(video, landmarks_path, veo_path, out_path, check=None):
     landmarks = {lens: np.array(json.loads(Path(landmarks_path).read_text())[lens], float) for lens in LENSES}
     veo_lenses = read_veo(veo_path)[0]   # only the lens data of the camera
     fit = Fit(image, landmarks, veo_lenses)
-    start = np.array(MAP_START) * [1, 2048 / size[0], 1, 1024 / size[1], size[1] / 1024, 1]   # different resolution of the image halves
+    start = np.array(MAP_START) * [1, LENS_SIZE[0] / size[0], 1, LENS_SIZE[1] / size[1], size[1] / LENS_SIZE[1], 1]   # different resolution of the image halves
     hand_weight = 0.5
 
     def hand(x):

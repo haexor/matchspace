@@ -11,6 +11,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).parent))
 import ball_carry  # noqa: E402
 import ball_motion  # noqa: E402
+import ball_physics  # noqa: E402
 import check_motion  # noqa: E402
 import scene_quality  # noqa: E402
 from own_scene import BALL_REACH, attach_ball  # noqa: E402
@@ -80,7 +81,7 @@ def carry_ball(run, game, result) -> list:
     found, xyz = ball_carry.carry(origin[vf], direction[vf], ~np.isnan(origin[vf, 0]) & ~track.flight, hands, unknown & ~track.flight, game.xy[:, ball])
     held = ~np.isnan(xyz[:, 0]) & ~track.flight         # in flight the path from the physics applies
     game.xy[held, ball] = xyz[held, :2]
-    track.z[held] = np.maximum(xyz[held, 2] - ball_motion.ball_physics.RADIUS, 0.0)
+    track.z[held] = np.maximum(xyz[held, 2] - ball_physics.RADIUS, 0.0)
     return [{"fromFrame": int(a), "toFrame": int(b), "player": names[p]} for a, b, p in found]
 
 

@@ -4,7 +4,6 @@ import numpy as np
 
 from tests import helpers  # noqa: F401  (makes tools/ importable)
 import foot_planting as fp
-import pose_limits
 
 FPS = 25
 
@@ -90,13 +89,6 @@ class LockIntervalsTest(unittest.TestCase):
         out = []
         fp._lock_intervals(np.zeros((10, 2)), 0, fp.MIN_CONTACT - 1, out)
         self.assertEqual(out, [])
-
-
-class RunsTest(unittest.TestCase):
-    def test_runs_of_true_with_minimum_length(self):
-        mask = np.array([0, 1, 1, 0, 1, 0, 0, 1, 1, 1], bool)
-        self.assertEqual(pose_limits.runs(mask), [(1, 3), (4, 5), (7, 10)])
-        self.assertEqual(pose_limits.runs(mask, 2), [(1, 3), (7, 10)])
 
 
 if __name__ == "__main__":

@@ -31,7 +31,6 @@ sys.path.insert(0, str(Path(__file__).parent))
 import veo_camera  # noqa: E402
 import video_io  # noqa: E402
 
-LENSES = ("left", "right")
 MARGIN = 2.0          # m beside the pitch up to which people are tracked
 INSIDE = 0.7          # share of a box that lies inside a larger one from which it does not count
 SAME_PERSON = 1.3     # m: detections of both lenses closer than this (same or unknown colour) are the same person
@@ -55,7 +54,7 @@ def detections(det, cam):
     out = []
     for fr in det["frames"]:
         rows = []
-        for li, lens in enumerate(LENSES):
+        for li, lens in enumerate(veo_camera.LENSES):
             b = np.array(fr[lens], float).reshape(-1, 6)
             if not len(b):
                 continue

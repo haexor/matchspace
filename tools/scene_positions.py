@@ -16,15 +16,16 @@ import numpy as np
 from scipy.signal import savgol_filter
 
 sys.path.insert(0, str(Path(__file__).parent))
-import ball_motion  # noqa: E402
+import ball_output  # noqa: E402
+import track_file  # noqa: E402
 import track_limits  # noqa: E402
 import veo_camera  # noqa: E402
+import video_io  # noqa: E402
 from own_match import period_at  # noqa: E402
 from own_scene import BALL_GAP, own_ball, player_entity  # noqa: E402
-from scene_boxes import LENSES  # noqa: E402
 from scene_util import resample, running_median, segments  # noqa: E402
 
-OUT_FPS = 25
+OUT_FPS = video_io.SCENE_FPS
 DEFAULT_HEIGHT = 1.70
 DEPTH_CALM = 36000.0  # weight of calm along the viewing direction: fluctuations of the distance faster than about 0.3 Hz count as noise
 
@@ -47,7 +48,7 @@ class Game:
     entity_of: dict
     ball: int | None
     ball_source: str
-    ball_track: object = None   # tools/ball_motion.OutputTrack: ball with height and contacts, if `.ball3d.npz` exists
+    ball_track: object = None   # tools/ball_output.OutputTrack: ball with height and contacts, if `.ball3d.npz` exists
     ball_inputs: tuple | None = None   # (position, height, detections) of the ball track before bridging: is bridged once more with the refined player positions
 
 
@@ -58,7 +59,7 @@ def feet_on_ground(cam, eye, kp, lens, height):
     of the two ankles (the standing one), the other counts at most 0.2 m."""
     out = np.full((len(kp), 2), np.nan)
     ankle_height, hip_height = 0.07 * height / 1.70, 0.51 * height
-    for li, name in enumerate(LENSES):
+    for li, name in enumerate(veo_camera.LENSES):
         m = (lens == li) & (np.nan_to_num(kp[:, [11, 12, 15, 16], 2]) >= 0.5).all(axis=1)
         if not m.any():
             continue
@@ -95,19 +96,15 @@ def load_game(run, observed, base_dir, out_dir) -> Game:
     where, obs, keepers = observed.where, observed.obs, observed.keepers
     base_dir, out_dir = Path(base_dir), Path(out_dir)
     base = json.loads((base_dir / "meta.json").read_text())
-    E = len(base["entities"])
     period, clock_start = period_at(base["periods"], run.start)
     total = int(n / fps * OUT_FPS)
     ratio = fps / OUT_FPS
     tscale = base["tracks"]["scale"]
     if not run.no_veo:
         first = period["startFrame"] + round((run.start - period["videoStartS"]) * base["fps"])
-        data = array("h")
-        with open(base_dir / base["tracks"]["file"], "rb") as f:
-            f.seek(first * E * 3 * 2)
-            data.fromfile(f, total * E * 3)
-        xy = np.array(data, float).reshape(total, E, 3)
-        xy = np.where(xy == base["tracks"]["missing"], np.nan, xy * tscale)[:, :, :2]
+        raw = track_file.read_raw(base_dir, base, first, total)
+        data = array("h", raw.tobytes())   # the raw values stay for the output file (tools/scene_output.py)
+        xy = track_file.to_metres(raw, base)[:, :, :2]
     if run.no_veo:
         entities = []
         names = Counter()
@@ -132,14 +129,14 @@ def load_game(run, observed, base_dir, out_dir) -> Game:
         xy[:, ball] = own_ball(resample(np.load(f"{det_path}.ball.npz")["pos"], total, ratio), BALL_GAP * OUT_FPS)
         ball_source = "Video"
     track, ball_inputs = None, None
-    if ball is not None and Path(f"{det_path}.ball3d.npz").exists():   # ball with height from the physics (tools/ball_motion.py)
-        track = ball_motion.output_track(f"{det_path}.ball3d.npz", total, ratio)
+    if ball is not None and Path(f"{det_path}.ball3d.npz").exists():   # ball with height from the physics (tools/ball_motion.py, read by tools/ball_output.py)
+        track = ball_output.output_track(f"{det_path}.ball3d.npz", total, ratio)
         raw = None
         if Path(f"{det_path}.ball.npz").exists():    # detections on the ground, the nearest per output frame (not averaged: gaps stay gaps)
             seen = np.load(f"{det_path}.ball.npz")["pos"]
-            raw = seen[np.minimum(np.rint(np.arange(total) * ratio).astype(int), len(seen) - 1)]
+            raw = seen[ball_output.nearest_frames(total, ratio, len(seen))]
         ball_inputs = (track.xy, track.z.copy(), raw)
-        xy[:, ball], track.z = ball_motion.bridge(track.xy, track.z, OUT_FPS, xy[:, slots], raw)   # only the path from the physics: the ground position of the raw track would be distorted in flight
+        xy[:, ball], track.z = ball_output.bridge(track.xy, track.z, OUT_FPS, xy[:, slots], raw)   # only the path from the physics: the ground position of the raw track would be distorted in flight
     return Game(base, base_dir, out_dir, period, clock_start, total, ratio, tscale, data, xy, slots, entity_of, ball, ball_source, track, ball_inputs)
 
 
@@ -149,7 +146,7 @@ def rebridge_ball(game: Game) -> None:
     if game.ball_inputs is None:
         return
     xy0, z0, raw = game.ball_inputs
-    game.xy[:, game.ball], game.ball_track.z = ball_motion.bridge(xy0, z0, OUT_FPS, game.xy[:, game.slots], raw)
+    game.xy[:, game.ball], game.ball_track.z = ball_output.bridge(xy0, z0, OUT_FPS, game.xy[:, game.slots], raw)
 
 
 def measure_positions(run, observed, joints, floor, game: Game) -> None:

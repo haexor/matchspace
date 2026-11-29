@@ -24,17 +24,12 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
-from synth_poses import NAMES  # noqa: E402
+from scene_util import unit  # noqa: E402
+from synth_poses import I, ORDER, PARENT  # noqa: E402
 
 MODEL = Path(__file__).parent.parent / "web" / "models" / "Xbot.glb"
 PREFIX = "mixamorig:"
 SAMPLES = 48          # sample points per double step
-I = {n: i for i, n in enumerate(NAMES)}
-PARENT = {"neck": "pelvis", "head": "neck", "nose": "head", "lShoulder": "neck", "rShoulder": "neck",
-          "lElbow": "lShoulder", "rElbow": "rShoulder", "lWrist": "lElbow", "rWrist": "rElbow",
-          "lHip": "pelvis", "rHip": "pelvis", "lKnee": "lHip", "rKnee": "rHip", "lAnkle": "lKnee", "rAnkle": "rKnee",
-          "lHeel": "lAnkle", "rHeel": "rAnkle", "lToe": "lHeel", "rToe": "rHeel"}
-ORDER = [n for n in NAMES if n != "pelvis"]
 MAX_CADENCE = 1.75    # double steps per second in a sprint
 SPRINT = 8.0          # m/s
 STANDING = 0.5        # m/s: below this the player is standing (the measured path jitters by a few decimetres per second)
@@ -221,9 +216,6 @@ class Clips:
         If standing and walking are simply blended, every angle gets smaller, including the knee flexion; the leg
         then swings stiff like a stilt. Here only the swing of the thighs (and arms) is reduced to
         the shorter stride length. Lower leg and foot follow with the angles of the gait."""
-        def unit(v):
-            return v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-9)
-
         def carry(u, v, w):  # rotates w with the shortest rotation that takes u onto v
             k, c = np.cross(u, v), (u * v).sum(axis=-1, keepdims=True)
             return w * c + np.cross(k, w) + k * (k * w).sum(axis=-1, keepdims=True) / np.maximum(1 + c, 1e-6)

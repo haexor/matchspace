@@ -16,9 +16,14 @@ Usage:
 """
 import argparse
 import json
+import sys
 from pathlib import Path
 
 import numpy as np
+
+sys.path.insert(0, str(Path(__file__).parent))
+import track_file  # noqa: E402
+from scene_util import convolve_same  # noqa: E402
 
 SMOOTH_S = 0.5            # s: window over which the speed is smoothed (track noise)
 SPRINT_MS = 5.5           # m/s: from here a run counts as a sprint ...
@@ -38,12 +43,8 @@ def smooth(v, n):
         return v
     ok = ~np.isnan(v)
     k = np.ones(n)
-    # numpy's "same" returns max(len(v), n) values. Crop the full
-    # convolution explicitly so short tracks still produce one value per frame.
-    start = (n - 1) // 2
-    stop = start + len(v)
-    num = np.convolve(np.where(ok, v, 0.0), k, "full")[start:stop]
-    den = np.convolve(ok.astype(float), k, "full")[start:stop]
+    num = convolve_same(np.where(ok, v, 0.0), k)
+    den = convolve_same(ok.astype(float), k)
     with np.errstate(invalid="ignore", divide="ignore"):
         out = num / den
     out[den == 0] = np.nan
@@ -139,10 +140,7 @@ def analyse(scene_dir):
     """Measured values, profile values and rating for each player of the scene: {id: {stats, ratings, match}}."""
     d = Path(scene_dir)
     meta = json.loads((d / "meta.json").read_text())
-    t = meta["tracks"]
-    raw = np.fromfile(d / t["file"], dtype="<i2").reshape(meta["frames"], len(meta["entities"]), 3)
-    xy = raw[:, :, :2].astype(float) * t["scale"]
-    xy[raw[:, :, 0] == t["missing"]] = np.nan
+    xy = track_file.read_tracks(d, meta)[:, :, :2]
     touches = {}
     for c in meta.get("ballContacts", []):
         if c.get("player"):

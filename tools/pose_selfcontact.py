@@ -17,9 +17,9 @@ from pathlib import Path
 
 import numpy as np
 
-from synth_poses import NAMES
+from scene_util import unit
+from synth_poses import I, NAMES
 
-I = {n: i for i, n in enumerate(NAMES)}
 TORSO_REF = 0.57              # m: pelvis to neck on the avatar mesh; the dimensions below apply to it and are scaled with the player's trunk length
 HALF_WIDTH = 0.135            # m: half trunk width (waist, chest)
 HIP_HALF_WIDTH = 0.18         # m: half width in the hip area (thighs stick out sideways)
@@ -34,10 +34,6 @@ UPPER = (0.35, 0.65, 1.0)     # sample points along the upper arm (share of the 
 FORE = (0.25, 0.5, 0.75, 1.0, 1.0 + HAND)
 PASSES = 6
 MAX_STEP = 0.15               # m: a joint moves at most this far per pass
-
-
-def unit(v):
-    return v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-9)
 
 
 def frame(p):

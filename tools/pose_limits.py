@@ -29,18 +29,12 @@ import numpy as np
 from scipy.signal import butter, filtfilt
 
 sys.path.insert(0, str(Path(__file__).parent))
-from synth_poses import NAMES  # noqa: E402
+from scene_util import segments, unit  # noqa: E402
+from synth_poses import I, NAMES, ORDER, PARENT  # noqa: E402
 
 # H36M: 0 pelvis, 1-3 right leg, 4-6 left leg, 7 spine, 8 chest, 9 neck/nose, 10 top of head,
 # 11-13 left arm, 14-16 right arm
 H_PARENT = [0, 0, 1, 2, 0, 4, 5, 0, 7, 8, 9, 8, 11, 12, 8, 14, 15]
-H_MIRROR = [0, 4, 5, 6, 1, 2, 3, 7, 8, 9, 10, 14, 15, 16, 11, 12, 13]
-I = {n: i for i, n in enumerate(NAMES)}
-PARENT = {"neck": "pelvis", "head": "neck", "nose": "head", "lShoulder": "neck", "rShoulder": "neck",
-          "lElbow": "lShoulder", "rElbow": "rShoulder", "lWrist": "lElbow", "rWrist": "rElbow",
-          "lHip": "pelvis", "rHip": "pelvis", "lKnee": "lHip", "rKnee": "rHip", "lAnkle": "lKnee", "rAnkle": "rKnee",
-          "lHeel": "lAnkle", "rHeel": "rAnkle", "lToe": "lHeel", "rToe": "rHeel"}
-ORDER = [n for n in NAMES if n != "pelvis"]  # NAMES is sorted so that predecessors come first
 # Highest turning speed per bone (rad/s) and cut-off frequency of the smoothing (Hz), by the joint at the end
 SPEED = {"neck": (6, 3), "head": (10, 4), "nose": (10, 4), "Shoulder": (8, 3), "Elbow": (18, 5), "Wrist": (25, 6),
          "Hip": (6, 3), "Knee": (15, 5), "Ankle": (25, 6), "Heel": (30, 6), "Toe": (30, 6)}
@@ -54,10 +48,6 @@ SHOULDER_DROOP = 18 * DEG   # shoulder joints lie slightly below the base of the
 CHAIN_SHARE = 0.775       # chain as a share of body height (shoulder height minus ankle height)
 SHARE = {"thigh": 0.311, "shank": 0.305, "torso": 0.387, "upperArm": 0.200, "foreArm": 0.170,
          "shoulderWidth": 0.225, "hipWidth": 0.155, "head": 0.151}   # head: head centre above the shoulder line
-
-
-def unit(v):
-    return v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-9)
 
 
 def dot(a, b):
@@ -277,30 +267,11 @@ def directions_from_h36m(p):
     return d
 
 
-def lying_pose(heading):
-    """Substitute pose for a player on the ground without recognisable joints: stretched out on the back, head in the direction heading (2)."""
-    hd = np.array([heading[0], heading[1], 0.0])
-    left = np.cross(hd, [0, 0, 1.0])
-    p = np.zeros((17, 3))
-    p[8] = hd * 0.5
-    p[7] = hd * 0.25
-    p[9], p[10] = hd * 0.62, hd * 0.75
-    for sign, hip, kn, an, sh, el, wr in ((1, 4, 5, 6, 11, 12, 13), (-1, 1, 2, 3, 14, 15, 16)):
-        p[hip] = left * 0.1 * sign
-        p[kn] = p[hip] - hd * 0.45
-        p[an] = p[kn] - hd * 0.45
-        p[sh] = p[8] + left * 0.18 * sign
-        p[el] = p[sh] - hd * 0.28 + left * 0.06 * sign
-        p[wr] = p[el] - hd * 0.25
-    return p
-
-
 def smooth_directions(d, fps):
     """Limits the turning speed per bone and smooths; d: (T, 20, 3), NaN = player not present."""
     out = d.copy()
     present = ~np.isnan(d[:, 1, 0])
-    edges = np.flatnonzero(np.diff(np.r_[False, present, False].astype(int)))
-    for a, b in zip(edges[::2], edges[1::2]):
+    for a, b in segments(present, 1):
         for name in ORDER:
             j = I[name]
             key = name if name in SPEED else name[1:]
@@ -352,7 +323,7 @@ def limit_turn(d, fps, fastest=540 * DEG):
     Facing directions derived from a path jump when the player is almost standing. The rotation of the
     pelvis is limited forwards and backwards and the whole body is rotated along."""
     out = d.copy()
-    for a, b in runs(~np.isnan(d[:, 1, 0]), 3):
+    for a, b in segments(~np.isnan(d[:, 1, 0]), 3):
         left = d[a:b, I["lHip"]] - d[a:b, I["rHip"]]
         yaw = np.unwrap(np.arctan2(left[:, 1], left[:, 0]))
         step = fastest / fps
@@ -417,8 +388,3 @@ def balance_depth(d, lengths, positions, eye, fps, skip=None, rounds=3):
         out = np.where(ok[:, None, None], fresh, out)
         positions[ok] += (slope * height[:, I["pelvis"], None])[ok]                      # pelvis moves, feet stay in the pitch
     return out, positions
-
-
-def runs(mask, minimum=1):
-    edges = np.flatnonzero(np.diff(np.r_[False, mask, False].astype(int)))
-    return [(a, b) for a, b in zip(edges[::2], edges[1::2]) if b - a >= minimum]

@@ -30,20 +30,6 @@ class RayTest(unittest.TestCase):
         o, d = ray_to([5, 0, 2])
         self.assertEqual(bc.ray_distance(o, d, [-5, -60, 8]), float("inf"))
 
-    def test_hand_on_the_ray_holds_the_ball(self):
-        o, d = ray_to([5, 0, 2])
-        who, dist = bc.held_by(o, d, hands_at([5, 0, 2], 1)[:, 0])
-        self.assertEqual(who, 0)
-        self.assertLess(dist, 0.3)
-
-    def test_low_hands_do_not_hold_it(self):
-        o, d = ray_to([5, 0, 0.3])
-        self.assertEqual(bc.held_by(o, d, hands_at([5, 0, 0.3], 1)[:, 0])[0], -1)
-
-    def test_ball_at_the_foot_is_not_in_the_hands(self):
-        o, d = ray_to([5, 0, 0.11])            # ball on the ground, hands one metre above
-        self.assertEqual(bc.held_by(o, d, hands_at([5, 0, 1.4], 1)[:, 0])[0], -1)
-
 
 class RunsTest(unittest.TestCase):
     def test_short_hits_are_ignored(self):

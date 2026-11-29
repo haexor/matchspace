@@ -22,6 +22,7 @@ from pathlib import Path
 import cv2
 
 sys.path.insert(0, str(Path(__file__).parent))
+import image_api as api  # noqa: E402
 import photo_ai_bench as bench  # noqa: E402
 
 MODEL = "openai/gpt-image-2.5-sunburst"
@@ -182,7 +183,7 @@ def cmd_plan(a, jobs_=None):
     stats = price_stats(a.model)
     if not stats:   # no comparison run available: OpenRouter price list (freely accessible)
         try:
-            stats = price_stats(a.model, {m["id"]: m for m in bench.image_models()})
+            stats = price_stats(a.model, {m["id"]: m for m in api.image_models()})
         except (OSError, ValueError, LookupError) as err:   # no connection or an unexpected answer: the plan still stands, only without a price
             print(f"Price list not available: {err}")
             stats = None
@@ -199,8 +200,7 @@ def cmd_plan(a, jobs_=None):
         print(f"No price known for {a.model} (python tools/photo_ai_bench.py models).")
     if gen or mirror:
         print(f"Without a crop: {gen} views are generated from the other views of the same player, {mirror} sides mirrored (free).")
-    cmd_plan.extra = gen
-    return new
+    return new, gen
 
 
 def mirror_needed(a):
@@ -209,18 +209,18 @@ def mirror_needed(a):
 
 
 def cmd_run(a):
-    new = cmd_plan(a)
+    new, gen = cmd_plan(a)
     for name, team in json.loads(Path(a.teams).read_text()).items():
         if team.get("test"):
             print(f"Note: team {name!r} has test=true, its back lettering is invented (for experiments only).")
-    if a.dry_run or (not new and not getattr(cmd_plan, "extra", 0) and not mirror_needed(a)):
+    if a.dry_run or (not new and not gen and not mirror_needed(a)):
         return
     folder = Path(a.output)
     folder.mkdir(parents=True, exist_ok=True)
     teams = json.loads(Path(a.teams).read_text())
     index_path = folder / "index.json"
     index = json.loads(index_path.read_text()) if index_path.exists() else {}
-    known = {m["id"]: m for m in bench.image_models()}
+    known = {m["id"]: m for m in api.image_models()}
     models = [a.model] + ([a.fallback] if a.fallback else [])
     cache_models = tuple(models)
     missing = [m for m in models if m not in known]
@@ -237,14 +237,14 @@ def cmd_run(a):
                 print(f"Cost limit reached ({spent:.2f} of {a.max_cost:.2f} USD), stopped. Start again (only what is missing is generated) or raise --max-cost.")
                 break
             inputs = ([job["src"]] if job["src"] else []) + list(job["refs"])
-            url = bench.data_url(inputs[0], bench.INPUT_HEIGHT)
-            refs = [bench.data_url(r, bench.INPUT_HEIGHT) for r in inputs[1:]]
+            url = api.data_url(inputs[0], api.INPUT_HEIGHT)
+            refs = [api.data_url(r, api.INPUT_HEIGHT) for r in inputs[1:]]
             result = None
             for model in models:
                 for attempt in range(2):
                     if spent >= a.max_cost:   # the limit holds before every single call, also the second try and the second model
                         break
-                    paid = bench.paid_image(folder, case["id"], known[model], job["prompt"], url, refs, estimate=estimates[model])
+                    paid = api.paid_image(folder, case["id"], known[model], job["prompt"], url, refs, estimate=estimates[model])
                     spent += paid.cost
                     if paid.raw is not None:
                         out = folder / player / f"{view}.png"

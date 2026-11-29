@@ -161,6 +161,20 @@ class DisagreementTest(unittest.TestCase):
         self.assertEqual(jersey_eval.disagreements(own, veo, FPS), [])
 
 
+class ChangesTest(unittest.TestCase):
+    def test_a_switch_between_two_stable_persons_is_listed_with_before_and_after(self):
+        matched = {"a": {**frames("P1", 0, 50), **frames("P2", 50, 100)}}
+        self.assertEqual(jersey_eval.changes(matched, FPS), [(50, "a", "P1", "P2")])
+
+    def test_stretches_under_a_second_do_not_count_and_gaps_are_skipped(self):
+        matched = {"a": {**frames("P1", 0, 50), **frames("P9", 50, 60), **frames(None, 60, 70), **frames("P1", 70, 120)}}
+        self.assertEqual(jersey_eval.changes(matched, FPS), [])
+
+    def test_the_same_person_after_a_gap_is_no_switch(self):
+        matched = {"a": {**frames("P1", 0, 50), **frames(None, 50, 60), **frames("P1", 60, 120)}}
+        self.assertEqual(jersey_eval.changes(matched, FPS), [])
+
+
 class WithoutVeoTest(unittest.TestCase):
     def test_veo_code_is_not_loaded(self):
         import json

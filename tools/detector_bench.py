@@ -76,8 +76,6 @@ def cmd_detect(a):
     else:
         detect = rfdetr_detector(a.rf, a.task, a.tile, a.overlap, a.threshold, a.method == "rfdetr-whole")
     cap = video_io.open_video(a.video)
-    if not cap.isOpened():
-        sys.exit(f"Video cannot be opened: {a.video}")
     fps = cap.get(cv2.CAP_PROP_FPS)
     half = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT)) // 2
     frames, index = [], 0

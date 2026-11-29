@@ -36,6 +36,8 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).parent))
 import pose_selfcontact  # noqa: E402
 import scene_util  # noqa: E402
+from scene_util import unit  # noqa: E402
+import track_file  # noqa: E402
 
 DEG = np.pi / 180
 MAX_SPEED, MAX_ACCEL, MAX_STEP = 9.0, 9.0, 0.5
@@ -46,10 +48,6 @@ MASS = (("pelvis", "neck", 0.50), ("head", "head", 0.08), ("lShoulder", "lElbow"
         ("lAnkle", "lToe", 0.014), ("rAnkle", "rToe", 0.014))     # body parts: from, to, share of the mass
 
 
-def unit(v):
-    return v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-9)
-
-
 def angle(a, b):
     return np.arccos(np.clip((unit(a) * unit(b)).sum(axis=-1), -1, 1))
 
@@ -57,10 +55,8 @@ def angle(a, b):
 def runs(mask, least):
     """Marks only stretches that are at least least frames long."""
     out = np.zeros_like(mask)
-    edges = np.flatnonzero(np.diff(np.concatenate([[0], mask.astype(int), [0]])))
-    for a, b in zip(edges[::2], edges[1::2]):
-        if b - a >= least:
-            out[a:b] = True
+    for a, b in scene_util.segments(mask, least):
+        out[a:b] = True
     return out
 
 
@@ -106,9 +102,8 @@ def load(folder, start=None, end=None):
     fps, frames, entities = meta["fps"], meta["frames"], meta["entities"]
     a = 0 if start is None else int(float(start) * fps)
     b = frames if end is None else min(frames, int(float(end) * fps))
-    tracks = np.memmap(folder / meta["tracks"]["file"], "<i2", "r").reshape(frames, len(entities), 3)[a:b]
-    present = tracks[:, :, 0] != meta["tracks"]["missing"]
-    pos = np.where(present[..., None], tracks * meta["tracks"]["scale"], np.nan)
+    pos = track_file.read_tracks(folder, meta, a, max(b - a, 0))
+    present = ~np.isnan(pos[:, :, 0])
     poses = meta.get("poses")
     joints = None
     if poses:

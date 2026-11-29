@@ -23,6 +23,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).parent))
 import ball_events  # noqa: E402
 import ball_physics  # noqa: E402
+from scene_util import segments  # noqa: E402
 
 PITCH = (90.0, 55.0)       # m: length, width, unless the scene says otherwise
 GOAL_WIDTH = 7.32          # m (goals in youth football are often smaller; the dimensions are parameters)
@@ -86,15 +87,7 @@ def continue_flight(p0, v, t_end: float, half_length: float, half_width: float) 
 
 def flights(kind: np.ndarray) -> list:
     """(from, to) of the flight pieces (to exclusive)."""
-    isf = np.append(kind == 2, False)
-    out, start = [], None
-    for f, v in enumerate(isf):
-        if v and start is None:
-            start = f
-        if not v and start is not None:
-            out.append((start, f))
-            start = None
-    return out
+    return list(segments(kind == 2, 1))
 
 
 def outlook(xyz: np.ndarray, kind: np.ndarray, fps: float, pitch=PITCH) -> list:

@@ -3,10 +3,13 @@ import tempfile
 import unittest
 from dataclasses import asdict
 from pathlib import Path
+from unittest import mock
 
 from tests import helpers  # noqa: F401  (makes tools/ importable)
+import jersey_eval
 import reference as ref
 import review_spots as rs
+import track_players
 
 FPS = 10
 N = 300
@@ -15,7 +18,7 @@ PITCH = (90.0, 55.0)
 
 def scene(**players):
     """players: name -> (team, frames, lens, box(f) -> [x1,y1,x2,y2], position(f) -> (x, y)).
-    Returns: assignment, boxes and positions as from review_spots.load_scene."""
+    Returns: assignment, boxes and positions as from detection_ground.load_scene."""
     ident = {"fps": FPS, "players": {}, "events": [], "numbers": {}}
     boxes, ground = {}, {}
     for k, (name, (team, frames, lens, box, where)) in enumerate(players.items()):
@@ -154,6 +157,16 @@ class CrowdTest(unittest.TestCase):
         self.assertGreater(len(spots), 1)                        # six participants: several questions
         for s in spots:
             self.assertLessEqual(len({p.player for p in s.before + s.after}), rs.MAX_PLAYERS)
+
+
+class VeoChangesTest(unittest.TestCase):
+    def test_lists_frame_and_player_of_the_switches_that_veo_sees(self):
+        ident, _, ground = scene(a=("own", range(100), 0, fixed(100), at(0)))
+        det = {"frames": [{"t": f / FPS} for f in range(100)]}
+        matched = {"a": {**{f: ("own", 7) for f in range(50)}, **{f: ("own", 8) for f in range(50, 100)}}}
+        with mock.patch.object(jersey_eval, "reference", lambda veo_dir, align: lambda t: {}), \
+                mock.patch.object(track_players, "match_reference", lambda positions, truth: matched):
+            self.assertEqual(rs.veo_changes(ident, ground, det, "veo", "align.json", "0"), [(50, "a")])
 
 
 class UpdateTest(unittest.TestCase):

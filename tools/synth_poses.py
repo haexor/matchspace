@@ -31,6 +31,12 @@ JOINTS = [
     ("lToe", 0.035, "boot"), ("rToe", 0.035, "boot"),
 ]
 NAMES = [j[0] for j in JOINTS]
+I = {n: i for i, n in enumerate(NAMES)}
+PARENT = {"neck": "pelvis", "head": "neck", "nose": "head", "lShoulder": "neck", "rShoulder": "neck",
+          "lElbow": "lShoulder", "rElbow": "rShoulder", "lWrist": "lElbow", "rWrist": "rElbow",
+          "lHip": "pelvis", "rHip": "pelvis", "lKnee": "lHip", "rKnee": "rHip", "lAnkle": "lKnee", "rAnkle": "rKnee",
+          "lHeel": "lAnkle", "rHeel": "rAnkle", "lToe": "lHeel", "rToe": "rHeel"}
+ORDER = [n for n in NAMES if n != "pelvis"]  # NAMES is sorted so that predecessors come first
 BONES = [
     # from, to, radius in m, body part
     ("pelvis", "neck", 0.13, "shirt"), ("lShoulder", "rShoulder", 0.06, "shirt"),

@@ -92,9 +92,7 @@ class Review:
         a = self.check(body)
         with self.lock:
             data = ref.to_json(self.scene, self.stamp, self.spots, self.answers + [a], self.seed)
-            tmp = Path(f"{self.path}.tmp")
-            tmp.write_text(json.dumps(data, ensure_ascii=False) + "\n")
-            tmp.replace(self.path)
+            ref.save(self.path, data)
             self.answers.append(a)   # only once it is on disk: memory never runs ahead of the file
             warnings = ref.conflicts(self.identity, ref.persons(self.identity, self.spots, self.answers))
             return {"ok": True, "warnings": warnings, "open": self.open()}

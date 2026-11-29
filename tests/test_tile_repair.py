@@ -1,48 +1,11 @@
-"""Eye and ear height as mapping levels when transferring the photos (looks_from_photo.py): eyes and ears of the photo land on those of the avatar mesh; dark specks at the ear."""
+"""Painting what the model supplies instead of the photo (tools/tile_repair.py): specks and mesh ear, face, neck, garments, holes."""
 import unittest
 
 import cv2
 import numpy as np
 
 from tests import helpers  # noqa: F401  (makes tools/ importable)
-import looks_from_photo as lfp
-
-
-def keypoints(eye_l, eye_r, conf_l=0.9, conf_r=0.9):
-    kp = np.zeros((17, 2))
-    conf = np.zeros(17)
-    kp[1], kp[2] = eye_l, eye_r
-    conf[1], conf[2] = conf_l, conf_r
-    return kp, conf
-
-
-class EyeLineTest(unittest.TestCase):
-    def test_mean_of_both_eyes(self):
-        kp, conf = keypoints((100, 200), (140, 210))
-        v, u = lfp.eye_line(kp, conf, 0.5)
-        self.assertAlmostEqual(v, 205.0)
-        self.assertAlmostEqual(u, 120.0)
-
-    def test_uncertain_eye_is_ignored(self):
-        kp, conf = keypoints((100, 200), (140, 400), conf_r=0.1)
-        v, u = lfp.eye_line(kp, conf, 0.5)
-        self.assertAlmostEqual(v, 200.0)
-        self.assertAlmostEqual(u, 100.0)
-
-    def test_no_certain_eye_gives_none(self):
-        kp, conf = keypoints((100, 200), (140, 210), conf_l=0.1, conf_r=0.2)
-        self.assertIsNone(lfp.eye_line(kp, conf, 0.5))
-
-
-class EarPointTest(unittest.TestCase):
-    def test_uses_the_certain_ear_only(self):
-        kp, conf = np.zeros((17, 2)), np.zeros(17)
-        kp[3], kp[4] = (575, 164), (568, 149)
-        conf[3], conf[4] = 0.98, 0.01
-        self.assertEqual(lfp.ear_point(kp, conf, 0.4), (164.0, 575.0))
-
-    def test_no_certain_ear_gives_none(self):
-        self.assertIsNone(lfp.ear_point(np.zeros((17, 2)), np.zeros(17) + 0.1, 0.4))
+import tile_repair as tr
 
 
 class EarSpeckTest(unittest.TestCase):
@@ -55,13 +18,13 @@ class EarSpeckTest(unittest.TestCase):
     def test_thin_dark_line_in_the_zone_is_removed_hair_stays(self):
         zone = np.zeros((60, 60), bool)
         zone[:, 12:] = True
-        out = lfp.remove_ear_specks(self.tile(), zone)
+        out = tr.remove_ear_specks(self.tile(), zone)
         self.assertGreater(int(out[30, 30].mean()), 80)
         self.assertLess(int(out[30, 5].mean()), 20)
 
     def test_outside_the_zone_nothing_changes(self):
         tile = self.tile()
-        out = lfp.remove_ear_specks(tile, np.zeros((60, 60), bool))
+        out = tr.remove_ear_specks(tile, np.zeros((60, 60), bool))
         self.assertTrue((out == tile).all())
 
 
@@ -73,7 +36,7 @@ class EarPaintTest(unittest.TestCase):
         ear[10:20, 25:30] = True
         cheek = np.zeros((40, 40), bool)
         cheek[30:38, 5:15] = True
-        out = lfp.paint_ear(tile, ear, cheek)
+        out = tr.paint_ear(tile, ear, cheek)
         self.assertEqual(tuple(out[15, 27]), (90, 140, 200))
         self.assertEqual(tuple(out[2, 2]), (20, 20, 20))
 
@@ -81,7 +44,7 @@ class EarPaintTest(unittest.TestCase):
         tile = np.full((20, 20, 3), 30, np.uint8)
         ear = np.zeros((20, 20), bool)
         ear[5:9, 5:9] = True
-        out = lfp.paint_ear(tile, ear, np.zeros((20, 20), bool))
+        out = tr.paint_ear(tile, ear, np.zeros((20, 20), bool))
         self.assertTrue((out == tile).all())
 
 
@@ -101,13 +64,13 @@ class ModelFaceTest(unittest.TestCase):
 
     def test_front_gets_the_skin_colour_back_stays(self):
         skin = (90, 140, 200)
-        out = lfp.model_face(self.tile, self.shape, self.P, self.ok, skin)
+        out = tr.model_face(self.tile, self.shape, self.P, self.ok, skin)
         self.assertTrue((np.abs(out[20, 15].astype(int) - np.array(skin)) < 6).all())
         self.assertLess(int(out[2, 15].mean()), 20)
 
     def test_lips_are_redder_than_the_skin(self):
-        self.P[:, 1] = lfp.LIPS_Y
-        out = lfp.model_face(self.tile, self.shape, self.P, self.ok, (90, 140, 200))
+        self.P[:, 1] = tr.LIPS_Y
+        out = tr.model_face(self.tile, self.shape, self.P, self.ok, (90, 140, 200))
         mid = out[20, 15].astype(int)
         self.assertLess(mid[0], 90)
         self.assertLess(mid[1], 140)
@@ -127,35 +90,14 @@ class ModelNeckTest(unittest.TestCase):
 
     def test_above_the_neckline_is_skin_shoulder_stays_shirt(self):
         tile, P, ok = self.tile_and_points(self.NECK[1] + 0.05)      # 5 cm above the neck bone: above the neckline in the middle, below it at the side (shoulder edge, x 14 cm)
-        out = lfp.model_neck(tile, P, (90, 140, 200), ok, self.NECK)
+        out = tr.model_neck(tile, P, (90, 140, 200), ok, self.NECK)
         self.assertTrue((np.abs(out[20, 20].astype(int) - np.array((90, 140, 200))) < 6).all())      # middle: neck
         self.assertTrue((np.abs(out[20, 1].astype(int) - np.array((30, 160, 20))) < 4).all())        # edge: shoulder stays shirt
 
     def test_below_the_neckline_nothing_changes(self):
         tile, P, ok = self.tile_and_points(1.40)
-        out = lfp.model_neck(tile, P, (90, 140, 200), ok, self.NECK)
+        out = tr.model_neck(tile, P, (90, 140, 200), ok, self.NECK)
         self.assertTrue((out == tile).all())
-
-
-class BackPatchTest(unittest.TestCase):
-    def setUp(self):
-        n = 400
-        cols, rows = np.meshgrid(np.arange(n), np.arange(n))
-        self.image = np.stack([cols, rows, np.zeros_like(cols)], axis=-1).astype(np.float32).clip(0, 255)
-        # height 1.0 m is at the bottom (v 300), 2.0 m at the top (v 100); centre u = 200, 500 pixels per metre
-        self.fm = {"y": np.array([1.0, 2.0]), "v": np.array([300.0, 100.0]), "u": np.array([200.0, 200.0]), "sx": np.array([500.0, 500.0]), "view": "back"}
-
-    def test_patch_axes_match_the_viewer(self):
-        patch = lfp.back_patch(self.fm, self.image, 1.5, half=0.1, size=32)
-        self.assertEqual(patch.shape, (32, 32, 3))
-        # viewer: u grows against x; in the photo from behind player-left (x > 0) stands on the left in the image, so the image column grows with u: column (channel 0) rises to the right
-        self.assertGreater(int(patch[16, -1, 0]), int(patch[16, 0, 0]))
-        # top row = top = greater height = smaller v: row (channel 1) rises downwards
-        self.assertGreater(int(patch[-1, 16, 1]), int(patch[0, 16, 1]))
-
-    def test_patch_centre_is_the_requested_height(self):
-        patch = lfp.back_patch(self.fm, self.image, 1.5, half=0.1, size=32)
-        self.assertAlmostEqual(float(patch[16, 16, 1]), 200.0, delta=6.0)      # height 1.5 m -> v 200
 
 
 class GarmentCleanupTest(unittest.TestCase):
@@ -173,7 +115,7 @@ class GarmentCleanupTest(unittest.TestCase):
         self.wear[:, 0] = 0.1                                               # all shirt
 
     def clean(self):
-        return lfp.garment_cleanup(self.tile, self.wear, self.ok, self.P, self.skin_lab, self.SKIN_BGR)
+        return tr.garment_cleanup(self.tile, self.wear, self.ok, self.P, self.skin_lab, self.SKIN_BGR)
 
     def test_skin_coloured_texels_in_the_shirt_get_the_shirt_colour(self):
         self.tile[8:20, 8:20] = self.SKIN_BGR.astype(np.uint8)            # skin in the shirt (arm covers, hem next to it)
@@ -200,22 +142,51 @@ class GarmentCleanupTest(unittest.TestCase):
         self.assertTrue((out == self.tile).all())
 
 
-class ProjectionTest(unittest.TestCase):
-    def fm(self, with_eyes):
-        y = [1.45, 1.81]
-        v = [300.0, 100.0]       # shoulder, crown of the mask (tip of the hair)
-        if with_eyes:
-            y = [1.45, 1.699, 1.81]
-            v = [300.0, 180.0, 100.0]     # eyes in the photo higher up than on a straight connection
-        return {"y": np.array(y), "v": np.array(v), "u": np.full(len(y), 128.0), "sx": np.full(len(y), 500.0), "view": "front"}
+class FillHolesTest(unittest.TestCase):
+    def test_hole_fill_uses_only_the_neighbours_of_the_hole_not_the_whole_row(self):
+        tile = np.zeros((9, 40, 3), np.uint8)
+        tile[:] = (0, 0, 200)                  # shirt red
+        tile[:, 0:6] = (255, 255, 255)         # shirt number far away (white)
+        hole = np.zeros((9, 40), bool)
+        hole[3:6, 20:26] = True
+        out = tr.fill_holes_median(tile, hole, np.ones((9, 40), bool))
+        self.assertTrue((out[4, 20:26] == (0, 0, 200)).all())
 
-    def test_eye_level_pins_photo_eyes_to_avatar_eyes(self):
-        _, v = lfp.project(self.fm(True), np.array([[0.0, 1.699, 0.0]]))
-        self.assertAlmostEqual(float(v[0]), 180.0)
 
-    def test_without_eyes_the_row_is_interpolated(self):
-        _, v = lfp.project(self.fm(False), np.array([[0.0, 1.699, 0.0]]))
-        self.assertNotAlmostEqual(float(v[0]), 180.0, places=0)
+class InpaintWrappedTest(unittest.TestCase):
+    def test_a_hole_at_the_edge_is_filled_from_the_other_side_of_the_tile(self):
+        tile = np.zeros((10, 30, 3), np.uint8)
+        tile[:] = (200, 0, 0)               # blue
+        tile[:, 20:] = (0, 0, 200)          # red at the right edge: the neighbour of column 0 across the seam
+        hole = np.zeros((10, 30), np.uint8)
+        hole[:, 0:2] = 1
+        tile[:, 0:2] = 0
+        out = tr.inpaint_wrapped(tile, hole, 3)
+        self.assertEqual(out.shape, tile.shape)
+        self.assertGreater(int(out[5, 0, 2]), int(out[5, 0, 0]))        # more red (wrapped neighbour) than blue (neighbour inside)
+        self.assertTrue((out[:, 5:] == tile[:, 5:]).all())
+
+    def test_without_a_hole_nothing_changes(self):
+        tile = np.random.default_rng(0).integers(0, 255, (10, 30, 3), dtype=np.uint8)
+        self.assertTrue((tr.inpaint_wrapped(tile, np.zeros((10, 30), np.uint8), 3) == tile).all())
+
+
+class SpreadIntoGapsTest(unittest.TestCase):
+    def test_weight_grows_into_texels_without_mesh_but_not_into_the_mesh(self):
+        weight = np.zeros((20, 20), np.float32)
+        weight[10, 10] = 1.0
+        ok = np.ones((20, 20), bool)
+        ok[:, 12:] = False
+        out = tr.spread_into_gaps(weight, ok, size=5)
+        self.assertEqual(out[10, 12], 1.0)         # gap next to the weight
+        self.assertEqual(out[10, 11], 0.0)         # mesh texel keeps its weight
+        self.assertEqual(out[10, 15], 0.0)         # too far away
+
+
+class SmoothTest(unittest.TestCase):
+    def test_zero_below_one_above_half_in_the_middle(self):
+        out = tr.smooth(np.array([-1.0, 0.5, 2.0]), 0.0, 1.0)
+        self.assertEqual(list(out), [0.0, 0.5, 1.0])
 
 
 if __name__ == "__main__":

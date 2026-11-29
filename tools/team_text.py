@@ -19,8 +19,8 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).parent))
 import photo_candidates as pc  # noqa: E402
 import veo_camera  # noqa: E402
-import veo_looks as vl  # noqa: E402
 import video_io  # noqa: E402
+from looks_observe import load_scene  # noqa: E402
 
 CANVAS = (320, 240)          # width, height of the rectified back region
 S_RANGE = (-0.85, 0.85)      # in half shoulder widths around the back centre
@@ -80,7 +80,7 @@ def align_stack(patches, rounds=3):
 
 def collect(video, det_path, camera_path, background_path, scene_dir, count):
     """Rectified back regions from one scene: {team: [(contribution, player, frame)]}, the best `count` per team, not too many from one player."""
-    sc = vl.load_scene(video, det_path, camera_path, background_path, scene_dir)
+    sc = load_scene(video, det_path, camera_path, background_path, scene_dir)
     cap = video_io.open_video(sc["video"])
     H, n = sc["H"], sc["n"]
     teams = {}
@@ -103,7 +103,7 @@ def collect(video, det_path, camera_path, background_path, scene_dir, count):
             ok, image = cap.read()
             if not ok:
                 continue
-            p = patch(image[li * H:(li + 1) * H], sc["cam"], vl.LENSES[li], player["world"][f], n)
+            p = patch(image[li * H:(li + 1) * H], sc["cam"], veo_camera.LENSES[li], player["world"][f], n)
             if p is None:
                 continue
             got.append((p, f"{Path(str(scene_dir)).name}:{player['id']}", int(f), float(c[5])))

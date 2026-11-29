@@ -21,10 +21,10 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+import veo_camera
 import video_io
 
 REPO = Path(__file__).resolve().parent.parent
-os.environ.setdefault("HF_HOME", str(REPO / "models" / "hf"))   # model only local, not checked in
 
 MODEL_ID = "facebook/dinov2-small"
 WIDTH = 768                 # pooler output (384) and mean of the image patches (384)
@@ -37,7 +37,6 @@ CACHE_FORMAT = 1.0
 MIN_TRAIN = 40              # detections from which a group (track or chain) counts when learning the match feature
 MIN_GROUPS = 4              # learning needs at least this many groups
 SHRINK = 0.5                # share of the identity matrix in the within-group scatter (stabilises with little data)
-LENSES = ("left", "right")
 MEAN = (0.485, 0.456, 0.406)
 STD = (0.229, 0.224, 0.225)
 
@@ -55,12 +54,19 @@ class SceneLooks:
         return {(int(f), int(li), int(j)): i for i, (f, li, j) in enumerate(zip(self.frame, self.lens, self.box))}
 
 
+def _local_models() -> None:
+    """Points the model cache to the project folder (before the first import of transformers); only local, not checked in."""
+    os.environ.setdefault("HF_HOME", str(REPO / "models" / "hf"))
+
+
 def _model_dir() -> Path:
+    _local_models()
     return Path(os.environ["HF_HOME"]) / "hub" / ("models--" + MODEL_ID.replace("/", "--"))
 
 
 def load_net():
     """DINOv2-small from the local folder; None without the model or on an error (then without appearance)."""
+    _local_models()
     try:
         import torch
         from transformers import AutoModel
@@ -145,7 +151,7 @@ def read_scene(video: str | Path, det_path: str | Path) -> SceneLooks | None:
         if not ok:
             break
         if f % EVERY == 0:
-            for li, name in enumerate(LENSES):
+            for li, name in enumerate(veo_camera.LENSES):
                 lens_image = image[li * half:(li + 1) * half]
                 a = index[f, li, 0]
                 for j, box in enumerate(det["frames"][f][name]):
@@ -208,9 +214,8 @@ def learn_fingerprint(scene: SceneLooks, where: Mapping[tuple[int, int, int], in
 
 def metres_per_pixel(cam, lens: int, ground: np.ndarray) -> np.ndarray:
     """Metres per pixel in the vertical at ground points (n, 2) of a lens."""
-    name = LENSES[lens]
+    name = veo_camera.LENSES[lens]
     foot = np.column_stack([ground, np.zeros(len(ground))])
-    import veo_camera
     dv = np.abs(veo_camera.project(cam, name, foot + [0, 0, 1.0])[:, 1] - veo_camera.project(cam, name, foot)[:, 1])
     return 1.0 / np.where(dv > 0, dv, np.nan)
 

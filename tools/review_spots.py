@@ -26,6 +26,8 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
 import reference as ref  # noqa: E402
+import veo_camera  # noqa: E402
+from detection_ground import load_scene  # noqa: E402
 
 OCCLUDE = 0.3        # share of the smaller box from which an overlap counts as occlusion
 GAP_S = 0.5          # s: shorter pauses in an occlusion belong to it
@@ -40,7 +42,6 @@ CONTROL_AWAY_S = 2.0  # s: control spots this far away from spots of the same pl
 CROP_MIN = 400       # px: smallest width of the crop (players are only about 25 × 60 px)
 CROP_PAD = 60        # px: margin around the boxes
 CROP_ASPECT = 1.6    # width : height of the crop, always the same so the view stays large and calm
-LENS_SIZE = (2048, 1024)
 PRIORITY = {"split": 3.0, "link": 3.0, "veo": 3.0, "occlusion": 2.0, "end": 2.0, "start": 2.0,
             "number-unsure": 1.5, "number": 1.0, "control": 0.5}
 LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
@@ -66,7 +67,7 @@ def _runs(frames: Sequence[int], gap: int) -> list[tuple[int, int]]:
 class _Scene:
     """Helper data: detections per player, players per frame."""
 
-    def __init__(self, identity: Mapping, boxes: Mapping, ground: Mapping, n_frames: int, lens_size=LENS_SIZE):
+    def __init__(self, identity: Mapping, boxes: Mapping, ground: Mapping, n_frames: int, lens_size=veo_camera.LENS_SIZE):
         self.fps = identity["fps"]
         self.lens_size = tuple(lens_size)
         self.n = n_frames
@@ -139,7 +140,7 @@ def _spot(sc: _Scene, kinds: Sequence[str], frame: int, lo: int, hi: int, player
 
 def find_spots(identity: Mapping, boxes: Mapping, ground: Mapping, pitch: tuple[float, float], n_frames: int,
                best_back: Mapping[str, int] | None = None, unsure: Mapping[str, int] | None = None,
-               veo: Sequence[tuple[int, str]] = (), lens_size: Sequence[int] = LENS_SIZE) -> list[ref.Spot]:
+               veo: Sequence[tuple[int, str]] = (), lens_size: Sequence[int] = veo_camera.LENS_SIZE) -> list[ref.Spot]:
     """Disputed spots, ordered by time. boxes, ground: (frame, lens, box) -> box in the frame / ground position;
     best_back: player with number -> frame of the best reading of the back; unsure: player -> frame; veo: (frame, player)."""
     sc = _Scene(identity, boxes, ground, n_frames, lens_size)
@@ -193,7 +194,7 @@ def find_spots(identity: Mapping, boxes: Mapping, ground: Mapping, pitch: tuple[
 
 
 def control_spots(identity: Mapping, boxes: Mapping, spots: Sequence[ref.Spot], n_frames: int, seed: int,
-                  n: int = 5, lens_size: Sequence[int] = LENS_SIZE) -> list[ref.Spot]:
+                  n: int = 5, lens_size: Sequence[int] = veo_camera.LENS_SIZE) -> list[ref.Spot]:
     """n random spots without a reason: a player who is visible 1.5 s before and after, not close to a
     spot with them. The same seed gives the same spots."""
     sc = _Scene(identity, boxes, {}, n_frames, lens_size)
@@ -236,30 +237,9 @@ def update(path: Path, scene: str, identity: Mapping, spots: list[ref.Spot], see
         answers += auto({a.spot for a in answers if not a.repeat})
     # answers whose spot was not found again stay in the file: they are the user's work, and the report counts them as orphaned
     data = ref.to_json(scene, identity.get("stamp", ""), spots, answers + orphaned, seed)
-    tmp = Path(f"{path}.tmp")
-    tmp.write_text(json.dumps(data, ensure_ascii=False) + "\n")
-    tmp.replace(path)
+    ref.save(path, data)
     decided = {a.spot for a in answers if not a.repeat}
     return sum(1 for s in spots if s.id not in decided), orphaned
-
-
-def load_scene(det_path: str, camera_path: str, identity: Mapping):
-    """Boxes and ground positions (middle of the box's bottom edge) of all detections in the assignment."""
-    import veo_camera
-    det = json.loads(Path(det_path).read_text())
-    cam = veo_camera.load(camera_path)
-    boxes, ground = {}, {}
-    for p in identity["players"].values():
-        for f, lens, box in p["detections"]:
-            boxes[(f, lens, box)] = det["frames"][f][veo_camera.LENSES[lens]][box][:4]
-    keys = list(boxes)
-    for li, lens in enumerate(veo_camera.LENSES):
-        mine = [k for k in keys if k[1] == li]
-        if mine:
-            b = np.array([boxes[k] for k in mine], float)
-            g, _ = veo_camera.to_ground(cam, lens, np.column_stack([(b[:, 0] + b[:, 2]) / 2, b[:, 3]]))
-            ground.update({k: tuple(v) for k, v in zip(mine, g)})
-    return det, cam, boxes, ground
 
 
 def number_frames(det_path: str, identity: Mapping) -> tuple[dict, dict]:
@@ -305,8 +285,8 @@ def main(argv: list[str] | None = None) -> None:
     veo = veo_changes(identity, ground, det, *args.veo) if args.veo else []
     n = len(det["frames"])
     spots = find_spots(identity, boxes, ground, (cam["pitch"]["length"], cam["pitch"]["width"]), n, best, unsure, veo,
-                       det.get("lensSize", LENS_SIZE))
-    spots += control_spots(identity, boxes, spots, n, args.seed, args.control, det.get("lensSize", LENS_SIZE))
+                       det.get("lensSize", veo_camera.LENS_SIZE))
+    spots += control_spots(identity, boxes, spots, n, args.seed, args.control, det.get("lensSize", veo_camera.LENS_SIZE))
     spots.sort(key=lambda s: (s.frame, s.id))
     auto = auto_for(args.detections, identity, spots)
     open_, orphaned = update(path, Path(args.detections).name.split(".")[0], identity, spots, args.seed, auto)
@@ -342,21 +322,7 @@ def veo_changes(identity: Mapping, ground: Mapping, det: Mapping, veo_dir: str, 
     truth = [at(float(start) + fr["t"]) for fr in det["frames"]]
     positions = {name: {d[0]: np.asarray(ground[tuple(d)]) for d in p["detections"]} for name, p in identity["players"].items()}
     matched = track_players.match_reference(positions, truth)
-    fps = identity["fps"]
-    out = []
-    for name, frames in matched.items():
-        runs: list[list] = []
-        for f in sorted(frames):
-            r = frames[f]
-            if r is None:
-                continue
-            if runs and runs[-1][0] == r:
-                runs[-1][2] = f
-            else:
-                runs.append([r, f, f])
-        stable = [r for r in runs if r[2] - r[1] >= fps]
-        out += [(b[1], name) for a, b in zip(stable, stable[1:]) if a[0] != b[0]]
-    return out
+    return [(f, name) for f, name, _, _ in jersey_eval.changes(matched, identity["fps"])]
 
 
 if __name__ == "__main__":

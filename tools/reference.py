@@ -1,6 +1,6 @@
 """Own reference of a scene: persons from the analysis's assignment and the answers at disputed spots.
 
-Pure logic with no file, video or network access (specs/003-own-reference/data-model.md, research.md R2):
+Pure logic with no video or network access and, except for `save`, no file access (specs/003-own-reference/data-model.md, research.md R2):
   - Each disputed spot cuts its participants into segments (before, after). Spots about the number do not
     cut.
   - An answer links segments: the segment after the spot belongs to the person of a segment before it, is
@@ -10,9 +10,13 @@ Pure logic with no file, video or network access (specs/003-own-reference/data-m
   - Answers are attached to the frame, lens and box of their participants and are found again through them after a new
     analysis.
 """
+import json
 from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass, field
+from pathlib import Path
+
+from scene_util import box_iou
 
 NO_CUT = ("number", "number-unsure")   # spots only about the number: no cut
 REFIND_IOU = 0.5                       # overlap of the anchor boxes when finding again
@@ -178,16 +182,8 @@ def conflicts(identity: Mapping, p: Persons) -> list[str]:
     return out
 
 
-def _iou(a: Sequence[float], b: Sequence[float]) -> float:
-    ix = max(0.0, min(a[2], b[2]) - max(a[0], b[0]))
-    iy = max(0.0, min(a[3], b[3]) - max(a[1], b[1]))
-    inter = ix * iy
-    union = (a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - inter
-    return inter / union if union > 0 else 0.0
-
-
 def _same(a: Sequence, b: Sequence) -> bool:
-    return a[0] == b[0] and a[1] == b[1] and _iou(a[3:7], b[3:7]) > REFIND_IOU
+    return a[0] == b[0] and a[1] == b[1] and box_iou(a[3:7], b[3:7]) > REFIND_IOU
 
 
 def _match(s: Spot, t: Spot) -> dict[str, str] | None:
@@ -195,7 +191,7 @@ def _match(s: Spot, t: Spot) -> dict[str, str] | None:
     letters = {}
     for side in ("before", "after"):
         for p in getattr(s, side):
-            q = max((q for q in getattr(t, side) if _same(p.anchor, q.anchor)), key=lambda q: _iou(p.anchor[3:7], q.anchor[3:7]), default=None)
+            q = max((q for q in getattr(t, side) if _same(p.anchor, q.anchor)), key=lambda q: box_iou(p.anchor[3:7], q.anchor[3:7]), default=None)
             if q is None:
                 return None
             letters[p.letter] = q.letter
@@ -248,3 +244,11 @@ def from_json(data: Mapping) -> tuple[list[Spot], list[Answer], int]:
         spots.append(Spot(**d))
     answers = [Answer(**a) for a in data["answers"]]
     return spots, answers, int(data.get("seed", 0))
+
+
+def save(path: Path | str, data: Mapping) -> None:
+    """Writes the reference file (the result of to_json) atomically: a temporary file next to it, then renamed over it."""
+    path = Path(path)
+    tmp = Path(f"{path}.tmp")
+    tmp.write_text(json.dumps(data, ensure_ascii=False) + "\n")
+    tmp.replace(path)
