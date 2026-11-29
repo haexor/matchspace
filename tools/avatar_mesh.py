@@ -1,4 +1,4 @@
-"""The viewer's body mesh per frame: surface at the texels of the video texture (part of tools/veo_looks.py, data from tools/avatar_bake.py).
+"""The viewer's body mesh per frame: surface at the texels of the video texture (used by tools/looks_observe.py and tools/looks_from_photo.py, data from tools/avatar_bake.py).
 
 The viewer draws each player with a fixed mesh whose points have fixed texture coordinates (web/avatar-look.js: body part, polar angle around
 the axis, position t along the axis). Here the same mapping is computed backwards: for each texel of the tile the triangle of the mesh that lies
@@ -36,14 +36,16 @@ class AvatarMesh:
         self._map(segments)
 
     def _map(self, segments):
-        """Per texel of the tile: triangle (3 mesh points) and barycentric coordinates; -1 = no mesh there."""
+        """Per texel of the tile: triangle (3 mesh points) and barycentric coordinates; -1 = no mesh there. `segments` are looks_surface.Segment (tile region `rect`, range `t`)."""
         T = self.tile
         self.tri = np.full((T * T, 3), -1, int)
         self.bary = np.zeros((T * T, 3))
         look = self.look
         angle = np.arctan2(look[:, 1], look[:, 0])
         part = look[:, 3].astype(int)
-        for s, (_, (x, y, w, h), (t0, t1), _) in enumerate(segments):
+        for s, seg in enumerate(segments):
+            x, y, w, h = seg.rect
+            t0, t1 = seg.t
             faces = self.faces[(part[self.faces] == s).all(axis=1)]
             for face in faces:
                 a, t = angle[face].copy(), look[face, 2]
