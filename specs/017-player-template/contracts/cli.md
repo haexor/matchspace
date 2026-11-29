@@ -1,0 +1,46 @@
+# Contract: command-line tools
+
+All tools run from the repository root; paths are repository-relative.
+
+## `tools/template_build.py` (plain Python; starts Blender)
+
+```
+python tools/template_build.py PRESET [--out web/models/player] [--work data/work/template] [--check]
+```
+
+- Fetches MPFB (commit pinned in `presets.json.source.mpfb`), the MakeHuman eyes (pinned commit) and the asset pack
+  (Nix hash) into `--work`, prepares an isolated Blender profile there and runs
+  `nix shell --inputs-from . nixpkgs#blender --command blender -b --python tools/template_blender.py -- ...`.
+- Writes `template-<PRESET>.glb` and updates the preset entry and `atlas` in `presets.json`.
+- `--check`: prints sizes, vertex counts, bone names and the `cover` coverage without writing.
+- Exit 1 with a clear message if a pinned source cannot be fetched or its hash differs.
+
+## `tools/kit_atlas.py`
+
+```
+python tools/kit_atlas.py web/data/SCENE [--team TEAM]
+```
+
+- Reads `looks.kit.teams.<team>` (sheet, boxes, shape) and `presets.json.atlas`; writes `kit/<team>-atlas.png` and the
+  `atlas` entry in `meta.json` (atomic write). Also run by `tools/kit_sheet.py --scene`.
+
+## `tools/kit_sheet.py --scene ... --figure PRESET` (new option)
+
+- Sets `teams.<team>.figure` in the scene's `meta.json`; unknown preset → exit 1 listing the presets.
+
+## `tools/hair_style.py`
+
+```
+python tools/hair_style.py web/data/SCENE AI_DIR
+```
+
+- Writes `looks.hair.<player>` for every player with image-AI views; players without views get `source: default` and a
+  reason. No paid calls.
+
+## `tools/face_atlas.py` (stage 2)
+
+```
+python tools/face_atlas.py web/data/SCENE AI_DIR [--player ID]
+```
+
+- Writes `faces/<player>.png` and `looks.face.<player>`; never changes the AI image's colours.
