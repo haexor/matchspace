@@ -48,7 +48,7 @@ done
 ```sh
 .venv/bin/python tools/review_spots.py $W/scene_705.det.json $W/camera.json --veo $V $W/veo_align.json 705
 .venv/bin/python tools/review_server.py $W/scene_705.mp4 $W/scene_705.det.json
-# Browser: http://127.0.0.1:8766/
+# Browser: open the /review URL that the server prints (needs the build: nix develop --command pnpm -C web generate)
 ```
 
 **Expected**:

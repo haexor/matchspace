@@ -1,6 +1,6 @@
 """The viewer's body mesh per frame: surface at the texels of the video texture (used by tools/looks_observe.py and tools/looks_from_photo.py, data from tools/avatar_bake.py).
 
-The viewer draws each player with a fixed mesh whose points have fixed texture coordinates (web/avatar-look.js: body part, polar angle around
+The viewer draws each player with a fixed mesh whose points have fixed texture coordinates (web/app/lib/scene/avatar-look.js: body part, polar angle around
 the axis, position t along the axis). Here the same mapping is computed backwards: for each texel of the tile the triangle of the mesh that lies
 there (once, in the rest pose), and from it per frame the world position and normal of this texel with the viewer's bone matrices (skin weights).
 """

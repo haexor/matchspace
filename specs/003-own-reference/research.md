@@ -82,7 +82,7 @@ The basis is the state after feature 002 (scenes 705 and 722 of the home match o
 ## R3 Review tool
 
 - **Decision**: A small local web server from the Python standard library (`http.server`), bound only to
-  `127.0.0.1`, and a plain page under `web/review/` without foreign scripts:
+  `127.0.0.1`, and the review page (`/review` of the web app, built into `web/.output/public`) without foreign scripts:
   - **Server** (`tools/review_server.py`): serves the page, the scene video from `data/work/` with range requests
     (needed for seeking in the video), the spots as JSON, accepts answers and writes them immediately and
     atomically into the reference file.

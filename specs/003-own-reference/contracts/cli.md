@@ -21,7 +21,7 @@ All tools read and write only locally. Reports and references only under `data/w
 .venv/bin/python tools/review_server.py SCENEVIDEO DETECTIONS.json [--port 8766]
 ```
 
-- Starts the server at `127.0.0.1` and prints the address (`http://127.0.0.1:8766/`).
+- Starts the server at `127.0.0.1` and prints the address of the `/review` page (`http://127.0.0.1:8766/review` by default; it serves the build in `web/.output/public`, made with `nix develop --command pnpm -C web generate`).
 - Interface see [review-api.md](review-api.md). Quit with Ctrl+C; every answer is already saved by then.
 
 ## Measure

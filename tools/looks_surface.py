@@ -114,7 +114,7 @@ def surface(J, n, height, cells, yaw=None):
             centre = A[:, None] + t[..., None] * (B - A)[:, None]
         if name == "torso" and yaw is not None:
             th = th + yaw[:, None]
-        # th is the polar angle around the axis (not the ellipse parameter): that is how the viewer reads it (web/avatar-look.js, atan2 of the mesh points around the
+        # th is the polar angle around the axis (not the ellipse parameter): that is how the viewer reads it (web/app/lib/scene/avatar-look.js, atan2 of the mesh points around the
         # axis). With the ellipse parameter a feature (e.g. the number) would sit in the viewer shifted and distorted by rz/rx.
         cos, sin = np.cos(th)[..., None], np.sin(th)[..., None]
         rho = 1.0 / np.sqrt((cos / rz[..., None]) ** 2 + (sin / rx[..., None]) ** 2)

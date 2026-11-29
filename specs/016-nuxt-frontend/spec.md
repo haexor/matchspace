@@ -1,6 +1,6 @@
 # Feature 016: Nuxt Frontend
 
-**Status**: in implementation
+**Status**: implemented and verified
 **Reference**: owner decision of 2026-11-28 ("for the frontend I want Nuxt, i18n and haex-ui"), [plan.md](plan.md)
 
 ## Background

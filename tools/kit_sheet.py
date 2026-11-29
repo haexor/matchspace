@@ -4,7 +4,7 @@
 Why: on the players' views (tools/photo_ai.py) shirt, shorts and socks are one body in one texture, their edges run into each other (jagged hems, spongy
 areas). The kit is the same for each team; it differs only by size (body measurements, in the viewer), shirt number and back lettering (printed on in the viewer) and what a player
 wears in addition (base layer, gloves, boots: tools/kit_player.py). The image AI gets the four views of ONE player of the team as reference and draws a sheet with
-the pieces separately on a neutral background: shirt front and back (without number), shorts front and back, socks. The sheet is the texture of the garment shells (web/garments.js).
+the pieces separately on a neutral background: shirt front and back (without number), shorts front and back, socks. The sheet is the texture of the garment shells (web/app/lib/scene/garments.js).
 
 Usage (key OPENROUTER_API_KEY from the environment or .env in the project folder):
     python tools/kit_sheet.py TEAM AI_DIR TEAMS.json --reference PLAYER --output FOLDER [--model M] [--max-cost 0.5] [--redo] [--dry-run]

@@ -214,6 +214,8 @@ Hand-parsed options follow the same map: `--verbiete`/`--erlaube` → `--forbid`
 | `web/spielen.js` | `web/play.js` |
 | `web/models/player/LIZENZ.txt` (untracked, `.gitignore` rule `models/`) | `LICENSE.txt` |
 
+Note: feature 016 (Nuxt frontend) later replaced these four pages and scripts by the routes `/player` and `/play` (`web/app/pages/player.vue`, `web/app/pages/play.vue`); the names `web/player.html`, `web/player.js`, `web/play.html` and `web/play.js` no longer exist.
+
 ### Cost ledger `kosten.jsonl` entries
 
 | German | English |
