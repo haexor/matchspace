@@ -34,6 +34,11 @@ RANKING = {"szene": "scene", "punkte": "points", "fensterStartS": "windowStartS"
            "ballfuehrerHoehePx": "ballCarrierHeightPx", "nahtanteil": "seamShare", "beteiligte": "involved", "moeglicheKontakte": "possibleContacts", "bilder": "frames"}
 TEAM_NAMES = {("own", "Wir"): "Own", ("opponent", "Gegner"): "Opponent", ("referee", "Schiedsrichter"): "Referee", ("home", "Heim"): "Home", ("away", "Gast"): "Away"}
 LEDGER = {"kind": {"bild": "image", "urteil": "verdict"}, "source": {"geschätzt": "estimated", "unbekannt": "unknown"}}
+def folder_token(token: str) -> str:
+    """The English word for a German folder-name token; a trailing number stays (`nah2` -> `close2`)."""
+    word, digits = re.fullmatch(r"(.*?)(\d*)", token, re.DOTALL).groups()
+    return FOLDER_TOKENS[word] + digits if word in FOLDER_TOKENS else token
+
 BENCH_DIRS = {"eingabe": "inputs", "ergebnis": "results"}
 SENTENCES = {   # German sentence a tool wrote -> English (the tools write the English one from now on); English sentences are added below as known too, so a migrated file is not "unknown"
     "Positionen und Spuren aus dem Panorama gemessen (eigenes Tracking, ohne Veo), Rückennummern selbst aus dem Video gelesen (tools/jersey_reader.py), unlesbare bleiben unbekannt.": "Positions and tracks measured from the panorama (own tracking, without Veo), shirt numbers read from the video itself (tools/jersey_reader.py), unreadable ones stay unknown.",
@@ -335,7 +340,7 @@ def plan_ledger(path: Path) -> list[Change]:
 
 def plan(roots: list[Path], rename_folders: bool = False) -> list[Change]:
     """Every planned change under the roots (no side effects). Folders you named yourself are renamed only with `rename_folders`."""
-    out, renamed, id_files = [], {}, []
+    out, renamed, id_files, claimed = [], {}, [], {}   # claimed: target folder -> the folder that wants it first
     for root in roots:
         stack = [root]
         while stack:
@@ -345,11 +350,11 @@ def plan(roots: list[Path], rename_folders: bool = False) -> list[Change]:
             out += plan_scene(d) + plan_work_files(d) + plan_candidates(d) + plan_ai(d) + plan_comparison(d) + plan_team_text(d)
             out += [c for n in files if re.fullmatch(r"(kosten|costs)[\w.-]*\.jsonl", n) for c in plan_ledger(d / n)]
             id_files += [d / n for n in files if n.endswith(".json") and re.search(r"identity|reference|report", n)]
-            for name in (n for n in dirs if any(t in FOLDER_TOKENS for t in n.split("-")) and d.name not in set(BENCH_DIRS) | set(BENCH_DIRS.values())):
-                new = "-".join(FOLDER_TOKENS.get(t, t) for t in name.split("-"))
+            for name in (n for n in dirs if any(folder_token(t) != t for t in n.split("-")) and d.name not in set(BENCH_DIRS) | set(BENCH_DIRS.values())):
+                new = "-".join(folder_token(t) for t in name.split("-"))
                 out.append(rename(d / name, d / new, "N") if rename_folders else Change("keep", d / name, d / new, f"needs --rename-folders ({name} -> {new})", "N"))
-                if out[-1].kind == "rename" and (d / name / "meta.json").is_file():
-                    renamed[name] = new
+                if out[-1].kind == "rename" and (d / name / "meta.json").is_file() and claimed.setdefault(d / new, d / name) == d / name:
+                    renamed[name] = new   # not for a folder that loses a duplicate target: its references must keep naming it
     for path in id_files if renamed else []:
         loaded = load_json(path, 20_000_000)
         if loaded and isinstance(loaded[0], dict) and Path(str(loaded[0].get("scene"))).name in renamed:
