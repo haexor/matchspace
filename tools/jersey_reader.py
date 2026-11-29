@@ -30,6 +30,7 @@ import cv2
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
+import atomic_write  # noqa: E402
 import jersey_synth  # noqa: E402
 from jersey_identity import CLASSES, MAX_NO_NUMBER, NO_NUMBER, Reading  # noqa: E402
 import video_io  # noqa: E402
@@ -300,7 +301,7 @@ def train(out: Path, negatives: list[str], seed: int, samples: int, epochs: int,
         acc = float((predict(net, device, xv).argmax(1) == yv).mean())
         print(f"  Round {epoch + 1}/{epochs}: loss {loss.item():.3f}, hits on check set {acc:.1%}", flush=True)
     out.parent.mkdir(parents=True, exist_ok=True)
-    torch.save(net.state_dict(), out)
+    atomic_write.atomic_write(out, lambda f: torch.save(net.state_dict(), f))
     print(f"-> {out} ({time.time() - began:.0f} s)")
     return acc
 
@@ -359,8 +360,8 @@ def read_scene(video: str | Path, det_path: str | Path, model_path: str | Path =
     m = np.array(meta, np.float64).reshape(-1, 4)
     out = SceneReadings(m[:, 0].astype(np.int32), m[:, 1].astype(np.int8), m[:, 2].astype(np.int32),
                         probs.astype(np.float16), m[:, 3].astype(np.float32))
-    np.savez_compressed(cache, frame=out.frame, lens=out.lens, box=out.box, probs=out.probs, height=out.height,
-                        stamp=stamp)
+    atomic_write.save_npz(cache, frame=out.frame, lens=out.lens, box=out.box, probs=out.probs, height=out.height,
+                          stamp=stamp)
     if crops_dir is not None:
         _write_crops(check_private_dir(crops_dir), crops, out)
     return out

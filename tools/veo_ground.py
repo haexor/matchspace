@@ -22,6 +22,7 @@ import cv2
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
+import atomic_write  # noqa: E402
 import veo_camera  # noqa: E402
 import video_io  # noqa: E402
 
@@ -101,7 +102,7 @@ def main(camera_path, video, *match_dirs):
                                     "note": "Aerial image from the Veo panorama, median over time (tools/veo_ground.py)"}
         if fade:
             meta["pitch"]["texture"]["fade"] = fade
-        (match_dir / "meta.json").write_text(json.dumps(meta, indent=2, ensure_ascii=False) + "\n")
+        atomic_write.write_json(match_dir / "meta.json", meta, trailing_newline=True, indent=2, ensure_ascii=False)
         print(f"-> {match_dir / 'ground.jpg'}")
 
 

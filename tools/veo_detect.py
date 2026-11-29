@@ -7,12 +7,12 @@ Usage:
 Output: for each processed frame the time in the clip and the boxes per lens
 (x1, y1, x2, y2, confidence) in pixels of the respective lens image.
 """
-import json
 import sys
 
 import cv2
 from ultralytics import YOLO
 
+import atomic_write
 import video_io
 
 
@@ -39,7 +39,7 @@ def main(video, out, rate="1"):
             if len(frames) % 20 == 0:
                 print(f"{len(frames)} frames, t={index / fps:.0f}s", flush=True)
         index += 1
-    json.dump({"video": video, "fps": fps, "lensSize": [int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)), half], "frames": frames}, open(out, "w"))
+    atomic_write.write_json(out, {"video": video, "fps": fps, "lensSize": [int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)), half], "frames": frames})
     print(f"{len(frames)} frames -> {out}")
 
 

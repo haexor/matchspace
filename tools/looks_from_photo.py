@@ -25,6 +25,7 @@ import cv2
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
+import atomic_write  # noqa: E402
 import avatar_mesh  # noqa: E402
 import looks_surface  # noqa: E402
 import looks_texture  # noqa: E402
@@ -255,7 +256,7 @@ def write_scene(scene_dir, out_dir, meta, out, fits, images, J, k, player, photo
         meta["looks"].setdefault("skin", {})[player] = [int(v) for v in np.clip(skin_bgr[::-1], 0, 255)]      # skin colour (RGB): tools/kit_player.py uses it to tell skin from base layer and glove
     meta["looks"]["faceFromModel"] = True      # the viewer draws the face (eyes, brows, nose, mouth) with the model; the photo supplies skin tone, hair, ears
     meta["looks"].setdefault("fromPhoto", {})[player] = {v: Path(p).name for v, p in photos.items()}
-    (out_dir / "meta.json").write_text(json.dumps(meta, indent=2, ensure_ascii=False) + "\n")
+    atomic_write.write_json(out_dir / "meta.json", meta, trailing_newline=True, indent=2, ensure_ascii=False)
 
 
 def debug_overlay(debug, fits, images, segments, mesh, J, cell, out_cell):

@@ -17,6 +17,7 @@ import cv2
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
+import atomic_write  # noqa: E402
 import foot_fit  # noqa: E402
 import pose_fit  # noqa: E402
 import pose_limits  # noqa: E402
@@ -237,7 +238,7 @@ def search_without_box(run, observed, smooth):
             if len(pending) >= 64:
                 flush()
     flush()
-    np.savez_compressed(cache_path, stamp=stamp, **{f"kp|{k[0]}|{k[1]}": v for k, v in vkp.items()}, **{f"vb|{k[0]}|{k[1]}": v for k, v in vbox.items()})
+    atomic_write.save_npz(cache_path, stamp=stamp, **{f"kp|{k[0]}|{k[1]}": v for k, v in vkp.items()}, **{f"vb|{k[0]}|{k[1]}": v for k, v in vbox.items()})
     return vkp, vbox
 
 

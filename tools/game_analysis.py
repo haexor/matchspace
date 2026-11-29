@@ -25,6 +25,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
+import atomic_write  # noqa: E402
 import track_file  # noqa: E402
 
 GOAL_WIDTH = 7.32
@@ -177,7 +178,7 @@ def main(argv) -> None:
     if not attack:
         sys.exit("Attacking direction unknown: give --attack own=+1,opponent=-1 (+1 = goal at +x). Without it no statement.")
     result = analyse(scene, attack)
-    (Path(args.scene) / "analysis.json").write_text(json.dumps(result, ensure_ascii=False, indent=1))
+    atomic_write.write_json(Path(args.scene) / "analysis.json", result, ensure_ascii=False, indent=1)
     for r in result["rows"]:
         o, lane = r["offside"], r["shotLane"]
         print(f"{r['time']:.1f} s {r['kind']} by {r['player']}: "

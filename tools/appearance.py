@@ -21,6 +21,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+import atomic_write
 import veo_camera
 import video_io
 
@@ -166,8 +167,8 @@ def read_scene(video: str | Path, det_path: str | Path) -> SceneLooks | None:
     m = np.array(meta, np.float64).reshape(-1, 4)
     out = SceneLooks(m[:, 0].astype(np.int32), m[:, 1].astype(np.int8), m[:, 2].astype(np.int32),
                      embedding.astype(np.float16), m[:, 3].astype(np.float32))
-    np.savez_compressed(cache, frame=out.frame, lens=out.lens, box=out.box, embedding=out.embedding,
-                        height=out.height, stamp=stamp)
+    atomic_write.save_npz(cache, frame=out.frame, lens=out.lens, box=out.box, embedding=out.embedding,
+                          height=out.height, stamp=stamp)
     return out
 
 

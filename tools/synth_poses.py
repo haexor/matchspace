@@ -53,6 +53,7 @@ BONES = [
 def main(match_dir, minutes=None):
     import numpy as np
     sys.path.insert(0, str(Path(__file__).parent))
+    import atomic_write
     import foot_planting
     import pose_fit
     import pose_limits
@@ -96,7 +97,7 @@ def main(match_dir, minutes=None):
     for old in out_dir.glob("*.bin"):
         old.unlink()
     for c in range(chunks):
-        out[c * CHUNK_FRAMES:(c + 1) * CHUNK_FRAMES].astype("<i2").tofile(out_dir / f"{c:03d}.bin")
+        atomic_write.atomic_write(out_dir / f"{c:03d}.bin", out[c * CHUNK_FRAMES:(c + 1) * CHUNK_FRAMES].astype("<i2").tofile)
 
     meta["version"] = 1
     meta["poses"] = {
@@ -116,7 +117,7 @@ def main(match_dir, minutes=None):
                       for a, b, r, part in BONES],
         },
     }
-    meta_path.write_text(json.dumps(meta, indent=2, ensure_ascii=False) + "\n")
+    atomic_write.write_json(meta_path, meta, trailing_newline=True, indent=2, ensure_ascii=False)
     print(f"{chunks} pose files -> {out_dir}")
 
 

@@ -34,6 +34,7 @@ import cv2
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
+import atomic_write  # noqa: E402
 from looks_observe import fit_yaw, frames, load_scene, observe  # noqa: E402
 from looks_surface import COLUMNS, FOOT_LIFT, HEAD_SHARE, SEGMENTS, TILE  # noqa: E402
 from looks_texture import ENOUGH, OUTLIER, VIEW_DEPTH, align, sample, view_texture  # noqa: E402
@@ -190,7 +191,7 @@ def write_looks(scene_dir, players, filled, team_tiles, seen, used, began):
                   "computed pose, averaged over all frames; spots never seen come from the opposite side, for shirt/shorts/socks "
                   "from the team and otherwise from the player's own row.",
     }
-    meta_path.write_text(json.dumps(full, indent=2, ensure_ascii=False) + "\n")
+    atomic_write.write_json(meta_path, full, trailing_newline=True, indent=2, ensure_ascii=False)
     print(f"-> {scene_dir / 'looks.png'} ({atlas.shape[1]} × {atlas.shape[0]}), {time.time() - began:.0f} s")
     return atlas
 
@@ -222,7 +223,7 @@ def main(video, det_path, camera_path, background_path, scene_dir, check_path=No
     filled, team_tiles = fill_unseen(players, colour, weight, seen)
     atlas = write_looks(scene_dir, players, filled, team_tiles, seen, used, began)
     if check_path:
-        np.savez_compressed(f"{check_path}.npz", weight=weight, colour=colour, ids=[p["id"] for p in players])
+        atomic_write.save_npz(f"{check_path}.npz", weight=weight, colour=colour, ids=[p["id"] for p in players])
         big = cv2.resize(atlas, None, fx=3, fy=3, interpolation=cv2.INTER_NEAREST)
         for k, p in enumerate(players):
             cv2.putText(big, p["id"], ((k % COLUMNS) * TILE * 3 + 4, (k // COLUMNS) * TILE * 3 + 370), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (255, 255, 255), 2)

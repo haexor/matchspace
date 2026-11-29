@@ -21,6 +21,8 @@ from array import array
 from collections import Counter, defaultdict
 from pathlib import Path
 
+import atomic_write
+
 MISSING = -32768
 SCALE = 0.01
 FPS = 25
@@ -197,8 +199,7 @@ def main(export_path, out_dir, align_path=None, camera_path=None):
     out_dir.mkdir(parents=True, exist_ok=True)
     if sys.byteorder != "little":
         data.byteswap()
-    with open(out_dir / "tracks.bin", "wb") as f:
-        data.tofile(f)
+    atomic_write.atomic_write(out_dir / "tracks.bin", data.tofile)
 
     match = export.get("match", {})
     colors = {"red": "#d7263d", "green": "#1f9d55", "blue": "#1b65d6", "white": "#e8e8e8", "black": "#222222",
@@ -226,7 +227,7 @@ def main(export_path, out_dir, align_path=None, camera_path=None):
                         else "Pitch dimensions as given by Veo (length flat 105 m), not re-measured."),
         },
     }
-    (out_dir / "meta.json").write_text(json.dumps(meta, indent=2, ensure_ascii=False) + "\n")
+    atomic_write.write_json(out_dir / "meta.json", meta, trailing_newline=True, indent=2, ensure_ascii=False)
     named = sum(1 for e in entities if e["kind"] == "player" and "label" not in e)
     print(f"{total} frames, {E} objects ({named} with a shirt number, {E - 1 - named} without/referee) -> {out_dir}")
 

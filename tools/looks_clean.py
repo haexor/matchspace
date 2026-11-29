@@ -23,6 +23,7 @@ import cv2
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
+import atomic_write  # noqa: E402
 import boot_look  # noqa: E402
 
 TORSO = "torso"
@@ -144,7 +145,7 @@ def main(scene_dir, factor, keep_print=False):
     for s in segments:
         s["rect"] = [v * factor for v in s["rect"]]
     looks["cleaned"] = {"factor": factor, "numberBlobErased": erased, "boots": boots, "printKept": keep_print}
-    (scene_dir / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1))
+    atomic_write.write_json(scene_dir / "meta.json", meta, ensure_ascii=False, indent=1)
     print(f"Atlas {atlas.shape[1]}x{atlas.shape[0]} -> {big.shape[1]}x{big.shape[0]}; boot tiles repainted: {boots}; number blob removed: {', '.join(erased) or 'none'}")
 
 

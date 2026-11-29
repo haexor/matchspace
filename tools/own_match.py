@@ -14,6 +14,8 @@ import sys
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
+import atomic_write
+
 TEAMS = ("own", "opponent", "referee")
 KEYS = {"name", "teams", "periods"}
 TRACKS = {"file": "tracks.bin", "dtype": "int16le", "layout": "frame, entity, [x, y, z]", "scale": 0.01, "missing": -32768}
@@ -87,7 +89,7 @@ def main(argv: list[str] | None = None) -> None:
     if old.exists():   # keep aerial image and backdrop from an earlier run
         before = json.loads(old.read_text()).get("pitch", {})
         meta["pitch"].update({k: v for k, v in before.items() if k in ("texture", "backdrop")})
-    old.write_text(json.dumps(meta, indent=2, ensure_ascii=False) + "\n")
+    atomic_write.write_json(old, meta, trailing_newline=True, indent=2, ensure_ascii=False)
     print(f"Match folder {out}: {len(meta['periods'])} periods, pitch {meta['pitch']['length']:.1f} × {meta['pitch']['width']:.1f} m")
 
 

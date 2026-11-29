@@ -23,6 +23,7 @@ import numpy as np
 from scipy.linalg import solveh_banded
 
 sys.path.insert(0, str(Path(__file__).parent))
+import atomic_write  # noqa: E402
 from scene_util import convolve_same, segments  # noqa: E402
 
 V_MAX = 8.7        # m/s
@@ -130,7 +131,7 @@ def main(folder):
         moved += int((np.linalg.norm(np.nan_to_num(new - pos), axis=1) > 0.3).sum())
         tracks[:, i, :2] = np.where(np.isnan(new), missing, np.round(new / scale))
         tracks[gone, i, 2] = missing
-    tracks.tofile(folder / meta["tracks"]["file"])
+    atomic_write.atomic_write(folder / meta["tracks"]["file"], tracks.tofile)
     print(f"{folder}: highest speed before {worst:.0f} m/s; {cut} player frames removed at jumps, {moved} shifted by more than 0.3 m")
 
 

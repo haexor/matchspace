@@ -21,6 +21,7 @@ import cv2
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
+import atomic_write  # noqa: E402
 import veo_camera  # noqa: E402
 import video_io  # noqa: E402
 from looks_observe import load_scene  # noqa: E402
@@ -151,7 +152,7 @@ def main(video, det_path, camera_path, background_path, scene_dir, out_dir, only
         print(f"{player['id']}: {have}", flush=True)
         sheet_rows.append(np.hstack(tiles))
     cap.release()
-    index_path.write_text(json.dumps(index, indent=1, ensure_ascii=False))
+    atomic_write.write_json(index_path, index, indent=1, ensure_ascii=False)
     if sheet_rows:
         width = max(r.shape[1] for r in sheet_rows)
         sheet = np.vstack([np.pad(r, ((0, 0), (0, width - r.shape[1]), (0, 0))) for r in sheet_rows])

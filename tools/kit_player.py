@@ -20,6 +20,8 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+import atomic_write
+
 SKIN_CHROMA = 16.0       # chroma (a, b in Lab) up to this distance from the skin colour counts as skin
 SLEEVE_ROWS = (0.1, 0.6)  # forearm: share of the tile height in which the sleeve (base layer) lies
 HAND_ROWS = (0.8, 0.97)   # hand end of the forearm (t ≥ 1.16 from 0 to 1.45)
@@ -108,7 +110,7 @@ def main(scene_dir, source_dir=None):
         skin = np.array(skins[pid], np.float32) if pid in skins else None
         players.setdefault(pid, {}).update(variant_of([cut("lowerarm_l"), cut("lowerarm_r")], [cut("foot_l"), cut("foot_r")], skin))
         print(f"{pid}: {({k_: v for k_, v in players[pid].items() if k_ in ('baseLayer', 'gloves', 'boots')})}")
-    meta_path.write_text(json.dumps(meta, indent=2, ensure_ascii=False) + "\n")
+    atomic_write.write_json(meta_path, meta, trailing_newline=True, indent=2, ensure_ascii=False)
 
 
 if __name__ == "__main__":

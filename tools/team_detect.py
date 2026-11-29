@@ -22,6 +22,7 @@ import cv2
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
+import atomic_write  # noqa: E402
 import image_api as api  # noqa: E402
 import person_masks  # noqa: E402
 from looks_surface import SEGMENTS, TILE  # noqa: E402
@@ -163,7 +164,7 @@ def main(scene_dir, out_path, back_dir, cand_dir, read, infer=True):
         if conf >= MIN_CONFIDENCE and lines and not any("?" in t for t in lines):
             entry["backText"] = lines
         print(f"{team}: lettering read {lines or '-'} (confidence {conf:.2f}) -> {'adopted' if entry['backText'] else 'NOT adopted (illegible), no back lettering'}")
-    Path(out_path).write_text(json.dumps(teams, indent=1, ensure_ascii=False))
+    atomic_write.write_json(out_path, teams, indent=1, ensure_ascii=False)
     print(f"-> {out_path}: " + "; ".join(f"{t}: {e.get('shirt')}/{e.get('shorts')}/{e.get('socks')}" + (f" + {e['extra']}" if e.get('extra') else "") for t, e in teams.items()))
 
 
