@@ -61,7 +61,13 @@ async function loadPreset(url) {
   for (const [side, s] of [['Left', 'l'], ['Right', 'r']]) {
     sleeve[s] = { from: rest[side + 'Arm'].p, dir: driver.restDir[side + 'Arm'], length: 0.5 * rest[side + 'ForeArm'].p.distanceTo(rest[side + 'Arm'].p) };
   }
-  const sheetCtx = { sleeve, wristX: rest.LeftHand.p.x };
+  const sheetCtx = { sleeve, wristX: rest.LeftHand.p.x, shortsSpan: 0.86 };      // shortsSpan: the hem of the shorts stays inside the drawn shorts of the sheet
+  // Football boots (tools/template_garments.py football_boots): studs below the floor, a thin plate up to BOOT.sole, laces along the instep
+  const BOOT = { studs: 0.0005, sole: 0.012, laces: 0.045, laceWidth: 0.017 };
+  const bootZones = (colour) => {
+    const c = new THREE.Color(colour), light = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b > 0.35;
+    return { studs: BOOT.studs, height: BOOT.sole, laces: BOOT.laces, footX: Math.abs(rest.LeftFoot.p.x), laceWidth: BOOT.laceWidth, sole: light ? '#262626' : '#8a8a8a' };
+  };
   // Garments with texture coordinates for a kit sheet, once per garment and sheet layout (the teams' sheets differ, the players of a team share one)
   const sheetGeometry = new Map();
   function onSheet(name, source, kit) {
@@ -139,7 +145,7 @@ async function loadPreset(url) {
       } else if (o.name === 'Garment_socks') {
         o.material = cloth(colours.socks);
       } else if (o.name === 'Garment_boots') {
-        o.material = bootMaterial(variant.boots ?? '#202020');
+        o.material = bootMaterial(variant.boots ?? '#202020', bootZones(variant.boots ?? '#202020'));
       } else if (o.name === 'Garment_baseLayer') {
         if (variant.baseLayer) o.material = cloth(new THREE.Color(variant.baseLayer)); else drop.push(o);
       } else if (o.name === 'Garment_gloves') {

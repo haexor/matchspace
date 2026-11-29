@@ -196,7 +196,7 @@ export function garmentUv(name, geometry, kit, ctx) {
         const lo = edge[k][0] + t * (edge[k + 1][0] - edge[k][0]), hi = edge[k][1] + t * (edge[k + 1][1] - edge[k][1]);
         fx = lo + fx * (hi - lo);
       }
-      put(i, ...at(r, fx, 0.02 + 0.94 * fy));
+      put(i, ...at(r, fx, 0.02 + (ctx.shortsSpan ?? 0.94) * fy));
     }
   } else if (name === 'socks') {
     const half = (b.max.x + b.min.x) / 2;
@@ -235,20 +235,30 @@ export function shade(name, geometry) {
  *  The zones arise in the fragment shader from height and normal of the rest pose (per pixel, not per vertex: the mesh of the foot is coarse, colour changes per vertex came out jagged). */
 const LIGHT_BOOT = 0.63;   // linear luminance from which a boot counts as light and gets the dark sole (a light grey, #d0d0d0)
 
-export function bootMaterial(colour) {
+export function bootMaterial(colour, zones = null) {
   const upper = new THREE.Color(colour), luma = 0.2126 * upper.r + 0.7152 * upper.g + 0.0722 * upper.b;
   const light = luma > LIGHT_BOOT;
-  const sole = new THREE.Color(light ? '#2a2a2a' : '#e6e6e6'), studs = new THREE.Color('#1b1b1b');
+  const sole = new THREE.Color(zones?.sole ?? (light ? '#2a2a2a' : '#e6e6e6')), studs = new THREE.Color('#1b1b1b');
   const laces = upper.clone().lerp(new THREE.Color(light ? '#000000' : '#ffffff'), 0.28);
   const material = new THREE.MeshStandardMaterial({ color: upper, roughness: 0.55, metalness: 0, side: THREE.DoubleSide });
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, { uSole: { value: sole }, uStuds: { value: studs }, uLaces: { value: laces }, uZones: { value: new THREE.Vector3(SOLE.studs, SOLE.height, 0.06) } });
+    Object.assign(shader.uniforms, { uSole: { value: sole }, uStuds: { value: studs }, uLaces: { value: laces },
+      uZones: { value: new THREE.Vector3(zones?.studs ?? SOLE.studs, zones?.height ?? SOLE.height, zones?.laces ?? 0.06) },
+      uLaceRows: { value: new THREE.Vector3(zones?.footX ?? 0, zones?.laceWidth ?? 0, 0.011) } });
     shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying float vRestY;\nvarying float vRestNy;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRestY = position.y;\nvRestNy = normal.y;');
-    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vRestY;\nvarying float vRestNy;\nuniform vec3 uSole;\nuniform vec3 uStuds;\nuniform vec3 uLaces;\nuniform vec3 uZones;')
+    shader.vertexShader = shader.vertexShader.replace('vRestY = position.y;', 'vRestY = position.y;\nvRestXZ = position.xz;').replace('varying float vRestY;', 'varying float vRestY;\nvarying vec2 vRestXZ;');
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vRestY;\nvarying float vRestNy;\nvarying vec2 vRestXZ;\nuniform vec3 uSole;\nuniform vec3 uStuds;\nuniform vec3 uLaces;\nuniform vec3 uZones;\nuniform vec3 uLaceRows;')
       .replace('#include <color_fragment>', `#include <color_fragment>
       float e = 0.0015;
-      diffuseColor.rgb = mix(diffuseColor.rgb, uLaces, 0.5 * smoothstep(0.55, 0.8, vRestNy) * smoothstep(uZones.z - 0.01, uZones.z + 0.01, vRestY));
+      float onTop = smoothstep(0.55, 0.8, vRestNy) * smoothstep(uZones.z - 0.01, uZones.z + 0.01, vRestY);
+      if (uLaceRows.y > 0.0) {      // laces: rows across a strip along the instep
+        float across = 1.0 - smoothstep(uLaceRows.y * 0.8, uLaceRows.y, abs(abs(vRestXZ.x) - uLaceRows.x));
+        float row = smoothstep(0.35, 0.5, abs(fract(vRestXZ.y / uLaceRows.z) - 0.5) * 2.0);
+        diffuseColor.rgb = mix(diffuseColor.rgb, uLaces, onTop * across * (0.35 + 0.65 * row));
+      } else {
+        diffuseColor.rgb = mix(diffuseColor.rgb, uLaces, 0.5 * onTop);
+      }
       diffuseColor.rgb = mix(uSole, diffuseColor.rgb, smoothstep(uZones.y - e, uZones.y + e, vRestY));
       diffuseColor.rgb = mix(uStuds, diffuseColor.rgb, smoothstep(uZones.x - e, uZones.x + e, vRestY));`);
   };

@@ -74,12 +74,20 @@ def main():
         before = set(bpy.data.objects)
         HumanService.add_mhclo_asset(asset(file, "hair"), human, asset_type="Hair", material_type="GAMEENGINE")
         hair_names[next(o for o in bpy.data.objects if o not in before and o.type == "MESH").name] = style
+    before = set(bpy.data.objects)       # the shape of a sports shoe (MakeHuman clothes, CC0); its texture is not used: material and studs come from us
+    HumanService.add_mhclo_asset(asset(SPEC["boots"], "clothes"), human, asset_type="Clothes", material_type="GAMEENGINE")
+    boots_source = next(o for o in bpy.data.objects if o not in before and o.type == "MESH").name
     rig = ObjectService.find_object_of_type_amongst_nearest_relatives(human, "Skeleton")
     t_pose(rig)
     RigService.apply_pose_as_rest_pose(rig)
 
     root = ExportService.create_character_copy(human, name_suffix="_export")
     body = ObjectService.find_object_of_type_amongst_nearest_relatives(root, "Basemesh")
+    for modifier in list(body.modifiers):          # the shoe asset hides the body up the shin (its sock part); the garments are cut from the body first
+        if modifier.type == "MASK" and boots_source.split(".")[-1].lower() in (modifier.name + modifier.vertex_group).lower():
+            print("removed mask of the shoe asset:", modifier.name, modifier.vertex_group)
+            body.modifiers.remove(modifier)
+    print("body modifiers:", [(m.type, m.name, getattr(m, "vertex_group", "")) for m in body.modifiers])
     ExportService.bake_modifiers_remove_helpers(body, bake_masks=True, bake_subdiv=False, remove_helpers=True, also_proxy=True)
     root.data.bones["head"].name = "Head"
     children = ObjectService.get_list_of_children(root)
@@ -92,12 +100,18 @@ def main():
         source = obj.name.removesuffix("_export")
         if obj == body:
             obj.name = "Body"
+        elif boots_source in source or source in boots_source:
+            obj.name = "Garment_boots"
         elif kind == "Hair":
             style = next((s for n, s in hair_names.items() if n in source or source in n), None)
             obj.name = f"Hair_{style}" if style else obj.name
         elif kind in ("Eyes", "Eyebrows", "Eyelashes"):
             obj.name = kind
     garments = template_garments.build(body, root)
+    boots = bpy.data.objects.get("Garment_boots")
+    if boots is None:
+        raise RuntimeError("the shoe asset did not come through the export copy")
+    template_garments.football_boots(boots, root)
     for image in bpy.data.images:                  # hair textures are 2048 px with alpha; 1024 px is plenty for hair cards in the viewer
         if image.size[0] > HAIR_TEXTURE and any(style in image.name for style in ("short", "long", "bob", "braid", "ponytail", "afro")):
             image.scale(HAIR_TEXTURE, HAIR_TEXTURE)

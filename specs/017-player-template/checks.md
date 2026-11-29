@@ -62,3 +62,16 @@ Results of the image and measurement checks of the tasks, newest last. Screensho
   the ankle. Open: a small crease at the toe tip.
 - The build tool now deletes the old figure first and stops when the Blender script fails (Blender ended with status 0
   after a Python error, so a failed build had left the previous figure in place).
+
+## Football boots and hems (2026-11-29)
+
+- Owner: wants real football boots, not fabric over the feet. The boot is now the modelled sports shoe of the MakeHuman
+  asset pack (`shoes06`, CC0; its texture with stripes and logos is not used): its sock part cut off level above the
+  ankle, the sole pressed to 11 mm, 20 studs below it (weights of the nearest sole point), our own material with a thin
+  plate and laces across the instep. Its mask on the body (up the shin) is removed before the garments are cut, so the
+  socks reach into the boot.
+- Owner: the hems of shirt and shorts are not smooth, above all at the back. Measured in the built figure: the shirt hem
+  rose by 2.3 cm towards the sides and jumped by millimetres from point to point. Cause: the offset along the normals
+  also moved the points up and down (under the buttocks the normals point downwards). Where a hanging profile places a
+  point, it now keeps its height on the body: hem height spread 0.3 mm (shirt), 0 (shorts). An attempt to snap points
+  onto the cut (against sliver triangles) made it slightly worse and was removed.

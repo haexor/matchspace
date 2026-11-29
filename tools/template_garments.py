@@ -9,7 +9,7 @@ pokes through.
 import bmesh
 import bpy
 import numpy as np
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 # Distance of each garment from the skin (m); a garment worn over another one lies further out (shirt over shorts, boot over sock, shirt over base layer).
 PAD = {"shirt": 0.02, "baseLayer": 0.006, "shorts": 0.011, "socks": 0.004, "boots": 0.009, "gloves": 0.003}
@@ -222,11 +222,21 @@ def onto_profile(pts, profile, weights=None):
     fr = row - i0
     at = lambda i: radius[i, j0] * (1 - fa) + radius[i, j1] * fa         # noqa: E731
     target = at(i0) * (1 - fr) + at(i1) * fr
-    new_r = (1 - w) * r + w * np.maximum(target, r)                        # never inwards: the profile is the hull, the fabric only leaves the hollows
+    # where the profile holds fully the point lies exactly on it (a hem then is a smooth ring); where it blends in, the point never moves inwards
+    new_r = (1 - w) * r + w * np.where(w > 0.999, target, np.maximum(target, r))
     scale = np.where(r > 1e-9, new_r / np.maximum(r, 1e-9), 1.0)
     out[below, 0] = (cx + dx * scale)[below]
     out[below, 1] = (cy + dy * scale)[below]
     return out
+
+
+def hem_hold(name, pos, profile, L):
+    """How much each point keeps its height on the body (0..1): where the hanging profile of the shirt or the shorts places it."""
+    z = pos[:, 2]
+    if name == "shirt":
+        zs, _, _, blend = profile
+        return np.interp(z, zs[::-1], blend[::-1]) * (z < zs[0])
+    return np.ones(len(pos))                                               # the shorts lie on their profiles everywhere but in the crotch
 
 
 def relax_on_profile(pts, faces, profile, passes=160):
@@ -319,33 +329,6 @@ def shape_shorts(pts, faces, pelvis, legs, L, passes=120):
     return p
 
 
-def shape_boots(pts, faces, pos, tri, L, passes=60):
-    """Boots over the toes: per foot, slices across the length of the foot (heel to toe); each point goes onto the convex hull of its slice
-    (one shape around all toes, a flat sole) and the points are evened out on it."""
-    swap = [0, 2, 1]                                                       # slice along y (the length of the foot) by making it the height
-    P, Q = pos[:, swap], pts[:, swap].copy()
-    a, b = neighbours(len(pts), faces)
-    degree = np.maximum(np.bincount(a, minlength=len(pts)), 1).astype(float)
-    centre = pos[tri].mean(axis=1)
-    for sign in (1.0, -1.0):
-        foot = (pos[tri][:, :, 2].max(axis=1) < L["ankle"] + 0.06) & (centre[:, 0] * sign > 0)
-        if not foot.any():
-            continue
-        length = P[tri[foot]][:, :, 2]
-        profile = hanging_profile(P, tri, foot, length.max() - 0.004, length.min() + 0.012, PAD["boots"], hang=False, flare=False)
-        w = (pts[:, 0] * sign > 0) * ramp(pts[:, 2], L["ankle"] - 0.025, L["ankle"] + 0.01)   # the foot, not the leg above the ankle
-        Q = onto_profile(Q, profile, w)
-        for _ in range(passes):
-            mean = np.zeros_like(Q)
-            np.add.at(mean, a, Q[b])
-            mean /= degree[:, None]
-            Q[:, :2] += (0.5 * w)[:, None] * (mean[:, :2] - Q[:, :2])
-            Q = onto_profile(Q, profile, w)
-    moved = np.linalg.norm(Q[:, swap] - pts, axis=1)
-    print(f"boots: {len(pts)} points, moved up to {moved.max():.3f} m, mean {moved.mean():.4f} m")
-    return Q[:, swap]
-
-
 def crotch_height(pos, L):
     """Height of the crotch: the lowest point of the trunk on the mid-plane between the hips and the knees."""
     mid = (np.abs(pos[:, 0]) < 0.012) & (pos[:, 2] > L["knee"]) & (pos[:, 2] < L["hip"])
@@ -429,13 +412,17 @@ def make_garment(name, pos, nor, faces, body, rig, L, extra=None, profile=None):
         t = np.clip(fields(pos, L)["neckline"] / COLLAR[0], 0.0, 1.0)
         pad = COLLAR[1] + (PAD[name] - COLLAR[1]) * t * t * (3 - 2 * t)
     pts = drape(pos + nor * pad[:, None], nor, faces, DRAPE.get(name, 0))
+
     pts = flare(name, pts, nor, L)
+    if name in ("shirt", "shorts") and profile is not None:
+        # the offset along the normals also moves points up and down (under the buttocks the normals point downwards), which makes the hem wavy;
+        # where a hanging profile places the point, it keeps the height it had on the body (the profile brings the distance)
+        hold = hem_hold(name, pos, profile, L)
+        pts[:, 2] = hold * pos[:, 2] + (1 - hold) * pts[:, 2]
     if name == "shirt" and profile is not None:
         pts = relax_on_profile(onto_profile(pts, profile), faces, profile)
     if name == "shorts" and profile is not None:
         pts = shape_shorts(pts, faces, profile[0], profile[1], L)
-    if name == "boots" and profile is not None:
-        pts = shape_boots(pts, faces, profile[0], profile[1], L)
     if extra is not None:
         faces = list(faces) + [[len(pts) + i for i in f] for f in extra[1]]
         pts = np.concatenate([pts, extra[0]])
@@ -527,6 +514,78 @@ def hem_shadow(obj, hem):
         colours.data[v.index].color = (f, f, f, 1.0)
 
 
+# Football boot from the sports shoe: the sole is pressed to this thickness (m), studs below it (positions as shares of the sole's length from
+# the toe and of its width; radius at the top and bottom, height in m).
+BOOT_SOLE = 0.011
+BOOT_COLLAR = 0.03       # m above the ankle joint: the top of the boot
+STUDS = {"rows": ((0.13, (0.3, 0.7)), (0.27, (0.22, 0.78)), (0.41, (0.25, 0.75)), (0.80, (0.3, 0.7)), (0.92, (0.33, 0.67))),
+         "top": 0.0055, "bottom": 0.004, "height": 0.009}
+
+
+def football_boots(boots, rig):
+    """Make a football boot out of the sports shoe: no sock part, a thin sole and studs below it (weights of the nearest sole point)."""
+    from mathutils import kdtree
+    m = boots.matrix_world
+    inv = m.inverted()
+    mesh = boots.data
+    collar = landmarks(rig)["ankle"] + BOOT_COLLAR                          # the shoe asset has a short sock up the shin: cut it off level
+    bm = bmesh.new()
+    bm.from_mesh(mesh)
+    local_point, local_normal = inv @ Vector((0, 0, collar)), (inv.to_3x3() @ Vector((0, 0, 1))).normalized()
+    bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=local_point, plane_no=local_normal, clear_outer=True)
+    bm.to_mesh(mesh)
+    bm.free()
+    co = np.array([tuple(m @ v.co) for v in mesh.vertices])
+    floor = co[:, 2].min()
+    sole = co[:, 2] < floor + 0.03
+    h = co[:, 2] - floor                                                   # the sole of a sneaker is thick: the lowest 2 cm become BOOT_SOLE, the next cm
+    co[:, 2] = floor + np.where(h < 0.02, h * BOOT_SOLE / 0.02, np.where(h < 0.03, BOOT_SOLE + (h - 0.02) * (0.03 - BOOT_SOLE) / 0.01, h))   # stretches to stay joined
+    for v, p in zip(mesh.vertices, co):
+        v.co = inv @ Vector(p)
+    tree = kdtree.KDTree(len(co))
+    for i, p in enumerate(co):
+        tree.insert(p, i)
+    tree.balance()
+    bm = bmesh.new()
+    bm.from_mesh(mesh)
+    deform = bm.verts.layers.deform.verify()
+    bm.verts.ensure_lookup_table()
+    weights_of = [dict(v[deform]) for v in bm.verts]                       # before the studs change the vertex table
+    added = 0
+    for sign in (1.0, -1.0):
+        foot = sole & (co[:, 0] * sign > 0) & (co[:, 2] < floor + 0.004)
+        if foot.sum() < 10:
+            continue
+        ys, xs = co[foot, 1], co[foot, 0]
+        toe, heel = ys.min(), ys.max()                                     # forward is −y
+        for share, across in STUDS["rows"]:
+            y = toe + share * (heel - toe)
+            band = foot & (np.abs(co[:, 1] - y) < 0.01)
+            if band.sum() < 2:
+                continue
+            x0, x1 = co[band, 0].min(), co[band, 0].max()
+            for a in across:
+                centre = Vector((x0 + a * (x1 - x0), y, floor))
+                ret = bmesh.ops.create_cone(bm, cap_ends=True, segments=10, radius1=STUDS["bottom"], radius2=STUDS["top"], depth=STUDS["height"],
+                                            matrix=inv @ Matrix.Translation(centre - Vector((0, 0, STUDS["height"] / 2 - 0.001))))
+                _, nearest, _ = tree.find(centre)
+                weights = weights_of[nearest]
+                for v in ret["verts"]:
+                    v[deform].clear()
+                    for group, w in weights.items():
+                        v[deform][group] = w
+                added += 1
+    bm.to_mesh(mesh)
+    bm.free()
+    mesh.materials.clear()
+    material = bpy.data.materials.new("Garment_boots")
+    material.use_nodes = True
+    mesh.materials.append(material)
+    for poly in mesh.polygons:
+        poly.material_index = 0
+    print(f"football boots: {added} studs, sole pressed to {BOOT_SOLE} m")
+
+
 def activate(obj):
     for o in bpy.context.selected_objects:
         o.select_set(False)
@@ -557,6 +616,8 @@ def build(body, rig):
     f = fields(pos, L)
     made = []
     for name in PAD:
+        if name == "boots":            # the boots are a modelled shoe (football_boots), not cut from the foot
+            continue
         tubes = tube_parts(name, pos, tri, L)
         p, n, faces = clip(pos, nor, tri, f[name])
         extra = None
@@ -575,8 +636,6 @@ def build(body, rig):
             pelvis = hanging_profile(pos, tri, trunk, waist, L["crotch"] + 0.02, PAD["shorts"])
             legs = [hanging_profile(pos, tri, trunk & (centre_x * sign > 0), L["crotch"] + 0.01, hem, PAD["shorts"], hang=False) for sign in (1.0, -1.0)]
             profile = (pelvis, legs)
-        elif name == "boots":
-            profile = (pos, tri)
         if faces or extra:
             made.append(make_garment(name, p, n, faces, body, rig, L, extra, profile))
     removed = remove_covered(body, L)
