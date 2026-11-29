@@ -90,6 +90,15 @@ class FinishSceneTest(unittest.TestCase):
         meta, _ = self.finish(carried=[{"fromFrame": 5, "toFrame": 20, "player": "own-9"}], merged=[("own-2", "own-9", 30)])
         self.assertEqual(meta["ballHeld"], [{"fromFrame": 5, "toFrame": 20, "player": "own-2"}])
 
+    def test_a_held_ball_run_of_a_removed_track_is_dropped_and_suppresses_no_contact(self):
+        raw = np.fromfile(self.folder / "tracks.bin", "<i2").reshape(FRAMES, 3, 3)
+        raw[:, 1] = MISSING                              # gap closing removed the opponent as noise
+        raw.tofile(self.folder / "tracks.bin")
+        self.xy[:, 1] = np.nan
+        runs = [{"fromFrame": 5, "toFrame": 20, "player": "opponent-9"}, {"fromFrame": 30, "toFrame": 35, "player": "own-2"}]
+        meta, _ = self.finish(carried=runs)
+        self.assertEqual(meta["ballHeld"], [runs[1]])
+
 
 if __name__ == "__main__":
     unittest.main()

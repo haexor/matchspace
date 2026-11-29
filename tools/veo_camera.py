@@ -274,7 +274,7 @@ def read_landmarks(path):
                              "in the background image (see the head of this file).") from None
         if pts.ndim != 2 or pts.shape[1] != 7 or len(pts) < MIN_LANDMARKS:
             raise SystemExit(f"The {lens} lens needs at least {MIN_LANDMARKS} hand-picked points of 7 numbers each, {path} has "
-                             f"{pts.shape if pts.ndim == 2 else len(pts)}. Read off more points in the background image (about 19 per lens).")
+                             f"{pts.shape}. Read off more points in the background image (about 19 per lens).")
         if not np.isfinite(pts).all():
             raise SystemExit(f"The hand-picked points of the {lens} lens in {path} contain a missing or infinite number. Correct them and run again.")
         out[lens] = pts

@@ -52,6 +52,15 @@ class SoftenJoinsTest(unittest.TestCase):
         self.assertTrue((xyz[41:41 + bm.SOFTEN_FRAMES, 0] < before[41:41 + bm.SOFTEN_FRAMES, 0]).all())
         np.testing.assert_array_equal(xyz[:, 1:], before[:, 1:])
 
+    def test_the_fade_does_not_push_a_fast_following_piece_over_the_limit(self):
+        pieces = [piece(range(0, 41), [0, 0, 0.11]), piece(range(41, 80), [1.25 * GATE_M - 0.98 * sq.BALL_JUMP_MS * 41 / FPS, 0, 0.11], v=(0.98 * sq.BALL_JUMP_MS, 0, 0))]   # at 1.25 m/frame x gate at frame 41, then 98 % of the gate per frame
+        xyz = np.full((80, 3), np.nan)
+        for pc in pieces:
+            xyz[pc["frames"]] = pc["seg"].fit.at(pc["frames"] / FPS)
+        self.assertEqual(bm.drop_discontinuous(pieces, FPS), 0)
+        self.assertEqual(bm.soften_joins(xyz, pieces, FPS), 1)
+        self.assertLessEqual(float(np.linalg.norm(np.diff(xyz[40:, :2], axis=0), axis=1).max()), GATE_M + 1e-9)
+
     def test_a_step_below_the_gate_is_left_alone(self):
         pieces, xyz = laid_out(0.9 * GATE_M)
         before = xyz.copy()

@@ -173,10 +173,9 @@ The viewer user wants to see where the ball came from and is going, and no scene
 - **FR-018**: The viewer MUST refuse a scene whose quality block is not ok: player at the ball under `NEAR_PX` = 80 px
   (median over frames with a player within 3 m of the ball), or any pair of consecutive output frames in which the
   ball's ground position moves faster than `BALL_JUMP_MS` = 25 m/s (1.0 m per frame at 25 fps, zero tolerance); a URL
-  parameter overrides it. A scene without a quality block loads. *Partly met: the zero tolerance holds for the measured
-  frames only. The block is written in `tools/scene_output.py` (`write_scene`) before `tools/scene_fill.py` closes the
-  gaps, and the straight connection of a gap (`MAX_SPEED` 9.0 m/s) can exceed 25 m/s over one or two frames; the gate in
-  `web/track.js` then passes a scene that no longer keeps the limit.*
+  parameter overrides it. A scene without a quality block loads. *Met: the block is written by `tools/scene_output.py` (`finish_scene`) after
+  `tools/scene_fill.py` closed the gaps, from the paths as stored in `tracks.bin`, so filled stretches count; a scene that still steps over the limit fails the
+  gate.*
 
 **Against feature 005**: *Met*: FR-009 (bounce caveat), FR-010 (uncertainty caveat), FR-005, FR-021. *Partly met*:
 FR-011, FR-013 (the ball is pulled to the toe only within 3 frames of a contact; not measured), FR-015 (no real
@@ -242,10 +241,11 @@ Wired in by `tools/scene_positions.py` (bridges the path), `tools/scene_output.p
   at most fps / 25 times a source step); it reads the gate constant from `scene_quality`. Not covered: steps over the
   gate inside one fitted piece (fast "rolling" fits of poor residual error, 26 output steps in two scenes) and
   35 m/s in search and physics, 22 m/s for gaps, 15 m/s for raw detections.
-- **Gate before the gap filling.** `tools/scene_output.py` writes `quality` in `write_scene`;
-  `tools/scene_fill.fill_scene` runs afterwards (`tools/veo_scene.py`). The straight connection of a gap (`MAX_SPEED`
-  9.0 m/s in `fill_xy`) can put more than 1.0 m between two output frames after the check, and the gate in
-  `web/track.js` loads the scene although it no longer keeps the 25 m/s limit. No test covers the order.
+- **Gate before the gap filling.** *Fixed*: `write_scene` no longer writes `quality`. `tools/veo_scene.py` runs
+  `scene_fill.fill_scene` first and then `scene_output.finish_scene`, which recomputes `quality` from the closed paths
+  (as stored in `tracks.bin`, `final_paths`) and runs the motion check. A straight gap connection (`MAX_SPEED` 9.0 m/s
+  in `fill_xy`) that still exceeds 25 m/s over one or two frames is therefore counted in `quality.ballJumps`, and the
+  gate in the viewer refuses the scene. Covered by `tests/test_scene_finish.py`.
 - **Degrees of freedom of the height uncertainty.** *Fixed*: the residual variance is divided by 2n − 6. With the
   corrected sigma and the unchanged `MAX_Z_SIGMA` = 0.6 m, no accepted flight changed on nine real ball paths (10 of
   about 3,970 flight candidates crossed the limit, all of them rejected anyway for other reasons). The largest

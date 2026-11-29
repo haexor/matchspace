@@ -68,6 +68,9 @@ class LandmarksTest(unittest.TestCase):
         bad[2][5] = None
         self.assertIn("left lens", self.stop({"left": bad, "right": good()}))
 
+    def test_a_single_number_instead_of_a_list_is_explained(self):
+        self.assertIn("at least 6", self.stop({"left": 0, "right": good()}))
+
     def test_infinite_number(self):
         bad = good()
         bad[2][5] = float("inf")

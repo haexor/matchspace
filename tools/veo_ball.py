@@ -96,11 +96,8 @@ def read_cache(path):
 
 
 def write_cache(path, cands):
-    """Writes the cache in one step: a run that stops in between leaves no half file behind."""
-    path = Path(path)
-    tmp = path.with_name(path.name + ".tmp")
-    tmp.write_text(json.dumps(cands))
-    tmp.replace(path)
+    """Writes the cache in one step (tools/atomic_write.py): a run that stops in between leaves no half file behind."""
+    atomic_write.write_json(path, cands)
 
 
 def lens_cutter(video):

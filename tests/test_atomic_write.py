@@ -1,5 +1,7 @@
 import ast
 import json
+import os
+import stat
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -97,6 +99,45 @@ class AtomicWriteTest(unittest.TestCase):
         aw.save_npz(self.root / "u.npz", compressed=False, a=np.zeros(3))
         with np.load(self.root / "u.npz") as c:
             self.assertEqual(c["a"].shape, (3,))
+
+
+class AtomicWriteSafetyTest(unittest.TestCase):
+    def setUp(self):
+        self.dir = TemporaryDirectory()
+        self.root = Path(self.dir.name)
+
+    def tearDown(self):
+        self.dir.cleanup()
+
+    def test_an_existing_file_keeps_its_permissions(self):
+        target = self.root / "meta.json"
+        target.write_text("old")
+        for mode in (0o600, 0o644):
+            target.chmod(mode)
+            aw.write_text(target, "new")
+            self.assertEqual(stat.S_IMODE(target.stat().st_mode), mode)
+
+    def test_a_long_name_does_not_make_the_temp_name_too_long(self):
+        target = self.root / (("x" * 240) + ".json")
+        aw.write_json(target, {"a": 1})
+        self.assertEqual(json.loads(target.read_text()), {"a": 1})
+
+    def test_a_symbolic_link_is_followed_and_stays_a_link(self):
+        real = self.root / "real.json"
+        real.write_text("old")
+        link = self.root / "link.json"
+        link.symlink_to(real)
+        aw.write_text(link, "new")
+        self.assertTrue(link.is_symlink())
+        self.assertEqual(real.read_text(), "new")
+
+    def test_a_link_planted_under_the_old_temp_name_is_not_followed(self):
+        victim = self.root / "victim.txt"
+        victim.write_text("keep")
+        (self.root / f".out.bin.{os.getpid()}.tmp").symlink_to(victim)      # the name the first version used
+        aw.write_bytes(self.root / "out.bin", b"data")
+        self.assertEqual(victim.read_text(), "keep")
+        self.assertEqual((self.root / "out.bin").read_bytes(), b"data")
 
 
 class NoDirectWritesTest(unittest.TestCase):

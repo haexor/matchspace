@@ -95,7 +95,7 @@ def soften_joins(xyz: np.ndarray, pieces: list, fps: float) -> int:
     """A join that drop_discontinuous accepts (up to JUMP_M) can still be a step that the viewer refuses (scene_quality.BALL_JUMP_MS = a ground step
     of more than 1.0 m per frame at 25 fps; the output at 25 fps steps at most fps / 25 times a step of the source, so the limit at the source rate is
     BALL_JUMP_MS / fps per frame, and a hole of k frames at the join may hold k times that). The excess of the ground step across the join is taken
-    out of the following piece, fading out linearly over SOFTEN_FRAMES frames, so the path stays continuous and keeps all its pieces.
+    out of the following piece, fading out linearly over SOFTEN_FRAMES frames (slower where a faster fade would push a step of that piece over the limit), so the path stays continuous and keeps all its pieces.
     Writes into xyz (xy only); returns: number of joins softened."""
     softened = 0
     for a, b in zip(pieces[:-1], pieces[1:]):
@@ -107,9 +107,22 @@ def soften_joins(xyz: np.ndarray, pieces: list, fps: float) -> int:
         excess = float(np.linalg.norm(step)) - scene_quality.BALL_JUMP_MS * (first - prev) / fps
         if not excess > 0:
             continue
-        window = b["frames"][:SOFTEN_FRAMES]
-        fade = 1.0 - np.arange(len(window)) / len(window)
-        xyz[window, :2] -= (step / np.linalg.norm(step)) * excess * fade[:, None]
+        direction = step / np.linalg.norm(step)
+        limit = scene_quality.BALL_JUMP_MS / fps
+        frames = [int(f) for f in b["frames"]]
+        offset = [excess]       # metres taken out of each frame of the piece, along the step; fades out linearly over SOFTEN_FRAMES frames
+        for k in range(1, len(frames)):
+            # the offset may fall no faster than the step from the previous frame to this one still stays within the limit (a piece that already
+            # moves near the limit would otherwise be pushed over it by the fade); if the step is over the limit by itself the offset stays as it was
+            s_k = xyz[frames[k], :2] - xyz[frames[k - 1], :2]
+            along = float(s_k @ direction)
+            room = along * along - float(s_k @ s_k) + limit * limit
+            fall = max(0.0, -along + np.sqrt(room)) if room >= 0 else 0.0
+            offset.append(max(excess * max(0.0, 1.0 - k / SOFTEN_FRAMES), offset[-1] - fall, 0.0))
+            if offset[-1] <= 0.0:
+                break
+        for f, o in zip(frames, offset):
+            xyz[f, :2] -= direction * o
         softened += 1
     return softened
 

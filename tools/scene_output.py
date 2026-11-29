@@ -173,6 +173,13 @@ def rename_holders(carried: list, merged: list) -> list:
     return out
 
 
+def drop_removed_holders(carried: list, xy: np.ndarray, entities: list) -> list:
+    """Held-ball runs of players that have no position at all during the run in the closed scene (gap closing removed the track as noise) are dropped:
+    nobody holds the ball there, and the run would suppress real contacts."""
+    ids = [e["id"] for e in entities]
+    return [h for h in carried if h["player"] in ids and not np.isnan(xy[h["fromFrame"]:h["toFrame"], ids.index(h["player"]), 0]).all()]
+
+
 def final_paths(game, meta: dict) -> np.ndarray:
     """Ground positions (frames, figures, 2) of the closed scene: as stored in tracks.bin where gap closing changed something, otherwise the unrounded
     values from the computation (so a scene in which nothing is closed gets the same quality figures as before the closing existed)."""
@@ -189,7 +196,7 @@ def finish_scene(run, game, result, carried: list, merged: list) -> None:
     meta = json.loads((out_dir / "meta.json").read_text())
     if ball is not None:
         xy = final_paths(game, meta)
-        carried = rename_holders(carried, merged)
+        carried = drop_removed_holders(rename_holders(carried, merged), xy, meta["entities"])
         closing = {key: meta.pop(key) for key in ("filled", "filledNote") if key in meta}   # these stay at the end of meta.json
         meta.update(ball_events(run.det_path, xy, meta["entities"], ball, held=carried))
         if carried:
