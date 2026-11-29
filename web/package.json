@@ -11,7 +11,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@haex-space/ui": "github:haex-space/haextension#fdc16888d8c392ab04da2f280d09f66bb8e173d2&path:/packages/haex-ui",
+    "@haex-space/ui": "github:haex-space/haextension#3082f52422ab945e89551c8e7299c9417d8869c7&path:/packages/haex-ui",
     "@internationalized/date": "^3.12.4",
     "@lucide/vue": "^1.83.0",
     "@nuxt/eslint": "^1.17.0",

@@ -35,7 +35,7 @@ const switches = computed(() => [
 <template>
   <header class="absolute inset-x-0 top-0 flex flex-wrap items-center gap-x-4 gap-y-2 bg-background/80 px-4 py-2 backdrop-blur-sm">
     <b>{{ t('player.heading') }}</b>
-    <div class="w-60"><UiSelect v-model="playerId" :label="t('common.figure')" :options="playerOptions" /></div>
+    <UiSelect v-model="playerId" class="w-60" :label="t('common.figure')" :options="playerOptions" />
     <ShadcnLabel class="flex items-center gap-2 text-muted-foreground">
       {{ t('player.pose.label') }}
       <ShadcnSlider v-model="frameModel" class="w-40" :min="0" :max="Math.max(0, frames - 1)" :step="1" />
@@ -44,10 +44,10 @@ const switches = computed(() => [
       <ShadcnSwitch :id="`player-${s.id}`" v-model="s.model.value" />
       {{ s.label }}
     </ShadcnLabel>
-    <div class="w-56"><UiSelect v-model="layerModel" :label="t('player.layer.label')" :options="layerOptions" /></div>
+    <div class="w-56"><UiSelect v-model="layerModel" class="w-56" :label="t('player.layer.label')" :options="layerOptions" />
     <NuxtLink :to="{ path: '/play', query: { match, player: playerId ?? undefined } }" class="text-primary hover:underline">
       {{ t('player.play.link') }}
     </NuxtLink>
     <span class="ml-auto text-xs text-muted-foreground">{{ status }}</span>
-  </header>
+  </div></header>
 </template>

@@ -84,9 +84,7 @@ defineExpose({
         <i18n-t keypath="review.mapping.sitsOn" tag="span" class="flex items-center gap-1.5">
           <template #letter><ReviewLetterChip :letter="p.letter" /></template>
         </i18n-t>
-        <div class="w-80 max-w-full">
-          <UiSelect v-model="mapping[p.letter]" :options="options" :aria-label="t('review.mapping.sitsOn', { letter: p.letter })" />
-        </div>
+        <UiSelect v-model="mapping[p.letter]" class="w-80 max-w-full" :options="options" :aria-label="t('review.mapping.sitsOn', { letter: p.letter })" />
       </div>
       <i18n-t v-for="l in lost" :key="l" keypath="review.mapping.gone" tag="span" class="flex items-center gap-1.5 text-muted-foreground">
         <template #letter><ReviewLetterChip :letter="l" /></template>

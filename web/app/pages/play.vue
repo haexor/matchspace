@@ -61,9 +61,7 @@ function release() {
     />
     <header class="absolute inset-x-0 top-0 z-10 flex flex-wrap items-center gap-x-4 gap-y-2 bg-background/80 px-4 py-2 backdrop-blur-sm">
       <b>{{ t('play.heading') }}</b>
-      <div class="w-60">
-        <UiSelect v-model="player" :label="t('common.figure')" :options="options" @update:model-value="release" />
-      </div>
+      <UiSelect v-model="player" class="w-60" :label="t('common.figure')" :options="options" @update:model-value="release" />
       <NuxtLink
         :to="{ path: '/player', query: { match: q.match, player: player ?? undefined, tpose: '1', far: q.far ? '1' : undefined } }"
         class="text-primary hover:underline"

@@ -64,34 +64,31 @@ const seek = computed({
       :step="1"
       :aria-label="t('viewer.seek.label')"
     />
-    <div class="w-28">
-      <UiSelect
-        v-model="speed"
-        :label="t('viewer.speed.label')"
-        :options="speedOptions"
-      />
-    </div>
-    <div class="w-44">
-      <UiSelect
-        v-model="mode"
-        :label="t('viewer.camera.label')"
-        :options="modeOptions"
-      />
-    </div>
-    <div class="w-52">
-      <UiSelect
-        v-model="player"
-        :label="t('viewer.player.label')"
-        :options="playerOptions"
-      />
-    </div>
-    <div v-if="hasPoses" class="w-36">
-      <UiSelect
-        v-model="look"
-        :label="t('viewer.look.label')"
-        :options="lookOptions"
-      />
-    </div>
+    <UiSelect
+      v-model="speed"
+      class="w-28"
+      :label="t('viewer.speed.label')"
+      :options="speedOptions"
+    />
+    <UiSelect
+      v-model="mode"
+      class="w-44"
+      :label="t('viewer.camera.label')"
+      :options="modeOptions"
+    />
+    <UiSelect
+      v-model="player"
+      class="w-52"
+      :label="t('viewer.player.label')"
+      :options="playerOptions"
+    />
+    <UiSelect
+v-if="hasPoses"
+      v-model="look"
+      class="w-36"
+      :label="t('viewer.look.label')"
+      :options="lookOptions"
+    />
     <ShadcnToggle
       v-if="hasReference"
       v-model="showReference"

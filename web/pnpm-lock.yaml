@@ -9,8 +9,8 @@ importers:
   .:
     dependencies:
       '@haex-space/ui':
-        specifier: github:haex-space/haextension#fdc16888d8c392ab04da2f280d09f66bb8e173d2&path:/packages/haex-ui
-        version: https://codeload.github.com/haex-space/haextension/tar.gz/fdc16888d8c392ab04da2f280d09f66bb8e173d2#path:/packages/haex-ui(b16bbaf26ba11b440ca2f9c7abf41889)
+        specifier: github:haex-space/haextension#3082f52422ab945e89551c8e7299c9417d8869c7&path:/packages/haex-ui
+        version: https://codeload.github.com/haex-space/haextension/tar.gz/3082f52422ab945e89551c8e7299c9417d8869c7#path:/packages/haex-ui(b16bbaf26ba11b440ca2f9c7abf41889)
       '@internationalized/date':
         specifier: ^3.12.4
         version: 3.12.4
@@ -689,8 +689,8 @@ packages:
     peerDependencies:
       vue: '>=3.3.0'
 
-  '@haex-space/ui@https://codeload.github.com/haex-space/haextension/tar.gz/fdc16888d8c392ab04da2f280d09f66bb8e173d2#path:/packages/haex-ui':
-    resolution: {gitHosted: true, integrity: sha512-QijdJ3V073xiOiixmeJ3rm0WL9jxbn6iXbchmoswu+cvYrax/FBBC0M2GhbwJHBpk4eb4z6QtByy1awprZjdlw==, path: /packages/haex-ui, tarball: https://codeload.github.com/haex-space/haextension/tar.gz/fdc16888d8c392ab04da2f280d09f66bb8e173d2}
+  '@haex-space/ui@https://codeload.github.com/haex-space/haextension/tar.gz/3082f52422ab945e89551c8e7299c9417d8869c7#path:/packages/haex-ui':
+    resolution: {gitHosted: true, integrity: sha512-ybHidBjM3RWY6orcaw5qKBM5e0njaAE0DsPHPRNiUfC83BDxbbftNv4J+hP9Sa2K0TNFlSZvQOzDefger55LbA==, path: /packages/haex-ui, tarball: https://codeload.github.com/haex-space/haextension/tar.gz/3082f52422ab945e89551c8e7299c9417d8869c7}
     version: 0.2.0
     peerDependencies:
       '@internationalized/date': ^3.10.1
@@ -5516,7 +5516,7 @@ snapshots:
       '@floating-ui/utils': 0.2.12
       vue: 3.5.46(typescript@5.9.3)
 
-  '@haex-space/ui@https://codeload.github.com/haex-space/haextension/tar.gz/fdc16888d8c392ab04da2f280d09f66bb8e173d2#path:/packages/haex-ui(b16bbaf26ba11b440ca2f9c7abf41889)':
+  '@haex-space/ui@https://codeload.github.com/haex-space/haextension/tar.gz/3082f52422ab945e89551c8e7299c9417d8869c7#path:/packages/haex-ui(b16bbaf26ba11b440ca2f9c7abf41889)':
     dependencies:
       '@internationalized/date': 3.12.4
       '@lucide/vue': 1.83.0(vue@3.5.46(typescript@5.9.3))
