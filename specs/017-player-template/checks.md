@@ -53,3 +53,12 @@ Results of the image and measurement checks of the tasks, newest last. Screensho
   profile of the pelvis above the crotch and onto one profile per leg below it. Blender renders (front, back, side)
   and viewer close-ups of own-6 and opponent-15: clean hem, no bump, no cleft, two separate trouser legs.
   Open: the shorts stretch a lot behind a raised thigh (frame 120 of own-6).
+
+## T031 – kit sheet on the template garments (2026-11-29)
+
+- own-6 (red, number 6), opponent-7 and opponent-15 (green with white collar trim and sleeve stripes, white shorts, white
+  socks with the knitted cuff of the sheet, number 15 on the back); squad page: both teams in their kit.
+- Boots followed the toes of the foot (toe shoes); now the hull of slices across the foot (heel to toe), faded out at
+  the ankle. Open: a small crease at the toe tip.
+- The build tool now deletes the old figure first and stops when the Blender script fails (Blender ended with status 0
+  after a Python error, so a failed build had left the previous figure in place).

@@ -183,7 +183,8 @@ def main():
             "output": str(target), "tools": str(Path(__file__).resolve().parent)}
     spec_file = work / f"{a.preset}.json"
     spec_file.write_text(json.dumps(spec, indent=2))
-    run = blender(["-b", "--python", str(BLENDER_SCRIPT), "--", str(spec_file)], profile, check=False)
+    target.unlink(missing_ok=True)                 # a failed build must not leave the previous figure looking like a result
+    run = blender(["-b", "--python-exit-code", "1", "--python", str(BLENDER_SCRIPT), "--", str(spec_file)], profile, check=False)
     log = work / f"{a.preset}.log"
     log.write_text(run.stdout + run.stderr)
     if run.returncode != 0 or not target.exists():

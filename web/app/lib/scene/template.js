@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { bootMaterial } from './garments.js';
+import { bootMaterial, garmentUv, shade } from './garments.js';
 import { curlFingers, measureSkull, poseDriver } from './pose-driver.js';
 import { numberTexture } from './props.js';
 
@@ -56,6 +56,26 @@ async function loadPreset(url) {
   const plate = new THREE.Vector4(NUMBER.halfWidth, rest.Hips.p.y + NUMBER.centre * (rest.LeftArm.p.y - rest.Hips.p.y), NUMBER.halfHeight, 1);
 
   const cloth = (colour) => new THREE.MeshStandardMaterial({ color: colour, roughness: 0.85, metalness: 0 });
+  // Where the kit sheet lies on the garments (garments.js): the sleeve from the shoulder joint over half the upper arm, as tools/template_garments.py cuts it
+  const sleeve = {};
+  for (const [side, s] of [['Left', 'l'], ['Right', 'r']]) {
+    sleeve[s] = { from: rest[side + 'Arm'].p, dir: driver.restDir[side + 'Arm'], length: 0.5 * rest[side + 'ForeArm'].p.distanceTo(rest[side + 'Arm'].p) };
+  }
+  const sheetCtx = { sleeve, wristX: rest.LeftHand.p.x };
+  // Garments with texture coordinates for a kit sheet, once per garment and sheet layout (the teams' sheets differ, the players of a team share one)
+  const sheetGeometry = new Map();
+  function onSheet(name, source, kit) {
+    let byLayout = sheetGeometry.get(kit.boxes);
+    if (!byLayout) sheetGeometry.set(kit.boxes, (byLayout = new Map()));
+    if (!byLayout.has(name)) {
+      const g = source.index ? source.toNonIndexed() : source.clone();
+      g.setAttribute('uv', new THREE.BufferAttribute(garmentUv(name, g, kit, sheetCtx), 2));
+      if (!g.attributes.color) g.setAttribute('color', new THREE.BufferAttribute(shade(name, g), 3));
+      byLayout.set(name, g);
+    }
+    return byLayout.get(name);
+  }
+  const SHEET = { Garment_shirt: 'shirt', Garment_shorts: 'shorts', Garment_socks: 'socks' };
 
   /** The shirt with the number printed on the back (shader on the rest position: the shirt has no texture coordinates yet). */
   function shirtMaterial(colour, number) {
@@ -82,8 +102,8 @@ async function loadPreset(url) {
 
   /**
    * kit: { shirt, shorts, socks } as THREE.Color, optional skin and hair; number: shirt number or null; outfit: { flat?, variant: { baseLayer,
-   * gloves, boots } } (what the player wears in addition, tools/kit_player.py). The kit sheet is not used yet: the garments have no texture
-   * coordinates for it, they wear the team colours.
+   * gloves, boots } } (what the player wears in addition, tools/kit_player.py) and, with a kit sheet, { texture, boxes, shape, size } (looks.js
+   * kitFor: the sheet with the player's number printed on the back). Without a sheet the garments wear the team colours.
    */
   function create(kit, number, seed = number ?? 0, look = null, outfit = null) {
     const root = new THREE.Group();
@@ -91,6 +111,7 @@ async function loadPreset(url) {
     root.add(model);
     const variant = outfit?.variant ?? {};
     const colours = outfit?.flat ?? kit;
+    const sheet = outfit && !outfit.flat && outfit.texture ? outfit : null;      // the team's kit sheet with this player's number (looks.js kitFor)
     const drop = [];
     model.traverse((o) => {
       if (!o.isSkinnedMesh) return;
@@ -107,6 +128,9 @@ async function loadPreset(url) {
       } else if (o.name === 'Body') {
         o.material = o.material.clone();
         if (kit.skin && skinMean) o.material.color.setRGB(kit.skin.r / skinMean.r, kit.skin.g / skinMean.g, kit.skin.b / skinMean.b);
+      } else if (sheet && SHEET[o.name]) {
+        o.geometry = onSheet(SHEET[o.name], o.geometry, sheet);
+        o.material = new THREE.MeshStandardMaterial({ map: sheet.texture, vertexColors: true, roughness: 0.85, metalness: 0 });
       } else if (o.name === 'Garment_shirt') {
         o.material = shirtMaterial(colours.shirt, look?.printKept ? null : number);
       } else if (o.name === 'Garment_shorts') {

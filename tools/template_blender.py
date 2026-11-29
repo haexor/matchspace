@@ -112,4 +112,9 @@ def main():
     print("built", SPEC["output"], sorted(o.name for o in bpy.context.selected_objects))
 
 
-main()
+try:
+    main()
+except Exception:                                  # Blender ends with status 0 after a failing --python script; the build tool must see the failure
+    import traceback
+    traceback.print_exc()
+    sys.exit(1)

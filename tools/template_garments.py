@@ -247,7 +247,7 @@ def relax_on_profile(pts, faces, profile, passes=160):
     return p
 
 
-def hanging_profile(pos, tri, keep, top, bottom, pad, hang=True):
+def hanging_profile(pos, tri, keep, top, bottom, pad, hang=True, flare=True):
     """Radius table of a hanging garment from `top` down to `bottom`: convex hull of each slice, falling straight down from bulges, smoothed;
     blend 0 at the top (the garment follows the body there) and 1 from TUBE['blend'] below it."""
     zs = np.append(np.arange(top, bottom - 1e-6, -TUBE["step"]), bottom - 0.01)
@@ -256,9 +256,20 @@ def hanging_profile(pos, tri, keep, top, bottom, pad, hang=True):
     centres, hull = [], []
     for z in zs:
         hp = convex_hull(slice_segments(pos, tri_k, z).reshape(-1, 2))
+        if len(hp) < 3:                                                    # nothing cut at this height (the tip of the toes): take the neighbour's ring
+            centres.append(None)
+            hull.append(None)
+            continue
         c = hp.mean(axis=0)
         centres.append(c)
         hull.append(ray_radius(c, angles, np.stack([hp, np.roll(hp, -1, axis=0)], axis=1)))
+    known = [i for i, c in enumerate(centres) if c is not None]
+    if not known:
+        raise ValueError("hanging_profile: no slice cuts the surface")
+    for i in range(len(zs)):
+        if centres[i] is None:
+            j = min(known, key=lambda k: abs(k - i))
+            centres[i], hull[i] = centres[j], hull[j]
     centres = np.array(centres)
     for _ in range(TUBE["smoothAlong"]):
         centres[1:-1] = 0.25 * centres[:-2] + 0.5 * centres[1:-1] + 0.25 * centres[2:]
@@ -268,8 +279,9 @@ def hanging_profile(pos, tri, keep, top, bottom, pad, hang=True):
     for _ in range(TUBE["smoothAlong"]):
         radius[1:-1] = 0.25 * radius[:-2] + 0.5 * radius[1:-1] + 0.25 * radius[2:]
         radius[-1] = radius[-2]
-    t = np.clip((bottom + TUBE["flareHeight"] - zs) / TUBE["flareHeight"], 0.0, 1.0)
-    radius += (TUBE["flare"] * t * t * (3 - 2 * t))[:, None]
+    if flare:
+        t = np.clip((bottom + TUBE["flareHeight"] - zs) / TUBE["flareHeight"], 0.0, 1.0)
+        radius += (TUBE["flare"] * t * t * (3 - 2 * t))[:, None]
     blend = np.clip((top - zs) / TUBE["blend"], 0.0, 1.0)
     return zs, centres, radius, blend * blend * (3 - 2 * blend)
 
@@ -305,6 +317,33 @@ def shape_shorts(pts, faces, pelvis, legs, L, passes=120):
         p[:, :2] += 0.5 * (mean[:, :2] - p[:, :2])
         p = project(p)
     return p
+
+
+def shape_boots(pts, faces, pos, tri, L, passes=60):
+    """Boots over the toes: per foot, slices across the length of the foot (heel to toe); each point goes onto the convex hull of its slice
+    (one shape around all toes, a flat sole) and the points are evened out on it."""
+    swap = [0, 2, 1]                                                       # slice along y (the length of the foot) by making it the height
+    P, Q = pos[:, swap], pts[:, swap].copy()
+    a, b = neighbours(len(pts), faces)
+    degree = np.maximum(np.bincount(a, minlength=len(pts)), 1).astype(float)
+    centre = pos[tri].mean(axis=1)
+    for sign in (1.0, -1.0):
+        foot = (pos[tri][:, :, 2].max(axis=1) < L["ankle"] + 0.06) & (centre[:, 0] * sign > 0)
+        if not foot.any():
+            continue
+        length = P[tri[foot]][:, :, 2]
+        profile = hanging_profile(P, tri, foot, length.max() - 0.004, length.min() + 0.012, PAD["boots"], hang=False, flare=False)
+        w = (pts[:, 0] * sign > 0) * ramp(pts[:, 2], L["ankle"] - 0.025, L["ankle"] + 0.01)   # the foot, not the leg above the ankle
+        Q = onto_profile(Q, profile, w)
+        for _ in range(passes):
+            mean = np.zeros_like(Q)
+            np.add.at(mean, a, Q[b])
+            mean /= degree[:, None]
+            Q[:, :2] += (0.5 * w)[:, None] * (mean[:, :2] - Q[:, :2])
+            Q = onto_profile(Q, profile, w)
+    moved = np.linalg.norm(Q[:, swap] - pts, axis=1)
+    print(f"boots: {len(pts)} points, moved up to {moved.max():.3f} m, mean {moved.mean():.4f} m")
+    return Q[:, swap]
 
 
 def crotch_height(pos, L):
@@ -395,6 +434,8 @@ def make_garment(name, pos, nor, faces, body, rig, L, extra=None, profile=None):
         pts = relax_on_profile(onto_profile(pts, profile), faces, profile)
     if name == "shorts" and profile is not None:
         pts = shape_shorts(pts, faces, profile[0], profile[1], L)
+    if name == "boots" and profile is not None:
+        pts = shape_boots(pts, faces, profile[0], profile[1], L)
     if extra is not None:
         faces = list(faces) + [[len(pts) + i for i in f] for f in extra[1]]
         pts = np.concatenate([pts, extra[0]])
@@ -534,6 +575,8 @@ def build(body, rig):
             pelvis = hanging_profile(pos, tri, trunk, waist, L["crotch"] + 0.02, PAD["shorts"])
             legs = [hanging_profile(pos, tri, trunk & (centre_x * sign > 0), L["crotch"] + 0.01, hem, PAD["shorts"], hang=False) for sign in (1.0, -1.0)]
             profile = (pelvis, legs)
+        elif name == "boots":
+            profile = (pos, tri)
         if faces or extra:
             made.append(make_garment(name, p, n, faces, body, rig, L, extra, profile))
     removed = remove_covered(body, L)

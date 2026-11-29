@@ -1,5 +1,12 @@
 # Implementation Plan: Player Template Figure and Squad Page
 
+> Changes during implementation (2026-11-29):
+> - The kit sheet is mapped onto the template garments at run time by `garmentUv` in `web/app/lib/scene/garments.js` (the same mapping as
+>   for the previous figure: the template has the same axes and T-pose). The fixed atlas and `tools/kit_atlas.py` are not needed.
+> - The built figures are not committed: `web/models/` is git-ignored as before; `tools/template_presets.json` is.
+> - Garments hang instead of copying the skin: the shirt's lower part and the shorts are moved onto profiles from the convex hull of horizontal
+>   slices, the boots onto the hull of slices across the foot (`tools/template_garments.py`).
+
 **Branch**: `017-player-template` | **Date**: 2026-11-29 | **Spec**: [spec.md](spec.md)
 **Input**: Feature specification from `specs/017-player-template/spec.md` (approved and clarified 2026-11-29)
 
