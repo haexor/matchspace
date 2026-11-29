@@ -14,10 +14,17 @@ from mathutils import Vector
 # Distance of each garment from the skin (m); a garment worn over another one lies further out (shirt over shorts, boot over sock, shirt over base layer).
 PAD = {"shirt": 0.02, "baseLayer": 0.006, "shorts": 0.011, "socks": 0.004, "boots": 0.009, "gloves": 0.003}
 # Fabric spans hollows instead of following them (the cleft of the buttocks, the small of the back): passes of outward-only smoothing.
-DRAPE = {"shirt": 80, "shorts": 80}
+DRAPE = {}
 # Hems that stand off a little at the bottom, as real shirts and shorts do (height of the flare above the hem and distance at the hem, m).
-FLARE = {"shirt": (0.07, 0.014), "shorts": (0.05, 0.008)}
+FLARE = {}
+# The lower shirt hangs like a tube: from TUBE_TOP below the shoulder joint down to the hem, built from horizontal slices of the body (m, counts).
+TUBE = {"top": 0.12, "blend": 0.1, "step": 0.008, "angles": 128, "flare": 0.012, "flareHeight": 0.06, "smoothAround": 8, "smoothAlong": 60}
 THICKNESS = {"shirt": 0.003, "baseLayer": 0.002, "shorts": 0.003, "socks": 0.002, "boots": 0.004, "gloves": 0.0015}
+# The collar: over this height below the neckline the shirt comes down to this distance from the neck (m).
+COLLAR = (0.05, 0.004)
+# Shorts: the pelvis profile holds fully from the first height above the crotch, not at all from the second; the leg profiles hold fully from the
+# first height below the crotch (m).
+SHORTS_CROTCH = (0.03, 0.08)
 # Body faces deeper than this under a garment that every figure wears are removed (m of field value).
 COVER_MARGIN = 0.03
 ALWAYS = ("shirt", "shorts", "socks", "boots")
@@ -44,13 +51,13 @@ def fields(p, L):
     socks = np.minimum(L["knee"] - 0.07 - z, z - L["ankle"])
     boots = L["ankle"] + 0.035 - z
     gloves = x - (L["wristX"] - 0.008)
-    return {"shirt": shirt, "baseLayer": base, "shorts": shorts, "socks": socks, "boots": boots, "gloves": gloves}
+    return {"neckline": neckline, "shirt": shirt, "baseLayer": base, "shorts": shorts, "socks": socks, "boots": boots, "gloves": gloves}
 
 
 def hem_height(name, L):
     """Height of the lower hem of a garment (m, T-pose) or None."""
     if name == "shirt":
-        return L["hip"] - 0.07
+        return max(L["hip"] - 0.07, L.get("crotch", -1.0) + 0.012)     # not below the crotch: the shirt would take in pieces of the inner thighs
     if name == "shorts":
         return L["knee"] + 0.38 * (L["hip"] - L["knee"])
     return None
@@ -96,6 +103,221 @@ def flare(name, pts, nor, L):
     side /= np.maximum(np.linalg.norm(side, axis=1, keepdims=True), 1e-9)
     arms = np.abs(pts[:, 0]) > L["shoulderX"] * 0.95            # the sleeves of the shirt reach above the hem only in the T-pose, they do not flare
     return pts + side * (out * t * t * (3 - 2 * t) * ~arms)[:, None]
+
+
+def slice_segments(pos, tri, z):
+    """Segments (n, 2, 2) where the plane at height z cuts the surface."""
+    h = pos[tri][:, :, 2] - z
+    sign = h >= 0
+    cut = sign.any(axis=1) & ~sign.all(axis=1)
+    segs = []
+    for t, d in zip(tri[cut], h[cut]):
+        pts = []
+        for k in range(3):
+            a, b = k, (k + 1) % 3
+            if (d[a] >= 0) != (d[b] >= 0):
+                u = d[a] / (d[a] - d[b])
+                pts.append(pos[t[a], :2] + u * (pos[t[b], :2] - pos[t[a], :2]))
+        if len(pts) == 2:
+            segs.append(pts)
+    return np.array(segs).reshape(-1, 2, 2)
+
+
+def convex_hull(points):
+    """Convex hull of 2D points, counter-clockwise (monotone chain)."""
+    p = sorted(map(tuple, np.round(points, 6)))
+    if len(p) < 3:
+        return np.array(p)
+    cross = lambda o, a, b: (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])     # noqa: E731
+    lower, upper = [], []
+    for q in p:
+        while len(lower) >= 2 and cross(lower[-2], lower[-1], q) <= 0:
+            lower.pop()
+        lower.append(q)
+    for q in reversed(p):
+        while len(upper) >= 2 and cross(upper[-2], upper[-1], q) <= 0:
+            upper.pop()
+        upper.append(q)
+    return np.array(lower[:-1] + upper[:-1])
+
+
+def ray_radius(centre, angles, segs):
+    """Farthest hit of rays from centre at the given angles with the segments (radius per angle; 0 where nothing is hit)."""
+    d = np.stack([np.cos(angles), np.sin(angles)], axis=1)                 # (A, 2)
+    a, b = segs[:, 0] - centre, segs[:, 1] - centre                         # (S, 2)
+    e = b - a
+    den = d[:, None, 0] * e[None, :, 1] - d[:, None, 1] * e[None, :, 0]    # (A, S)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        t = (a[None, :, 0] * e[None, :, 1] - a[None, :, 1] * e[None, :, 0]) / den
+        u = (a[None, :, 0] * d[:, None, 1] - a[None, :, 1] * d[:, None, 0]) / den
+    hit = (np.abs(den) > 1e-12) & (t > 0) & (u >= 0) & (u <= 1)
+    return np.where(hit, t, 0.0).max(axis=1)
+
+
+def hanging_tube(pos, tri, keep, top, bottom, pad, follow_top=0.0, flare=0.0):
+    """A garment part as a hanging tube from height `top` down to `bottom`, built from horizontal slices of the surface triangles `keep`.
+    Each ring is the convex hull of the slice (no hollows; around both legs when the slice holds both), every angle keeps at least the
+    radius it had higher up (fabric falls straight down from the chest, the shoulder blades, the buttocks), and the rings are smoothed.
+    follow_top > 0: over this height from the top the ring blends from the body itself to the hull (the shirt joins its upper part there).
+    Returns (positions, quads)."""
+    step = TUBE["step"]
+    zs = np.append(np.arange(top, bottom - 1e-6, -step), bottom)
+    angles = np.linspace(0.0, 2 * np.pi, TUBE["angles"], endpoint=False)
+    tri_k = tri[keep]
+    centres, body, hull = [], [], []
+    for z in zs:
+        segs = slice_segments(pos, tri_k, z)
+        hp = convex_hull(segs.reshape(-1, 2))
+        c = hp.mean(axis=0)
+        centres.append(c)
+        body.append(ray_radius(c, angles, segs))
+        hull.append(ray_radius(c, angles, np.stack([hp, np.roll(hp, -1, axis=0)], axis=1)))
+    centres = np.array(centres)
+    for _ in range(TUBE["smoothAlong"]):                                   # the axis of the tube runs smoothly
+        centres[1:-1] = 0.25 * centres[:-2] + 0.5 * centres[1:-1] + 0.25 * centres[2:]
+    body, hull = np.array(body), np.array(hull)
+    body = np.where(body > 0, body, hull)
+    blend = np.clip((top - zs) / follow_top, 0.0, 1.0)[:, None] if follow_top > 0 else np.ones((len(zs), 1))
+    blend = blend * blend * (3 - 2 * blend)
+    radius = (1 - blend) * body + blend * np.maximum.accumulate(hull, axis=0) + pad * (1 + 0.3 * (1 - blend))   # at the top a little wider: the upper part ends inside
+    for _ in range(TUBE["smoothAround"]):
+        radius = 0.25 * np.roll(radius, 1, axis=1) + 0.5 * radius + 0.25 * np.roll(radius, -1, axis=1)
+    for _ in range(TUBE["smoothAlong"]):                                   # along the height: no rings from slice to slice (the top ring stays)
+        radius[1:-1] = (1 - blend[1:-1]) * radius[1:-1] + blend[1:-1] * (0.25 * radius[:-2] + 0.5 * radius[1:-1] + 0.25 * radius[2:])
+        radius[-1] = radius[-2]
+    if flare:
+        t = np.clip((bottom + TUBE["flareHeight"] - zs) / TUBE["flareHeight"], 0.0, 1.0)
+        radius += (flare * t * t * (3 - 2 * t))[:, None]
+    ring = len(angles)
+    rows = [np.stack([centres[i, 0] + radius[i] * np.cos(angles), centres[i, 1] + radius[i] * np.sin(angles), np.full(ring, z)], axis=1)
+            for i, z in enumerate(zs)]
+    quads = [[i * ring + j, i * ring + (j + 1) % ring, (i + 1) * ring + (j + 1) % ring, (i + 1) * ring + j]
+             for i in range(len(zs) - 1) for j in range(ring)]
+    return np.concatenate(rows), quads
+
+
+def onto_profile(pts, profile, weights=None):
+    """Move points radially onto a hanging profile (zs from the top down, centres (n, 2), radius (n, angles), blend (n,)): each point keeps its
+    angle around the axis at its height, its distance from the axis goes over to the profile's by the blend of its height."""
+    zs, centres, radius, blend = profile
+    out = pts.copy()
+    z = pts[:, 2]
+    below = (z < zs[0]) if weights is None else (weights > 0)
+    if not below.any():
+        return out
+    order = zs[::-1]                                                       # ascending for interpolation
+    cx = np.interp(z, order, centres[::-1, 0])
+    cy = np.interp(z, order, centres[::-1, 1])
+    w = np.interp(z, order, blend[::-1]) if weights is None else weights
+    angles = radius.shape[1]
+    dx, dy = pts[:, 0] - cx, pts[:, 1] - cy
+    r = np.hypot(dx, dy)
+    a = (np.arctan2(dy, dx) % (2 * np.pi)) / (2 * np.pi) * angles
+    j0 = np.floor(a).astype(int) % angles
+    j1 = (j0 + 1) % angles
+    fa = a - np.floor(a)
+    row = np.clip(np.interp(z, order, np.arange(len(zs))[::-1]), 0, len(zs) - 1)
+    i0 = np.floor(row).astype(int)
+    i1 = np.minimum(i0 + 1, len(zs) - 1)
+    fr = row - i0
+    at = lambda i: radius[i, j0] * (1 - fa) + radius[i, j1] * fa         # noqa: E731
+    target = at(i0) * (1 - fr) + at(i1) * fr
+    new_r = (1 - w) * r + w * np.maximum(target, r)                        # never inwards: the profile is the hull, the fabric only leaves the hollows
+    scale = np.where(r > 1e-9, new_r / np.maximum(r, 1e-9), 1.0)
+    out[below, 0] = (cx + dx * scale)[below]
+    out[below, 1] = (cy + dy * scale)[below]
+    return out
+
+
+def relax_on_profile(pts, faces, profile, passes=160):
+    """Even out the points that onto_profile squeezed together (the walls of hollows land on a short arc of the profile, their triangles
+    give creases in the light): move them in their horizontal plane towards the mean of their neighbours, keep the height, put them back onto
+    the profile. Points the profile does not hold (above its blend) stay."""
+    zs, _, _, blend = profile
+    a, b = neighbours(len(pts), faces)
+    degree = np.maximum(np.bincount(a, minlength=len(pts)), 1).astype(float)
+    w = np.interp(pts[:, 2], zs[::-1], blend[::-1]) * (pts[:, 2] < zs[0])
+    p = pts.copy()
+    for _ in range(passes):
+        mean = np.zeros_like(p)
+        np.add.at(mean, a, p[b])
+        mean /= degree[:, None]
+        p[:, :2] += (0.5 * w)[:, None] * (mean[:, :2] - p[:, :2])
+        p = onto_profile(p, profile)
+    return p
+
+
+def hanging_profile(pos, tri, keep, top, bottom, pad, hang=True):
+    """Radius table of a hanging garment from `top` down to `bottom`: convex hull of each slice, falling straight down from bulges, smoothed;
+    blend 0 at the top (the garment follows the body there) and 1 from TUBE['blend'] below it."""
+    zs = np.append(np.arange(top, bottom - 1e-6, -TUBE["step"]), bottom - 0.01)
+    angles = np.linspace(0.0, 2 * np.pi, TUBE["angles"], endpoint=False)
+    tri_k = tri[keep]
+    centres, hull = [], []
+    for z in zs:
+        hp = convex_hull(slice_segments(pos, tri_k, z).reshape(-1, 2))
+        c = hp.mean(axis=0)
+        centres.append(c)
+        hull.append(ray_radius(c, angles, np.stack([hp, np.roll(hp, -1, axis=0)], axis=1)))
+    centres = np.array(centres)
+    for _ in range(TUBE["smoothAlong"]):
+        centres[1:-1] = 0.25 * centres[:-2] + 0.5 * centres[1:-1] + 0.25 * centres[2:]
+    radius = (np.maximum.accumulate(np.array(hull), axis=0) if hang else np.array(hull)) + pad   # hang: falls straight down from bulges
+    for _ in range(TUBE["smoothAround"]):
+        radius = 0.25 * np.roll(radius, 1, axis=1) + 0.5 * radius + 0.25 * np.roll(radius, -1, axis=1)
+    for _ in range(TUBE["smoothAlong"]):
+        radius[1:-1] = 0.25 * radius[:-2] + 0.5 * radius[1:-1] + 0.25 * radius[2:]
+        radius[-1] = radius[-2]
+    t = np.clip((bottom + TUBE["flareHeight"] - zs) / TUBE["flareHeight"], 0.0, 1.0)
+    radius += (TUBE["flare"] * t * t * (3 - 2 * t))[:, None]
+    blend = np.clip((top - zs) / TUBE["blend"], 0.0, 1.0)
+    return zs, centres, radius, blend * blend * (3 - 2 * blend)
+
+
+def ramp(z, full, none):
+    """1 at height `full`, 0 at `none`, smooth in between (either order)."""
+    t = np.clip((z - none) / (full - none), 0.0, 1.0)
+    return t * t * (3 - 2 * t)
+
+
+def shape_shorts(pts, faces, pelvis, legs, L, passes=120):
+    """Shorts as one piece with two legs and a real crotch: above the crotch the points go onto the hanging profile of the pelvis (no cleft of the
+    buttocks), below it onto the profile of their leg (loose legs that stay apart); around the crotch itself they follow the body."""
+    crotch = L["crotch"]
+    a, b = neighbours(len(pts), faces)
+    degree = np.maximum(np.bincount(a, minlength=len(pts)), 1).astype(float)
+    side = pts[:, 0] >= 0
+
+    def project(p):
+        z = p[:, 2]
+        p = onto_profile(p, pelvis, ramp(z, crotch + SHORTS_CROTCH[1], crotch + SHORTS_CROTCH[0]))
+        w_leg = ramp(z, crotch - SHORTS_CROTCH[0], crotch) * ramp(np.abs(p[:, 0]), 0.04, 0.01)   # not in the middle of the crotch: there the two legs meet
+        for k, profile in enumerate(legs):
+            mask = side if k == 0 else ~side
+            p = onto_profile(p, profile, np.where(mask, w_leg, 0.0))
+        return p
+
+    p = project(pts)
+    for _ in range(passes):                                                # even out squeezed points (keep the height, back onto the profiles)
+        mean = np.zeros_like(p)
+        np.add.at(mean, a, p[b])
+        mean /= degree[:, None]
+        p[:, :2] += 0.5 * (mean[:, :2] - p[:, :2])
+        p = project(p)
+    return p
+
+
+def crotch_height(pos, L):
+    """Height of the crotch: the lowest point of the trunk on the mid-plane between the hips and the knees."""
+    mid = (np.abs(pos[:, 0]) < 0.012) & (pos[:, 2] > L["knee"]) & (pos[:, 2] < L["hip"])
+    return float(pos[mid, 2].min()) if mid.any() else L["hip"] - 0.06
+
+
+def tube_parts(name, pos, tri, L):
+    """Hanging tubes of a garment (list of (positions, quads)): the lower shirt, or the waistband and both legs of the shorts."""
+    centre = pos[tri].mean(axis=1)
+    trunk_and_legs = ~(np.abs(pos[:, 0]) > L["shoulderX"] * 0.95)[tri].any(axis=1)
+    return []
 
 
 def surface(body, subdivide=1):
@@ -160,10 +382,22 @@ def clip(pos, nor, tri, f):
     return np.array(P), np.array(N), faces
 
 
-def make_garment(name, pos, nor, faces, body, rig, L):
-    """Mesh object of a garment: offset, draped over hollows, flared hem, thickness, skin weights of the body, armature modifier, parented to the rig."""
-    pts = drape(pos + nor * PAD[name], nor, faces, DRAPE.get(name, 0))
+def make_garment(name, pos, nor, faces, body, rig, L, extra=None, profile=None):
+    """Mesh object of a garment: offset, draped over hollows, flared hem, thickness, skin weights of the body, armature modifier, parented to the rig.
+    extra: (positions, faces) of a part that is already in place (the shirt tube), added as it is."""
+    pad = np.full(len(pos), PAD[name])
+    if name == "shirt" and len(pos):            # the collar lies on the neck: the distance runs down to COLLAR[1] over the last COLLAR[0] m
+        t = np.clip(fields(pos, L)["neckline"] / COLLAR[0], 0.0, 1.0)
+        pad = COLLAR[1] + (PAD[name] - COLLAR[1]) * t * t * (3 - 2 * t)
+    pts = drape(pos + nor * pad[:, None], nor, faces, DRAPE.get(name, 0))
     pts = flare(name, pts, nor, L)
+    if name == "shirt" and profile is not None:
+        pts = relax_on_profile(onto_profile(pts, profile), faces, profile)
+    if name == "shorts" and profile is not None:
+        pts = shape_shorts(pts, faces, profile[0], profile[1], L)
+    if extra is not None:
+        faces = list(faces) + [[len(pts) + i for i in f] for f in extra[1]]
+        pts = np.concatenate([pts, extra[0]])
     mesh = bpy.data.meshes.new(f"Garment_{name}")
     mesh.from_pydata([Vector(p) for p in pts], [], faces)
     mesh.validate()
@@ -278,12 +512,30 @@ def build(body, rig):
     """All garments of the template (objects named Garment_<name>); afterwards the covered body faces are removed."""
     L = landmarks(rig)
     pos, nor, tri = surface(body)
+    L["crotch"] = crotch_height(pos, L)
     f = fields(pos, L)
     made = []
     for name in PAD:
+        tubes = tube_parts(name, pos, tri, L)
         p, n, faces = clip(pos, nor, tri, f[name])
-        if faces:
-            made.append(make_garment(name, p, n, faces, body, rig, L))
+        extra = None
+        if tubes:
+            extra = (np.concatenate([t[0] for t in tubes]), [])
+            offset = 0
+            for tp, tq in tubes:
+                extra[1].extend([[offset + i for i in q] for q in tq])
+                offset += len(tp)
+        profile = None
+        trunk = ~(np.abs(pos[:, 0]) > L["shoulderX"] * 0.95)[tri].any(axis=1)
+        if name == "shirt":
+            profile = hanging_profile(pos, tri, trunk, L["shoulderZ"] - TUBE["top"], hem_height("shirt", L), PAD["shirt"])
+        elif name == "shorts":
+            waist, hem, centre_x = L["pelvis"] + 0.1, hem_height("shorts", L), pos[tri].mean(axis=1)[:, 0]
+            pelvis = hanging_profile(pos, tri, trunk, waist, L["crotch"] + 0.02, PAD["shorts"])
+            legs = [hanging_profile(pos, tri, trunk & (centre_x * sign > 0), L["crotch"] + 0.01, hem, PAD["shorts"], hang=False) for sign in (1.0, -1.0)]
+            profile = (pelvis, legs)
+        if faces or extra:
+            made.append(make_garment(name, p, n, faces, body, rig, L, extra, profile))
     removed = remove_covered(body, L)
     print(f"garments: {', '.join(o.name for o in made)}; body faces removed under the garments: {removed}")
     return made

@@ -45,3 +45,11 @@ Results of the image and measurement checks of the tasks, newest last. Screensho
   hems, the shirt hangs from pelvis and spine only, the waistband of the shorts from the pelvis (legs from the thighs,
   blended just under the shirt hem), a shadow of the shirt hem on the shorts. own-6 frame 120 from behind: clean hem,
   the raised thigh moves under the shirt.
+- Owner: shirt hem still frayed, a bump over the crotch, the cleft of the buttocks, the collar standing off the neck,
+  shorts looking like a skirt. The garments were still copies of the skin. Now (`tools/template_garments.py`): the shirt
+  is one piece whose lower part is moved onto a hanging profile (convex hull of horizontal slices, falling straight
+  down from chest, shoulder blades and buttocks, smoothed) and evened out on it; its hem lies just above the crotch; the
+  collar comes down to 4 mm from the neck. The shorts are one piece cut from the body with a real crotch, moved onto the
+  profile of the pelvis above the crotch and onto one profile per leg below it. Blender renders (front, back, side)
+  and viewer close-ups of own-6 and opponent-15: clean hem, no bump, no cleft, two separate trouser legs.
+  Open: the shorts stretch a lot behind a raised thigh (frame 120 of own-6).
