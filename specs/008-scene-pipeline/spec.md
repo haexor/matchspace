@@ -109,7 +109,7 @@ the frames where the box was very low or wider than tall.
   team, honoured only without third-party data), and write the scene folder.
 - **FR-002**: Stages MUST run in this order: load inputs (`scene_context`), `observe`, `smooth_boxes`, `gather_joints`,
   `fill_gaps`, `floor_poses`, `load_game`, `measure_positions`, `fit_poses`, keep players apart, `write_scene`, gap
-  closing (`scene_fill.fill_scene`). The stages share one `Run` record (camera, mode, detections, video, start, squad,
+  closing (`scene_fill.fill_scene`), `finish_scene`. The stages share one `Run` record (camera, mode, detections, video, start, squad,
   timer); main stages print a timed progress line.
 - **FR-003**: The mode MUST be chosen by the alignment input being absent. Third-party track code MUST NOT be imported
   before a scene is computed with third-party data (`tests/test_no_veo_check.py`).
@@ -157,11 +157,16 @@ the frames where the box was very low or wider than tall.
   nearer ankle for the distance; only within 3.0 m of the box foot point), and the pelvis in ground phases. The vendor path
   (own mode: the own track) only carries the measurement: the difference is taken, values over 1.5 m from the 9-frame
   median dropped, the rest interpolated; with under 5 usable differences the path stays unmeasured (only cleaned).
+  With vendor data the scene start MUST be mapped to the vendor's clock with the alignment's `timeOffsetS` (time in the
+  video = vendor time minus offset; the base match periods are in vendor time) when choosing the period, the clock and the
+  first vendor frame (`tests/test_scene_positions_offset.py`).
 - **FR-015**: Paths MUST be smoothed far more along the viewing direction than across (`DEPTH_CALM` 36000; a pixel is a few
   centimetres across, about 0.3 m in depth) and limited to physical motion (`tools/track_limits.py`) in stretches of 9
   frames or more.
 - **FR-016**: If ball files from the video (and its physics) exist next to the detections, the own ball MUST be used (gaps up
   to `BALL_GAP` 2.0 s bridged straight, flight height from the physics, bridged again with the refined player positions).
+  The ball source is reported as "Video" with such a file, "Veo" with vendor data and none, and "none" in the own mode
+  without one (no ball path); the label MUST NOT claim vendor data there (`tests/test_scene_ball_source.py`).
 
 **Poses (`tools/scene_poses.py`)**
 
@@ -186,6 +191,11 @@ the frames where the box was very low or wider than tall.
   frames of one; it MUST follow the hands where its viewing ray passes through them (`tools/ball_carry.py`); contacts in
   the middle of a held run are dropped, the release stays; thrower and contact player are the nearest non-referee within
   2.5 m (throw) or 1.5 m (contact).
+- **FR-020a**: Everything that depends on the final paths MUST be computed after the gaps are closed (`finish_scene`, run
+  by the entry point after `scene_fill.fill_scene`): ball events, contacts, held-ball runs (a run of a track that closing
+  joined into another is renamed to the target), `quality` (from the paths as stored in `tracks.bin`) and the report with
+  the motion check (which reads the closed scene). `write_scene` writes the data and returns the held-ball runs; the keys
+  `filled` and `filledNote` stay at the end of `meta.json` (`tests/test_scene_finish.py`).
 
 **Gap closing (`tools/scene_fill.py`, at the end of the entry point and standalone)**
 
@@ -234,7 +244,9 @@ the frames where the box was very low or wider than tall.
   (Experiment 36).
 - **SC-003**: Motion check of finished scenes: 0.5 % and 0.9 % of player frames with a violation (almost only balance at the
   scene start), whole match 1.2 % (README). Vendor positions lie 0.2 m on average from our foot points (README). The
-  motion check runs before the gap closing (`tools/scene_fill.fill_scene`), so the filled stretches are not covered.
+  motion check now runs after the gap closing (`finish_scene`), so the filled stretches are covered; the figures above
+  were measured before that change (own mode, closed scenes: scene 705 0.97 % before and 1.83 % with the filled stretches
+  covered; scene 722 1.59 % and 2.27 %).
 - **SC-004**: Every present figure has a skeleton in every present frame by design; the share read from the video is
   reported in `poses.estimatedShare`. *No threshold was ever set and no test checks it.*
 
@@ -246,9 +258,9 @@ the frames where the box was very low or wider than tall.
 | `tools/scene_context.py` | `Run` record, loading camera, detections and (only with them) vendor tracks, clock | none |
 | `tools/scene_boxes.py` | Chaining, assignment (both modes), outliers, smoothing, lying and low posture | `tests/test_scene_boxes.py` (chaining, posture) |
 | `tools/scene_keypoints.py` | Keypoints per box, search without a box, boxless frames, ground poses | none |
-| `tools/scene_positions.py` | Match state at 25 Hz, own position measurement, depth-calm smoothing, ball loading | none |
+| `tools/scene_positions.py` | Match state at 25 Hz, own position measurement, depth-calm smoothing, ball loading | `tests/test_scene_positions_offset.py`, `tests/test_scene_ball_source.py` |
 | `tools/scene_poses.py` | Pose per figure through the pose modules, body model, feet, buffers, counters | none (pose modules elsewhere) |
-| `tools/scene_output.py` | Writes `tracks.bin`, `poses/`, `meta.json`, ball events, ball pull and carry, report | `tests/test_scene_events.py` (events only) |
+| `tools/scene_output.py` | Writes `tracks.bin`, `poses/`, `meta.json`, ball pull and carry; after gap closing ball events, held runs, quality and the report | `tests/test_scene_events.py`, `tests/test_scene_finish.py` |
 | `tools/scene_fill.py` | Gap closing: join, noise, bridge, run out, fill poses; standalone use | `tests/test_scene_fill.py` (paths, not poses) |
 | `tools/scene_util.py` | Pure array helpers | `tests/test_scene_util.py` |
 | `tools/video_io.py` | Opening a video, error on failure | `tests/test_video_io.py` |
@@ -259,10 +271,6 @@ the frames where the box was very low or wider than tall.
   `scene_keypoints.py`: "3 and 4a/4b"); the call order is FR-002 (positions come after ground poses).
 - **Feature 004 promise has drifted**: bit-identical output was demanded, but gap closing and body-model, foot and ball
   stages were added later, and no reference output exists to compare with.
-- **Quality, events and motion check run before gap closing**: `write_scene` computes `quality`, ball events, contacts and
-  the motion check on the unfilled scene; closing rewrites `meta.json` without recomputing them, and the report does not
-  cover filled stretches (Experiment 36 re-ran the check by hand). `quality` thus reflects detection, not the closed path;
-  this may be intended but is not written down.
 - **Filled stretches invisible to the viewer** (FR-025).
 - **Long absences are extended into the whole scene**: a player present in only 20 to 30 % of the frames runs out and then
   stands at the edge position for the rest; no limit on such a stretch exists (Experiment 36 names it). Filled ball
@@ -270,10 +278,9 @@ the frames where the box was very low or wider than tall.
 - **No backup when closing from the entry point** (FR-024): a bad closing cannot be undone.
 - **Third-party data still drives unseen figures**: in that mode base entities without any box keep the cleaned vendor path
   and a template pose; they are in the scene though not read from the video (not in the own mode).
-- **Ball source label**: `ball_source` defaults to "Veo" and changes to "Video" only when a ball file exists, so the own mode
-  without one reports "Ball from Veo" although there is no ball path.
-- **`estimatedShare` is misleading**: it counts frames with at least 60 % joints or on the ground (templates), ignores
-  body-model frames, and its name suggests the opposite.
+- **`estimatedShare` follows FR-018, not its name**: it counts frames with at least 60 % joints detected or on the ground
+  (ground sequences count as read) and ignores body-model frames, which the viewer words as "frames with joints detected in
+  the video". Matches the requirement as written; whether body-model and ground frames should count is an owner decision.
 - **Relative model path**: the boxless search loads `models/yolo11x-pose.pt` relative to the working directory (run from the
   repository root); its cache stamp ignores the video and the models.
 - **German strings in output**: the `meta.json` source note and pose description are German; code and comments are English.
@@ -289,6 +296,5 @@ the frames where the box was very low or wider than tall.
 
 ## Open questions
 
-- Should `quality`, ball events and the motion check be recomputed after gap closing?
 - Should a filled stretch have a maximum length, should the viewer mark it, and should closing from the entry point keep
   a backup?

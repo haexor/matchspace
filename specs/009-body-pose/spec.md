@@ -149,6 +149,8 @@ fake figure. **Independent Test**: build a scene and read the printed foot slip 
   body speed plus 0.3 m/s (leaves 0.9 times plus 0.5); stands of 3 or more frames are held within 0.4 m of slip
   (correction fades over 5 frames), the knee is recomputed in front of the hip-ankle line. Below 0.5 m/s the
   figure steps instead of gliding (body more than 0.22 m from the foot; 0.35 s, 0.08 m lift, one foot at a time).
+  Frames on the ground (`skip`) are returned exactly as given: the ground sequence is its own template, nothing is held,
+  no knee is recomputed and nothing is lifted there (`tests/test_foot_planting_skip.py`).
 - **FR-016**: Arms MUST NOT reach into the own trunk: elliptic cylinder around the pelvis-neck line (half width
   0.135 m, 0.18 at the hip, half depth 0.10, scaled by trunk length over 0.57 m), arm radii 0.05 and 0.04 m, hand
   0.5 of the forearm; elbow and wrist are pushed outwards in at most 6 passes of 0.15 m, bone lengths unchanged;
@@ -212,7 +214,7 @@ fake figure. **Independent Test**: build a scene and read the printed foot slip 
 | `tools/body_build.py` | per-player build from body-model distances | `tests/test_body_build.py` |
 | `tools/pose_fit.py` | heading, step phase, natural motion, 2D fit with soft limits | `tests/test_pose_fit.py` (phase path only) |
 | `tools/pose_limits.py` | joint, turn and time limits, bone lengths, clearance, balance, format conversion | none |
-| `tools/foot_planting.py` | standing-foot contacts, slip lock, step planner, leg solver | `tests/test_foot_planting.py` |
+| `tools/foot_planting.py` | standing-foot contacts, slip lock, step planner, leg solver | `tests/test_foot_planting.py`, `tests/test_foot_planting_skip.py` |
 | `tools/pose_selfcontact.py` | arms out of the own trunk, penetration measure, repair of finished scenes | `tests/test_pose_selfcontact.py` |
 | `tools/body_contact.py` | minimum 0.30 m between two pelvis centres | `tests/test_body_contact.py` |
 | `tools/overlap.py` | weight of keypoints of overlapped players | `tests/test_overlap.py` |

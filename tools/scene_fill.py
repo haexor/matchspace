@@ -29,6 +29,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
+import atomic_write  # noqa: E402
 from scene_util import segments  # noqa: E402
 
 MIN_SHARE = 0.2         # share of the frames a track must survive at least (otherwise noise)
@@ -322,17 +323,17 @@ def fill_scene(scene, out=None, backup=True):
             if item.name not in ("meta.json", meta["tracks"]["file"], "poses") and not (out / item.name).exists():
                 (shutil.copytree if item.is_dir() else shutil.copy)(item, out / item.name)
     values = np.where(np.isnan(xyz), miss, np.clip(np.round(np.nan_to_num(xyz) / scale), -32767, 32767)).astype("<i2")
-    values.tofile(out / meta["tracks"]["file"])
+    atomic_write.atomic_write(out / meta["tracks"]["file"], values.tofile)
     if pose_raw is not None:
         (out / "poses").mkdir(exist_ok=True)
         block = poses["chunkFrames"]
         padded = np.full((poses["chunks"] * block,) + pose_raw.shape[1:], poses["missing"], np.int16)
         padded[:frames] = pose_raw
         for k in range(poses["chunks"]):
-            padded[k * block:(k + 1) * block].astype("<i2").tofile(out / poses["path"].format(chunk=f"{k:03d}"))
+            atomic_write.atomic_write(out / poses["path"].format(chunk=f"{k:03d}"), padded[k * block:(k + 1) * block].astype("<i2").tofile)
     meta["filled"] = {entities[i]["id"]: [[a, b] for a, b in runs(mask)] for i, mask in filled.items()}
     meta["filledNote"] = "Filled stretches are assumptions (interpolation of the path, natural motion), not a measurement (tools/scene_fill.py)."
-    (out / "meta.json").write_text(json.dumps(meta, indent=2, ensure_ascii=False) + "\n")
+    atomic_write.write_json(out / "meta.json", meta, trailing_newline=True, indent=2, ensure_ascii=False)
     report["filled"] = {entities[i]["id"]: [[a, b] for a, b in runs(mask)] for i, mask in filled.items()}
     return report
 
