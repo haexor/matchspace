@@ -96,10 +96,19 @@ function clip(geometry, field) {
 export function garmentBases(body, ctx) {
   const wear = body.geometry.attributes.wear, pos = body.geometry.attributes.position;
   const w4 = (i) => [wear.getX(i), wear.getY(i), wear.getZ(i), wear.getW(i)];
+  // Sleeve end: the shirt field of the arm is a plane across the upper arm (avatar.js), but it was computed before dress() smoothed and padded the
+  // body; on the moved points that plane is no longer flat and its zero line zigzags along the triangles. Beyond the shoulder the plane is
+  // therefore evaluated again on the final points (T-pose: the arms lie along ±x).
+  const sx = Math.abs(ctx.sleeve.l.from.x), q = new THREE.Vector3();
+  const sleeveEnd = (i) => {
+    const s = ctx.sleeve[Math.sign(pos.getX(i)) === Math.sign(ctx.sleeve.l.from.x) ? 'l' : 'r'];
+    return s.length - q.fromBufferAttribute(pos, i).sub(s.from).dot(s.dir);
+  };
+  const shirtField = (i) => (Math.abs(pos.getX(i)) > sx ? sleeveEnd(i) : wear.getX(i));
   const bases = {};
-  for (const [name, fn] of Object.entries(FIELD)) bases[name] = clip(body.geometry, (i) => fn(w4(i)));
+  for (const [name, fn] of Object.entries(FIELD)) bases[name] = clip(body.geometry, name === 'shirt' ? shirtField : (i) => fn(w4(i)));
   // Base layer: long sleeves from the shoulder base to the wrist (purely by position: the avatar stands in T-pose, the arms lie along ±x)
-  const sx = Math.abs(ctx.sleeve.l.from.x), wrist = Math.abs(ctx.wristX);
+  const wrist = Math.abs(ctx.wristX);
   bases.under = clip(body.geometry, (i) => Math.min(Math.abs(pos.getX(i)) - (sx - 0.015), wrist - Math.abs(pos.getX(i))));
   // Gloves: everything beyond the wrist (T-pose: the hands lie outside on ±x)
   bases.gloves = clip(body.geometry, (i) => Math.abs(pos.getX(i)) - (wrist - 0.012));
