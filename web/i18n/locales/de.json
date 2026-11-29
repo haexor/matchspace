@@ -71,7 +71,8 @@
       "firstPerson": "Ich-Perspektive"
     },
     "player": {
-      "label": "Spieler"
+      "label": "Spieler",
+      "none": "–"
     },
     "look": {
       "label": "Darstellung",
@@ -83,7 +84,8 @@
       "label": "Von oben",
       "title": "Taktikansicht von oben"
     },
-    "clock": "{period}. Hz  {time}"
+    "clock": "{period}. Hz  {time}",
+    "brand": "MatchSpace"
   },
   "player": {
     "title": "MatchSpace · Spieler einzeln",
@@ -122,7 +124,8 @@
       "noLookKit": "{id}: keine Videotextur, Standardkörper mit Kit",
       "noLookBody": "{id}: keine Videotextur, Kleidung aus der Körpertextur",
       "tpose": "{status} · Grundhaltung (T)",
-      "poseLoading": "Haltung wird geladen … (oder in diesem Bild nicht erkannt)"
+      "poseLoading": "Haltung wird geladen … (oder in diesem Bild nicht erkannt)",
+      "noFigures": "Keine Figuren verfügbar (keine Körperhaltungen oder Körpermodell fehlt)."
     }
   },
   "play": {
@@ -132,7 +135,10 @@
       "link": "T-Haltung ansehen"
     },
     "hud": {
-      "speed": "Tempo"
+      "speed": "Tempo {value} km/h",
+      "stamina": "Ausdauer",
+      "name": "{id}",
+      "nameNumber": "{id} · {number}"
     },
     "help": {
       "run": "laufen",
@@ -143,7 +149,12 @@
     },
     "status": {
       "withLook": "Gesicht und Haut aus dem Video, Kleidung {clothing}",
-      "noLook": "Standardkörper, Kleidung {clothing}"
+      "noLook": "Standardkörper, Kleidung {clothing}",
+      "clothing": {
+        "kit": "vom Kit",
+        "bodyTexture": "aus der Körpertextur"
+      },
+      "noFigures": "Keine Figur verfügbar: Die Szene hat keine Körperhaltungen oder das Körpermodell fehlt."
     },
     "rating": {
       "pace": "Tempo",
@@ -224,7 +235,8 @@
       "newPerson": "neue Person"
     },
     "error": {
-      "notSaved": "Antwort nicht gespeichert: {message}"
+      "notSaved": "Antwort nicht gespeichert: {message}",
+      "load": "Stellen konnten nicht geladen werden: {message}"
     },
     "warning": {
       "prefix": "Hinweis: {warnings}"

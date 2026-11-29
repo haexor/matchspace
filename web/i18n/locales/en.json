@@ -71,7 +71,8 @@
       "firstPerson": "First person"
     },
     "player": {
-      "label": "Player"
+      "label": "Player",
+      "none": "–"
     },
     "look": {
       "label": "Display",
@@ -83,7 +84,8 @@
       "label": "From above",
       "title": "Tactical view from above"
     },
-    "clock": "Half {period}  {time}"
+    "clock": "Half {period}  {time}",
+    "brand": "MatchSpace"
   },
   "player": {
     "title": "MatchSpace · Single player",
@@ -122,7 +124,8 @@
       "noLookKit": "{id}: no video texture, default body with kit",
       "noLookBody": "{id}: no video texture, clothing from the body texture",
       "tpose": "{status} · rest pose (T)",
-      "poseLoading": "Loading pose … (or not detected in this frame)"
+      "poseLoading": "Loading pose … (or not detected in this frame)",
+      "noFigures": "No figures available (no body poses, or the body model is missing)."
     }
   },
   "play": {
@@ -132,7 +135,10 @@
       "link": "View T-pose"
     },
     "hud": {
-      "speed": "Speed"
+      "speed": "Speed {value} km/h",
+      "stamina": "Stamina",
+      "name": "{id}",
+      "nameNumber": "{id} · {number}"
     },
     "help": {
       "run": "run",
@@ -143,7 +149,12 @@
     },
     "status": {
       "withLook": "Face and skin from the video, clothing {clothing}",
-      "noLook": "Default body, clothing {clothing}"
+      "noLook": "Default body, clothing {clothing}",
+      "clothing": {
+        "kit": "from the kit",
+        "bodyTexture": "from the body texture"
+      },
+      "noFigures": "No figure available: the scene has no body poses or the body model is missing."
     },
     "rating": {
       "pace": "Pace",
@@ -224,7 +235,8 @@
       "newPerson": "new person"
     },
     "error": {
-      "notSaved": "Answer not saved: {message}"
+      "notSaved": "Answer not saved: {message}",
+      "load": "The spots could not be loaded: {message}"
     },
     "warning": {
       "prefix": "Note: {warnings}"
