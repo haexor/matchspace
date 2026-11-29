@@ -23,6 +23,26 @@ export function numberSprite(text, color) {
   return sprite;
 }
 
+/** White shirt number with a dark outline on a transparent square (printed onto the back of a plain shirt). */
+export function numberTexture(text) {
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = 256;
+  const g = cv.getContext('2d');
+  g.fillStyle = '#fff';
+  g.strokeStyle = 'rgba(0,0,0,0.5)';
+  g.lineWidth = 10;
+  g.lineJoin = 'round';
+  g.font = `bold ${text.length > 1 ? 180 : 210}px system-ui, sans-serif`;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.strokeText(text, 128, 138);
+  g.fillText(text, 128, 138);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
 // Ball: white with dark patches at the twelve corners of an icosahedron
 export function ballTexture() {
   const w = 256, h = 128, cv = document.createElement('canvas');

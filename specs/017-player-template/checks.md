@@ -25,3 +25,16 @@ Results of the image and measurement checks of the tasks, newest last. Screensho
   hair are larger and the head is scaled for small players). After the viewer-side clearance, referee-1001 frame 248 from
   four sides: arm and hand outside the head; the hand hovers a few cm above the hair (ellipsoid from the bounding box of
   head and hair is generous) – to be tuned on the template figure.
+
+## T019–T024 – first template figure (2026-11-29)
+
+- `python3 tools/template_build.py youth-14-male`: 6.3 MB (budget 15 MB), meshes Body, Eyes, Eyebrows, Eyelashes,
+  Hair_short/medium/long, Garment_shirt/baseLayer/shorts/socks/boots/gloves, 53 bones including `Head`; 1.44 m in the
+  rest pose (the viewer scales to each player's leg length).
+- Blender renders (Cycles, soft light): smooth sleeve hem with rim, eyes with iris, no spikes at the boots (after
+  turning off "even thickness"); the light patch on the forehead in the first render was a hard sun shadow, the skin
+  textures are clean.
+- Viewer (`/squad`, `/player`, `/`): all 20 figures as template, base layer and boot colour per player, poses play.
+  Fixed: shadow acne (figures no longer receive shadows, as the previous figure), eyebrow colour.
+- Open: kit sheet on the garments (needs texture coordinates, US3), eyebrows still too dark, hairline of the short hair
+  cut hard by the alpha test, generated normal and roughness maps (T020), hair style and colour per player (US4).

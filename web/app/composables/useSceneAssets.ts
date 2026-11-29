@@ -1,6 +1,7 @@
 import { toast } from 'vue-sonner'
 import { loadAvatars } from '~/lib/scene/avatar'
 import { createLooks } from '~/lib/scene/looks'
+import { loadTemplate } from '~/lib/scene/template'
 import { SceneLoadError, loadTrack, sceneBase } from '~/lib/scene/track'
 import type { Track } from '~/lib/scene/track'
 import type { Figure, Layer } from '~/lib/query'
@@ -57,7 +58,7 @@ export function useSceneAssets(match: string, options: SceneAssetOptions) {
     const settings = { kit: options.kit, layer: options.layer }
     if (options.figure === 'template') {
       const presets = await templatePresets()
-      if (presets) return loadAvatars(`${models}player.glb`, { ...settings, template: { presets, base: models } })
+      if (presets) return loadTemplate({ presets, base: models })
       warn('templateMissing')
     }
     return loadAvatars(`${models}player.glb`, settings)

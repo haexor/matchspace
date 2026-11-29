@@ -18,6 +18,7 @@ import { PAD, partOf, reshape, dress } from './avatar-body.js';
 import { garmentBases, dressUp, smoothField, EDGE_SMOOTHING } from './garments.js';
 import { lookCoordinates, LOOK_GLSL, LOOK_VERTEX, LOOK_PASS, lookUniforms } from './avatar-look.js';
 import { BONE, curlFingers, measureSkull, poseDriver } from './pose-driver.js';
+import { numberTexture } from './props.js';
 
 const v1 = new THREE.Vector3();
 const SKIN = new THREE.Color(0xd8a583), BOOT = new THREE.Color(0x141414);
@@ -75,9 +76,8 @@ function hugHead(hair, body) {
 /**
  * options.layer: view layers (helper view): 'skin' shows the body without clothing (skin colour, without fabric padding), 'cloth' only the garments (shirt, shorts, socks, boots).
  * options.kit: clothing as separate shells is the default; false shows the old body texture instead of the kit sheet (garments.js).
- * options.template: presets of the template figure (tools/template_build.py) and the folder they are in; not used yet, the previous model is shown.
  * @param {string} url
- * @param {{ kit?: boolean, layer?: 'both' | 'skin' | 'cloth' | null, template?: { presets: unknown, base: string } }} [options]
+ * @param {{ kit?: boolean, layer?: 'both' | 'skin' | 'cloth' | null}} [options]
  */
 export async function loadAvatars(url, options = {}) {
   const KIT = options.kit ?? true;
@@ -148,24 +148,6 @@ export async function loadAvatars(url, options = {}) {
 
   const blank = new THREE.DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1);
   blank.needsUpdate = true;
-  function numberTexture(text) {
-    const cv = document.createElement('canvas');
-    cv.width = cv.height = 256;
-    const g = cv.getContext('2d');
-    g.fillStyle = '#fff';
-    g.strokeStyle = 'rgba(0,0,0,0.5)';
-    g.lineWidth = 10;
-    g.lineJoin = 'round';
-    g.font = `bold ${text.length > 1 ? 180 : 210}px system-ui, sans-serif`;
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    g.strokeText(text, 128, 138);
-    g.fillText(text, 128, 138);
-    const tex = new THREE.CanvasTexture(cv);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.anisotropy = 4;
-    return tex;
-  }
   // Body: skin and equipment coloured according to the fields; the shirt number is printed onto the shirt.
   function bodyMaterial(kit, number, look) {
     const material = new THREE.MeshStandardMaterial({ roughness: 0.78, metalness: 0 });
