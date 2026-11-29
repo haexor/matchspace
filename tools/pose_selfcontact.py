@@ -1,9 +1,10 @@
-"""Arms and hands not through the player's own trunk (helper module for tools/scene_poses.py).
+"""Arms and hands not through the player's own trunk or head (helper module for tools/scene_poses.py).
 
 Poses read from the video know the trunk only as a line: hands in front of the belly, behind the back or at the hip often lie inside it. The
 avatar then shows the forearm straight through the shirt (spikes, dark flames at the hem and hip). Here the trunk is placed as an elliptic cylinder around the line
 pelvis–neck (dimensions from the avatar mesh), each arm gets its thickness, and elbow and wrist are rotated outwards until nothing lies
-inside the trunk any more. Bone lengths stay, only the direction changes, and only as much as necessary.
+inside the trunk any more. The head is a sphere around the middle of the ears: a hand on the head or behind it touches it, a forearm
+does not pass through it. Bone lengths stay, only the direction changes, and only as much as necessary.
 
 Axes as in tools/pose_limits.py: poses (T, 20, 3) in the order synth_poses.NAMES, z up.
 
@@ -33,6 +34,7 @@ FORE_RADIUS = 0.04            # m: thickness of forearm and hand
 HAND = 0.5                    # hand length as a share of the forearm: the hand extends beyond the wrist
 UPPER = (0.35, 0.65, 1.0)     # sample points along the upper arm (share of the length from the shoulder)
 FORE = (0.25, 0.5, 0.75, 1.0, 1.0 + HAND)
+HEAD_RADIUS = 0.095          # m: skull around the middle of the ears (half head width of a youth, hair not counted)
 PASSES = 6
 MAX_STEP = 0.15               # m: a joint moves at most this far per pass
 
@@ -69,6 +71,15 @@ def inside(local, radius):
     return depth, out
 
 
+def inside_head(points, p, radius):
+    """Penetration depth into the head sphere (m, 0 = outside) and unit direction outwards per point; points: (T, 3), p: (T, 20, 3)."""
+    r = points - p[:, I["head"]]
+    dist = np.linalg.norm(r, axis=-1)
+    depth = np.maximum(0.0, HEAD_RADIUS + radius - dist)
+    out = r / np.maximum(dist, 1e-9)[:, None]
+    return np.nan_to_num(depth), np.nan_to_num(out)
+
+
 def penetration(p):
     """Greatest penetration depth into the trunk per frame and arm: (T, 2) in m (left, right). NaN frames give 0."""
     axes = frame(p)
@@ -76,10 +87,12 @@ def penetration(p):
     for k, side in enumerate("lr"):
         s, e, w = (p[:, I[side + n]] for n in ("Shoulder", "Elbow", "Wrist"))
         for t in UPPER:
-            depth[:, k] = np.maximum(depth[:, k], inside(locate(s + t * (e - s), p, axes), UPPER_RADIUS)[0])
+            depth[:, k] = np.maximum(depth[:, k], inside(locate(s + t * (e - s), p, axes), UPPER_RADIUS)[0] * axes[3])
         for t in FORE:
-            depth[:, k] = np.maximum(depth[:, k], inside(locate(e + t * (w - e), p, axes), FORE_RADIUS)[0])
-    return np.nan_to_num(depth * axes[3][:, None])
+            q = e + t * (w - e)
+            depth[:, k] = np.maximum(depth[:, k], inside(locate(q, p, axes), FORE_RADIUS)[0] * axes[3])
+            depth[:, k] = np.maximum(depth[:, k], inside_head(q, p, FORE_RADIUS)[0])
+    return np.nan_to_num(depth)
 
 
 def keep_arms_out(p, passes=PASSES):
@@ -102,8 +115,12 @@ def keep_arms_out(p, passes=PASSES):
                 step = (out_dir[:, :1] * left + out_dir[:, 1:] * fwd) * (depth * scale)[:, None] / t
                 push_e = np.where(np.linalg.norm(step, axis=-1, keepdims=True) > np.linalg.norm(push_e, axis=-1, keepdims=True), step, push_e)
             for t in FORE:
-                depth, out_dir = inside(locate(e + t * (w - e), x, axes), FORE_RADIUS)
+                q = e + t * (w - e)
+                depth, out_dir = inside(locate(q, x, axes), FORE_RADIUS)
                 step = (out_dir[:, :1] * left + out_dir[:, 1:] * fwd) * (depth * scale)[:, None] / t
+                push_w = np.where(np.linalg.norm(step, axis=-1, keepdims=True) > np.linalg.norm(push_w, axis=-1, keepdims=True), step, push_w)
+                depth, out_dir = inside_head(q, x, FORE_RADIUS)
+                step = out_dir * depth[:, None] / t
                 push_w = np.where(np.linalg.norm(step, axis=-1, keepdims=True) > np.linalg.norm(push_w, axis=-1, keepdims=True), step, push_w)
             if not (np.linalg.norm(push_e, axis=-1).any() or np.linalg.norm(push_w, axis=-1).any()):
                 continue
@@ -156,4 +173,4 @@ if __name__ == "__main__":
     ap.add_argument("output")
     a = ap.parse_args()
     before, after = fix_scene(a.scene, a.output)
-    print(f"Player frames with an arm more than 3 cm inside the trunk: {before} -> {after}  ({a.output})")
+    print(f"Player frames with an arm more than 3 cm inside the trunk or head: {before} -> {after}  ({a.output})")
