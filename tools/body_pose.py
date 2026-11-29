@@ -9,16 +9,14 @@ veo_body.py delivers 70 points (MHR70) per person and frame in the camera coordi
 """
 import numpy as np
 
+from scene_util import unit
+
 # MHR70-Indizes (sam_3d_body/metadata/mhr70.py)
 NOSE, L_EAR, R_EAR, L_SHOULDER, R_SHOULDER, L_ELBOW, R_ELBOW, L_HIP, R_HIP = 0, 3, 4, 5, 6, 7, 8, 9, 10
 L_KNEE, R_KNEE, L_ANKLE, R_ANKLE = 11, 12, 13, 14
 L_BIG_TOE, L_SMALL_TOE, L_HEEL, R_BIG_TOE, R_SMALL_TOE, R_HEEL = 15, 16, 17, 18, 19, 20
 R_WRIST, L_WRIST, NECK = 41, 62, 69
 PIXEL_STEP = 8.0     # pixels: distance of the neighbouring pixels from which the axes of the crop follow
-
-
-def unit(v):
-    return v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-12)
 
 
 def to_skeleton(kp: np.ndarray, names: list) -> np.ndarray:

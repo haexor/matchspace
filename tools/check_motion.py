@@ -36,6 +36,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).parent))
 import pose_selfcontact  # noqa: E402
 import scene_util  # noqa: E402
+from scene_util import unit  # noqa: E402
 import track_file  # noqa: E402
 
 DEG = np.pi / 180
@@ -47,10 +48,6 @@ MASS = (("pelvis", "neck", 0.50), ("head", "head", 0.08), ("lShoulder", "lElbow"
         ("lAnkle", "lToe", 0.014), ("rAnkle", "rToe", 0.014))     # body parts: from, to, share of the mass
 
 
-def unit(v):
-    return v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-9)
-
-
 def angle(a, b):
     return np.arccos(np.clip((unit(a) * unit(b)).sum(axis=-1), -1, 1))
 
@@ -58,10 +55,8 @@ def angle(a, b):
 def runs(mask, least):
     """Marks only stretches that are at least least frames long."""
     out = np.zeros_like(mask)
-    edges = np.flatnonzero(np.diff(np.concatenate([[0], mask.astype(int), [0]])))
-    for a, b in zip(edges[::2], edges[1::2]):
-        if b - a >= least:
-            out[a:b] = True
+    for a, b in scene_util.segments(mask, least):
+        out[a:b] = True
     return out
 
 

@@ -29,9 +29,8 @@ import motion_clips  # noqa: E402
 import pose_limits  # noqa: E402
 import scene_util  # noqa: E402
 import veo_camera  # noqa: E402
-from synth_poses import NAMES  # noqa: E402
+from synth_poses import I, NAMES  # noqa: E402
 
-I = {n: i for i, n in enumerate(NAMES)}
 FIT = NAMES[:16]
 # COCO point per joint (head centre and nose handled separately)
 COCO = {"lShoulder": 5, "rShoulder": 6, "lElbow": 7, "rElbow": 8, "lWrist": 9, "rWrist": 10,
@@ -190,7 +189,7 @@ def natural_motion(positions, ball, fps, lengths, xy=None, weight=None, A=None, 
         kernel = np.ones(2 * half + 1)
         total = scene_util.convolve_same(trust, kernel)
         backwards = (total > 0.4 * len(kernel)) & (scene_util.convolve_same(evidence, kernel) / np.maximum(total, 1e-9) < -0.4)
-        for a, b in pose_limits.runs(backwards):
+        for a, b in scene_util.segments(backwards, 1):
             if b - a < fps:
                 backwards[a:b] = False
     # Turn between forwards and backwards over just under half a second, not within one frame
@@ -221,7 +220,7 @@ def natural_motion(positions, ball, fps, lengths, xy=None, weight=None, A=None, 
         # best sequence of phases: each step should follow the step frequency
         phase = grid[phase_path(cost, advance * PHASES / (2 * math.pi), present)]
         # The sample points are coarse: unwrap the phase along time and smooth it
-        for a, b in pose_limits.runs(present, 2):
+        for a, b in scene_util.segments(present, 2):
             un = np.unwrap(phase[a:b])
             if b - a >= 7:
                 kernel = np.array([1, 2, 3, 2, 1]) / 9
@@ -270,8 +269,8 @@ def _prior_bones(d20):
     """Prior (T, 20, 3) -> the 12 directions of the fit."""
     out = np.zeros((len(d20), 12, 3))
     out[:, B["neck"]], out[:, B["head"]] = d20[:, I["neck"]], d20[:, I["head"]]
-    out[:, B["hips"]] = pose_limits.unit(d20[:, I["lHip"]] - d20[:, I["rHip"]])
-    out[:, B["shoulders"]] = pose_limits.unit(d20[:, I["lShoulder"]] - d20[:, I["rShoulder"]])
+    out[:, B["hips"]] = scene_util.unit(d20[:, I["lHip"]] - d20[:, I["rHip"]])
+    out[:, B["shoulders"]] = scene_util.unit(d20[:, I["lShoulder"]] - d20[:, I["rShoulder"]])
     for n in BONES[4:]:
         out[:, B[n]] = d20[:, I[n]]
     return out

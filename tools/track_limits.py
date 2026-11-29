@@ -22,17 +22,15 @@ from pathlib import Path
 import numpy as np
 from scipy.linalg import solveh_banded
 
+sys.path.insert(0, str(Path(__file__).parent))
+from scene_util import convolve_same, segments  # noqa: E402
+
 V_MAX = 8.7        # m/s
 A_MAX = 8.0        # m/s², averaged over 2 * A_SPAN
 A_SPAN = 0.2       # s
 TELEPORT = 12.0    # m/s: above this it is no longer running
 MIN_PIECE = 0.5    # s
 BASE = 2.0         # base smoothing (weight of the second differences)
-
-
-def pieces(mask, minimum=1):
-    edges = np.flatnonzero(np.diff(np.concatenate([[0], mask.astype(int), [0]])))
-    return [(a, b) for a, b in zip(edges[::2], edges[1::2]) if b - a >= minimum]
 
 
 def acceleration(pos, fps):
@@ -77,10 +75,10 @@ def physical(pos, fps, v_max=V_MAX, a_max=A_MAX):
         if not fast.any() and not hard.any():
             break
         if hard.any():
-            wide = np.convolve(hard, np.ones(2 * spread + 1), "same") > 0
+            wide = convolve_same(hard, np.ones(2 * spread + 1)) > 0
             lam[wide[1:-1]] *= 3.0
         if fast.any():
-            wide = np.convolve(fast, np.ones(5), "same") > 0
+            wide = convolve_same(fast, np.ones(5)) > 0
             mu[wide] = np.maximum(mu[wide] * 2.5, 2.0)
     return x
 
@@ -93,9 +91,9 @@ def split_teleports(pos, fps):
     with np.errstate(invalid="ignore"):
         bad = np.flatnonzero(step > TELEPORT)
     jump[bad] = jump[bad + 1] = True
-    jump = np.convolve(jump, np.ones(5), "same") > 0          # including the transition frames beside it
+    jump = convolve_same(jump, np.ones(5)) > 0          # including the transition frames beside it
     out[jump] = np.nan
-    for a, b in pieces(~np.isnan(out[:, 0])):
+    for a, b in segments(~np.isnan(out[:, 0]), 1):
         if b - a < MIN_PIECE * fps:
             out[a:b] = np.nan
     return out
@@ -104,7 +102,7 @@ def split_teleports(pos, fps):
 def clean(pos, fps):
     """Both steps for a whole path with gaps."""
     out = split_teleports(pos, fps)
-    for a, b in pieces(~np.isnan(out[:, 0])):
+    for a, b in segments(~np.isnan(out[:, 0]), 1):
         out[a:b] = physical(out[a:b], fps)
     return out
 

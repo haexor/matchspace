@@ -29,6 +29,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
+from scene_util import segments  # noqa: E402
 
 MIN_SHARE = 0.2         # share of the frames a track must survive at least (otherwise noise)
 JOIN_REACH = 1.5        # m: the transition between two fragments must be this close, plus JOIN_SPEED times the gap time
@@ -45,8 +46,7 @@ BLEND = 6               # frames over which filled poses are matched to real one
 
 def runs(mask):
     """Contiguous True sections as [(from, to)] (inclusive)."""
-    edges = np.flatnonzero(np.diff(np.concatenate([[0], mask.astype(int), [0]])))
-    return [(int(a), int(b) - 1) for a, b in zip(edges[::2], edges[1::2])]
+    return [(a, b - 1) for a, b in segments(mask, 1)]
 
 
 def edge_velocity(xy, first, step, fps):
@@ -266,7 +266,7 @@ def fill_scene(scene, out=None, backup=True):
         import pose_fit
         import pose_limits
         from synth_poses import NAMES
-        scale_p, miss_p = poses["scale"], poses["missing"]
+        scale_p = poses["scale"]
         ball_xy = xyz[:, ball, :2] if ball is not None else np.full((frames, 2), np.nan)
         for k, i in enumerate(players):
             have_track = ~np.isnan(xyz[:, i, 0])

@@ -18,7 +18,8 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
-from pose_limits import CLEARANCE, DEG, I, dot, runs, unit  # noqa: E402
+from pose_limits import CLEARANCE, DEG, I, dot  # noqa: E402
+from scene_util import segments, unit  # noqa: E402
 
 CONTACT_ON, CONTACT_OFF = 0.105, 0.14   # ankle height (m) below which a foot touches down or above which it lifts off
 # A standing foot rests on the grass, a swinging one is about twice as fast as the body.
@@ -52,7 +53,7 @@ def contacts(ankle, body, fps):
     for t in range(len(ankle)):
         state = bool(on[t] or (state and keep[t]))
         out[t] = state
-    for a, b in runs(~out):  # close short dropouts of one or two frames in the middle of a stand
+    for a, b in segments(~out, 1):  # close short dropouts of one or two frames in the middle of a stand
         if 0 < a and b < len(out) and b - a <= 2 and keep[a:b].all():
             out[a:b] = True
     return out
@@ -92,7 +93,7 @@ def step_plan(natural, fps, still):
     n = len(still)
     took = max(2, round(STEP_TAKES * fps))
     out = {side: (natural[side].copy(), np.zeros(n)) for side in "lr"}
-    for a, b in runs(still, 2):
+    for a, b in segments(still, 2):
         plant = {side: natural[side][a].copy() for side in "lr"}
         swing = None                                     # (side, start, end, from, to)
         for t in range(a, b):
@@ -129,7 +130,7 @@ def plant_feet(joints, positions, fps, lengths, skip=None):
     mean slipping of standing feet before and after (m/s) plus the number of frames with ground contact."""
     out = joints.copy()
     before, after, count = 0.0, 0.0, 0
-    for a, b in runs(~np.isnan(joints[:, 0, 0]) & ~np.isnan(positions[:, 0]), 4):
+    for a, b in segments(~np.isnan(joints[:, 0, 0]) & ~np.isnan(positions[:, 0]), 4):
         world = joints[a:b].copy()
         world[:, :, :2] += positions[a:b, None]
         n = b - a
@@ -143,7 +144,7 @@ def plant_feet(joints, positions, fps, lengths, skip=None):
             if skip is not None:
                 stand &= ~skip[a:b]
             intervals = []
-            for s0, s1 in runs(stand & ~still, MIN_CONTACT):
+            for s0, s1 in segments(stand & ~still, MIN_CONTACT):
                 _lock_intervals(world[:, ankle, :2], s0, s1, intervals)
             offset = np.full((n, 2), np.nan)
             for s0, s1, mid in intervals:

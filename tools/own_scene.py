@@ -34,12 +34,6 @@ OWN_GAP = 1.0         # s: gaps of an own track up to this long are bridged
 OWN_ID = 1000         # tracks without a shirt number: numbers from here on (internal only, not on the shirt)
 
 
-def _nan_runs(mask: np.ndarray) -> list[tuple[int, int]]:
-    """Connected true runs [a, b) of a boolean sequence."""
-    edges = np.diff(np.concatenate([[0], mask.astype(np.int8), [0]]))
-    return list(zip(np.flatnonzero(edges == 1), np.flatnonzero(edges == -1)))
-
-
 def own_ball(out: np.ndarray, max_gap: float) -> np.ndarray:
     """Ball track from the video at the output rate (NaN = not found). Gaps up to max_gap frames are
     bridged in a straight line (the ball rolls straight between two touches; attach_ball later pulls it
@@ -50,7 +44,7 @@ def own_ball(out: np.ndarray, max_gap: float) -> np.ndarray:
         return out
     idx = np.arange(n_out)
     filled = np.column_stack([np.interp(idx, seen, out[seen, a]) for a in range(2)])
-    for a, b in _nan_runs(np.isnan(out[:, 0])):
+    for a, b in scene_util.segments(np.isnan(out[:, 0]), 1):
         inner = a > 0 and b < n_out
         if inner and b - a <= max_gap:
             continue

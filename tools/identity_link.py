@@ -28,6 +28,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
 import jersey_identity  # noqa: E402
+from scene_util import segments  # noqa: E402
 
 MERGE_SPEED = 8.0       # m/s: no player bridges a gap faster than this (as in jersey_identity)
 POSITION_NOISE = 1.5    # m: measurement noise of the ground position
@@ -115,16 +116,7 @@ def _cut(p: Piece, at: Sequence[int], teams: Sequence[str] | None = None) -> lis
 
 def _runs(mask: np.ndarray) -> list[tuple[int, int]]:
     """Stretches (first, last index) where mask is true."""
-    out, start = [], None
-    for i, m in enumerate(mask):
-        if m and start is None:
-            start = i
-        if not m and start is not None:
-            out.append((start, i - 1))
-            start = None
-    if start is not None:
-        out.append((start, len(mask) - 1))
-    return out
+    return [(a, b - 1) for a, b in segments(mask, 1)]
 
 
 def contacts(pieces: Sequence[Piece], fps: float) -> list[Contact]:

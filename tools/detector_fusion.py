@@ -4,9 +4,10 @@ Usable without models and without a GPU, so they can be tested without the heavy
 """
 import numpy as np
 
+from scene_util import box_iou
 from veo_ball import MAX_SPEED   # m/s: the ball does not fly faster; same limit as in the ball search
+from veo_camera import LENSES
 
-LENSES = ("left", "right")
 SAME_BOX_IOU = 0.55       # two boxes must overlap this much to be the same person
 SINGLE_CONF = 0.5         # a box only one model sees counts from this confidence upwards
 REACH_SLACK_M = 0.7       # m: allowance on the distance the ball can cover (measurement noise)
@@ -16,14 +17,6 @@ def filter_by_confidence(det, threshold):
     """Copy of the person detection (format of tools/veo_detect.py) without boxes below the threshold (fifth value)."""
     frames = [{**fr, **{k: [b for b in fr[k] if b[4] >= threshold] for k in LENSES}} for fr in det["frames"]]
     return {**det, "frames": frames}
-
-
-def box_iou(a, b):
-    ix = max(0.0, min(a[2], b[2]) - max(a[0], b[0]))
-    iy = max(0.0, min(a[3], b[3]) - max(a[1], b[1]))
-    inter = ix * iy
-    union = (a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - inter
-    return inter / union if union > 0 else 0.0
 
 
 def greedy_nms(boxes, iou=0.5):

@@ -16,6 +16,8 @@ from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
+from scene_util import box_iou
+
 NO_CUT = ("number", "number-unsure")   # spots only about the number: no cut
 REFIND_IOU = 0.5                       # overlap of the anchor boxes when finding again
 REFIND_FRAMES = 15                     # refound spots may be this far apart in time
@@ -180,16 +182,8 @@ def conflicts(identity: Mapping, p: Persons) -> list[str]:
     return out
 
 
-def _iou(a: Sequence[float], b: Sequence[float]) -> float:
-    ix = max(0.0, min(a[2], b[2]) - max(a[0], b[0]))
-    iy = max(0.0, min(a[3], b[3]) - max(a[1], b[1]))
-    inter = ix * iy
-    union = (a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - inter
-    return inter / union if union > 0 else 0.0
-
-
 def _same(a: Sequence, b: Sequence) -> bool:
-    return a[0] == b[0] and a[1] == b[1] and _iou(a[3:7], b[3:7]) > REFIND_IOU
+    return a[0] == b[0] and a[1] == b[1] and box_iou(a[3:7], b[3:7]) > REFIND_IOU
 
 
 def _match(s: Spot, t: Spot) -> dict[str, str] | None:
@@ -197,7 +191,7 @@ def _match(s: Spot, t: Spot) -> dict[str, str] | None:
     letters = {}
     for side in ("before", "after"):
         for p in getattr(s, side):
-            q = max((q for q in getattr(t, side) if _same(p.anchor, q.anchor)), key=lambda q: _iou(p.anchor[3:7], q.anchor[3:7]), default=None)
+            q = max((q for q in getattr(t, side) if _same(p.anchor, q.anchor)), key=lambda q: box_iou(p.anchor[3:7], q.anchor[3:7]), default=None)
             if q is None:
                 return None
             letters[p.letter] = q.letter
