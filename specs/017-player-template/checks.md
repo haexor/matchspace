@@ -12,3 +12,12 @@ Results of the image and measurement checks of the tasks, newest last. Screensho
 - Time to the ready signal (SC-001, software WebGL in the headless browser): 5.7 s cold, 2.4 s warm (target ≤ 10 s).
 - Click on a figure opens `/player?match=…&player=<id>&tpose=1` (picking against invisible cylinders; a drag of more
   than 5 px counts as orbiting, not as a click).
+
+## T055 / T056 – owner findings (2026-11-29)
+
+- Sleeves: close-ups (`/player?…&tpose=1&turn=0&figure=legacy&cam=1.25,2.4,0|180`, scale 2) of referee-1001 (plain shirt)
+  and own-6 (kit sheet) show straight sleeve ends front and back after the fix; before, both zigzagged along the
+  triangles.
+- Head: forearm or hand inside the head (sphere 0.095 m + 0.04 m arm radius around the middle of the ears), frames
+  with more than 1 cm: referee-1001 6 → 0 (max 4.7 cm at frame 248). `pose_selfcontact.py` on the scene: frames with
+  an arm more than 3 cm in trunk or head 7 → 0. Frames 240 and 248: the hand rests on the back of the head.

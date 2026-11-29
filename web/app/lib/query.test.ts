@@ -46,7 +46,7 @@ describe('parseMatchQuery', () => {
 
 describe('parsePlayerQuery', () => {
   it('has the defaults of the previous page', () => {
-    expect(parsePlayerQuery({})).toEqual({ match: 'game1', far: false, player: null, kit: true, figure: 'template', fx: true, frame: null, tpose: false, layer: 'both', cam: null })
+    expect(parsePlayerQuery({})).toEqual({ match: 'game1', far: false, player: null, kit: true, figure: 'template', fx: true, frame: null, tpose: false, turn: true, layer: 'both', cam: null })
   })
 
   it('reads frame, tpose, layer and kit', () => {
@@ -55,6 +55,7 @@ describe('parsePlayerQuery', () => {
     expect(parsePlayerQuery({ frame: '0' }).frame).toBe(0)
     expect(parsePlayerQuery({ frame: 'x' }).frame).toBeNull()
     expect(parsePlayerQuery({ tpose: 'true' }).tpose).toBe(false)
+    expect(parsePlayerQuery({ turn: '0' }).turn).toBe(false)
   })
 
   it('reads the close-up camera with three or four numbers', () => {

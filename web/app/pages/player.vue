@@ -24,7 +24,7 @@ const frames = ref(0)
 const player = ref<string | null>(null) // set once the scene is loaded and the requested id is known to have poses
 const frame = ref(0)
 const tpose = ref(q.tpose)
-const turn = ref(true)
+const turn = ref(q.turn)
 const wire = ref(false)
 
 const stageStatus = ref<StageStatus>('loading')

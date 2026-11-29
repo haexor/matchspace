@@ -137,6 +137,8 @@ export interface PlayerQuery extends SceneQuery {
   frame: number | null
   /** tpose=1: rest pose instead of the pose of the frame. */
   tpose: boolean
+  /** turn=0: the turntable stands still (the figure faces the camera of `cam`). */
+  turn: boolean
   layer: Layer
   cam: CameraShot | null
 }
@@ -146,6 +148,7 @@ export function parsePlayerQuery(q: RawQuery): PlayerQuery {
     ...sceneQuery(q),
     frame: numberParam(q, 'frame', null),
     tpose: text(q, 'tpose') === '1',
+    turn: text(q, 'turn') !== '0',
     layer: choice(q, 'layer', LAYERS, 'both'),
     cam: cameraShot(q),
   }
