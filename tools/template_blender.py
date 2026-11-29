@@ -1,0 +1,114 @@
+"""Builds one template figure in Blender with MPFB (run by tools/template_build.py, not directly).
+
+    blender -b --python tools/template_blender.py -- SPEC.json
+
+SPEC: name, macros (MakeHuman macro values), skin (.mhmat), hair {style: .mhclo}, face {eyes, eyebrows, eyelashes: .mhclo}, output (.glb),
+tools (folder of this script). Steps: MakeHuman body from the macros, skin, game-engine rig, eyes, eyebrows, eyelashes, the hair styles;
+arms horizontal and that pose made the rest pose (T-pose, as the viewer expects); export copy with the helper geometry removed; head bone
+renamed to `Head`; garments (tools/template_garments.py); GLB export.
+"""
+import importlib
+import json
+import sys
+from pathlib import Path
+
+import bpy
+from mathutils import Matrix, Vector
+
+HAIR_TEXTURE = 1024
+SPEC = json.loads(Path(sys.argv[sys.argv.index("--") + 1]).read_text())
+sys.path.insert(0, SPEC["tools"])
+import template_garments  # noqa: E402
+
+
+def service(module, name):
+    """A class of the MPFB extension (its package path depends on where Blender installed it)."""
+    for loaded in list(sys.modules):
+        if loaded.endswith(module):
+            return getattr(importlib.import_module(loaded), name)
+    raise RuntimeError(f"MPFB module {module} not loaded")
+
+
+HumanService = service("mpfb.services.humanservice", "HumanService")
+AssetService = service("mpfb.services.assetservice", "AssetService")
+ExportService = service("mpfb.services.exportservice", "ExportService")
+ObjectService = service("mpfb.services.objectservice", "ObjectService")
+TargetService = service("mpfb.services.targetservice", "TargetService")
+RigService = service("mpfb.services.rigservice", "RigService")
+
+
+def asset(file, folder):
+    path = AssetService.find_asset_absolute_path(file, asset_subdir=folder)
+    if path is None:
+        raise RuntimeError(f"asset {folder}/{file} not found")
+    return path
+
+
+def t_pose(rig):
+    """Upper arm, forearm and hand point straight sideways (from the A-pose of MakeHuman)."""
+    bpy.context.view_layer.objects.active = rig
+    bpy.ops.object.mode_set(mode="POSE")
+    for side in ("l", "r"):
+        sign = 1.0 if rig.pose.bones[f"upperarm_{side}"].head.x > 0 else -1.0
+        for bone in ("upperarm", "lowerarm", "hand"):
+            bpy.context.view_layer.update()
+            pb = rig.pose.bones[f"{bone}_{side}"]
+            turn = (pb.tail - pb.head).normalized().rotation_difference(Vector((sign, 0.0, 0.0)))
+            pb.matrix = Matrix.Translation(pb.head) @ turn.to_matrix().to_4x4() @ Matrix.Translation(-pb.head) @ pb.matrix
+    bpy.context.view_layer.update()
+    bpy.ops.object.mode_set(mode="OBJECT")
+
+
+def main():
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    macro = TargetService.get_default_macro_info_dict()
+    macro.update(SPEC["macros"])
+    macro["race"] = {"african": 0.0, "asian": 0.0, "caucasian": 1.0}     # skin colour comes per player in the viewer; this only shapes the face
+    human = HumanService.create_human(macro_detail_dict=macro)
+    HumanService.set_character_skin(asset(SPEC["skin"], "skins"), human, skin_type="GAMEENGINE")
+    HumanService.add_builtin_rig(human, "game_engine")
+    for kind, folder, asset_type in (("eyes", "eyes", "Eyes"), ("eyebrows", "eyebrows", "Eyebrows"), ("eyelashes", "eyelashes", "Eyelashes")):
+        HumanService.add_mhclo_asset(asset(SPEC["face"][kind], folder), human, asset_type=asset_type, material_type="GAMEENGINE")
+    hair_names = {}
+    for style, file in SPEC["hair"].items():
+        before = set(bpy.data.objects)
+        HumanService.add_mhclo_asset(asset(file, "hair"), human, asset_type="Hair", material_type="GAMEENGINE")
+        hair_names[next(o for o in bpy.data.objects if o not in before and o.type == "MESH").name] = style
+    rig = ObjectService.find_object_of_type_amongst_nearest_relatives(human, "Skeleton")
+    t_pose(rig)
+    RigService.apply_pose_as_rest_pose(rig)
+
+    root = ExportService.create_character_copy(human, name_suffix="_export")
+    body = ObjectService.find_object_of_type_amongst_nearest_relatives(root, "Basemesh")
+    ExportService.bake_modifiers_remove_helpers(body, bake_masks=True, bake_subdiv=False, remove_helpers=True, also_proxy=True)
+    root.data.bones["head"].name = "Head"
+    children = ObjectService.get_list_of_children(root)
+    for obj in children:
+        if obj.type != "MESH":
+            continue
+        if "head" in obj.vertex_groups and "Head" not in obj.vertex_groups:
+            obj.vertex_groups["head"].name = "Head"
+        kind = ObjectService.get_object_type(obj)
+        source = obj.name.removesuffix("_export")
+        if obj == body:
+            obj.name = "Body"
+        elif kind == "Hair":
+            style = next((s for n, s in hair_names.items() if n in source or source in n), None)
+            obj.name = f"Hair_{style}" if style else obj.name
+        elif kind in ("Eyes", "Eyebrows", "Eyelashes"):
+            obj.name = kind
+    garments = template_garments.build(body, root)
+    for image in bpy.data.images:                  # hair textures are 2048 px with alpha; 1024 px is plenty for hair cards in the viewer
+        if image.size[0] > HAIR_TEXTURE and any(style in image.name for style in ("short", "long", "bob", "braid", "ponytail", "afro")):
+            image.scale(HAIR_TEXTURE, HAIR_TEXTURE)
+
+    bpy.ops.object.select_all(action="DESELECT")
+    for obj in [root, *ObjectService.get_list_of_children(root), *garments]:
+        obj.select_set(True)
+    bpy.context.view_layer.objects.active = root
+    bpy.ops.export_scene.gltf(filepath=SPEC["output"], use_selection=True, export_format="GLB", export_animations=False,
+                              export_image_format="WEBP", export_image_quality=85, export_yup=True)
+    print("built", SPEC["output"], sorted(o.name for o in bpy.context.selected_objects))
+
+
+main()
