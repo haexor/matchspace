@@ -24,6 +24,13 @@ class OutputTrack:
     contacts: np.ndarray   # output frames of the contacts
 
 
+def nearest_frames(total: int, ratio: float, n: int) -> np.ndarray:
+    """Index of the nearest of n source frames for each of `total` output frames; a tie goes to the later frame. One rule for positions, flags and raw detections, so they never come from different frames."""
+    src = np.arange(total) * ratio
+    a = np.minimum(src.astype(int), n - 1)
+    return np.minimum(np.where(src - a < 0.5, a, a + 1), n - 1)
+
+
 def sample(values: np.ndarray, total: int, ratio: float) -> np.ndarray:
     """Values (n, ...) onto total frames at the rate of the output: averaged where both neighbours are valid, otherwise the nearest; NaN where the nearest source frame is empty."""
     src = np.arange(total) * ratio
@@ -33,7 +40,7 @@ def sample(values: np.ndarray, total: int, ratio: float) -> np.ndarray:
     w = (src - a).reshape(shape)
     ok = ~np.isnan(values).reshape(len(values), -1).any(axis=1)
     va, vb = ok[a].reshape(shape), ok[b].reshape(shape)
-    near = np.where(src - a < 0.5, a, b)   # if the nearest source frame is empty, the output frame stays empty: do not invent a position
+    near = nearest_frames(total, ratio, len(values))   # if the nearest source frame is empty, the output frame stays empty: do not invent a position
     return np.where(ok[near].reshape(shape), np.where(va & vb, values[a] + (values[b] - values[a]) * w, values[near]), np.nan)
 
 
@@ -41,7 +48,7 @@ def output_track(path, total: int, ratio: float) -> OutputTrack:
     """Reads `.ball3d.npz` (tools/ball_motion.py) at the rate of the output."""
     z = np.load(path)
     xyz = sample(z["xyz"], total, ratio)
-    near = np.minimum(np.round(np.arange(total) * ratio).astype(int), len(z["kind"]) - 1)
+    near = nearest_frames(total, ratio, len(z["kind"]))
     contacts = np.unique(np.round(z["contacts"][:, 0] / ratio).astype(int)) if len(z["contacts"]) else np.zeros(0, int)
     return OutputTrack(xyz[:, :2], np.maximum(np.nan_to_num(xyz[:, 2], nan=ball_physics.RADIUS) - ball_physics.RADIUS, 0.0), z["inferred"][near].astype(bool),
                        z["kind"][near] == FLIGHT, contacts[(contacts >= 0) & (contacts < total)])

@@ -27,6 +27,11 @@ class SampleTest(unittest.TestCase):
         self.assertEqual(bo.sample(v, 2, 1.2)[1, 0], 10.0)
         self.assertTrue(np.isnan(bo.sample(v, 2, 1.5)[1, 0]))
 
+    def test_flags_and_positions_come_from_the_same_frame_on_a_tie(self):
+        # output frame 1 sits exactly between source frames 2 and 3 (ratio 2.5): positions and flags both take frame 3
+        self.assertEqual(list(bo.nearest_frames(3, 2.5, 10)), [0, 3, 5])
+        self.assertEqual(list(bo.nearest_frames(3, 2.5, 4)), [0, 3, 3])
+
     def test_one_dimension(self):
         out = bo.sample(np.array([0.0, 4.0, 8.0]), 5, 0.5)
         np.testing.assert_allclose(out, [0, 2, 4, 6, 8])
@@ -34,8 +39,9 @@ class SampleTest(unittest.TestCase):
 
 class OutputTrackTest(unittest.TestCase):
     def write(self, xyz, kind, inferred, contacts):
-        d = tempfile.mkdtemp()
-        path = Path(d) / "x.ball3d.npz"
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        path = Path(tmp.name) / "x.ball3d.npz"
         np.savez(path, xyz=xyz, kind=kind, inferred=inferred, z_sigma=np.zeros(len(kind)), fps=30.0,
                  contacts=np.array(contacts, float).reshape(-1, 5))
         return path
@@ -51,6 +57,14 @@ class OutputTrackTest(unittest.TestCase):
         xyz = np.tile([1.0, 2.0, bp.RADIUS], (10, 1))
         t = bo.output_track(self.write(xyz, np.full(10, bm.GROUND), np.zeros(10, bool), []), 8, 1.2)
         np.testing.assert_allclose(t.z, 0.0)
+
+    def test_flight_flag_follows_the_position_on_a_tie(self):
+        xyz = np.full((6, 3), np.nan)
+        xyz[3] = [1.0, 2.0, bp.RADIUS + 1.0]     # output frame 1 = source time 2.5: the tie goes to frame 3
+        kind = np.array([bm.GROUND, bm.GROUND, bm.GROUND, bm.FLIGHT, bm.GROUND, bm.GROUND])
+        t = bo.output_track(self.write(xyz, kind, np.zeros(6, bool), []), 2, 2.5)
+        self.assertEqual(float(t.xy[1, 0]), 1.0)
+        self.assertTrue(t.flight[1])
 
     def test_contacts_are_mapped_to_output_frames(self):
         xyz = np.tile([1.0, 2.0, bp.RADIUS], (60, 1))
@@ -342,9 +356,10 @@ class CloseRestTest(unittest.TestCase):
 
     def test_an_empty_rest_changes_nothing(self):
         xy, z = self.line()
-        before = xy.copy()
+        xy_before, z_before = xy.copy(), z.copy()
         bo._close_rest(xy, z, 10, 10, self.FPS)
-        np.testing.assert_array_equal(np.isnan(xy), np.isnan(before))
+        np.testing.assert_array_equal(xy, xy_before)    # NaNs compare equal here
+        np.testing.assert_array_equal(z, z_before)
 
 
 class PlayerNearTest(unittest.TestCase):
@@ -418,8 +433,8 @@ class FirstContactTest(unittest.TestCase):
         self.assertIsNone(bo._first_contact(range(1, 30), high, self.V, 0, self.FPS, self.players([2.0, 0.0]), 0))
 
     def test_the_walk_ends_at_the_ground(self):
-        down = np.array([5.0, 0.0, -9.0])
-        self.assertIsNone(bo._first_contact(range(1, 30), self.P0, down, 0, self.FPS, self.players([30.0, 0.0]), 0))
+        down = np.array([5.0, 0.0, -9.0])      # below the ground after frame 3; x = 0.2 m per frame, so the player at x = 2 m is reached at frame 7
+        self.assertIsNone(bo._first_contact(range(1, 30), self.P0, down, 0, self.FPS, self.players([2.0, 0.0]), 0))
 
 
 if __name__ == "__main__":

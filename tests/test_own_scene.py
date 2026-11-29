@@ -153,14 +153,18 @@ class IdentityFileTest(unittest.TestCase):
 
 
 class AttachActiveTest(unittest.TestCase):
-    def test_only_active_frames_are_pulled(self):
+    def test_the_pull_stays_inside_the_active_window_plus_the_smoothing_reach(self):
         T = 40
         feet = np.zeros((T, 1, 2))
         ball = np.tile([0.5, 0.0], (T, 1))
         active = np.zeros(T, bool)
         active[18:23] = True
         out = own_scene.attach_ball(ball, feet, 25, active)
+        pulled = np.linalg.norm(out - ball, axis=1) > 1e-9
         self.assertLess(np.linalg.norm(out[20]), 0.5)
+        # the shift is smoothed over a 5-frame kernel (reach 2 frames), so it spills just beside the window and no further
+        self.assertTrue(pulled[16:25].all())
+        self.assertFalse(pulled[:16].any() or pulled[25:].any())
         np.testing.assert_allclose(out[5], ball[5])
         np.testing.assert_allclose(out[35], ball[35])
 

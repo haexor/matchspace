@@ -16,7 +16,7 @@
 Left alone (different owner or change reason): the `_stamp`/`load_net`/`read_scene` pairs of `appearance` and
 `jersey_reader`; the two `_gaps`; the two `boot_colour`; the `fill_gaps` pair; `prompt_for` pair; the two `compare_veo`;
 the two `cmd_run`; `smoothstep`/`smooth`; `_crop` pair; `flush` pair; lens-half slicing and `cap.read()` loops; the
-host-header guard and `box_iou` single-sourcing (few lines, optional).
+host-header guard (few lines, optional). `box_iou` is not left alone: P7 single-sources it (FR-005).
 
 ## Verification
 

@@ -134,7 +134,7 @@ def load_game(run, observed, base_dir, out_dir) -> Game:
         raw = None
         if Path(f"{det_path}.ball.npz").exists():    # detections on the ground, the nearest per output frame (not averaged: gaps stay gaps)
             seen = np.load(f"{det_path}.ball.npz")["pos"]
-            raw = seen[np.minimum(np.rint(np.arange(total) * ratio).astype(int), len(seen) - 1)]
+            raw = seen[ball_output.nearest_frames(total, ratio, len(seen))]
         ball_inputs = (track.xy, track.z.copy(), raw)
         xy[:, ball], track.z = ball_output.bridge(track.xy, track.z, OUT_FPS, xy[:, slots], raw)   # only the path from the physics: the ground position of the raw track would be distorted in flight
     return Game(base, base_dir, out_dir, period, clock_start, total, ratio, tscale, data, xy, slots, entity_of, ball, ball_source, track, ball_inputs)

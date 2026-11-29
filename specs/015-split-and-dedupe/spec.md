@@ -23,8 +23,9 @@ module of the domain that owns it; dead code is gone. **Behaviour stays identica
 - No generic utility dumping ground: shared code goes to the module that owns the concept.
 - Files that merely look alike but have different owners and change reasons stay as they are (listed in the plan).
 - The long stage functions without tests (`convert_veo.main`, `scene_fill.fill_scene`, `pose_fit.fit`,
-  `scene_poses.fit_poses`, `track_players.track`) and `ball_motion.air_bridge` are not touched; they need golden-output
-  tests first and are a later feature.
+  `scene_poses.fit_poses`, `track_players.track`) and `ball_motion.air_bridge` are not changed internally; they need
+  golden-output tests first and are a later feature. Moving a function unchanged to another module is allowed:
+  `air_bridge` moves as it is into `ball_output` (plan P2), which already has tests for it.
 
 ## Requirements
 
