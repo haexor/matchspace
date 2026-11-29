@@ -22,7 +22,7 @@ import pose_fit  # noqa: E402
 import pose_limits  # noqa: E402
 import veo_camera  # noqa: E402
 import veo_keypoints  # noqa: E402
-from scene_boxes import BOX_TO_BODY, LENSES, box_metres, posture  # noqa: E402
+from scene_boxes import BOX_TO_BODY, box_metres, posture  # noqa: E402
 from scene_util import hold, running_median, segments  # noqa: E402
 from veo_keypoints import torso_colour  # noqa: E402
 import video_io  # noqa: E402
@@ -266,7 +266,7 @@ def fill_gaps(run, observed, smooth, heights, joints: Joints) -> None:
             idx = found[s["virtual"][found, 0] == li]
             if len(idx):
                 box = vbox[key][idx]
-                tall = box_metres(cam, LENSES[li], box)[:, 2]
+                tall = box_metres(cam, veo_camera.LENSES[li], box)[:, 2]
                 down, low = posture(tall, box[:, 2] - box[:, 0], box[:, 3] - box[:, 1], heights[key])
                 s["down"][idx], s["low"][idx], s["lens"][idx] = down, low, li
                 s["share"][idx] = tall * BOX_TO_BODY / heights[key]
@@ -309,13 +309,13 @@ def floor_poses(run, observed, smooth, heights, joints: Joints) -> dict:
             left_far = bool(len(sides) and sides[:, [5, 7, 9, 11, 13, 15]].mean() < sides[:, [6, 8, 10, 12, 14, 16]].mean())
             for fi in usable:
                 li = int(s["lens"][fi])
-                pose = side_pose(kp2d[key][fi], LENSES[li], cam, where[fi][key], widths, left_far)
+                pose = side_pose(kp2d[key][fi], veo_camera.LENSES[li], cam, where[fi][key], widths, left_far)
                 if pose is None:
                     continue
                 # The pose must not reach higher than the box it comes from (otherwise the
                 # keypoints belong to a standing neighbour).
                 box = obs[key][fi, 1:5] if s["have"][fi] else vbox[key][fi]
-                if pose[:, 2].max() <= box_metres(cam, LENSES[li], box)[0, 2] * 1.35 + 0.15:
+                if pose[:, 2].max() <= box_metres(cam, veo_camera.LENSES[li], box)[0, 2] * 1.35 + 0.15:
                     g[fi] = pose
         found = int((~np.isnan(g[:, 0, 0])).sum())
         for j in range(17):

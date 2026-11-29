@@ -24,7 +24,6 @@ sys.path.insert(0, str(Path(__file__).parent))
 import veo_camera  # noqa: E402
 import veo_tracks  # noqa: E402
 
-LENSES = ("left", "right")
 IDENTITY = np.eye(3)
 
 
@@ -34,7 +33,7 @@ def veo_corners(veo_dir, cam):
     size = cam["lensSize"]
     out = {}
     for name, frac in (("cl", (0, 0)), ("cr", (1, 0)), ("fl", (0, 1)), ("fr", (1, 1))):
-        for li, lens in enumerate(LENSES):
+        for li, lens in enumerate(veo_camera.LENSES):
             c = stacked[name][lens]
             if c["valid"]:
                 pixel = [c["stacked"][0] * size[0], c["stacked"][1] * 2 * size[1] - li * size[1]]
@@ -53,7 +52,7 @@ def collect(clips, tracks, H, cam, gate, offset=0.0):
             where = dict(people)
             total += len(people)
             best = {}
-            for lens in LENSES:
+            for lens in veo_camera.LENSES:
                 b = np.array(fr[lens], float).reshape(-1, 6)
                 if not len(b):
                     continue

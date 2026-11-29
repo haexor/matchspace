@@ -22,9 +22,6 @@ import veo_camera  # noqa: E402
 from synth_poses import BONES, JOINTS, NAMES  # noqa: E402
 import video_io  # noqa: E402
 
-LENSES = ("left", "right")
-VIDEO_FPS = 30000 / 1001
-
 
 def load_scene(scene_dir):
     scene_dir = Path(scene_dir)
@@ -45,16 +42,17 @@ def pose_at(scene_dir, meta, frame, slot, n_slots):
 
 
 def lens_for(cam, point):
-    for li, name in enumerate(LENSES):
+    width, height = cam["lensSize"]
+    for li, name in enumerate(veo_camera.LENSES):
         uv = veo_camera.project(cam, name, [point])[0]
-        if not np.isnan(uv).any() and 0 <= uv[0] < 2048 and 0 <= uv[1] < 1024:
+        if not np.isnan(uv).any() and 0 <= uv[0] < width and 0 <= uv[1] < height:
             return li, uv
     return None, None
 
 
 def draw(scene_dir, meta, tracks, cam, video, t, focus, size):
-    ratio = VIDEO_FPS / 25
-    f_out = min(int(round(t * 25)), meta["frames"] - 1)
+    ratio = video_io.VIDEO_FPS / video_io.SCENE_FPS
+    f_out = min(int(round(t * video_io.SCENE_FPS)), meta["frames"] - 1)
     cap = video_io.open_video(video)
     cap.set(cv2.CAP_PROP_POS_FRAMES, int(round(f_out * ratio)))
     ok, image = cap.read()
@@ -68,11 +66,11 @@ def draw(scene_dir, meta, tracks, cam, video, t, focus, size):
         return None
     lens = (image[:half], image[half:])[li].copy()
     scale = 3
-    x0, y0 = int(np.clip(uv[0] - size / 2, 0, 2048 - size)), int(np.clip(uv[1] - size / 2, 0, half - size))
+    x0, y0 = int(np.clip(uv[0] - size / 2, 0, cam["lensSize"][0] - size)), int(np.clip(uv[1] - size / 2, 0, half - size))
     crop = cv2.resize(lens[y0:y0 + size, x0:x0 + size], None, fx=scale, fy=scale, interpolation=cv2.INTER_CUBIC)
 
     def px(points):
-        q = veo_camera.project(cam, LENSES[li], points)
+        q = veo_camera.project(cam, veo_camera.LENSES[li], points)
         return (q - [x0, y0]) * scale
 
     for slot, ent in enumerate(slots):

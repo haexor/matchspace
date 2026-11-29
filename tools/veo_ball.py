@@ -36,7 +36,6 @@ import veo_camera  # noqa: E402
 import video_io  # noqa: E402
 from scene_util import segments  # noqa: E402
 
-LENSES = ("left", "right")
 BALL_CLASS = 32
 MIN_CONF = 0.08
 RADIUS = 0.11            # m
@@ -169,7 +168,7 @@ def rest_fill(pos, pix, dropped, cam, fps):
             continue
         hits = np.array(hits, float)
         u, v = float(np.median(hits[:, 1])), float(np.median(hits[:, 2]))
-        p, _ = veo_camera.to_ground(cam, LENSES[li], [[u, v]], RADIUS)
+        p, _ = veo_camera.to_ground(cam, veo_camera.LENSES[li], [[u, v]], RADIUS)
         if np.isnan(p[0, 0]):
             continue
         p = p[0]
@@ -269,7 +268,7 @@ def main(video, det_path, camera_path, base_dir=None, start=None):
     for f, cs in enumerate(cands):
         g = []
         for li, u, v, conf, *_ in cs:
-            p, _ = veo_camera.to_ground(cam, LENSES[li], [[u, v]], RADIUS)
+            p, _ = veo_camera.to_ground(cam, veo_camera.LENSES[li], [[u, v]], RADIUS)
             if not np.isnan(p[0, 0]) and abs(p[0, 0]) < L / 2 + 2 and abs(p[0, 1]) < W / 2 + 2:
                 g.append((p[0], conf, li, u, v))
         ground.append(g)
@@ -304,7 +303,7 @@ def main(video, det_path, camera_path, base_dir=None, start=None):
         avoid = [(g[0], g[1], g[2]) for g in static_groups(dropped) if len(g[3]) >= REST_HITS]   # fixed spots: spare ball, marker
         added = ball_gapfill.fill(lens_cutter(video), crop_detector(), pix, avoid=avoid)
         for f in np.flatnonzero(added):
-            p, _ = veo_camera.to_ground(cam, LENSES[int(pix[f, 0])], [[pix[f, 1], pix[f, 2]]], RADIUS)
+            p, _ = veo_camera.to_ground(cam, veo_camera.LENSES[int(pix[f, 0])], [[pix[f, 1], pix[f, 2]]], RADIUS)
             if not np.isnan(p[0, 0]) and abs(p[0, 0]) < L / 2 + 2 and abs(p[0, 1]) < W / 2 + 2:
                 pos[f], source[f] = p[0], SRC_LOCAL
             else:

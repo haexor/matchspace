@@ -26,6 +26,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
 import reference as ref  # noqa: E402
+import veo_camera  # noqa: E402
 from detection_ground import load_scene  # noqa: E402
 
 OCCLUDE = 0.3        # share of the smaller box from which an overlap counts as occlusion
@@ -41,7 +42,6 @@ CONTROL_AWAY_S = 2.0  # s: control spots this far away from spots of the same pl
 CROP_MIN = 400       # px: smallest width of the crop (players are only about 25 × 60 px)
 CROP_PAD = 60        # px: margin around the boxes
 CROP_ASPECT = 1.6    # width : height of the crop, always the same so the view stays large and calm
-LENS_SIZE = (2048, 1024)
 PRIORITY = {"split": 3.0, "link": 3.0, "veo": 3.0, "occlusion": 2.0, "end": 2.0, "start": 2.0,
             "number-unsure": 1.5, "number": 1.0, "control": 0.5}
 LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
@@ -67,7 +67,7 @@ def _runs(frames: Sequence[int], gap: int) -> list[tuple[int, int]]:
 class _Scene:
     """Helper data: detections per player, players per frame."""
 
-    def __init__(self, identity: Mapping, boxes: Mapping, ground: Mapping, n_frames: int, lens_size=LENS_SIZE):
+    def __init__(self, identity: Mapping, boxes: Mapping, ground: Mapping, n_frames: int, lens_size=veo_camera.LENS_SIZE):
         self.fps = identity["fps"]
         self.lens_size = tuple(lens_size)
         self.n = n_frames
@@ -140,7 +140,7 @@ def _spot(sc: _Scene, kinds: Sequence[str], frame: int, lo: int, hi: int, player
 
 def find_spots(identity: Mapping, boxes: Mapping, ground: Mapping, pitch: tuple[float, float], n_frames: int,
                best_back: Mapping[str, int] | None = None, unsure: Mapping[str, int] | None = None,
-               veo: Sequence[tuple[int, str]] = (), lens_size: Sequence[int] = LENS_SIZE) -> list[ref.Spot]:
+               veo: Sequence[tuple[int, str]] = (), lens_size: Sequence[int] = veo_camera.LENS_SIZE) -> list[ref.Spot]:
     """Disputed spots, ordered by time. boxes, ground: (frame, lens, box) -> box in the frame / ground position;
     best_back: player with number -> frame of the best reading of the back; unsure: player -> frame; veo: (frame, player)."""
     sc = _Scene(identity, boxes, ground, n_frames, lens_size)
@@ -194,7 +194,7 @@ def find_spots(identity: Mapping, boxes: Mapping, ground: Mapping, pitch: tuple[
 
 
 def control_spots(identity: Mapping, boxes: Mapping, spots: Sequence[ref.Spot], n_frames: int, seed: int,
-                  n: int = 5, lens_size: Sequence[int] = LENS_SIZE) -> list[ref.Spot]:
+                  n: int = 5, lens_size: Sequence[int] = veo_camera.LENS_SIZE) -> list[ref.Spot]:
     """n random spots without a reason: a player who is visible 1.5 s before and after, not close to a
     spot with them. The same seed gives the same spots."""
     sc = _Scene(identity, boxes, {}, n_frames, lens_size)
@@ -285,8 +285,8 @@ def main(argv: list[str] | None = None) -> None:
     veo = veo_changes(identity, ground, det, *args.veo) if args.veo else []
     n = len(det["frames"])
     spots = find_spots(identity, boxes, ground, (cam["pitch"]["length"], cam["pitch"]["width"]), n, best, unsure, veo,
-                       det.get("lensSize", LENS_SIZE))
-    spots += control_spots(identity, boxes, spots, n, args.seed, args.control, det.get("lensSize", LENS_SIZE))
+                       det.get("lensSize", veo_camera.LENS_SIZE))
+    spots += control_spots(identity, boxes, spots, n, args.seed, args.control, det.get("lensSize", veo_camera.LENS_SIZE))
     spots.sort(key=lambda s: (s.frame, s.id))
     auto = auto_for(args.detections, identity, spots)
     open_, orphaned = update(path, Path(args.detections).name.split(".")[0], identity, spots, args.seed, auto)

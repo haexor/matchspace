@@ -35,7 +35,6 @@ from veo_colors import RANGES  # noqa: E402
 import video_io  # noqa: E402
 
 MODEL_DIR = "models/vitpose-plus-base"   # usyd-community/vitpose-plus-base, Apache-2.0; about five times slower and hardly different: vitpose-plus-huge
-LENSES = ("left", "right")
 TORSO_CONF = 0.3
 BATCH = 96            # people per pass of the network
 INPUT = (192, 256)    # width, height of the crop the network sees
@@ -167,7 +166,7 @@ def main(video, det_path, camera_path=None, margin=2.0, model_dir=None, out_path
     estimate = Estimator(model_dir)
     cap = video_io.open_video(video)
     index = np.zeros((len(frames), 2, 2), np.int64)
-    total = sum(len(fr[lens]) for fr in frames for lens in LENSES)
+    total = sum(len(fr[lens]) for fr in frames for lens in veo_camera.LENSES)
     kp, colour = np.zeros((total, 17, 3), np.float32), np.full(total, -2, np.int8)
     pending, waiting, count, done, began = [], 0, 0, 0, time.time()   # pending: (rows in kp, crops, centre, size, image)
 
@@ -193,7 +192,7 @@ def main(video, det_path, camera_path=None, margin=2.0, model_dir=None, out_path
             index[fi:] = count
             break
         h = image.shape[0] // 2
-        for li, lens in enumerate(LENSES):
+        for li, lens in enumerate(veo_camera.LENSES):
             boxes = np.array(fr[lens], float).reshape(-1, 6)[:, :4]
             index[fi, li] = (count, count + len(boxes))
             rows = count + np.flatnonzero(on_pitch(cam, lens, boxes, margin))

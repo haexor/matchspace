@@ -10,6 +10,8 @@ Own measurements only, no Veo data. What is found this way carries the identifie
 """
 import numpy as np
 
+import veo_camera
+
 CROP = 130              # pixels: half the edge length of the crop
 CONF = 0.05             # lower threshold than the search over the whole frame: the location is already known here
 BASE_RADIUS = 30.0      # pixels search radius directly at a find
@@ -80,7 +82,7 @@ def search_round(pix, known, width, height):
     return todo
 
 
-def fill(cut_crops, detect_crops, pix: np.ndarray, width: int = 2048, height: int = 1024, rounds: int = ROUNDS,
+def fill(cut_crops, detect_crops, pix: np.ndarray, width: int = veo_camera.LENS_SIZE[0], height: int = veo_camera.LENS_SIZE[1], rounds: int = ROUNDS,
          avoid=()) -> np.ndarray:
     """Fills gaps of pix (n, 3 = lens, u, v; NaN = no find) by local search.
     cut_crops(todo) -> crops (edge length 2*CROP) for the entries (frame, lens, ..., x0, y0) of todo;

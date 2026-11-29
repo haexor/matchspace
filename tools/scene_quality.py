@@ -24,18 +24,18 @@ NEAR_PX = 80.0             # pixels: from this player height at the ball a scene
 NEAR_BALL_M = 3.0          # m: the player whose height is measured stands this close to the ball
 PLAYER_M = 1.7             # m: assumed body height for the projection
 BALL_JUMP_MS = 25.0        # m/s: the ball does not move faster than this in youth football; frames above it are jumps of the track (bullet)
-IMAGE = (2048, 1024)       # pixels of a lens image
 
 
 def pixel_height(cam, xy: np.ndarray) -> float | None:
     """Height in pixels of a player standing at xy (metres), in the lens in which he lies in the image; None if he lies in neither."""
     best = None
+    width, height = cam["lensSize"]
     for lens in veo_camera.LENSES:
         foot = veo_camera.project(cam, lens, [[xy[0], xy[1], 0.0]])[0]
         head = veo_camera.project(cam, lens, [[xy[0], xy[1], PLAYER_M]])[0]
         if np.isnan(foot).any() or np.isnan(head).any():
             continue
-        if 0 <= foot[0] < IMAGE[0] and 0 <= foot[1] < IMAGE[1]:
+        if 0 <= foot[0] < width and 0 <= foot[1] < height:
             h = float(np.linalg.norm(foot - head))
             best = h if best is None else max(best, h)
     return best

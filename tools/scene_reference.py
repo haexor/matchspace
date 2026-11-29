@@ -20,13 +20,13 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
 import veo_camera  # noqa: E402
-from scene_overlay import LENSES, VIDEO_FPS, load_scene  # noqa: E402
+from scene_overlay import load_scene  # noqa: E402
 import video_io  # noqa: E402
 
 ASPECT = 16 / 9
 MIN_WIDTH = 720        # pixels: the crop does not get smaller than this (otherwise only one player, huge)
 HEAD = 2.0             # m: height up to which the players fit into the crop
-LENS_W, LENS_H = 2048, 1024
+LENS_W, LENS_H = veo_camera.LENS_SIZE
 
 
 def region(meta, tracks, cam, margin):
@@ -38,7 +38,7 @@ def region(meta, tracks, cam, margin):
             if np.isnan(p[0]):
                 continue
             for z in (0.0, HEAD):
-                for li, name in enumerate(LENSES):
+                for li, name in enumerate(veo_camera.LENSES):
                     uv = veo_camera.project(cam, name, [[p[0], p[1], z]])[0]
                     if not np.isnan(uv).any() and 0 <= uv[0] < LENS_W and 0 <= uv[1] < LENS_H:
                         pts[li].append(uv)
@@ -67,8 +67,8 @@ def render(video, out, lens, box, frames, width):
         images.append((image[:half], image[half:])[lens][y0:y0 + h, x0:x0 + w].copy())   # a view would keep every whole frame in memory
     if not images:
         raise SystemExit(f"no frames in {video}")
-    ratio = VIDEO_FPS / 25
-    ff = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{width}x{height}", "-r", "25",
+    ratio = video_io.VIDEO_FPS / video_io.SCENE_FPS
+    ff = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{width}x{height}", "-r", str(video_io.SCENE_FPS),
                            "-i", "-", "-c:v", "libx264", "-crf", "20", "-preset", "medium", "-pix_fmt", "yuv420p", "-an",
                            "-movflags", "+faststart", str(out)], stdin=subprocess.PIPE)
     for f in range(frames):
@@ -96,7 +96,7 @@ def main():
     meta["reference"] = {"file": out.name, "startFrame": 0, "fps": meta["fps"],
                          "note": "Original crop, local only; frame n belongs to scene frame n"}
     (scene / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1))
-    print(f"-> {out} (lens {LENSES[lens]}, crop {w}x{h} at {x0},{y0})")
+    print(f"-> {out} (lens {veo_camera.LENSES[lens]}, crop {w}x{h} at {x0},{y0})")
 
 
 if __name__ == "__main__":

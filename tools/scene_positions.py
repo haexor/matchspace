@@ -20,12 +20,12 @@ import ball_output  # noqa: E402
 import track_file  # noqa: E402
 import track_limits  # noqa: E402
 import veo_camera  # noqa: E402
+import video_io  # noqa: E402
 from own_match import period_at  # noqa: E402
 from own_scene import BALL_GAP, own_ball, player_entity  # noqa: E402
-from scene_boxes import LENSES  # noqa: E402
 from scene_util import resample, running_median, segments  # noqa: E402
 
-OUT_FPS = 25
+OUT_FPS = video_io.SCENE_FPS
 DEFAULT_HEIGHT = 1.70
 DEPTH_CALM = 36000.0  # weight of calm along the viewing direction: fluctuations of the distance faster than about 0.3 Hz count as noise
 
@@ -59,7 +59,7 @@ def feet_on_ground(cam, eye, kp, lens, height):
     of the two ankles (the standing one), the other counts at most 0.2 m."""
     out = np.full((len(kp), 2), np.nan)
     ankle_height, hip_height = 0.07 * height / 1.70, 0.51 * height
-    for li, name in enumerate(LENSES):
+    for li, name in enumerate(veo_camera.LENSES):
         m = (lens == li) & (np.nan_to_num(kp[:, [11, 12, 15, 16], 2]) >= 0.5).all(axis=1)
         if not m.any():
             continue

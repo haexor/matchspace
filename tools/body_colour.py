@@ -10,7 +10,6 @@ import numpy as np
 import video_io
 
 L_SHOULDER, R_SHOULDER, L_HIP, R_HIP = 5, 6, 9, 10
-VIDEO_FPS = 30000 / 1001
 SHRINK = 0.6               # share of the trunk quadrilateral that is measured (towards the middle)
 MIN_AREA_PX = 12           # pixels: below this the trunk is too small for a colour
 MIN_BRIGHT = 120.0        # sum of R, G, B below which a pixel (dark sleeve, shadow, number) distorts the chromaticity and does not count
@@ -44,7 +43,7 @@ def torso_chroma(video: str, body: dict) -> np.ndarray:
     n = len(body["player"])
     out = np.full((n, 2), np.nan)
     cap = video_io.open_video(video)
-    ratio = VIDEO_FPS / 25
+    ratio = video_io.VIDEO_FPS / video_io.SCENE_FPS
     for f in np.unique(body["frame"]):
         cap.set(cv2.CAP_PROP_POS_FRAMES, int(round(f * ratio)))
         ok, image = cap.read()

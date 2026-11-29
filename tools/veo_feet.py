@@ -28,7 +28,6 @@ import veo_camera  # noqa: E402
 from veo_keypoints import on_pitch  # noqa: E402
 import video_io  # noqa: E402
 
-LENSES = ("left", "right")
 MODEL_URL = ("https://download.openmmlab.com/mmpose/v1/projects/rtmposev1/onnx_sdk/"
              "rtmpose-x_simcc-body7_pt-body7-halpe26_700e-384x288-7fb6e239_20230606.zip")
 INPUT = (288, 384)       # width, height
@@ -49,7 +48,7 @@ def main(video, det_path, camera_path=None, min_height=MIN_HEIGHT, first=0, last
     model = load_model()
     cap = video_io.open_video(video)
     index = np.zeros((len(frames), 2, 2), np.int64)
-    total = sum(len(fr[lens]) for fr in frames for lens in LENSES)
+    total = sum(len(fr[lens]) for fr in frames for lens in veo_camera.LENSES)
     kp = np.zeros((total, 26, 3), np.float32)
     count = done = 0
     began = time.time()
@@ -59,7 +58,7 @@ def main(video, det_path, camera_path=None, min_height=MIN_HEIGHT, first=0, last
             index[fi:] = count
             break
         h = image.shape[0] // 2
-        for li, lens in enumerate(LENSES):
+        for li, lens in enumerate(veo_camera.LENSES):
             boxes = np.array([r[:4] for r in fr[lens]], float).reshape(-1, 4)
             index[fi, li] = (count, count + len(boxes))
             if first <= fi < last and len(boxes):

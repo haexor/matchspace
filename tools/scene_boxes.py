@@ -17,7 +17,6 @@ import veo_camera  # noqa: E402
 from own_scene import OWN_GAP, drop_same_place, own_identities, with_numbers  # noqa: E402
 from scene_util import running_median  # noqa: E402
 
-LENSES = ("left", "right")
 GATE = 1.5            # metres: single assignment of Veo position to foot point
 WIDE_GATE = 4.0       # metres: how far a chained box may lie from the Veo position
 LINK = 0.35           # chaining: largest distance to the predecessor, in box heights
@@ -105,7 +104,7 @@ def ground_points(run) -> list:
     ground = []
     for fr in run.frames:
         per_lens = []
-        for lens in LENSES:
+        for lens in veo_camera.LENSES:
             b = np.array(fr[lens], float).reshape(-1, 6)
             g = np.full((len(b), 3), np.nan)
             if len(b):
@@ -124,19 +123,19 @@ def veo_observations(run, ground) -> Observed:
     """With Veo: chain boxes, collect single assignments on the ground as votes, take the majority per chain and time window."""
     import veo_tracks   # only here, in the mode with Veo
     frames, tracks, align, n = run.frames, run.tracks, run.align, run.n
-    chain = [link_tracklets(frames, lens) for lens in LENSES]
+    chain = [link_tracklets(frames, lens) for lens in veo_camera.LENSES]
     votes, where, direct = [{}, {}], [], 0
     for fi, fr in enumerate(frames):
         people = veo_tracks.positions_at(tracks, run.start + fr["t"] + align["timeOffsetS"])
         where.append({(tracks[t]["team"], tracks[t]["jersey"]): p for t, p in people})
-        for li, lens in enumerate(LENSES):
+        for li, lens in enumerate(veo_camera.LENSES):
             b = np.array(fr[lens], float).reshape(-1, 6)
             if len(b):
                 g = ground[fi][li]
                 for tid, j, _ in veo_tracks.assign_ground(people, tracks, g[:, :2], b[:, 5], GATE):
                     votes[li].setdefault(int(chain[li][fi][j]), {})[fi] = (tracks[tid]["team"], tracks[tid]["jersey"])
     best = [{} for _ in range(n)]
-    for li, lens in enumerate(LENSES):
+    for li, lens in enumerate(veo_camera.LENSES):
         members = {}
         for fi, ids in enumerate(chain[li]):
             for j, t in enumerate(ids):
@@ -192,7 +191,7 @@ def own_observations(run, ground) -> Observed:
             g = ground[fi][li][j]
             if np.isnan(g[0]):
                 continue
-            rows[fi] = (li, *frames[fi][LENSES[li]][j][:4], *g, j)
+            rows[fi] = (li, *frames[fi][veo_camera.LENSES[li]][j][:4], *g, j)
         seen = np.flatnonzero(~np.isnan(rows[:, 0]))
         if len(seen) < 2:
             continue
@@ -248,7 +247,7 @@ def smooth_boxes(run, observed: Observed):
         heights[key] = float(np.clip(np.nanpercentile(b[:, 7], 60) * BOX_TO_BODY, 1.45, 1.95))
         # height in pixels the player would have standing at this spot
         stand = np.full(n, np.nan)
-        for li, lens in enumerate(LENSES):
+        for li, lens in enumerate(veo_camera.LENSES):
             m = b[:, 0] == li
             if m.any():
                 foot = np.column_stack([b[m, 5:7], np.zeros(m.sum())])
@@ -267,7 +266,7 @@ def smooth_boxes(run, observed: Observed):
                 if spot is None:
                     continue
                 margin = 5.0
-                for li, lens in enumerate(LENSES):
+                for li, lens in enumerate(veo_camera.LENSES):
                     uv = veo_camera.project(cam, lens, [[spot[0], spot[1], 0], [spot[0], spot[1], heights[key] / BOX_TO_BODY]])
                     inside = min(uv[0, 0], size[0] - uv[0, 0], uv[0, 1], size[1] - uv[0, 1])
                     if not np.isnan(uv).any() and inside > margin:
