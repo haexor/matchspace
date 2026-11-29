@@ -37,7 +37,7 @@ LEDGER = {"kind": {"bild": "image", "urteil": "verdict"}, "source": {"geschätzt
 def folder_token(token: str) -> str:
     """The English word for a German folder-name token; a trailing number stays (`nah2` -> `close2`)."""
     word, digits = re.fullmatch(r"(.*?)(\d*)", token).groups()
-    return FOLDER_TOKENS.get(word, word) + digits if word in FOLDER_TOKENS else token
+    return FOLDER_TOKENS[word] + digits if word in FOLDER_TOKENS else token
 
 BENCH_DIRS = {"eingabe": "inputs", "ergebnis": "results"}
 SENTENCES = {   # German sentence a tool wrote -> English (the tools write the English one from now on); English sentences are added below as known too, so a migrated file is not "unknown"
