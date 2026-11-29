@@ -448,6 +448,12 @@ class FolderNamesTest(Case):
         self.assertTrue((data / "run-1" / "candidates" / "own-1" / "back.png").is_file() and (data / "run-1" / "ai" / "own-1" / "right.png").is_file())
         self.assertEqual([c for c in mig.plan([self.root], True) if c.apply], [])
 
+    def test_a_number_behind_a_token_stays_when_the_token_is_renamed(self):
+        self.assertEqual([mig.folder_token(t) for t in ("nah2", "nah", "foto", "wurf3", "veo", "705", "nahe")], ["close2", "close", "photo", "throw3", "veo", "705", "nahe"])
+        make_scene(self.root / "data", "veo-szene-nah2-foto")
+        self.run_main(self.root, "--apply", "--rename-folders")
+        self.assertTrue((self.root / "data" / "veo-scene-close2-photo").is_dir())
+
     def test_the_scene_field_of_identity_files_follows_a_renamed_scene_folder_and_other_names_stay(self):
         self.build()
         self.apply(mig.plan([self.root], True))
