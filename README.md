@@ -210,7 +210,7 @@ its own browser (`playwright install chromium`) and the graphics of the machine.
   rest, the temporal chain is chosen in which the ball covers every path at no more than 35 m/s. Found
   in 29 % (scene 722) and 60 % (scene 705) of the frames, at a median of 0.24–0.35 m from Veo's ball track.
   `veo_scene.py` bridges gaps up to 2 s in a straight line and pulls the ball to the toe when it is closer than
-  0.9 m. The flight height comes from `ball_motion.py` (rolling and ballistic flight fitted to the viewing rays, `ball_physics.py`); the
+  0.9 m. The flight height comes from `ball_motion.py` (rolling and ballistic flight fitted to the viewing rays, `ball_physics.py`; `ball_output.py` turns the fit into the output track and closes its gaps); the
   figures do not kick towards the ball yet.
 - Own player tracking (`track_players.py`, in `veo_scene.py` with "-" instead of Veo data): People are tracked
   on the ground in metres, both lenses together (Kalman filter, less accurate along the viewing direction than across,
