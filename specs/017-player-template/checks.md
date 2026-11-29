@@ -98,3 +98,21 @@ Results of the image and measurement checks of the tasks, newest last. Screensho
 - Close-ups (front and back) of own-6, own-15, own-1008, opponent-1004, opponent-15, opponent-1007: brown, black, dark brown,
   light brown hair; skin tones differ. Open: the fringe of `short02` still ends in a hard, ragged line on the forehead (geometry
   of its cards); the eyes look reddish (iris and sclera).
+
+## T039–T041 – post-processing (2026-11-30)
+
+- `fx=1` (default) on all four 3D pages: multisampled scene target (4×, needed by the alpha to coverage of the hair), GTAO,
+  OutputPass, SMAA; `fx=0` renders directly as before. Match page from the follow camera: pitch lines and figure edges smoother,
+  colours unchanged. Player page: occlusion under the arms and at the sides of the shirt, subtle (intensity 0.85, radius 0.3 m).
+- The AO buffer at half resolution showed stair steps along the arms and single dark specks; now at full resolution.
+- Hair cards and number labels are left out of the occlusion's depth and normal pass (their whole quads would cast dark halos).
+- The composer's OutputPass also tone-maps the cleared background (the direct renderer does not): the dark blue-grey of the
+  player page turned almost black. The clear colour is pre-compensated (inverse of the low part of the neutral tone mapping);
+  same background with `fx=0` and `fx=1` now.
+- Open: frame time on the owner's laptop (T043; the headless software renderer here says nothing about it).
+
+## Sleeves (2026-11-30)
+
+- Owner: the shirt sleeves stand off the arm, as the collar did. The shirt kept its 2 cm distance up to the sleeve end; now it
+  comes down to 11 mm (outside the base layer: 6 mm plus 2 mm thickness) over the last 8 cm of the sleeve. Close-ups of own-6
+  (posed, front and back) and opponent-15 (T-pose, back): the sleeve ends lie on the arm.

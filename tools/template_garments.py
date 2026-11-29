@@ -22,6 +22,9 @@ TUBE = {"top": 0.12, "blend": 0.1, "step": 0.008, "angles": 128, "flare": 0.012,
 THICKNESS = {"shirt": 0.003, "baseLayer": 0.002, "shorts": 0.003, "socks": 0.002, "boots": 0.004, "gloves": 0.0015}
 # The collar: over this height below the neckline the shirt comes down to this distance from the neck (m).
 COLLAR = (0.05, 0.004)
+# The sleeves lie on the arm: over this length before the sleeve end the shirt comes down to this distance from the skin (m); it stays outside
+# the base layer (its distance plus thickness).
+SLEEVE = (0.08, 0.011)
 # Shorts: the pelvis profile holds fully from the first height above the crotch, not at all from the second; the leg profiles hold fully from the
 # first height below the crotch (m).
 SHORTS_CROTCH = (0.03, 0.08)
@@ -408,9 +411,12 @@ def make_garment(name, pos, nor, faces, body, rig, L, extra=None, profile=None):
     """Mesh object of a garment: offset, draped over hollows, flared hem, thickness, skin weights of the body, armature modifier, parented to the rig.
     extra: (positions, faces) of a part that is already in place (the shirt tube), added as it is."""
     pad = np.full(len(pos), PAD[name])
-    if name == "shirt" and len(pos):            # the collar lies on the neck: the distance runs down to COLLAR[1] over the last COLLAR[0] m
+    if name == "shirt" and len(pos):            # collar and sleeve ends lie on neck and arm: the distance runs down over the last COLLAR[0] and SLEEVE[0] m
+        ease = lambda t: t * t * (3 - 2 * t)  # noqa: E731
         t = np.clip(fields(pos, L)["neckline"] / COLLAR[0], 0.0, 1.0)
-        pad = COLLAR[1] + (PAD[name] - COLLAR[1]) * t * t * (3 - 2 * t)
+        sleeve_end = L["shoulderX"] + 0.5 * L["upperArm"] - np.abs(pos[:, 0])
+        u = np.clip(sleeve_end / SLEEVE[0], 0.0, 1.0)
+        pad = np.minimum(COLLAR[1] + (PAD[name] - COLLAR[1]) * ease(t), SLEEVE[1] + (PAD[name] - SLEEVE[1]) * ease(u))
     pts = drape(pos + nor * pad[:, None], nor, faces, DRAPE.get(name, 0))
 
     pts = flare(name, pts, nor, L)
