@@ -39,6 +39,7 @@ from scipy.optimize import least_squares
 from scipy.spatial import cKDTree
 from scipy.spatial.transform import Rotation
 
+import atomic_write
 import video_io
 
 LENSES = ("left", "right")
@@ -55,6 +56,7 @@ JUMP = 100.0   # cost per grid step of sideways offset between neighbouring poin
 START_HEIGHT = (4.0, 6.0, 9.0, 13.0)        # m: grid for the start without Veo (camera height,
 START_BACK = (3.0, 8.0, 14.0, 20.0)         #    distance behind the touchline,
 START_ALONG = (-15.0, 0.0, 15.0)            #    position along the touchline)
+MIN_LANDMARKS = 6                           # hand-picked points needed per lens to calibrate at all (about 19 are asked for)
 START_LENGTH, START_WIDTH = 92.0, 55.0      # m: assumed pitch at the start, fitted along with the rest
 
 
@@ -186,6 +188,9 @@ def background(video, samples=41):
         ok, image = cap.read()
         if ok:
             stack.append(image)
+    if not stack:
+        raise SystemExit(f"No frame of {video} could be read, so there is no background image to find the pitch lines in. "
+                         "Check that the video is complete, or pass a finished background image (PNG/JPG) instead.")
     return np.median(np.stack(stack), axis=0).astype(np.uint8)
 
 
@@ -257,6 +262,34 @@ def trace(bright, uv, inside, reach, boundary):
     return np.concatenate(out) if out else np.zeros((0, 2))
 
 
+def read_landmarks(path):
+    """The hand-picked points per lens as arrays (n, 7); stops with an explanation if they cannot start a calibration."""
+    raw = json.loads(Path(path).read_text())
+    out = {}
+    for lens in LENSES:
+        try:
+            pts = np.array(raw[lens], float)
+        except (KeyError, TypeError, ValueError):
+            raise SystemExit(f"{path} has no usable list of hand-picked points for the {lens} lens. Read off about 19 points per lens "
+                             "in the background image (see the head of this file).") from None
+        if pts.ndim != 2 or pts.shape[1] != 7 or len(pts) < MIN_LANDMARKS:
+            raise SystemExit(f"The {lens} lens needs at least {MIN_LANDMARKS} hand-picked points of 7 numbers each, {path} has "
+                             f"{pts.shape if pts.ndim == 2 else len(pts)}. Read off more points in the background image (about 19 per lens).")
+        if not np.isfinite(pts).all():
+            raise SystemExit(f"The hand-picked points of the {lens} lens in {path} contain a missing or infinite number. Correct them and run again.")
+        out[lens] = pts
+    return out
+
+
+def line_deviations(residuals):
+    """All absolute line deviations (pixels) as one array; stops with an explanation if no pitch line was found at all."""
+    found = [np.abs(r) for r in residuals.values() if len(r)]
+    if not found:
+        raise SystemExit("No pitch line was found in the image, so the camera cannot be refined. The hand-picked points are probably too far off "
+                         "or the background image shows no lines: look at the background image and provide better hand-picked points.")
+    return np.concatenate(found)
+
+
 # ---------------------------------------------------------------- Fitting
 
 class Fit:
@@ -325,7 +358,12 @@ class Fit:
                 return self.landmark_residuals(full)
             r = self.line_residuals(full)
             return np.concatenate([self.landmark_residuals(full) * hand_weight] + [r[k] for k in sorted(r)])
-        return embed(least_squares(residuals, x[free], loss="soft_l1", f_scale=2 if lines else 6, x_scale="jac", max_nfev=300).x)
+        try:
+            fitted = least_squares(residuals, x[free], loss="soft_l1", f_scale=2 if lines else 6, x_scale="jac", max_nfev=300).x
+        except ValueError as e:
+            raise SystemExit(f"The camera fit failed ({e}). The hand-picked points or the start position probably do not match the image: "
+                             "compare them with the background image and provide corrected hand-picked points.") from e
+        return embed(fitted)
 
 
 def look_at(eye, target):
@@ -348,11 +386,13 @@ def free_parameters(*names):
 
 def main(video, landmarks_path, veo_path, out_path, check=None):
     image = cv2.imread(video) if Path(video).suffix.lower() in (".png", ".jpg", ".jpeg") else background(video)
+    if image is None:
+        raise SystemExit(f"The background image {video} cannot be read. Check the path and that it is a valid image.")
     size = [image.shape[1], image.shape[0] // 2]
     if landmarks_path == "-":
         raise SystemExit("Hand-picked points missing: the start from Veo's clicked corners is gone (operation without Veo). Please read off about 19 "
                          "points per lens in the background image (see the head of this file and data/work/…/landmarks.json).")
-    landmarks = {lens: np.array(json.loads(Path(landmarks_path).read_text())[lens], float) for lens in LENSES}
+    landmarks = read_landmarks(landmarks_path)
     veo_lenses = read_veo(veo_path)[0]   # only the lens data of the camera
     fit = Fit(image, landmarks, veo_lenses)
     start = np.array(MAP_START) * [1, LENS_SIZE[0] / size[0], 1, LENS_SIZE[1] / size[1], size[1] / LENS_SIZE[1], 1]   # different resolution of the image halves
@@ -379,12 +419,12 @@ def main(video, landmarks_path, veo_path, out_path, check=None):
     for reach in (12, 8, 5, 4, 4):
         fit.retrace(x, reach)
         x = fit.solve(x, free_parameters("offset", "scale", "kink"), hand_weight=hand_weight)
-        r = np.abs(np.concatenate(list(fit.line_residuals(x).values())))
+        r = line_deviations(fit.line_residuals(x))
         print(f"Search width {reach:2d} px: {len(r)} line points, deviation median {np.median(r):.2f} px, 90 % below {np.percentile(r, 90):.2f} px; "
               f"pitch {x[6]:.2f} × {x[7]:.2f} m, camera {x[3]:.2f}/{x[4]:.2f}/{x[5]:.2f}", flush=True)
     fit.retrace(x, 4)
     residuals = fit.line_residuals(x)
-    r = np.abs(np.concatenate(list(residuals.values())))
+    r = line_deviations(residuals)
     print(f"Hand-picked points afterwards: error median {np.median(hand(x)):.1f} px, largest {hand(x).max():.1f} px", flush=True)
     expected = [name for name in model_lines(x[6], x[7]) if not name.startswith("bar")]
     missing = sorted(name for name in expected if not any(name in fit.traced[lens] for lens in LENSES))
@@ -409,10 +449,13 @@ def main(video, landmarks_path, veo_path, out_path, check=None):
             ground, _ = to_ground(cam, lens, pts)
             keep = ~np.isnan(ground).any(axis=1)
             cm.append(cKDTree(lines[name][:, :2]).query(ground[keep])[0] * 100)
-        cm = np.concatenate(cm)
+        cm = np.concatenate(cm) if cm else np.zeros(0)
+        if not len(cm):
+            raise SystemExit(f"No pitch line of the {lens} lens could be placed on the ground, so its accuracy cannot be checked. "
+                             "Look at the background image and provide better hand-picked points for that lens.")
         result["fit"][lens] = {"linePoints": int(len(cm)), "medianCm": float(np.median(cm)), "p90Cm": float(np.percentile(cm, 90))}
         print(f"{lens}: {len(cm)} line points, on the ground a median of {np.median(cm):.0f} cm from their standard line, 90 % below {np.percentile(cm, 90):.0f} cm")
-    Path(out_path).write_text(json.dumps(result, indent=1))
+    atomic_write.write_json(out_path, result, indent=1)
     print(f"Pitch {x[6]:.2f} × {x[7]:.2f} m -> {out_path}")
 
     if check:

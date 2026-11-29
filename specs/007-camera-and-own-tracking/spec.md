@@ -235,7 +235,9 @@ computed ground position is from the truth.
 - **Calibration depends on manual and vendor inputs.** Hand-picked points are mandatory; `read_veo` still reads the vendor's
   alignment file for lens data and refuses unknown distortion terms; own cameras need their own lens calibration (ADR 0003
   item 7), not built. `MAP_START` was measured on one recording, the pitch is assumed standard, a poor fit only warns and
-  nothing downstream reads the `fit` block. The fit, line tracing and start grid have no unit test.
+  nothing downstream reads the `fit` block. The fit, line tracing and start grid have no unit test; only the explained
+  stops (unreadable video or image, missing or too few hand-picked points, no line found, failed least squares) are tested
+  (`tests/test_veo_camera_failures.py`).
 - **Detector.** `veo_detect.py` loads `models/yolo11m.pt` and cannot switch without editing. The README comparison found
   YOLO26m with fewer identity switches (1 and 5 against 7 and 7), yet nothing was switched; weights are AGPL-3.0. The
   comparison (`detector_bench`, `track_players.compare_veo`) scores against vendor positions, which ADR 0003 calls biased by

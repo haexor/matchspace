@@ -199,7 +199,7 @@ and clothing; the owner compares image models in a report with automatic judgeme
 | `tools/looks_eval.py` | Held-out measurement of texture variants | none |
 | `tools/photo_candidates.py` | Best crop per player and view | none |
 | `tools/photo_ai.py` | Prompts, stages, cache, cost limit, mirroring | `tests/test_photo_ai.py`, `tests/test_photo_ai_cost.py` |
-| `tools/photo_ai_bench.py`, `tools/bench_server.py` | Service access, call booking, comparison, judge, report, local star server | `tests/test_photo_ai_cost.py`, `tests/test_bench_server.py` |
+| `tools/photo_ai_bench.py`, `tools/bench_server.py` | Service access, call booking, comparison, judge, report, local star server | `tests/test_photo_ai_cost.py`, `tests/test_bench_server.py`, `tests/test_photo_ai_bench_report.py` |
 | `tools/looks_from_photo.py` | Views onto avatar, face, neck, ears, clean-up, back patch | `tests/test_photo_eyes.py`, `tests/test_photo_ai.py` (helpers) |
 | `tools/looks_ki.py` | One command per scene | none |
 | `tools/team_detect.py`, `tools/team_text.py` | Team colours, sleeves, lettering reading, rectified back area | `tests/test_photo_ai.py` (colour names only) |
@@ -227,8 +227,10 @@ and clothing; the owner compares image models in a report with automatic judgeme
    shows what the model drew.
 6. **Default view hides torso work.** With shells on (default), per-player torso, shorts and back-patch
    textures (experiments 29, 30) are covered by the team kit.
-7. **Comparison tool.** The report restores stars only from browser storage, so the stars file is write-only;
-   cost is shown, not weighed; the judge was "very lenient" (experiment 12).
+7. **Comparison tool.** Cost is shown, not weighed; the judge was "very lenient" (experiment 12). The report page
+   restores stars from the stars file where the browser has none; its data JSON is embedded with `<`, `>`, `&` escaped
+   and every string of it passes `esc()` before `innerHTML` (`tests/test_photo_ai_bench_report.py`; checked in a
+   headless browser with `</script>` in a case id and an error text).
 8. **Not built:** whole-match textures (005 US4, tasks T025 to T027), legible lettering, likeness.
 9. **Tests and size.** None for video texture, mesh, bake, crop choice, one-command tool, team text,
    `looks_eval` or any viewer file; `looks_from_photo.main` untested end to end. `tools/veo_looks.py` (791

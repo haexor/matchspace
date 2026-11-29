@@ -6,11 +6,13 @@ Usage:
     python3 tools/convert_metrica.py HOME.csv AWAY.csv web/data/game1
 """
 import csv
-import json
 import math
 import sys
 from array import array
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent))
+import atomic_write  # noqa: E402
 
 MISSING = -32768
 SCALE = 0.01  # 1 unit = 1 cm
@@ -79,12 +81,11 @@ def main(home_csv, away_csv, out_dir):
 
     if sys.byteorder != "little":
         data.byteswap()
-    with open(out_dir / "tracks.bin", "wb") as f:
-        data.tofile(f)
+    atomic_write.atomic_write(out_dir / "tracks.bin", data.tofile)
 
     meta = {
         "format": "matchspace-track",
-        "version": 0,
+        "version": 1,
         "fps": round(1 / (times[1] - times[0])),
         "frames": frames,
         "pitch": {"length": PITCH_LENGTH, "width": PITCH_WIDTH, "markings": "standard"},
@@ -107,7 +108,7 @@ def main(home_csv, away_csv, out_dir):
             "notes": "Anonymised. No ball height, no body poses.",
         },
     }
-    (out_dir / "meta.json").write_text(json.dumps(meta, indent=2, ensure_ascii=False) + "\n")
+    atomic_write.write_json(out_dir / "meta.json", meta, trailing_newline=True, indent=2, ensure_ascii=False)
     print(f"{frames} frames, {len(entities)} objects -> {out_dir}")
 
 

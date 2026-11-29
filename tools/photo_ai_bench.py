@@ -25,6 +25,7 @@ from pathlib import Path
 import cv2
 
 sys.path.insert(0, str(Path(__file__).parent))
+import atomic_write  # noqa: E402
 import image_api as api  # noqa: E402
 
 DEFAULT_MODELS = [
@@ -94,9 +95,9 @@ def cmd_prepare(a):
     (folder / "inputs").mkdir(parents=True, exist_ok=True)
     teams_path = folder / "teams.json"
     if not teams_path.exists():
-        teams_path.write_text(json.dumps({
+        atomic_write.write_json(teams_path, {
             "opponent": {"shirt": "green", "shorts": "white", "socks": "white", "backText": ["SV Sampletown"], "extra": "black long undershirt sleeves", "test": True},
-            "own": {"shirt": "red", "shorts": "red", "socks": "red", "backText": ["FC Example"], "extra": "black long undershirt sleeves", "test": True}}, indent=1))
+            "own": {"shirt": "red", "shorts": "red", "socks": "red", "backText": ["FC Example"], "extra": "black long undershirt sleeves", "test": True}}, indent=1)
         print(f"-> {teams_path} (placeholder, please check; texts with test=true are invented and only serve the lettering comparison)")
     index = json.loads((Path(a.candidates) / "index.json").read_text()) if a.candidates else {}
     cases = []
@@ -120,7 +121,7 @@ def cmd_prepare(a):
             ref = folder / "inputs" / f"{c['id']}-reference.png"
             cv2.imwrite(str(ref), cv2.imread(c["reference"]))
             c["reference"] = f"inputs/{c['id']}-reference.png"
-    (folder / "cases.json").write_text(json.dumps(cases, indent=1, ensure_ascii=False))
+    atomic_write.write_json(folder / "cases.json", cases, indent=1, ensure_ascii=False)
     print(f"-> {len(cases)} cases in {folder / 'cases.json'}")
 
 
@@ -140,7 +141,7 @@ def cmd_run(a):
     spent = 0.0
     for case in cases:
         prompt = prompt_for(case, teams[case["team"]])
-        (folder / f"{case['id']}.prompt.txt").write_text(prompt)
+        atomic_write.write_text(folder / f"{case['id']}.prompt.txt", prompt)
         url = api.data_url(folder / case["input"], api.INPUT_HEIGHT)
         digest = hashlib.sha256(prompt.encode() + (folder / case["input"]).read_bytes()).hexdigest()[:16]
         for model in models:
@@ -161,7 +162,7 @@ def cmd_run(a):
                 spent += paid.cost
                 if paid.raw is not None:
                     out.parent.mkdir(parents=True, exist_ok=True)
-                    out.write_bytes(paid.raw)
+                    atomic_write.write_bytes(out, paid.raw)
                     entry = {"ok": True, "seconds": round(time.time() - began, 1), "cost": paid.cost, "cost_source": paid.source, "usage": paid.usage,
                              "file": str(out.relative_to(folder)), "digest": digest}
                     break
@@ -173,7 +174,7 @@ def cmd_run(a):
                 print(f"Cost limit reached ({spent:.2f} of {a.max_cost:.2f} USD), run stopped. Raise it with --max-cost and start again.")
                 return
             results[key] = entry
-            results_path.write_text(json.dumps(results, indent=1, ensure_ascii=False))
+            atomic_write.write_json(results_path, results, indent=1, ensure_ascii=False)
             print(f"{key}: {'ok ' + str(entry['seconds']) + ' s, cost $' + format(entry['cost'], '.4f') + ' (' + entry['cost_source'] + '), total of this run $' + format(spent, '.3f') if entry['ok'] else entry['error'][:120]}", flush=True)
 
 
@@ -219,7 +220,7 @@ def cmd_judge(a):
             api.ledger(folder, kind="verdict", case=case_id, model=a.judge, judged=model, cost=jc, source=source)
         except (OSError, ValueError, LookupError, TypeError) as err:   # no connection, HTTP error, or an answer that is not the asked JSON
             judged[key] = {"error": str(err)[:200]}
-        judge_path.write_text(json.dumps(judged, indent=1, ensure_ascii=False))
+        atomic_write.write_json(judge_path, judged, indent=1, ensure_ascii=False)
         print(key, judged[key].get("note", judged[key].get("error")), flush=True)
 
 
@@ -235,6 +236,7 @@ h1,h2{margin:.2em 0}table{border-collapse:collapse}td,th{border:1px solid var(--
 <div id="weights"></div><h2>Ranking</h2><div class="scroll"><table id="rank"></table></div><div id="cases"></div>
 <script>
 const DATA = __DATA__;
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));   // every string of the data goes through this before it enters innerHTML
 const W = {number:3, text:2, view:1, body:1, colours:1.5, identity:2.5, photo:1.5, artefacts:1.5, stars:4};
 const labels = {number:'Number correct', text:'Lettering correct', view:'View correct', body:'Whole body', colours:'Shirt colours', identity:'Appearance like the original', photo:'Photorealism', artefacts:'Without artefacts', stars:'My stars'};
 const saved = JSON.parse(localStorage.getItem('ai-bench-weights')||'{}'); Object.assign(W, saved);
@@ -245,16 +247,16 @@ function score(j, key){ if(!j||j.error) return null; const b=x=>x?1:0, n=x=>(x-1
 function rank(){ const rows={}; for(const [key,res] of Object.entries(DATA.results)){ const [c,m]=key.split('|'); const p=score(DATA.judge[key],key); (rows[m]??={n:0,sum:0,cost:0,sec:0,ok:0,fail:0,sumw:0}); const r=rows[m];
     if(!res.ok){r.fail++;continue} r.ok++; r.cost+=res.cost||0; r.sec+=res.seconds||0; if(!p) continue; let s=0,sw=0; for(const k in W){ if(p[k]!==undefined){s+=W[k]*p[k];sw+=W[k]} } if(sw){r.sum+=s/sw;r.n++} }
   const list=Object.entries(rows).map(([m,r])=>({m,score:r.n?r.sum/r.n:0,n:r.n,cost:r.ok?r.cost/r.ok:0,sec:r.ok?r.sec/r.ok:0,okn:r.ok,fail:r.fail})).sort((a,b)=>b.score-a.score);
-  document.getElementById('rank').innerHTML='<tr><th>#</th><th>Model</th><th>Points (0–100)</th><th>Images</th><th>Cost/image</th><th>Total cost</th><th>Seconds</th><th>Failed</th></tr>'+list.map((r,i)=>`<tr><td>${i+1}</td><td>${r.m}</td><td>${(r.score*100).toFixed(0)}</td><td>${r.n}</td><td>${r.cost?'$'+r.cost.toFixed(4):'–'}</td><td>${r.cost?'$'+(r.cost*r.okn).toFixed(3):'–'}</td><td>${r.sec.toFixed(0)}</td><td>${r.fail}</td></tr>`).join(''); }
-function weights(){ const el=document.getElementById('weights'); el.innerHTML=Object.keys(W).map(k=>`<span class="w">${labels[k]} <input type="range" min="0" max="5" step="0.5" value="${W[k]}" data-k="${k}"> <b>${W[k]}</b></span>`).join('');
+  document.getElementById('rank').innerHTML='<tr><th>#</th><th>Model</th><th>Points (0–100)</th><th>Images</th><th>Cost/image</th><th>Total cost</th><th>Seconds</th><th>Failed</th></tr>'+list.map((r,i)=>`<tr><td>${i+1}</td><td>${esc(r.m)}</td><td>${(r.score*100).toFixed(0)}</td><td>${r.n}</td><td>${r.cost?'$'+r.cost.toFixed(4):'–'}</td><td>${r.cost?'$'+(r.cost*r.okn).toFixed(3):'–'}</td><td>${r.sec.toFixed(0)}</td><td>${r.fail}</td></tr>`).join(''); }
+function weights(){ const el=document.getElementById('weights'); el.innerHTML=Object.keys(W).map(k=>`<span class="w">${esc(labels[k] ?? k)} <input type="range" min="0" max="5" step="0.5" value="${esc(W[k])}" data-k="${esc(k)}"> <b>${esc(W[k])}</b></span>`).join('');
   el.querySelectorAll('input').forEach(i=>i.oninput=()=>{W[i.dataset.k]=Number(i.value);localStorage.setItem('ai-bench-weights',JSON.stringify(W));weights();rank();sync()}); }
-function cases(){ const out=[]; for(const c of DATA.cases){ let h=`<h2>${c.id}</h2><div class="grid"><div class="cell"><img src="${c.input}"><small>Input (video crop)</small></div>`;
-    if(c.reference) h+=`<div class="cell"><img src="${c.reference}"><small>Reference (by hand)</small></div>`;
+function cases(){ const out=[]; for(const c of DATA.cases){ let h=`<h2>${esc(c.id)}</h2><div class="grid"><div class="cell"><img src="${esc(c.input)}"><small>Input (video crop)</small></div>`;
+    if(c.reference) h+=`<div class="cell"><img src="${esc(c.reference)}"><small>Reference (by hand)</small></div>`;
     for(const m of DATA.models){ const key=c.id+'|'+m, res=DATA.results[key], j=DATA.judge[key]; if(!res){continue}
-      if(!res.ok){h+=`<div class="cell"><small>${m}</small><small class="no">${(res.error||'').slice(0,160)}</small></div>`;continue}
+      if(!res.ok){h+=`<div class="cell"><small>${esc(m)}</small><small class="no">${esc((res.error||'').slice(0,160))}</small></div>`;continue}
       const t=(v,l)=>v===undefined?'':`<span class="${v?'ok':'no'}">${l}${v?' ✓':' ✗'}</span> `;
-      const st=[1,2,3,4,5].map(n=>`<button data-k="${key}" data-n="${n}" class="${(stars[key]||0)>=n?'on':''}">★</button>`).join('');
-      h+=`<div class="cell"><img src="${res.file}" loading="lazy"><small><b>${m}</b> · ${res.seconds}s ${res.cost?'· $'+res.cost.toFixed(3):''}</small>`+(j&&!j.error?`<small>${t(j.number_correct,'No.')}${t(j.text_correct,'Text')}${t(j.view_correct,'View')}${t(j.full_body,'Body')}</small><small>Colours ${j.kit_colours_ok} · Person ${j.identity} · Photo ${j.photoreal} · Errors ${j.artifacts}</small><small>${j.note||''}</small>`:'')+`<div class="stars">${st}</div></div>`; }
+      const st=[1,2,3,4,5].map(n=>`<button data-k="${esc(key)}" data-n="${n}" class="${(stars[key]||0)>=n?'on':''}">★</button>`).join('');
+      h+=`<div class="cell"><img src="${esc(res.file)}" loading="lazy"><small><b>${esc(m)}</b> · ${esc(res.seconds)}s ${res.cost?'· $'+esc(Number(res.cost).toFixed(3)):''}</small>`+(j&&!j.error?`<small>${t(j.number_correct,'No.')}${t(j.text_correct,'Text')}${t(j.view_correct,'View')}${t(j.full_body,'Body')}</small><small>Colours ${esc(j.kit_colours_ok)} · Person ${esc(j.identity)} · Photo ${esc(j.photoreal)} · Errors ${esc(j.artifacts)}</small><small>${esc(j.note)}</small>`:'')+`<div class="stars">${st}</div></div>`; }
     out.push(h+'</div>'); }
   const el=document.getElementById('cases'); el.innerHTML=out.join('');
   el.querySelectorAll('.stars button').forEach(b=>b.onclick=()=>{const k=b.dataset.k,n=Number(b.dataset.n); stars[k]=(stars[k]===n?0:n); localStorage.setItem('ai-bench-stars-'+DATA.id,JSON.stringify(stars)); cases(); rank(); sync()}); }
@@ -293,6 +295,15 @@ def cmd_costs(a):
     print(f"\nImages total ${images:.4f}, judgements ${judge_total:.4f}, total ${images + judge_total:.4f}")
 
 
+def embed_json(data):
+    """The data as JSON that can sit inside a script tag: `<`, `>`, `&` and the two line separators are written as escapes, so a string such as
+    `</script>` or `<!--` in a case id, model name, error text or verdict note cannot end or change the script (JSON itself reads the escapes back)."""
+    text = json.dumps(data, ensure_ascii=False)
+    for char, code in (("<", "\\u003c"), (">", "\\u003e"), ("&", "\\u0026"), ("\u2028", "\\u2028"), ("\u2029", "\\u2029")):
+        text = text.replace(char, code)
+    return text
+
+
 def cmd_report(a):
     folder = Path(a.folder)
     cases = json.loads((folder / "cases.json").read_text())
@@ -300,7 +311,7 @@ def cmd_report(a):
     judge = json.loads((folder / "judge.json").read_text()) if (folder / "judge.json").exists() else {}
     models = sorted({k.split("|")[1] for k in results})
     data = {"id": folder.name, "cases": cases, "results": results, "judge": judge, "models": models}
-    (folder / "report.html").write_text(REPORT.replace("__DATA__", json.dumps(data, ensure_ascii=False)))
+    atomic_write.write_text(folder / "report.html", REPORT.replace("__DATA__", embed_json(data)))
     print(f"-> {folder / 'report.html'}")
 
 
