@@ -107,7 +107,8 @@ def main():
         obj.select_set(True)
     bpy.context.view_layer.objects.active = root
     bpy.ops.export_scene.gltf(filepath=SPEC["output"], use_selection=True, export_format="GLB", export_animations=False,
-                              export_image_format="WEBP", export_image_quality=85, export_yup=True)
+                              export_image_format="WEBP", export_image_quality=85, export_yup=True,
+                              export_vertex_color="ACTIVE")
     print("built", SPEC["output"], sorted(o.name for o in bpy.context.selected_objects))
 
 

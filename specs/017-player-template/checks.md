@@ -38,3 +38,10 @@ Results of the image and measurement checks of the tasks, newest last. Screensho
   Fixed: shadow acne (figures no longer receive shadows, as the previous figure), eyebrow colour.
 - Open: kit sheet on the garments (needs texture coordinates, US3), eyebrows still too dark, hairline of the short hair
   cut hard by the alpha test, generated normal and roughness maps (T020), hair style and colour per player (US4).
+- Owner: the shirt hem zigzagged and the shirt sank into the cleft of the buttocks; shirt and shorts looked like one piece.
+  Causes: garments were a constant offset of the skin (they followed every hollow); the shorts lay 2 mm under the shirt
+  and poked through at the hem; the shirt had the thigh weights of the skin, so its hem rose with the thigh. Fixes in
+  `tools/template_garments.py`: outward-only smoothing (fabric spans hollows), 9 mm between shirt and shorts, flared
+  hems, the shirt hangs from pelvis and spine only, the waistband of the shorts from the pelvis (legs from the thighs,
+  blended just under the shirt hem), a shadow of the shirt hem on the shorts. own-6 frame 120 from behind: clean hem,
+  the raised thigh moves under the shirt.

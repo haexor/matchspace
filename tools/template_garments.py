@@ -12,7 +12,11 @@ import numpy as np
 from mathutils import Vector
 
 # Distance of each garment from the skin (m); a garment worn over another one lies further out (shirt over shorts, boot over sock, shirt over base layer).
-PAD = {"shirt": 0.016, "baseLayer": 0.006, "shorts": 0.011, "socks": 0.004, "boots": 0.009, "gloves": 0.003}
+PAD = {"shirt": 0.02, "baseLayer": 0.006, "shorts": 0.011, "socks": 0.004, "boots": 0.009, "gloves": 0.003}
+# Fabric spans hollows instead of following them (the cleft of the buttocks, the small of the back): passes of outward-only smoothing.
+DRAPE = {"shirt": 80, "shorts": 80}
+# Hems that stand off a little at the bottom, as real shirts and shorts do (height of the flare above the hem and distance at the hem, m).
+FLARE = {"shirt": (0.07, 0.014), "shorts": (0.05, 0.008)}
 THICKNESS = {"shirt": 0.003, "baseLayer": 0.002, "shorts": 0.003, "socks": 0.002, "boots": 0.004, "gloves": 0.0015}
 # Body faces deeper than this under a garment that every figure wears are removed (m of field value).
 COVER_MARGIN = 0.03
@@ -34,13 +38,64 @@ def fields(p, L):
     x, y, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
     front = np.clip(-y / 0.08, 0.0, 1.0)
     neckline = L["neck"] + 0.015 - 0.035 * front + 0.8 * np.maximum(0.0, x - 0.06) - z
-    shirt = np.minimum.reduce([neckline, z - (L["hip"] - 0.07), L["shoulderX"] + 0.5 * L["upperArm"] - x])
+    shirt = np.minimum.reduce([neckline, z - hem_height("shirt", L), L["shoulderX"] + 0.5 * L["upperArm"] - x])
     base = np.minimum.reduce([x - (L["shoulderX"] - 0.02), L["wristX"] - 0.004 - x, z - (L["shoulderZ"] - 0.16)])
-    shorts = np.minimum(L["pelvis"] + 0.1 - z, z - (L["knee"] + 0.38 * (L["hip"] - L["knee"])))
+    shorts = np.minimum(L["pelvis"] + 0.1 - z, z - hem_height("shorts", L))
     socks = np.minimum(L["knee"] - 0.07 - z, z - L["ankle"])
     boots = L["ankle"] + 0.035 - z
     gloves = x - (L["wristX"] - 0.008)
     return {"shirt": shirt, "baseLayer": base, "shorts": shorts, "socks": socks, "boots": boots, "gloves": gloves}
+
+
+def hem_height(name, L):
+    """Height of the lower hem of a garment (m, T-pose) or None."""
+    if name == "shirt":
+        return L["hip"] - 0.07
+    if name == "shorts":
+        return L["knee"] + 0.38 * (L["hip"] - L["knee"])
+    return None
+
+
+def neighbours(count, faces):
+    """Index pairs of the mesh edges as two arrays (both directions)."""
+    edges = set()
+    for face in faces:
+        for k in range(len(face)):
+            a, b = face[k], face[(k + 1) % len(face)]
+            if a != b:
+                edges.add((a, b))
+                edges.add((b, a))
+    pairs = np.array(sorted(edges), dtype=np.int64).reshape(-1, 2)
+    return pairs[:, 0], pairs[:, 1]
+
+
+def drape(pts, nor, faces, passes):
+    """Fabric over hollows: each pass moves a point towards the mean of its neighbours, but only by the outward part along its normal."""
+    if not passes:
+        return pts
+    a, b = neighbours(len(pts), faces)
+    degree = np.bincount(a, minlength=len(pts)).astype(float)
+    p = pts.copy()
+    for _ in range(passes):
+        mean = np.zeros_like(p)
+        np.add.at(mean, a, p[b])
+        mean /= np.maximum(degree, 1)[:, None]
+        out = np.maximum(0.0, ((mean - p) * nor).sum(axis=1))
+        p += nor * out[:, None]
+    return p
+
+
+def flare(name, pts, nor, L):
+    """The bottom of shirt and shorts stands off: points just above the hem move outwards horizontally, most at the hem."""
+    hem, setting = hem_height(name, L), FLARE.get(name)
+    if hem is None or setting is None:
+        return pts
+    height, out = setting
+    t = np.clip((hem + height - pts[:, 2]) / height, 0.0, 1.0)
+    side = nor * np.array([1.0, 1.0, 0.0])
+    side /= np.maximum(np.linalg.norm(side, axis=1, keepdims=True), 1e-9)
+    arms = np.abs(pts[:, 0]) > L["shoulderX"] * 0.95            # the sleeves of the shirt reach above the hem only in the T-pose, they do not flare
+    return pts + side * (out * t * t * (3 - 2 * t) * ~arms)[:, None]
 
 
 def surface(body, subdivide=1):
@@ -105,9 +160,10 @@ def clip(pos, nor, tri, f):
     return np.array(P), np.array(N), faces
 
 
-def make_garment(name, pos, nor, faces, body, rig):
-    """Mesh object of a garment: offset, thickness, skin weights of the body, armature modifier, parented to the rig."""
-    pts = pos + nor * PAD[name]
+def make_garment(name, pos, nor, faces, body, rig, L):
+    """Mesh object of a garment: offset, draped over hollows, flared hem, thickness, skin weights of the body, armature modifier, parented to the rig."""
+    pts = drape(pos + nor * PAD[name], nor, faces, DRAPE.get(name, 0))
+    pts = flare(name, pts, nor, L)
     mesh = bpy.data.meshes.new(f"Garment_{name}")
     mesh.from_pydata([Vector(p) for p in pts], [], faces)
     mesh.validate()
@@ -141,10 +197,59 @@ def make_garment(name, pos, nor, faces, body, rig):
     transfer.layers_vgroup_select_src = "ALL"
     transfer.layers_vgroup_select_dst = "NAME"
     bpy.ops.object.modifier_apply(modifier=transfer.name)
+    if name == "shirt":
+        hang_from_trunk(obj)
+    elif name == "shorts":
+        top = hem_height("shirt", L)
+        hang_from_trunk(obj, lambda z: smooth((z - (top - WAIST_BLEND[0])) / (WAIST_BLEND[0] + WAIST_BLEND[1])))   # waistband on the pelvis, legs on the thighs
+        hem_shadow(obj, top)
     obj.parent = rig
     arm = obj.modifiers.new("armature", "ARMATURE")
     arm.object = rig
     return obj
+
+
+# The shirt hangs from the trunk: what the body gives to the legs goes to the pelvis, otherwise the hem rises with the thigh like a one-piece suit.
+LEG_BONES = ("thigh", "calf", "foot", "ball")
+
+
+# Shorts: below the shirt hem by the first value the legs carry them fully, above it by the second the pelvis (m).
+WAIST_BLEND = (0.03, 0.04)
+# Shadow of the shirt on the shorts: height under the shirt hem and how much darker at the hem.
+HEM_SHADOW = (0.06, 0.45)
+
+
+def smooth(t):
+    t = min(1.0, max(0.0, t))
+    return t * t * (3 - 2 * t)
+
+
+def hang_from_trunk(obj, share=lambda z: 1.0):
+    """Move the share share(z) (0..1, z in the rest pose) of each vertex's leg weights to the pelvis bone."""
+    pelvis = obj.vertex_groups.get("pelvis") or obj.vertex_groups.new(name="pelvis")
+    legs = [g for g in obj.vertex_groups if g.name.startswith(LEG_BONES)]
+    by_index = {g.index: g for g in legs}
+    for v in obj.data.vertices:
+        k = share((obj.matrix_world @ v.co).z)
+        if k <= 0:
+            continue
+        moved = 0.0
+        for g in list(v.groups):
+            if g.group in by_index and g.weight > 0:
+                moved += k * g.weight
+                by_index[g.group].add([v.index], g.weight * (1 - k), "REPLACE")
+        if moved > 0:
+            pelvis.add([v.index], moved, "ADD")
+
+
+def hem_shadow(obj, hem):
+    """Vertex colour of the shorts: darker just under the shirt hem (the shirt hangs over them and shades them)."""
+    height, strength = HEM_SHADOW
+    colours = obj.data.color_attributes.new("Col", "FLOAT_COLOR", "POINT")
+    obj.data.color_attributes.active_color = colours
+    for v in obj.data.vertices:
+        f = 1 - strength * smooth(1 - (hem - (obj.matrix_world @ v.co).z) / height)
+        colours.data[v.index].color = (f, f, f, 1.0)
 
 
 def activate(obj):
@@ -178,7 +283,7 @@ def build(body, rig):
     for name in PAD:
         p, n, faces = clip(pos, nor, tri, f[name])
         if faces:
-            made.append(make_garment(name, p, n, faces, body, rig))
+            made.append(make_garment(name, p, n, faces, body, rig, L))
     removed = remove_covered(body, L)
     print(f"garments: {', '.join(o.name for o in made)}; body faces removed under the garments: {removed}")
     return made

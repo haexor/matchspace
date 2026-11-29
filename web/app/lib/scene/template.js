@@ -111,6 +111,7 @@ async function loadPreset(url) {
         o.material = shirtMaterial(colours.shirt, look?.printKept ? null : number);
       } else if (o.name === 'Garment_shorts') {
         o.material = cloth(colours.shorts);
+        o.material.vertexColors = Boolean(o.geometry.attributes.color);      // shadow of the shirt hem (tools/template_garments.py)
       } else if (o.name === 'Garment_socks') {
         o.material = cloth(colours.socks);
       } else if (o.name === 'Garment_boots') {
