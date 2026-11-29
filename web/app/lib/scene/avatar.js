@@ -17,6 +17,7 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { PAD, partOf, reshape, dress } from './avatar-body.js';
 import { garmentBases, dressUp, smoothField, EDGE_SMOOTHING } from './garments.js';
 import { lookCoordinates, LOOK_GLSL, LOOK_VERTEX, LOOK_PASS, lookUniforms } from './avatar-look.js';
+import { clearArm, skullFromPoints } from './head-clearance';
 
 // name in the program -> bone of the model
 const BONE = { Hips: 'pelvis', Spine: 'spine_01', Spine1: 'spine_02', Spine2: 'spine_03', Neck: 'neck_01', Head: 'Head',
@@ -34,6 +35,7 @@ const SKIN = new THREE.Color(0xd8a583), BOOT = new THREE.Color(0x141414);
 const HAIR_COLOURS = [0x2a1c13, 0x3b2a1b, 0x4c3521, 0x6a4b2c, 0x8a6a3f, 0x1b1613].map((c) => new THREE.Color(c));
 const HAIR_STYLES = ['Hair_SimpleParted', 'Hair_SimpleParted', 'Hair_Buzzed'];
 const FINGERS = ['index', 'middle', 'ring', 'pinky'];
+const ARM_RADIUS = { upper: 0.05, fore: 0.04 };   // m: thickness of upper arm with sleeve and of forearm and hand, for keeping them out of the head
 const CURL = [0.35, 0.8, 1.2];  // curl of the three finger segments relative to the flat hand (radians, cumulative)
 
 const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), v4 = new THREE.Vector3();
@@ -119,6 +121,20 @@ function hugHead(hair, body) {
   hair.geometry.computeVertexNormals();
   hair.geometry.computeBoundingBox();
   hair.geometry.computeBoundingSphere();
+}
+
+/** Skull and hair of the model as an ellipsoid in the space of the head bone (tools: head-clearance.ts), from the points that belong to the head. */
+function measureSkull(template, body, hairs) {
+  template.updateMatrixWorld(true);
+  const head = template.getObjectByName(BONE.Head), points = [], p = new THREE.Vector3();
+  const add = (mesh, keep) => {
+    const position = mesh.geometry.attributes.position;
+    for (let i = 0; i < position.count; i++) if (keep(i)) points.push(head.worldToLocal(p.fromBufferAttribute(position, i).applyMatrix4(mesh.matrixWorld).clone()));
+  };
+  const index = body.geometry.attributes.skinIndex, weight = body.geometry.attributes.skinWeight, headBone = body.skeleton.bones.indexOf(body.skeleton.getBoneByName(BONE.Head));
+  add(body, (i) => { let best = 0; for (let k = 1; k < 4; k++) if (weight.getComponent(i, k) > weight.getComponent(i, best)) best = k; return index.getComponent(i, best) === headBone; });
+  for (const h of hairs) add(h, () => true);
+  return skullFromPoints(points);
 }
 
 /**
@@ -211,6 +227,7 @@ export async function loadAvatars(url, options = {}) {
   if (LAYER !== 'skin') dress(body, wear, extra, !KIT);      // Kit shells add thickness themselves: under them the muscle relief is only smoothed; bare: without padding and smoothing under the fabric
   body.geometry.setAttribute('wear', new THREE.BufferAttribute(wear, 4));
   for (const h of hairs) hugHead(h, body);
+  const skull = measureSkull(template, body, hairs);
   lookCoordinates(template, [body, ...hairs], body, 0.035);
   const kitBases = KIT ? garmentBases(body, { sleeve, wristX: rest.LeftHand.p.x }) : null;
 
@@ -464,6 +481,33 @@ export async function loadAvatars(url, options = {}) {
       origin.addVectors(P[J.lHip], P[J.rHip]).multiplyScalar(0.5);
       origin.sub(v1.copy(hipDrop).multiplyScalar(k).applyQuaternion(delta.Hips));
       bones.Hips.position.copy(origin).divideScalar(k).applyMatrix4(hipsParentInverse);
+      if (skull) clearHead();
+    }
+
+    // Arms out of the head as drawn (the pose data only knows the middle of the ears): positions in the space of the data (root without its own
+    // placement, times k), the skull in the space of the head bone.
+    const toHead = (q) => bones.Head.worldToLocal(root.localToWorld(q.clone().divideScalar(k)));
+    const fromHead = (q) => root.worldToLocal(bones.Head.localToWorld(q.clone())).multiplyScalar(k);
+    const atBone = (bone) => root.worldToLocal(bone.getWorldPosition(new THREE.Vector3())).multiplyScalar(k);
+    function clearHead() {
+      root.updateWorldMatrix(true, true);
+      const perMetre = toHead(v1.set(1, 0, 0)).distanceTo(toHead(v2.set(0, 0, 0)));
+      for (const side of ['Left', 'Right']) {
+        const arm = { shoulder: atBone(bones[side + 'Arm']), elbow: atBone(bones[side + 'ForeArm']), wrist: atBone(bones[side + 'Hand']) };
+        const fixed = clearArm(arm, skull, { upper: ARM_RADIUS.upper * perMetre, fore: ARM_RADIUS.fore * perMetre }, toHead, fromHead);
+        if (!fixed) continue;
+        target.subVectors(fixed.elbow, arm.shoulder).normalize();
+        swing(chestQ, restDir[side + 'Arm'], target, delta[side + 'Arm']);
+        twist(delta[side + 'Arm'], v4.copy(target), BACK, fixed.elbow, arm.shoulder, fixed.wrist);
+        target.subVectors(fixed.wrist, fixed.elbow).normalize();
+        swing(delta[side + 'Arm'], restDir[side + 'ForeArm'], target, delta[side + 'ForeArm']);
+        delta[side + 'Hand'].copy(delta[side + 'ForeArm']);
+        for (const name of [side + 'Arm', side + 'ForeArm', side + 'Hand']) {
+          world[name].multiplyQuaternions(delta[name], rest[name].q);
+          bones[name].quaternion.copy(world[PARENT[name]]).invert().multiply(world[name]);
+        }
+        root.updateWorldMatrix(true, true);
+      }
     }
     return { root, setPose };
   }

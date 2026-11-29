@@ -135,7 +135,7 @@ measurements looks like the template in team kit.
 ## Owner findings on the squad page (2026-11-29)
 
 - [x] T055 [US3] Sleeve ends of the previous figure zigzag, front and back, also on plain shirts: the sleeve plane of the shirt field was computed before `dress()` smoothed and padded the body, so on the final points it was no longer flat; evaluate the sleeve plane on the final points in `web/app/lib/scene/garments.js`
-- [x] T056 A forearm passes through the head (referee, last frames of `veo-szene-nah-ki`): `keep_arms_out` knew only the trunk; add the head as a sphere around the middle of the ears in `tools/pose_selfcontact.py`, tests in `tests/test_pose_selfcontact.py`, re-run on the demo scene (poses backed up in `poses.before-head`)
+- [x] T056 A forearm passes through the head (referee, last frames of `veo-szene-nah-ki`): `keep_arms_out` knew only the trunk; add the head as a sphere around the middle of the ears in `tools/pose_selfcontact.py`, tests in `tests/test_pose_selfcontact.py`, re-run on the demo scene (poses backed up in `poses.before-head`). Not enough on its own: the figure has its own skull, hair and a head scaled up for small players, so the arm still passed through the drawn head → the viewer keeps upper arm, forearm and hand out of the skull of the figure (ellipsoid of head and hair in the head bone's space, `web/app/lib/scene/head-clearance.ts` with tests, called at the end of `setPose` in `avatar.js`)
 
 ---
 
