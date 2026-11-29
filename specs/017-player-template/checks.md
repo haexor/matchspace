@@ -75,3 +75,6 @@ Results of the image and measurement checks of the tasks, newest last. Screensho
   also moved the points up and down (under the buttocks the normals point downwards). Where a hanging profile places a
   point, it now keeps its height on the body: hem height spread 0.3 mm (shirt), 0 (shorts). An attempt to snap points
   onto the cut (against sliver triangles) made it slightly worse and was removed.
+- Owner: the boots read more like sneakers than football boots; accepted for now. Likely causes: the sneaker last of
+  `shoes06` (round, high toe box, padded collar, thick upper). To revisit later: a lower, slimmer and more pointed upper
+  hugging the foot, no padded collar, a visible stud plate.
