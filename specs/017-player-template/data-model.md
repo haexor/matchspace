@@ -11,7 +11,7 @@
     "adult-female":  { "age": 25, "sex": "female", "file": "template-adult-female.glb" }
   },
   "atlas": { "size": [2048, 2048], "regions": { "shirtFront": [x, y, w, h], "...": [] }, "number": [x, y, w, h] },
-  "hair": { "short": "short02", "medium": "short04", "long": "long01" },
+  "hair": { "short": "short02", "medium": "short03", "long": "long01" },
   "source": { "mpfb": "<sha>", "makehuman": "<sha>", "assets": "<nix hash>" }
 }
 ```

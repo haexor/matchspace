@@ -114,7 +114,10 @@ export function createLooks(meta, base, onWarning = () => {}) {
   /** The body model of a figure, dressed and textured as the scene says (factory: result of loadAvatars). */
   function avatarFor(entity, factory) {
     const kit = kitOf(entity), look = lookOf(entity);
-    if (look) kit.hair = hairOf(look);
+    const hair = LOOKS?.hair?.[entity.id];      // measured on the image-AI views (tools/hair_style.py)
+    if (hair?.colour) kit.hair = new THREE.Color().setRGB(hair.colour[0] / 255, hair.colour[1] / 255, hair.colour[2] / 255, THREE.SRGBColorSpace);
+    else if (look) kit.hair = hairOf(look);
+    if (hair?.style) kit.hairStyle = hair.style;
     return factory.create(kit, entity.label ? null : entity.number, entity.id, look, outfitOf(entity));
   }
 

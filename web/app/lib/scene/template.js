@@ -7,14 +7,20 @@ import { bootMaterial, garmentUv, shade } from './garments.js';
 import { curlFingers, measureSkull, poseDriver } from './pose-driver.js';
 import { numberTexture } from './props.js';
 
-const HAIR_STYLE = 'short';      // until the style is measured per player (looks.hair)
-const DEFAULT_HAIR = new THREE.Color(0x3b2a1b), SKIN_TONE = new THREE.Color(0xd8a583);
-const SKIN_SAMPLE = 64;          // the mean skin colour of the texture is measured on an image this many pixels wide
+const HAIR_STYLE = 'short';      // without a measured style (looks.hair, tools/hair_style.py)
+const SKIN_SAMPLE = 64;          // the mean colour of a texture is measured on an image this many pixels wide
+const BROW_TO_SKIN = 0.35;
+// Hair in two passes: the dense core (alpha above HAIR_CORE) opaque with depth, then the thin strand ends and the hairline blended over it
+// (alpha from HAIR_EDGE up), so the hair does not end in a hard cut-out edge
+const HAIR_CORE = 0.5, HAIR_EDGE = 0.04;       // eyebrows: the hair colour this far towards the skin (lighter than the hair, otherwise the gaze looks grim)
 // Shirt number on the back: half width, height of the centre above the hips as a share of hips to shoulders, half height (m, rest pose)
 const NUMBER = { halfWidth: 0.11, centre: 0.55, halfHeight: 0.11 };
 
-/** Mean colour of a texture (linear), for tinting the skin to a player's colour without losing its detail. */
-function meanColour(texture) {
+/**
+ * Typical colour of a texture (linear): median of each channel over the pixels with alpha above `minAlpha` (hair cards: only the strands).
+ * Tinting by target / typical colour gives a material the player's colour without losing the detail of its texture.
+ */
+function meanColour(texture, minAlpha = 0) {
   const image = texture?.image;
   if (!image) return null;
   const cv = document.createElement('canvas');
@@ -22,9 +28,32 @@ function meanColour(texture) {
   const g = cv.getContext('2d', { willReadFrequently: true });
   g.drawImage(image, 0, 0, SKIN_SAMPLE, SKIN_SAMPLE);
   const data = g.getImageData(0, 0, SKIN_SAMPLE, SKIN_SAMPLE).data;
-  // the texture has background and lips/nails; the median of each channel is the skin
-  const channel = (c) => { const v = []; for (let i = c; i < data.length; i += 4) v.push(data[i]); v.sort((a, b) => a - b); return v[v.length >> 1] / 255; };
+  // the skin texture has background and lips/nails; the median of each channel is the skin
+  const channel = (c) => {
+    const v = [];
+    for (let i = 0; i < data.length; i += 4) if (data[i + 3] > minAlpha * 255) v.push(data[i + c]);
+    v.sort((a, b) => a - b);
+    return v.length ? v[v.length >> 1] / 255 : 0.5;
+  };
   return new THREE.Color().setRGB(channel(0), channel(1), channel(2), THREE.SRGBColorSpace);
+}
+
+/**
+ * Eyebrows in one colour: their texture is almost black strands on white transparent pixels, so a tint by ratio would blow the edges up to
+ * white; only its alpha (the shape of the brows) is used.
+ */
+function browColour(material, colour) {
+  material.color.copy(colour);
+  material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', '#ifdef USE_MAP\n  diffuseColor.a *= texture2D(map, vMapUv).a;\n#endif');
+  };
+  material.customProgramCacheKey = () => 'matchspace-template-brows';
+}
+
+/** material.color so that the material's texture of typical colour `mean` shows `target` (both linear). */
+function tint(material, target, mean) {
+  if (!target || !mean) return;
+  material.color.setRGB(target.r / Math.max(mean.r, 1e-3), target.g / Math.max(mean.g, 1e-3), target.b / Math.max(mean.b, 1e-3));
 }
 
 /** One preset: the loaded model prepared for driving, and a create function. */
@@ -43,7 +72,7 @@ async function loadPreset(url) {
       material.depthWrite = true;
     } else if (/^(Hair_|Eyebrows|Eyelashes)/.test(m.name)) {
       material.transparent = false;      // hair cards: cut-out with alpha to coverage instead of sorting
-      material.alphaTest = m.name === 'Eyebrows' || m.name === 'Eyelashes' ? 0.15 : 0.3;
+      material.alphaTest = m.name === 'Eyebrows' || m.name === 'Eyelashes' ? 0.15 : HAIR_CORE;
       material.alphaToCoverage = true;
       material.side = THREE.DoubleSide;
     }
@@ -52,6 +81,8 @@ async function loadPreset(url) {
   curlFingers(template);
   const skull = measureSkull(template, body, Object.values(meshes).filter((m) => m.name.startsWith('Hair_')));
   const skinMean = meanColour(body.material.map);
+  const textureMean = {};          // typical colour of the hair textures, for tinting them to the player's hair colour
+  for (const m of Object.values(meshes)) if (m.name.startsWith('Hair_')) textureMean[m.name] = meanColour(m.material.map, 0.5);
   const { rest } = driver;
   const plate = new THREE.Vector4(NUMBER.halfWidth, rest.Hips.p.y + NUMBER.centre * (rest.LeftArm.p.y - rest.Hips.p.y), NUMBER.halfHeight, 1);
 
@@ -107,7 +138,8 @@ async function loadPreset(url) {
   }
 
   /**
-   * kit: { shirt, shorts, socks } as THREE.Color, optional skin and hair; number: shirt number or null; outfit: { flat?, variant: { baseLayer,
+   * kit: { shirt, shorts, socks } as THREE.Color, optional hair (colour) and hairStyle (looks.js avatarFor); look: the player's look, its skin
+   * colour tints the skin (looks.js lookOf); number: shirt number or null; outfit: { flat?, variant: { baseLayer,
    * gloves, boots } } (what the player wears in addition, tools/kit_player.py) and, with a kit sheet, { texture, boxes, shape, size } (looks.js
    * kitFor: the sheet with the player's number printed on the back). Without a sheet the garments wear the team colours.
    */
@@ -118,22 +150,30 @@ async function loadPreset(url) {
     const variant = outfit?.variant ?? {};
     const colours = outfit?.flat ?? kit;
     const sheet = outfit && !outfit.flat && outfit.texture ? outfit : null;      // the team's kit sheet with this player's number (looks.js kitFor)
-    const drop = [];
+    const drop = [], add = [];
+    const skin = look?.skin ?? null;
+    const hairMesh = `Hair_${meshes[`Hair_${kit.hairStyle}`] ? kit.hairStyle : HAIR_STYLE}`;
     model.traverse((o) => {
       if (!o.isSkinnedMesh) return;
       o.frustumCulled = false;
       o.castShadow = true;      // no receiveShadow: with the stage lights the figure shadowing itself gives a scaly pattern (shadow acne)
       if (o.name.startsWith('Hair_')) {
-        if (o.name !== `Hair_${HAIR_STYLE}`) { drop.push(o); return; }
+        if (o.name !== hairMesh) { drop.push(o); return; }
         o.material = o.material.clone();
-        if (kit.hair) o.material.color.copy(kit.hair).multiplyScalar(2.2);      // the hair texture is mid brown: tint it towards the player's hair
+        tint(o.material, kit.hair, textureMean[o.name]);
+        const edge = o.clone();      // shares the skeleton of the model
+        edge.material = o.material.clone();
+        Object.assign(edge.material, { alphaTest: HAIR_EDGE, alphaToCoverage: false, transparent: true, depthWrite: false });
+        edge.renderOrder = 1;
+        edge.castShadow = false;
+        add.push([o.parent, edge]);
       } else if (o.name === 'Eyebrows') {
         o.material = o.material.clone();
-        o.material.color.copy(kit.hair ?? DEFAULT_HAIR).lerp(kit.skin ?? SKIN_TONE, 0.45).multiplyScalar(1.6);   // lighter than the hair, otherwise the gaze looks grim
+        if (kit.hair) browColour(o.material, kit.hair.clone().lerp(skin ?? skinMean, BROW_TO_SKIN));
         o.castShadow = false;
       } else if (o.name === 'Body') {
         o.material = o.material.clone();
-        if (kit.skin && skinMean) o.material.color.setRGB(kit.skin.r / skinMean.r, kit.skin.g / skinMean.g, kit.skin.b / skinMean.b);
+        tint(o.material, skin, skinMean);
       } else if (sheet && SHEET[o.name]) {
         o.geometry = onSheet(SHEET[o.name], o.geometry, sheet);
         o.material = new THREE.MeshStandardMaterial({ map: sheet.texture, vertexColors: true, roughness: 0.85, metalness: 0 });
@@ -155,6 +195,7 @@ async function loadPreset(url) {
       }
     });
     for (const o of drop) o.removeFromParent();
+    for (const [parent, o] of add) parent.add(o);
     const { setPose } = driver.attach(model, root, { skull });
     return { root, setPose };
   }

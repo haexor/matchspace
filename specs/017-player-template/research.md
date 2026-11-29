@@ -72,7 +72,7 @@ All findings were checked on 2026-11-29 on the owner's machine (Blender from nix
 - **Decision**: Measure from the player's image-AI views (`tools/looks_ai.py` output): the views have a plain
   background, and skin and hair colours are known per player, so the hair area is segmented by colour distance to the
   player's hair colour inside the head box; hair length = lowest hair row below the ear line relative to head height
-  (back view first, side views second). Thresholds map to `short` (`short02`), `medium` (`short04`) and `long`
+  (back view first, side views second). Thresholds map to `short` (`short02`), `medium` (`short03`; `short04` was tried first: slicked back, unlike the views) and `long`
   (`long01`); final style choice per class is made by rendering on the squad page.
 - **Alternatives considered**: a face-parsing model (new dependency for a three-class decision); manual choice (rejected
   by the owner).

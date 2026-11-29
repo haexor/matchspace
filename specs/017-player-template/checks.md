@@ -78,3 +78,23 @@ Results of the image and measurement checks of the tasks, newest last. Screensho
 - Owner: the boots read more like sneakers than football boots; accepted for now. Likely causes: the sneaker last of
   `shoes06` (round, high toe box, padded collar, thick upper). To revisit later: a lower, slimmer and more pointed upper
   hugging the foot, no padded collar, a visible stud plate.
+- Owner (close-up, own team from behind): the edges of shorts and shirt are not perfect yet: the shirt hem bulges out
+  over the shorts, the shorts hems are slightly wavy, a light spot at the outer corner of a shorts hem. Deferred; the
+  owner wants to go on with the hair first.
+
+## T034–T036, T038 – hair per player (2026-11-29)
+
+- `tools/hair_style.py` on the demo scene (AI views of `lauf-auto/ki`): 18 of 19 players measured, 17 from the back view, own-1008
+  from the side view (back view: very short dark hair on dark skin, the crown did not separate from the skin); opponent-1011 has
+  no AI view (default `short`, reason written). Lengths 0.85–1.05 head heights: 17 × `short`, opponent-1007 `medium` (hair down to
+  the collar). Debug image of all heads checked by eye: hair mask, lowest hair and neck row fit every head.
+- A side view reads the length about 1.5 × shorter than the back view (median of the 17 players with both views); side lengths
+  are scaled by that factor.
+- `medium` was `short04` (slicked back, unlike any of the views); now `short03` (side fringe, down to the nape).
+- Viewer: hair colour from `looks.hair` (unchanged AI colour) by ratio to the typical colour of the hair texture; the skin tint
+  from `looks.skin` had never reached the template figure (it read `kit.skin`, which is not set) – fixed. Eyebrows: the hair colour
+  35 % towards the skin, only the alpha of their texture (it is almost black strands on white transparent pixels; a ratio tint
+  blew the edges up to white). Hair in two passes: opaque core (alpha ≥ 0.5) and blended strand ends.
+- Close-ups (front and back) of own-6, own-15, own-1008, opponent-1004, opponent-15, opponent-1007: brown, black, dark brown,
+  light brown hair; skin tones differ. Open: the fringe of `short02` still ends in a hard, ragged line on the forehead (geometry
+  of its cards); the eyes look reddish (iris and sclera).
