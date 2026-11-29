@@ -1,0 +1,56 @@
+import { fileURLToPath } from 'node:url'
+import tailwindcss from '@tailwindcss/vite'
+
+const local = (path: string) => fileURLToPath(new URL(path, import.meta.url))
+
+export default defineNuxtConfig({
+  compatibilityDate: '2025-07-15',
+  extends: ['@haex-space/ui'],
+  modules: ['@nuxt/eslint', '@nuxtjs/i18n'],
+  ssr: false,
+  devtools: { enabled: false },
+  devServer: { host: '127.0.0.1', port: 8765 }, // the documented viewer links keep working (IPv4: localhost may resolve to ::1)
+  css: ['~/assets/css/main.css'],
+  build: { transpile: ['reka-ui'] },
+  app: { head: { htmlAttrs: { class: 'dark' } } },
+  experimental: { appManifest: false }, // no /_nuxt/builds/* requests
+  // the scene data (gigabytes) and models are served next to the app, never scanned or copied into the build
+  ignore: ['data/**', 'models/**'],
+  nitro: { prerender: { routes: ['/', '/player', '/play', '/review'] } },
+  vite: {
+    plugins: [tailwindcss()],
+    server: { watch: { ignored: ['**/web/data/**', '**/web/models/**'] } },
+    // one instance of three for the addons, which import it too
+    optimizeDeps: {
+      include: [
+        'three',
+        'three/addons/controls/OrbitControls.js',
+        'three/addons/loaders/GLTFLoader.js',
+        'three/addons/utils/SkeletonUtils.js',
+      ],
+    },
+  },
+  $development: {
+    nitro: {
+      publicAssets: [
+        { dir: local('./data'), baseURL: '/data', maxAge: 0 },
+        { dir: local('./models'), baseURL: '/models', maxAge: 0 },
+      ],
+    },
+  },
+  i18n: {
+    strategy: 'no_prefix',
+    defaultLocale: 'de',
+    types: 'composition',
+    detectBrowserLanguage: { useCookie: false }, // the review page sets no cookies
+    locales: [
+      { code: 'de', language: 'de-DE', file: 'de.json', isCatchallLocale: true },
+      { code: 'en', language: 'en-US', file: 'en.json' },
+    ],
+  },
+  typescript: {
+    strict: true,
+    // with the option on, every Int16Array read in the track maths becomes `number | undefined`
+    tsConfig: { compilerOptions: { noUncheckedIndexedAccess: false } },
+  },
+})

@@ -1,0 +1,240 @@
+{
+  "common": {
+    "loading": "Loading …",
+    "figure": "Figure",
+    "tpose": "T-pose",
+    "restPose": "rest pose (T)",
+    "team": {
+      "own": "Own team",
+      "opponent": "Opponent",
+      "referee": "Referee",
+      "home": "Home",
+      "away": "Away"
+    },
+    "label": {
+      "referee": "REF",
+      "goalkeeper": "GK",
+      "trackPrefix": "T{n}"
+    },
+    "key": {
+      "space": "Space",
+      "shift": "Shift"
+    }
+  },
+  "scene": {
+    "loading": "Loading match data …",
+    "error": {
+      "notFound": "Match data not found at {path}. See the README.",
+      "truncated": "{file}: {got} values, expected {expected}",
+      "tooFar": "Scene not loaded: too far away (player on the ball {height} px tall, {min} needed)",
+      "ballJumps": "Scene not loaded: the ball jumps in {count} frames"
+    },
+    "openAnyway": "Open anyway",
+    "warning": {
+      "modelMissing": "Body model not loaded, showing skeletons.",
+      "looksMissing": "Video texture not loaded, showing team colours.",
+      "kitMissing": "Kit sheet not loaded.",
+      "backPatchMissing": "Back patch not loaded.",
+      "poseChunk": "Body pose for section {chunk} not loaded, the players appear there without a pose."
+    }
+  },
+  "viewer": {
+    "title": "MatchSpace Viewer",
+    "status": {
+      "summary": "{name} · {fps} Hz · {length} × {width} m",
+      "pose": {
+        "synthetic": " · Pose: generated from the running paths (placeholder)",
+        "estimated": " · Pose: estimated from the video",
+        "share": " · Pose: {percent} % of the frames with joints detected in the video, otherwise natural motion in step with the strides"
+      }
+    },
+    "help": "Click a player to select · Space: play/pause · ←/→: 5 s · ,/.: single frame · First person: drag to look around",
+    "reference": {
+      "tag": "Original (Veo video, local only)",
+      "toggle": "Original",
+      "toggleTitle": "Show/hide the original video below the scene"
+    },
+    "play": {
+      "title": "Play/pause (Space)"
+    },
+    "seek": {
+      "label": "Timeline"
+    },
+    "speed": {
+      "label": "Speed",
+      "option": "{value}×"
+    },
+    "camera": {
+      "label": "Camera",
+      "free": "Free",
+      "follow": "Follow player",
+      "firstPerson": "First person"
+    },
+    "player": {
+      "label": "Player"
+    },
+    "look": {
+      "label": "Display",
+      "body": "Body",
+      "sticks": "Skeleton",
+      "simple": "Simple"
+    },
+    "topview": {
+      "label": "From above",
+      "title": "Tactical view from above"
+    },
+    "clock": "Half {period}  {time}"
+  },
+  "player": {
+    "title": "MatchSpace · Single player",
+    "heading": "Player",
+    "pose": {
+      "label": "Pose (frame)"
+    },
+    "turn": {
+      "label": "Turntable"
+    },
+    "kit": {
+      "label": "Kit from AI sheet"
+    },
+    "layer": {
+      "label": "Layer",
+      "both": "Figure with shirt",
+      "skin": "bare (no clothing)",
+      "cloth": "shirt, shorts and socks only"
+    },
+    "wire": {
+      "label": "Texture grid"
+    },
+    "play": {
+      "link": "Control (W A S D) →"
+    },
+    "status": {
+      "source": {
+        "videoAndPhoto": "video and photo",
+        "video": "the video"
+      },
+      "clothing": {
+        "kit": "from the kit",
+        "bodyTexture": "from the body texture"
+      },
+      "withLook": "{id}: face and skin from {source}, clothing {clothing}",
+      "noLookKit": "{id}: no video texture, default body with kit",
+      "noLookBody": "{id}: no video texture, clothing from the body texture",
+      "tpose": "{status} · rest pose (T)",
+      "poseLoading": "Loading pose … (or not detected in this frame)"
+    }
+  },
+  "play": {
+    "title": "MatchSpace · Control a player",
+    "heading": "Control a player",
+    "tpose": {
+      "link": "View T-pose"
+    },
+    "hud": {
+      "speed": "Speed"
+    },
+    "help": {
+      "run": "run",
+      "sprint": "sprint",
+      "jump": "jump",
+      "shoot": "shoot",
+      "camera": "Drag mouse: rotate camera · Wheel: distance"
+    },
+    "status": {
+      "withLook": "Face and skin from the video, clothing {clothing}",
+      "noLook": "Default body, clothing {clothing}"
+    },
+    "rating": {
+      "pace": "Pace",
+      "acceleration": "Acceleration",
+      "agility": "Agility",
+      "jumping": "Jumping",
+      "stamina": "Stamina",
+      "dribbling": "Dribbling",
+      "tackling": "Tackling",
+      "shooting": "Shooting",
+      "passing": "Passing"
+    }
+  },
+  "review": {
+    "title": "MatchSpace – disputed spots",
+    "scene": {
+      "placeholder": "Scene"
+    },
+    "repeat": {
+      "title": "Second decision to check repeatability (does not count for the reference)",
+      "label": "Repeat"
+    },
+    "hint": "The letters are the {boxes}, not the real players. For each box ask at the mark: who is it on now, and which box was on that player before? Example: box B jumps to the player that box A had before (box A then has no person any more) → for “Box B after” choose: {before}. The line shows the path of each box. A gap (no box for a few frames) is not an error, a jump to another person is. Not recognisable: {key}.",
+    "hintBoxes": "analysis boxes",
+    "hintBefore": "Box A before",
+    "keys": {
+      "confirm": "correct",
+      "swapped": "swapped",
+      "other": "other person (one track)",
+      "unclear": "unclear",
+      "browse": "browse",
+      "pause": "pause",
+      "frame": "frame back/forward",
+      "zoom": "zoom",
+      "slow": "slow"
+    },
+    "kind": {
+      "occlusion": "Occlusion",
+      "end": "Track end",
+      "start": "Track start",
+      "split": "Split",
+      "link": "Link",
+      "number": "Check number",
+      "number-unsure": "Number unsure",
+      "veo": "Veo sees it differently",
+      "control": "Control"
+    },
+    "empty": "No disputed spots in this scene.",
+    "documentTitle": "Spot {n} of {total} – {scene}",
+    "progress": "Spot {n} of {total} · automatic {auto} · by hand {manual} · open {open}",
+    "autoNote": "The analysis answered this spot itself because the appearance is unambiguous. You can change it; otherwise just browse on.",
+    "question": {
+      "numberConfirm": "{kinds}: Does {letter} wear number {number}?",
+      "numberAsk": "{kinds}: Which number does {letter} wear? (leave empty if not readable)",
+      "control": "Control: After the mark, is {letter} the same person as before?",
+      "mapping": "{kinds}: Who is who after the mark?"
+    },
+    "button": {
+      "confirm": "Correct (Enter)",
+      "saveNumber": "Save number",
+      "notReadable": "Not readable (U)",
+      "saveMapping": "Save assignment",
+      "confirmProposal": "Correct: {text} (Enter)",
+      "swapped": "Swapped (V)",
+      "otherPerson": "Other person (N)",
+      "unclear": "Unclear (U)"
+    },
+    "mapping": {
+      "sitsOn": "Box {letter} after sits on the same person as",
+      "before": "Box {letter} before",
+      "none": "none of the boxes from before (other person)",
+      "unclear": "unclear",
+      "gone": "Box {letter} no longer exists afterwards (nothing to decide)"
+    },
+    "proposal": {
+      "part": "Box {letter} after = {target}",
+      "target": "Box {letter} before",
+      "newPerson": "new person"
+    },
+    "error": {
+      "notSaved": "Answer not saved: {message}"
+    },
+    "warning": {
+      "prefix": "Note: {warnings}"
+    },
+    "phase": {
+      "before": "before",
+      "after": "after"
+    },
+    "box": {
+      "estimated": "{letter} (estimated)"
+    }
+  }
+}

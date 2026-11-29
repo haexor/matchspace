@@ -2,8 +2,14 @@
 // team colours apply. Plus the shirt colours from the team's details.
 import * as THREE from 'three';
 
-/** State for a match: loads looks.png and provides appearance, hair colour and shirt per figure. */
-export function createLooks(meta, base) {
+/**
+ * State for a match: loads looks.png and provides appearance, hair colour and shirt per figure.
+ * onWarning(code, cause): a texture could not be loaded ('looksMissing', 'kitMissing', 'backPatchMissing'); the figures fall back to the team colours.
+ * @param {object} meta
+ * @param {string} base
+ * @param {(code: 'looksMissing' | 'kitMissing' | 'backPatchMissing', cause: unknown) => void} [onWarning]
+ */
+export function createLooks(meta, base, onWarning = () => {}) {
   const LOOKS = meta.looks ?? null;
   let lookAtlas = null, lookPixels = null, backAtlas = null;
   const kitSheets = new Map();        // kit sheets per team (images), kitCache: finished clothing per player
@@ -19,11 +25,11 @@ export function createLooks(meta, base) {
       tex.magFilter = THREE.LinearFilter;
       tex.needsUpdate = true;
       backAtlas = tex;
-    }).catch((err) => console.warn('Rückenpartie nicht geladen:', err)) : Promise.resolve();
+    }).catch((err) => onWarning('backPatchMissing', err)) : Promise.resolve();
     // Team sheets of the image AI (looks.kit.teams, tools/kit_sheet.py): one image per team; the shirt number is printed per player (kitFor)
     const kits = Object.entries(LOOKS.kit?.teams ?? {}).map(([team, k]) => new THREE.TextureLoader().loadAsync(`${base}${k.file}`).then((tex) => {
       kitSheets.set(team, tex.image);
-    }).catch((err) => console.warn('Kit-Blatt nicht geladen:', err)));
+    }).catch((err) => onWarning('kitMissing', err)));
     if (!LOOKS.file) return Promise.all(kits);      // scene without video textures: only kit sheets
     return Promise.all([backs, ...kits]).then(() => new THREE.TextureLoader().loadAsync(`${base}${LOOKS.file}?tile=${LOOKS.tile}`).then((tex) => {
       tex.flipY = false;
@@ -38,7 +44,7 @@ export function createLooks(meta, base) {
       const g = cv.getContext('2d');
       g.drawImage(tex.image, 0, 0);
       lookPixels = g.getImageData(0, 0, cv.width, cv.height);
-    })).catch((err) => console.warn('Videotextur nicht geladen, zeige Mannschaftsfarben:', err));
+    })).catch((err) => onWarning('looksMissing', err));
   }
   /** Clothing of a player from the sheet of his team: texture with his shirt number, plus what he additionally wears according to the texture (base layer, gloves, boots); null without a sheet. */
   function kitFor(entity) {
@@ -105,5 +111,12 @@ export function createLooks(meta, base) {
     return { shirt, shorts: new THREE.Color(team.kit?.shorts ?? shirt.clone().multiplyScalar(0.4)), socks: new THREE.Color(team.kit?.socks ?? team.color) };
   }
 
-  return { loadLooks, lookOf, hairOf, kitOf, outfitOf };
+  /** The body model of a figure, dressed and textured as the scene says (factory: result of loadAvatars). */
+  function avatarFor(entity, factory) {
+    const kit = kitOf(entity), look = lookOf(entity);
+    if (look) kit.hair = hairOf(look);
+    return factory.create(kit, entity.label ? null : entity.number, entity.id, look, outfitOf(entity));
+  }
+
+  return { loadLooks, lookOf, hairOf, kitOf, outfitOf, avatarFor };
 }

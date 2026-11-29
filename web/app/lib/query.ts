@@ -1,0 +1,159 @@
+// URL query of the pages, parsed once into a typed options object. Every parser takes the route query
+// (vue-router's `route.query` fits) and never throws: a parameter that is missing or invalid gives its default.
+
+/** The shape of vue-router's LocationQuery; a repeated parameter arrives as an array, a bare `?name` as null. */
+export type RawQuery = Record<string, string | null | Array<string | null> | undefined>
+
+export type CameraMode = 'free' | 'follow' | 'fp'
+export type LookMode = 'body' | 'sticks' | 'simple'
+/** Figure layers: 'both' is the normal figure, 'skin' the bare body, 'cloth' only the garments. */
+export type Layer = 'both' | 'skin' | 'cloth'
+
+export const DEFAULT_MATCH = 'game1'
+
+const MODES: readonly CameraMode[] = ['free', 'follow', 'fp']
+const LOOKS: readonly LookMode[] = ['body', 'sticks', 'simple']
+const LAYERS: readonly Layer[] = ['both', 'skin', 'cloth']
+
+const has = (q: RawQuery, name: string) => q[name] !== undefined
+
+/** The first value of a parameter; null when it is missing or has no value. */
+function text(q: RawQuery, name: string): string | null {
+  const value = q[name]
+  return (Array.isArray(value) ? value[0] : value) ?? null
+}
+
+/** A number from the URL; `fallback` when the parameter is missing, empty or no number (0 is a value). */
+function numberParam(q: RawQuery, name: string, fallback: number): number
+function numberParam(q: RawQuery, name: string, fallback: null): number | null
+function numberParam(q: RawQuery, name: string, fallback: number | null): number | null {
+  const raw = text(q, name)
+  const value = raw === null || raw.trim() === '' ? NaN : Number(raw)
+  return Number.isFinite(value) ? value : fallback
+}
+
+function choice<T extends string>(q: RawQuery, name: string, allowed: readonly T[], fallback: T): T {
+  const raw = text(q, name)
+  return allowed.find((a) => a === raw) ?? fallback
+}
+
+/** Parameters every page that shows a scene understands. */
+export interface SceneQuery {
+  /** Scene folder under data/. Not validated here: the loader checks it before it becomes part of a path. */
+  match: string
+  /** Open a scene although its quality gate failed. */
+  far: boolean
+  /** Player id, null when not given. */
+  player: string | null
+  /** Clothing as shells from the kit sheet (default); kit=0 shows the old body texture. */
+  kit: boolean
+}
+
+function sceneQuery(q: RawQuery): SceneQuery {
+  return {
+    match: text(q, 'match') || DEFAULT_MATCH,
+    far: text(q, 'far') === '1',
+    player: text(q, 'player') || null,
+    kit: text(q, 'kit') !== '0',
+  }
+}
+
+/** `/`: the match viewer. */
+export interface MatchQuery extends SceneQuery {
+  /** Start time in seconds; null when not given. */
+  t: number | null
+  mode: CameraMode
+  look: LookMode
+  /** Follow camera: factor of the distance (below 1 is closer). */
+  zoom: number
+  /** Follow camera: degrees rotated around the player. */
+  orbit: number
+  /** Follow camera: height as a multiple; 0 is a level camera. */
+  tilt: number
+  /** view=top: start in the tactical view. */
+  topView: boolean
+  /** ui=0: no controls and texts (for videos). */
+  ui: boolean
+  /** labels=0: no number tags and rings. */
+  labels: boolean
+  /** trail=0: no ball trail. */
+  trail: boolean
+  /** ref=0: do not show the original video. */
+  reference: boolean
+  /** bake=1 (any value): expose window.__bake for tools/avatar_bake.py. */
+  bake: boolean
+  layer: Layer
+}
+
+export function parseMatchQuery(q: RawQuery): MatchQuery {
+  return {
+    ...sceneQuery(q),
+    t: has(q, 't') ? numberParam(q, 't', 0) : null, // a start time that is no number would make every position NaN
+    mode: choice(q, 'mode', MODES, 'free'),
+    look: choice(q, 'look', LOOKS, 'body'),
+    zoom: numberParam(q, 'zoom', 1),
+    orbit: numberParam(q, 'orbit', 0),
+    tilt: numberParam(q, 'tilt', 1),
+    topView: text(q, 'view') === 'top',
+    ui: text(q, 'ui') !== '0',
+    labels: text(q, 'labels') !== '0',
+    trail: text(q, 'trail') !== '0',
+    reference: text(q, 'ref') !== '0',
+    bake: has(q, 'bake'),
+    layer: choice(q, 'layer', LAYERS, 'both'),
+  }
+}
+
+/** Close-up camera of /player: height and distance in metres, viewing direction in degrees, optional sideways shift of the target. */
+export interface CameraShot {
+  height: number
+  distance: number
+  turn: number
+  aside: number
+}
+
+/** `cam=height,distance,turn[,aside]`; null unless it has three or four finite numbers. */
+function cameraShot(q: RawQuery): CameraShot | null {
+  const parts = (text(q, 'cam') ?? '').split(',').map(Number)
+  if ((parts.length !== 3 && parts.length !== 4) || !parts.every(Number.isFinite)) return null
+  const [height, distance, turn, aside = 0] = parts
+  return { height, distance, turn, aside }
+}
+
+/** `/player`: one player on their own. */
+export interface PlayerQuery extends SceneQuery {
+  /** Frame of the pose; null: the middle of the scene. */
+  frame: number | null
+  /** tpose=1: rest pose instead of the pose of the frame. */
+  tpose: boolean
+  layer: Layer
+  cam: CameraShot | null
+}
+
+export function parsePlayerQuery(q: RawQuery): PlayerQuery {
+  return {
+    ...sceneQuery(q),
+    frame: numberParam(q, 'frame', null),
+    tpose: text(q, 'tpose') === '1',
+    layer: choice(q, 'layer', LAYERS, 'both'),
+    cam: cameraShot(q),
+  }
+}
+
+/** `/play`: control a player. */
+export type PlayQuery = SceneQuery
+
+export function parsePlayQuery(q: RawQuery): PlayQuery {
+  return sceneQuery(q)
+}
+
+/** `/review`: the disputed spots of a scene (served by tools/review_server.py). */
+export interface ReviewQuery {
+  /** Spot to open, counted from 1; the page checks it against the number of spots. */
+  spot: number | null
+}
+
+export function parseReviewQuery(q: RawQuery): ReviewQuery {
+  const spot = parseInt(text(q, 'spot') ?? '', 10) // as the review page always read it: '6x' opens spot 6
+  return { spot: spot >= 1 ? spot : null }
+}

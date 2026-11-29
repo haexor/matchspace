@@ -61,8 +61,11 @@ Query parsing, track sampling, play movement and review geometry are unit tested
 - **FR-006**: Renderers are created and disposed with the page lifecycle (no leaked WebGL contexts on navigation).
 - **FR-007**: `tools/viewer_shot.py`, `tools/avatar_bake.py` and `tools/review_server.py` work with the built app and no
   longer depend on German page text; a language-independent ready signal exists.
-- **FR-008**: New and moved framework code is strict TypeScript without `any`; the nine moved scene modules stay
-  JavaScript for now and are listed in the plan as a time-limited exception.
+- **FR-008**: New framework code is strict TypeScript without `any`. Time-limited exception: the nine moved scene
+  modules (`stadium`, `props`, `ball-trail`, `contact-shadows`, `looks`, `avatar`, `avatar-body`, `avatar-look`,
+  `garments` in `web/app/lib/scene/`) stay JavaScript, with only import specifiers changed (plus `loadAvatars` options,
+  `avatarFor` and `onWarning`), so that open branches rebase through rename detection. Their typing is the follow-up
+  (plan steps T1 to T6); until then ESLint turns `no-unused-vars` off for `app/lib/scene/*.js`.
 - **FR-009**: Pure logic has Vitest tests; the build, lint, typecheck and tests run through the Nix dev shell.
 - **FR-010**: README and docs describe the new start commands.
 

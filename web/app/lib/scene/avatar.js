@@ -12,8 +12,8 @@
 // bone lengths of the model are set to those of the player so that feet and hands land where
 // the data have them.
 import * as THREE from 'three';
-import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
-import * as SkeletonUtils from './vendor/utils/SkeletonUtils.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { PAD, partOf, reshape, dress } from './avatar-body.js';
 import { garmentBases, dressUp, smoothField, EDGE_SMOOTHING } from './garments.js';
 import { lookCoordinates, LOOK_GLSL, LOOK_VERTEX, LOOK_PASS, lookUniforms } from './avatar-look.js';
@@ -31,10 +31,6 @@ const PARENT = { Hips: null, Spine: 'Hips', Spine1: 'Spine', Spine2: 'Spine1', N
   LeftUpLeg: 'Hips', LeftLeg: 'LeftUpLeg', LeftFoot: 'LeftLeg', LeftToeBase: 'LeftFoot',
   RightUpLeg: 'Hips', RightLeg: 'RightUpLeg', RightFoot: 'RightLeg', RightToeBase: 'RightFoot' };
 const SKIN = new THREE.Color(0xd8a583), BOOT = new THREE.Color(0x141414);
-// View layers (helper view): ?layer=skin shows the body without clothing (skin colour, without fabric padding), ?layer=cloth only the garments (shirt, shorts, socks, boots)
-const LAYER = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('layer');
-// Clothing as separate shells is the default; ?kit=0 shows the old body texture instead of the kit sheet (web/garments.js).
-const KIT_PARAM = typeof location === 'undefined' ? true : new URLSearchParams(location.search).get('kit') !== '0';      // clothing as shells is the default; `?kit=0` shows the old body texture
 const HAIR_COLOURS = [0x2a1c13, 0x3b2a1b, 0x4c3521, 0x6a4b2c, 0x8a6a3f, 0x1b1613].map((c) => new THREE.Color(c));
 const HAIR_STYLES = ['Hair_SimpleParted', 'Hair_SimpleParted', 'Hair_Buzzed'];
 const FINGERS = ['index', 'middle', 'ring', 'pinky'];
@@ -125,8 +121,15 @@ function hugHead(hair, body) {
   hair.geometry.computeBoundingSphere();
 }
 
+/**
+ * options.layer: view layers (helper view): 'skin' shows the body without clothing (skin colour, without fabric padding), 'cloth' only the garments (shirt, shorts, socks, boots).
+ * options.kit: clothing as separate shells is the default; false shows the old body texture instead of the kit sheet (garments.js).
+ * @param {string} url
+ * @param {{ kit?: boolean, layer?: 'both' | 'skin' | 'cloth' | null }} [options]
+ */
 export async function loadAvatars(url, options = {}) {
-  const KIT = options.kit ?? KIT_PARAM;
+  const KIT = options.kit ?? true;
+  const LAYER = options.layer ?? null;
   const gltf = await new GLTFLoader().loadAsync(url);
   const template = gltf.scene;
   template.updateMatrixWorld(true);

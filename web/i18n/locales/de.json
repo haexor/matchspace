@@ -1,0 +1,240 @@
+{
+  "common": {
+    "loading": "Lade …",
+    "figure": "Figur",
+    "tpose": "T-Haltung",
+    "restPose": "Grundhaltung (T)",
+    "team": {
+      "own": "Wir",
+      "opponent": "Gegner",
+      "referee": "Schiedsrichter",
+      "home": "Heim",
+      "away": "Gast"
+    },
+    "label": {
+      "referee": "SR",
+      "goalkeeper": "TW",
+      "trackPrefix": "S{n}"
+    },
+    "key": {
+      "space": "Leertaste",
+      "shift": "Umschalt"
+    }
+  },
+  "scene": {
+    "loading": "Lade Spieldaten …",
+    "error": {
+      "notFound": "Spieldaten unter {path} nicht gefunden. Siehe README.",
+      "truncated": "{file}: {got} Werte, erwartet {expected}",
+      "tooFar": "Szene nicht geladen: zu fern (Spieler am Ball {height} px hoch, nötig ab {min})",
+      "ballJumps": "Szene nicht geladen: Ball springt in {count} Bildern"
+    },
+    "openAnyway": "Trotzdem öffnen",
+    "warning": {
+      "modelMissing": "Körpermodell nicht geladen, zeige Skelette.",
+      "looksMissing": "Videotextur nicht geladen, zeige Mannschaftsfarben.",
+      "kitMissing": "Kit-Blatt nicht geladen.",
+      "backPatchMissing": "Rückenpartie nicht geladen.",
+      "poseChunk": "Körperhaltung für Abschnitt {chunk} nicht geladen, die Spieler erscheinen dort ohne Haltung."
+    }
+  },
+  "viewer": {
+    "title": "MatchSpace Viewer",
+    "status": {
+      "summary": "{name} · {fps} Hz · {length} × {width} m",
+      "pose": {
+        "synthetic": " · Körperhaltung: aus den Laufwegen erzeugt (Platzhalter)",
+        "estimated": " · Körperhaltung: aus dem Video geschätzt",
+        "share": " · Körperhaltung: {percent} % der Bilder mit im Video erkannten Gelenken, sonst natürliche Bewegung im Takt"
+      }
+    },
+    "help": "Spieler anklicken zum Auswählen · Leertaste: Start/Stopp · ←/→: 5 s · ,/.: Einzelbild · Ich-Perspektive: ziehen zum Umsehen",
+    "reference": {
+      "tag": "Original (Veo-Video, nur lokal)",
+      "toggle": "Original",
+      "toggleTitle": "Originalvideo unter der Szene ein/aus"
+    },
+    "play": {
+      "title": "Start/Stopp (Leertaste)"
+    },
+    "seek": {
+      "label": "Zeitleiste"
+    },
+    "speed": {
+      "label": "Tempo",
+      "option": "{value}×"
+    },
+    "camera": {
+      "label": "Kamera",
+      "free": "Frei",
+      "follow": "Spieler folgen",
+      "firstPerson": "Ich-Perspektive"
+    },
+    "player": {
+      "label": "Spieler"
+    },
+    "look": {
+      "label": "Darstellung",
+      "body": "Körper",
+      "sticks": "Skelett",
+      "simple": "Einfach"
+    },
+    "topview": {
+      "label": "Von oben",
+      "title": "Taktikansicht von oben"
+    },
+    "clock": "{period}. Hz  {time}"
+  },
+  "player": {
+    "title": "MatchSpace · Spieler einzeln",
+    "heading": "Spieler",
+    "pose": {
+      "label": "Pose (Bild)"
+    },
+    "turn": {
+      "label": "Drehteller"
+    },
+    "kit": {
+      "label": "Kit aus KI-Blatt"
+    },
+    "layer": {
+      "label": "Schicht",
+      "both": "Figur mit Trikot",
+      "skin": "nackt (ohne Kleidung)",
+      "cloth": "nur Trikot, Hose, Stutzen"
+    },
+    "wire": {
+      "label": "Raster der Textur"
+    },
+    "play": {
+      "link": "Steuern (W A S D) →"
+    },
+    "status": {
+      "source": {
+        "videoAndPhoto": "Video und Foto",
+        "video": "dem Video"
+      },
+      "clothing": {
+        "kit": "vom Kit",
+        "bodyTexture": "aus der Körpertextur"
+      },
+      "withLook": "{id}: Gesicht und Haut aus {source}, Kleidung {clothing}",
+      "noLookKit": "{id}: keine Videotextur, Standardkörper mit Kit",
+      "noLookBody": "{id}: keine Videotextur, Kleidung aus der Körpertextur",
+      "tpose": "{status} · Grundhaltung (T)",
+      "poseLoading": "Haltung wird geladen … (oder in diesem Bild nicht erkannt)"
+    }
+  },
+  "play": {
+    "title": "MatchSpace · Spieler steuern",
+    "heading": "Spieler steuern",
+    "tpose": {
+      "link": "T-Haltung ansehen"
+    },
+    "hud": {
+      "speed": "Tempo"
+    },
+    "help": {
+      "run": "laufen",
+      "sprint": "sprinten",
+      "jump": "springen",
+      "shoot": "schießen",
+      "camera": "Maus ziehen: Kamera drehen · Rad: Abstand"
+    },
+    "status": {
+      "withLook": "Gesicht und Haut aus dem Video, Kleidung {clothing}",
+      "noLook": "Standardkörper, Kleidung {clothing}"
+    },
+    "rating": {
+      "pace": "Tempo",
+      "acceleration": "Beschleunigung",
+      "agility": "Wendigkeit",
+      "jumping": "Sprungkraft",
+      "stamina": "Ausdauer",
+      "dribbling": "Dribbling",
+      "tackling": "Zweikampf",
+      "shooting": "Schuss",
+      "passing": "Passspiel"
+    }
+  },
+  "review": {
+    "title": "MatchSpace – strittige Stellen",
+    "scene": {
+      "placeholder": "Szene"
+    },
+    "repeat": {
+      "title": "Zweites Entscheiden zur Prüfung der Wiederholbarkeit (zählt nicht für die Referenz)",
+      "label": "Wiederholung"
+    },
+    "hint": "Die Buchstaben sind die {boxes}, nicht die echten Spieler. Frage für jede Box nach der Marke: Auf wem sitzt sie jetzt, und welche Box saß vorher auf ihm? Beispiel: Box B springt zum Spieler, den vorher Box A hatte (Box A hat dann keine Person mehr) → bei „Box B nachher“ wählen: {before}. Die Linie zeigt den Weg jeder Box. Eine Lücke (keine Box für ein paar Bilder) ist kein Fehler, ein Sprung auf eine andere Person ist einer. Nicht erkennbar: {key}.",
+    "hintBoxes": "Boxen der Auswertung",
+    "hintBefore": "Box A vorher",
+    "keys": {
+      "confirm": "stimmt",
+      "swapped": "vertauscht",
+      "other": "andere Person (eine Spur)",
+      "unclear": "unklar",
+      "browse": "blättern",
+      "pause": "Pause",
+      "frame": "Bild zurück/vor",
+      "zoom": "Zoom",
+      "slow": "langsam"
+    },
+    "kind": {
+      "occlusion": "Verdeckung",
+      "end": "Spurende",
+      "start": "Spurbeginn",
+      "split": "Trennung",
+      "link": "Verbindung",
+      "number": "Nummer prüfen",
+      "number-unsure": "Nummer unsicher",
+      "veo": "Veo sieht anders",
+      "control": "Kontrolle"
+    },
+    "empty": "Keine strittigen Stellen in dieser Szene.",
+    "documentTitle": "Stelle {n} von {total} – {scene}",
+    "progress": "Stelle {n} von {total} · automatisch {auto} · von Hand {manual} · offen {open}",
+    "autoNote": "Die Auswertung hat diese Stelle selbst beantwortet, weil das Aussehen eindeutig ist. Ändern geht, Weiterblättern genügt sonst.",
+    "question": {
+      "numberConfirm": "{kinds}: Trägt {letter} die Nummer {number}?",
+      "numberAsk": "{kinds}: Welche Nummer trägt {letter}? (leer lassen, wenn nicht lesbar)",
+      "control": "Kontrolle: Ist {letter} nach der Marke dieselbe Person wie davor?",
+      "mapping": "{kinds}: Wer ist nach der Marke wer?"
+    },
+    "button": {
+      "confirm": "Stimmt (Enter)",
+      "saveNumber": "Nummer speichern",
+      "notReadable": "Nicht lesbar (U)",
+      "saveMapping": "Zuordnung speichern",
+      "confirmProposal": "Stimmt: {text} (Enter)",
+      "swapped": "Vertauscht (V)",
+      "otherPerson": "Andere Person (N)",
+      "unclear": "Unklar (U)"
+    },
+    "mapping": {
+      "sitsOn": "Box {letter} nachher sitzt auf derselben Person wie",
+      "before": "Box {letter} vorher",
+      "none": "keine der Boxen von vorher (andere Person)",
+      "unclear": "unklar",
+      "gone": "Box {letter} gibt es nachher nicht mehr (nichts zu entscheiden)"
+    },
+    "proposal": {
+      "part": "Box {letter} nachher = {target}",
+      "target": "Box {letter} vorher",
+      "newPerson": "neue Person"
+    },
+    "error": {
+      "notSaved": "Antwort nicht gespeichert: {message}"
+    },
+    "warning": {
+      "prefix": "Hinweis: {warnings}"
+    },
+    "phase": {
+      "before": "vorher",
+      "after": "nachher"
+    },
+    "box": {
+      "estimated": "{letter} (geschätzt)"
+    }
+  }
+}
