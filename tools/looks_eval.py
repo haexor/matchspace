@@ -23,6 +23,7 @@ import cv2
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
+import atomic_write  # noqa: E402
 import looks_texture as texture  # noqa: E402
 import person_masks as pm  # noqa: E402
 from looks_observe import frames, load_scene, observe  # noqa: E402
@@ -60,8 +61,8 @@ def collect(video, det_path, camera_path, background_path, scene_dir, out_path, 
                 "weight": o["weight"].astype(np.float32), "facing": o["facing"].astype(np.float16), "dist": o["dist"].astype(np.float16)})
         if f % 100 == 0:
             print(f"  frame {f} [{time.time() - began:.0f} s]", flush=True)
-    pickle.dump({"index": sc["index"], "segment": sc["segment"], "segments": [c["name"] for c in sc["cells"]], "data": data},
-                open(out_path, "wb"), protocol=4)
+    atomic_write.atomic_write(out_path, lambda f: pickle.dump(
+        {"index": sc["index"], "segment": sc["segment"], "segments": [c["name"] for c in sc["cells"]], "data": data}, f, protocol=4))
     print(f"-> {out_path} ({sum(len(v) for v in data.values())} crops), {time.time() - began:.0f} s")
 
 

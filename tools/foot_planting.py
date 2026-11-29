@@ -210,4 +210,6 @@ def plant_feet(joints, positions, fps, lengths, skip=None):
             out[a:b, knee] = new_knee - np.column_stack([positions[a:b], np.zeros(n)])
         low = (out[a:b, :, 2] - CLEARANCE).min(axis=1)
         out[a:b, :, 2] -= np.minimum(low, 0)[:, None]  # a stretched leg must not push anything below the grass
+        if skip is not None:   # frames in skip are left alone: the ground sequence is its own template
+            out[a:b][skip[a:b]] = joints[a:b][skip[a:b]]
     return out, before, after, count

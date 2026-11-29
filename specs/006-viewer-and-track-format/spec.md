@@ -212,7 +212,7 @@ scene (video-derived poses, ball height, events, quality) end up in one folder f
 | `web/props.js` | Number tag and ball texture (also used by the play preview) | none |
 | `web/reference.js` | Original-video strip in step with the scene | none |
 | `web/movement.js` | Movement and ball step of a controlled player; not imported by the viewer, used by `web/spielen.js` | none |
-| `tools/convert_metrica.py` | Sample CSVs to the format (version 0) | none |
+| `tools/convert_metrica.py` | Sample CSVs to the format (version 1) | `tests/test_convert_metrica.py` |
 | `tools/convert_veo.py` | Vendor export to the format (version 1), upsampling, track merging | none |
 | `tools/synth_poses.py` | Skeleton definition, poses from paths only, chunk writing | none (joint names imported by `tests/test_pose_selfcontact.py`) |
 | `tools/scene_output.py` | End of the scene computation: tracks, poses, meta, events, quality, report | `tests/test_scene_events.py` (ball events only) |
@@ -228,8 +228,8 @@ scene (video-derived poses, ball height, events, quality) end up in one folder f
 - **No test touches any `web/` file.** Sampling, interpolation, gate, chunk addressing, clock text and URL handling
   are checked by eye only. The format has no schema or round-trip test; `MISSING`, chunk size and scales are repeated
   in four writers (`convert_veo.py`, `convert_metrica.py`, `synth_poses.py`, `scene_poses.py`).
-- **`format` and `version` are never checked.** `web/track.js` says "v0", `convert_metrica.py` writes 0, the other
-  writers and the README say 1 (`synth_poses.py` raises a sample-data folder to 1). Pose chunks are not validated
+- **`format` and `version` are never checked.** `web/track.js` still says "v0" in a comment; every writer, including
+  `convert_metrica.py`, and the README now say 1 (`synth_poses.py` still sets 1 on a sample-data folder). Pose chunks are not validated
   either: one of the wrong length is read past its end (NaN joints); a failed chunk is not retried until reload.
 - **Ball analysis is written but not shown.** `events`, `ballContacts`, `ballFlights`, `ballHeld` are read only by
   `tools/game_analysis.py` and `tools/player_rating.py`; the viewer marks neither inferred ball sections (005 FR-014

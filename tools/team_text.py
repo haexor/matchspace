@@ -9,7 +9,6 @@ Usage:
     .venv/bin/python tools/team_text.py OUTPUT_DIR --scene VIDEO DETECTIONS.json CAMERA.json BACKGROUND.png SCENE_DIR [--scene ...] [--frames 60]
 """
 import argparse
-import json
 import sys
 from pathlib import Path
 
@@ -17,6 +16,7 @@ import cv2
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
+import atomic_write  # noqa: E402
 import photo_candidates as pc  # noqa: E402
 import veo_camera  # noqa: E402
 import video_io  # noqa: E402
@@ -133,7 +133,7 @@ def main(scenes, out_dir, count):
         order = np.argsort(-weights)[:4]
         cv2.imwrite(str(out_dir / f"{team}_single.png"), np.hstack([patches[i] for i in order] + [mean]))
         players = sorted({i[1] for i in items})
-        (out_dir / f"{team}.json").write_text(json.dumps({"images": len(patches), "sources": players, "weights": [round(float(w), 3) for w in weights]}, indent=1))
+        atomic_write.write_json(out_dir / f"{team}.json", {"images": len(patches), "sources": players, "weights": [round(float(w), 3) for w in weights]}, indent=1)
         print(f"{team}: {len(patches)} frames from {len(players)} sources -> {out_dir / (team + '_back.png')}")
 
 

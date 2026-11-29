@@ -30,6 +30,7 @@ import cv2
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
+import atomic_write  # noqa: E402
 import veo_camera  # noqa: E402
 from veo_colors import RANGES  # noqa: E402
 import video_io  # noqa: E402
@@ -208,7 +209,7 @@ def main(video, det_path, camera_path=None, margin=2.0, model_dir=None, out_path
         if fi % 25 == 0:
             print(f"{fi + 1}/{len(frames)} frames, {done} people", end="\r", flush=True)
     flush()
-    np.savez_compressed(out_path, kp=kp[:count], colour=colour[:count], index=index)
+    atomic_write.save_npz(out_path, kp=kp[:count], colour=colour[:count], index=index)
     seconds = time.time() - began
     print(f"\n{done} of {count} people processed in {len(frames)} frames ({seconds:.0f} s, {done / max(seconds, 1e-9):.0f} people/s) -> {out_path}")
 

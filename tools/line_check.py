@@ -26,6 +26,7 @@ import numpy as np
 from scipy.spatial import cKDTree
 
 sys.path.insert(0, str(Path(__file__).parent))
+import atomic_write  # noqa: E402
 import veo_camera  # noqa: E402
 
 NEAR_PX = 1.5        # px: the ankle must be this close to the line
@@ -200,7 +201,7 @@ def main(argv: list[str] | None = None) -> None:
     if report_path:
         old = json.loads(report_path.read_text()) if report_path.exists() else {}
         old["lines"] = result
-        report_path.write_text(json.dumps(old, indent=2, ensure_ascii=False) + "\n")
+        atomic_write.write_json(report_path, old, trailing_newline=True, indent=2, ensure_ascii=False)
         print(f"-> {report_path}")
 
 

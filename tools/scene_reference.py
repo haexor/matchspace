@@ -10,7 +10,6 @@ Usage:
 VIDEO is the scene clip (start = scene start).
 """
 import argparse
-import json
 import subprocess
 import sys
 from pathlib import Path
@@ -19,6 +18,7 @@ import cv2
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
+import atomic_write  # noqa: E402
 import veo_camera  # noqa: E402
 from scene_overlay import load_scene  # noqa: E402
 import video_io  # noqa: E402
@@ -95,7 +95,7 @@ def main():
     render(a.video, out, lens, (x0, y0, w, h), meta["frames"], a.width)
     meta["reference"] = {"file": out.name, "startFrame": 0, "fps": meta["fps"],
                          "note": "Original crop, local only; frame n belongs to scene frame n"}
-    (scene / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1))
+    atomic_write.write_json(scene / "meta.json", meta, ensure_ascii=False, indent=1)
     print(f"-> {out} (lens {veo_camera.LENSES[lens]}, crop {w}x{h} at {x0},{y0})")
 
 

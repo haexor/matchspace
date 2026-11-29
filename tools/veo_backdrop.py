@@ -28,6 +28,7 @@ import cv2
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
+import atomic_write  # noqa: E402
 import veo_camera  # noqa: E402
 
 HEIGHT = 24.0     # metres, the backdrop reaches at most this high
@@ -153,7 +154,7 @@ def main(camera_path, source, *match_dirs):
                     "accurate only from the camera position, otherwise a flat backdrop",
         }
         meta["pitch"]["texture"]["fade"] = FADE
-        (match_dir / "meta.json").write_text(json.dumps(meta, indent=2, ensure_ascii=False) + "\n")
+        atomic_write.write_json(match_dir / "meta.json", meta, trailing_newline=True, indent=2, ensure_ascii=False)
 
 
 if __name__ == "__main__":

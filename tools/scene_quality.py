@@ -18,6 +18,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
+import atomic_write  # noqa: E402
 import veo_camera  # noqa: E402
 
 NEAR_PX = 80.0             # pixels: from this player height at the ball a scene counts as near
@@ -84,7 +85,7 @@ def main(scene_dir, camera_path) -> dict:
     path = Path(scene_dir) / "meta.json"
     meta = json.loads(path.read_text())
     meta["quality"] = q
-    path.write_text(json.dumps(meta, indent=2, ensure_ascii=False) + "\n")
+    atomic_write.write_json(path, meta, trailing_newline=True, indent=2, ensure_ascii=False)
     print(f"{scene_dir}: player at the ball {q['leadHeightPx']} px tall -> {'near' if q['near'] else 'FAR'}, ball jumps {q['ballJumps']} -> {'ok' if q['ok'] else 'viewer loads only with &far=1'}")
     return q
 

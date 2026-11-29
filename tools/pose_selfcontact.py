@@ -17,6 +17,7 @@ from pathlib import Path
 
 import numpy as np
 
+import atomic_write
 from scene_util import unit
 from synth_poses import I, NAMES
 
@@ -145,7 +146,7 @@ def fix_scene(scene, out):
             before += int((penetration(arr[:frames, p]) > 0.03).any(axis=1).sum())
             after += int((penetration(fixed[:frames, p]) > 0.03).any(axis=1).sum())
         values = np.where(np.isnan(fixed), poses["missing"], np.clip(np.round(np.nan_to_num(fixed) / poses["scale"]), -32767, 32767)).astype("<i2")
-        values.tofile(path)
+        atomic_write.atomic_write(path, values.tofile)
     return before, after
 
 

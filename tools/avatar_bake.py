@@ -19,6 +19,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
+import atomic_write  # noqa: E402
 import viewer_shot  # noqa: E402
 
 STATIC = """() => {
@@ -82,10 +83,10 @@ def main():
                 print(f"  Frame {f}: {len(frames[f])} figures [{time.time() - began:.0f} s]", flush=True)
         browser.close()
     server.shutdown()
-    with open(a.output, "wb") as out:
-        pickle.dump({"static": {k: np.array(v) if k != "bones" else v for k, v in static.items()},
-                     "frames": {f: {k: {m: np.array(x, np.float64) for m, x in d.items()} for k, d in fr.items()} for f, fr in frames.items()}},
-                    out, protocol=4)
+    atomic_write.atomic_write(a.output, lambda out: pickle.dump(
+        {"static": {k: np.array(v) if k != "bones" else v for k, v in static.items()},
+         "frames": {f: {k: {m: np.array(x, np.float64) for m, x in d.items()} for k, d in fr.items()} for f, fr in frames.items()}},
+        out, protocol=4))
     print(f"-> {a.output} ({len(frames)} frames), {time.time() - began:.0f} s")
 
 

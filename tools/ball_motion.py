@@ -16,14 +16,17 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
+import atomic_write  # noqa: E402
 import ball_events  # noqa: E402
 import ball_physics  # noqa: E402
+import scene_quality  # noqa: E402
 import veo_camera  # noqa: E402
 
 LENSES = ("left", "right")
 GROUND, FLIGHT = 1, 2      # kind per frame; 0 = unknown
 EXTEND = 6                 # frames by which a fitted path is continued beyond the last observation (backswing up to the contact)
-JUMP_M = 1.5              # m: largest gap between two pieces at the contact
+JUMP_M = 1.5              # m: largest gap between two pieces at the contact (soften_joins brings the ground step across it below the viewer gate)
+SOFTEN_FRAMES = 8          # frames over which the excess step of a join is taken out of the piece behind it
 MARGIN = 1                 # frames around a contact that do not go into the fit (the foot hides the ball)
 REACH_TOL = 0.10           # m: an observation may be this close to the viewing ray for the flight to still cover it (release, landing)
 RAW_MAX_SPEED = 15.0       # m/s: a detection not fitted may have moved this fast from the last known place and still count as a ground place
@@ -86,6 +89,42 @@ def drop_discontinuous(pieces: list, fps: float, jump: float = JUMP_M) -> int:
                 continue
         i += 1
     return removed
+
+
+def soften_joins(xyz: np.ndarray, pieces: list, fps: float) -> int:
+    """A join that drop_discontinuous accepts (up to JUMP_M) can still be a step that the viewer refuses (scene_quality.BALL_JUMP_MS = a ground step
+    of more than 1.0 m per frame at 25 fps; the output at 25 fps steps at most fps / 25 times a step of the source, so the limit at the source rate is
+    BALL_JUMP_MS / fps per frame, and a hole of k frames at the join may hold k times that). The excess of the ground step across the join is taken
+    out of the following piece, fading out linearly over SOFTEN_FRAMES frames (slower where a faster fade would push a step of that piece over the limit), so the path stays continuous and keeps all its pieces.
+    Writes into xyz (xy only); returns: number of joins softened."""
+    softened = 0
+    for a, b in zip(pieces[:-1], pieces[1:]):
+        first = int(b["frames"][0])
+        if first - a["frames"][-1] > 2 * MARGIN + 2:
+            continue
+        prev = first - 1 if first <= a["frames"][-1] else int(a["frames"][-1])
+        step = xyz[first, :2] - xyz[prev, :2]
+        excess = float(np.linalg.norm(step)) - scene_quality.BALL_JUMP_MS * (first - prev) / fps
+        if not excess > 0:
+            continue
+        direction = step / np.linalg.norm(step)
+        limit = scene_quality.BALL_JUMP_MS / fps
+        frames = [int(f) for f in b["frames"]]
+        offset = [excess]       # metres taken out of each frame of the piece, along the step; fades out linearly over SOFTEN_FRAMES frames
+        for k in range(1, len(frames)):
+            # the offset may fall no faster than the step from the previous frame to this one still stays within the limit (a piece that already
+            # moves near the limit would otherwise be pushed over it by the fade); if the step is over the limit by itself the offset stays as it was
+            s_k = xyz[frames[k], :2] - xyz[frames[k - 1], :2]
+            along = float(s_k @ direction)
+            room = along * along - float(s_k @ s_k) + limit * limit
+            fall = max(0.0, -along + np.sqrt(room)) if room >= 0 else 0.0
+            offset.append(max(excess * max(0.0, 1.0 - k / SOFTEN_FRAMES), offset[-1] - fall, 0.0))
+            if offset[-1] <= 0.0:
+                break
+        for f, o in zip(frames, offset):
+            xyz[f, :2] -= direction * o
+        softened += 1
+    return softened
 
 
 def prune_flight_contacts(origin, direction, rng, found: np.ndarray, contacts: list, fps: float) -> list:
@@ -193,6 +232,7 @@ def build(cam, pix: np.ndarray, contacts: list, fps: float) -> Motion:
         z_sigma[frames] = seg.fit.z_sigma if seg.kind == "flight" else 0.0
         inferred[frames] = ~found[frames]
         segments.append((int(frames[0]), int(frames[-1]) + 1, seg.kind, round(seg.rms, 3), round(seg.z_sigma, 2), round(float(at[:, 2].max()), 2)))
+    soften_joins(xyz, pieces, fps)
     fill_raw(xyz, kind, inferred, z_sigma, origin, direction, rng, found, fps)
     return Motion(xyz, kind, inferred, z_sigma, segments, contacts)
 
@@ -203,7 +243,7 @@ def main(camera_path, det_path) -> None:
     pix, fps = z["pixel"], float(z["fps"])
     contacts = ball_events.find_contacts(angular_track(cam, pix), fps)
     m = build(cam, pix, contacts, fps)
-    np.savez_compressed(f"{det_path}.ball3d.npz", xyz=m.xyz, kind=m.kind, inferred=m.inferred, z_sigma=m.z_sigma, fps=fps,
+    atomic_write.save_npz(f"{det_path}.ball3d.npz", xyz=m.xyz, kind=m.kind, inferred=m.inferred, z_sigma=m.z_sigma, fps=fps,
                         contacts=np.array([[c.frame, c.speed_in, c.speed_out, c.jump, c.confidence] for c in m.contacts]))
     print(f"{len(m.contacts)} contacts (of {len(contacts)} candidates); pieces (from, to, kind, residual error m, height uncertainty m, greatest height m):")
     for s in m.segments:

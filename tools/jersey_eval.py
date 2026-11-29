@@ -24,6 +24,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
+import atomic_write  # noqa: E402
 import jersey_reader  # noqa: E402
 import reference as ref  # noqa: E402
 import track_file  # noqa: E402
@@ -248,7 +249,7 @@ def main(argv: list[str] | None = None) -> None:
               f"switches {v['switches']}; disagreements {len(v['disagreements'])}")
     if report_path:
         report_path.parent.mkdir(parents=True, exist_ok=True)
-        report_path.write_text(json.dumps(report, indent=2, ensure_ascii=False, default=str) + "\n")
+        atomic_write.write_json(report_path, report, trailing_newline=True, indent=2, ensure_ascii=False, default=str)
         print(f"-> {report_path}")
 
 

@@ -67,6 +67,7 @@ class Persons:
     team: dict           # person -> team (majority of the detections)
     open: int            # open spots
     unclear: int         # spots with at least one unclear assignment
+    number_clash: dict = field(default_factory=dict)   # person -> every different number given to it, if more than one (see conflicts)
 
 
 def mapping_of(spot: Spot, answer: Answer | None) -> dict:
@@ -122,7 +123,7 @@ def persons(identity: Mapping, spots: Sequence[Spot], answers: Sequence[Answer])
             k = sum(1 for e in edges if f >= e)
             segment[(f, lens, box)] = (name, k)
             team_of[(f, lens, box)] = p["team"]
-    union, excluded, numbers = _Union(), set(), {}
+    union, excluded, numbers, given = _Union(), set(), {}, []
     latest = _latest(answers)
     open_, unclear = 0, 0
 
@@ -152,6 +153,7 @@ def persons(identity: Mapping, spots: Sequence[Spot], answers: Sequence[Answer])
             for letter, number in a.numbers.items():
                 if letter in by_letter and seg(by_letter[letter]) is not None:
                     numbers[seg(by_letter[letter])] = int(number)
+                    given.append((seg(by_letter[letter]), int(number)))
     of, votes = {}, {}
     for det, sg in segment.items():
         if sg in excluded:
@@ -160,8 +162,12 @@ def persons(identity: Mapping, spots: Sequence[Spot], answers: Sequence[Answer])
         of[det] = person
         votes.setdefault(person, Counter())[team_of[det]] += 1
     number = {union.find(sg): n for sg, n in numbers.items()}
+    distinct: dict = {}
+    for sg, n in given:
+        distinct.setdefault(union.find(sg), set()).add(n)
+    number_clash = {person: sorted(ns) for person, ns in distinct.items() if len(ns) > 1}   # the last answer stays the person's number
     team = {person: c.most_common(1)[0][0] for person, c in votes.items()}
-    return Persons(of, number, team, open_, unclear)
+    return Persons(of, number, team, open_, unclear, number_clash)
 
 
 def conflicts(identity: Mapping, p: Persons) -> list[str]:
@@ -170,6 +176,8 @@ def conflicts(identity: Mapping, p: Persons) -> list[str]:
     at: dict[tuple, int] = Counter((person, det[0]) for det, person in p.of.items())
     twice = sorted({person for (person, _), n in at.items() if n > 1}, key=str)
     out += [f"Person {person} is in two places at the same time" for person in twice]
+    out += [f"Person {person} was given different numbers: {', '.join(map(str, ns))}"
+            for person, ns in sorted(p.number_clash.items(), key=lambda kv: str(kv[0]))]
     holders: dict[tuple, list] = {}
     for person, number in p.number.items():
         holders.setdefault((p.team.get(person), number), []).append(person)

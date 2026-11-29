@@ -21,6 +21,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
+import atomic_write  # noqa: E402
 import ball_events  # noqa: E402
 import ball_physics  # noqa: E402
 from scene_util import segments  # noqa: E402
@@ -158,7 +159,7 @@ def main(det_path, pitch=PITCH) -> dict:
     data = {"fps": fps, "pitch": list(pitch), "goal": [GOAL_WIDTH, GOAL_HEIGHT], "flights": result, "events": throw_ins(result, kind, pitch),
             "contacts": contacts,
             "note": "Continuation = projectile parabola without air resistance from the last positions of the flight; not a measurement."}
-    Path(f"{det_path}.outlook.json").write_text(json.dumps(data, ensure_ascii=False, indent=1))
+    atomic_write.write_json(f"{det_path}.outlook.json", data, ensure_ascii=False, indent=1)
     for it in result:
         cont = it["continuation"]
         goal = cont["goal_line"] if cont else None

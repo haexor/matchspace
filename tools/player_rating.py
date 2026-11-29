@@ -22,6 +22,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
+import atomic_write  # noqa: E402
 import track_file  # noqa: E402
 from scene_util import convolve_same  # noqa: E402
 
@@ -168,7 +169,7 @@ def main(a):
                 e["profile"] = {"ratings": r["ratings"], "match": {"rating": r["match"], "seconds": round(r["stats"]["seconds"], 1), "distance": round(r["stats"]["distance"], 1),
                                                                   "topSpeed": None if r["stats"]["topSpeed"] is None else round(r["stats"]["topSpeed"], 2),
                                                                   "sprints": r["stats"]["sprints"], "touches": r["stats"]["touches"]}}
-        (Path(a.scene) / "meta.json").write_text(json.dumps(meta, indent=2, ensure_ascii=False) + "\n")
+        atomic_write.write_json(Path(a.scene) / "meta.json", meta, trailing_newline=True, indent=2, ensure_ascii=False)
         print("-> meta.json (profile per player)")
 
 

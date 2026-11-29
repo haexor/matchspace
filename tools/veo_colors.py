@@ -12,6 +12,7 @@ import sys
 
 import cv2
 
+import atomic_write
 import video_io
 
 RANGES = {0: [(0, 9), (171, 180)], 1: [(40, 88)], 2: [(18, 34)]}  # OpenCV hue 0..180
@@ -51,7 +52,7 @@ def main(video, det_path):
                     box.append(classify(part, box))
                     counts[box[5]] = counts.get(box[5], 0) + 1
         index += 1
-    json.dump(det, open(det_path, "w"))
+    atomic_write.write_json(det_path, det)
     print("Boxes per colour (0 red, 1 green, 2 yellow, -1 other):", dict(sorted(counts.items())))
 
 

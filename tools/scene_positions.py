@@ -96,12 +96,14 @@ def load_game(run, observed, base_dir, out_dir) -> Game:
     where, obs, keepers = observed.where, observed.obs, observed.keepers
     base_dir, out_dir = Path(base_dir), Path(out_dir)
     base = json.loads((base_dir / "meta.json").read_text())
-    period, clock_start = period_at(base["periods"], run.start)
+    # The vendor's clock runs ahead of the video by `timeOffsetS` (time in the video = vendor time - offset); the base match is in vendor time.
+    vendor_start = run.start + (0.0 if run.no_veo else run.align["timeOffsetS"])
+    period, clock_start = period_at(base["periods"], vendor_start)
     total = int(n / fps * OUT_FPS)
     ratio = fps / OUT_FPS
     tscale = base["tracks"]["scale"]
     if not run.no_veo:
-        first = period["startFrame"] + round((run.start - period["videoStartS"]) * base["fps"])
+        first = period["startFrame"] + round((vendor_start - period["videoStartS"]) * base["fps"])
         raw = track_file.read_raw(base_dir, base, first, total)
         data = array("h", raw.tobytes())   # the raw values stay for the output file (tools/scene_output.py)
         xy = track_file.to_metres(raw, base)[:, :, :2]
@@ -124,7 +126,7 @@ def load_game(run, observed, base_dir, out_dir) -> Game:
     slots = [i for i, e in enumerate(base["entities"]) if e["kind"] == "player"]
     entity_of = {e["id"]: i for i, e in enumerate(base["entities"])}
     ball = next((i for i, e in enumerate(base["entities"]) if e["kind"] == "ball"), None)
-    ball_source = "Veo"
+    ball_source = "none" if run.no_veo else "Veo"   # without third-party data and without a ball file there is no ball path at all
     if ball is not None and Path(f"{det_path}.ball.npz").exists():   # own ball from the video (tools/veo_ball.py) instead of Veo's
         xy[:, ball] = own_ball(resample(np.load(f"{det_path}.ball.npz")["pos"], total, ratio), BALL_GAP * OUT_FPS)
         ball_source = "Video"

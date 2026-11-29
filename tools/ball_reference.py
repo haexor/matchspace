@@ -12,7 +12,11 @@ Format (JSON):
 kind: touch (touch while dribbling), pass, shot, header, loss, win; part: right-foot, left-foot, head, body, other.
 """
 import json
+import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent))
+import atomic_write  # noqa: E402
 
 VERSION = 1
 KINDS = ("touch", "pass", "shot", "header", "loss", "win")
@@ -62,7 +66,7 @@ def save(ref: dict, path) -> None:
     problems = validate(ref)
     if problems:
         raise ValueError("; ".join(problems))
-    Path(path).write_text(json.dumps(ref, indent=1, ensure_ascii=False) + "\n")
+    atomic_write.write_json(path, ref, trailing_newline=True, indent=1, ensure_ascii=False)
 
 
 def load(path) -> dict:

@@ -21,6 +21,7 @@ import numpy as np
 from scipy.optimize import least_squares
 
 sys.path.insert(0, str(Path(__file__).parent))
+import atomic_write  # noqa: E402
 import veo_camera  # noqa: E402
 import veo_tracks  # noqa: E402
 
@@ -112,7 +113,7 @@ def main(veo_dir, camera_path, out_path, *clip_args):
               "medianErrorM": float(np.median(err)), "p90ErrorM": float(np.percentile(err, 90)),
               "veoFrame": {"corners": frame[:4].tolist(), "centre": frame[4].tolist()},
               "note": "H maps Veo fractions (x, y) to metres; time in the video = Veo time - timeOffsetS"}
-    Path(out_path).write_text(json.dumps(result, indent=1))
+    atomic_write.write_json(out_path, result, indent=1)
     print(f"{len(err)} of {total} Veo positions have a detection within 3 m ({len(err) / total:.0%}); "
           f"distance median {np.median(err):.2f} m, 90 % below {np.percentile(err, 90):.2f} m; time offset {offset:+.1f} s")
     print(f"Veo's field on the real pitch: {np.linalg.norm(frame[1] - frame[0]):.1f} m (near) and {np.linalg.norm(frame[3] - frame[2]):.1f} m (far) long, "

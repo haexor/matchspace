@@ -27,6 +27,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
+import atomic_write  # noqa: E402
 import detector_fusion as fusion  # noqa: E402
 import video_io  # noqa: E402
 
@@ -94,7 +95,7 @@ def cmd_detect(a):
             print(f"{index} frames", flush=True)
     out = ({"video": a.video, "fps": fps, "lensSize": [int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)), half], "frames": frames}
            if a.task == "person" else frames)
-    Path(a.output).write_text(json.dumps(out))
+    atomic_write.write_json(a.output, out)
     cap.release()
     print(f"{index} frames -> {a.output}")
 
@@ -113,7 +114,7 @@ def cmd_measure(a):
 
 def cmd_fuse(a):
     fused = fusion.fuse_detections(json.loads(Path(a.a).read_text()), json.loads(Path(a.b).read_text()), single_conf=a.single)
-    Path(a.output).write_text(json.dumps(fused))
+    atomic_write.write_json(a.output, fused)
     print(f"-> {a.output}")
 
 
@@ -128,7 +129,7 @@ def cmd_ball_merge(a):
           f"{int((~np.isnan(merged[:, 0])).sum())} merged of {len(merged)}; {added} frames added from B")
     if a.base_match:
         veo_ball.compare_veo(merged, fps, a.base_match, float(a.start))
-    np.savez_compressed(a.output, pos=merged, fps=fps)
+    atomic_write.save_npz(a.output, pos=merged, fps=fps)
     print(f"-> {a.output}")
 
 

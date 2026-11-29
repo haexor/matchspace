@@ -24,6 +24,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
+import atomic_write  # noqa: E402
 import veo_camera  # noqa: E402
 from veo_keypoints import on_pitch  # noqa: E402
 import video_io  # noqa: E402
@@ -71,7 +72,7 @@ def main(video, det_path, camera_path=None, min_height=MIN_HEIGHT, first=0, last
             count += len(boxes)
         if fi % 10 == 0:
             print(f"{fi + 1}/{len(frames)} frames, {done} people, {time.time() - began:.0f} s", end="\r", flush=True)
-    np.savez_compressed(out_path, kp26=kp[:count], index=index)
+    atomic_write.save_npz(out_path, kp26=kp[:count], index=index)
     print(f"\n{done} people processed in {last - first} frames ({time.time() - began:.0f} s) -> {out_path}")
 
 

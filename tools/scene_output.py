@@ -9,11 +9,13 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
+import atomic_write  # noqa: E402
 import ball_carry  # noqa: E402
 import ball_motion  # noqa: E402
 import ball_physics  # noqa: E402
 import check_motion  # noqa: E402
 import scene_quality  # noqa: E402
+import track_file  # noqa: E402
 from own_scene import BALL_REACH, attach_ball  # noqa: E402
 from scene_poses import CHUNK_FRAMES, MISSING, POSE_SCALE, SEEN_SHARE  # noqa: E402
 from scene_positions import OUT_FPS  # noqa: E402
@@ -94,9 +96,10 @@ def scene_source(base_name: str, start: float, no_veo: bool) -> dict:
             **({"ownTracking": True} if no_veo else {})}
 
 
-def write_scene(run, game, result) -> None:
-    """Writes tracks.bin, poses/, meta.json and the images of the pitch to game.out_dir, the 2D keypoints per player
-    (for tools/veo_looks.py, stay local with the raw data) next to the detections, and prints the report."""
+def write_scene(run, game, result) -> list:
+    """Writes tracks.bin, poses/, meta.json and the images of the pitch to game.out_dir and the 2D keypoints per player
+    (for tools/veo_looks.py, stay local with the raw data) next to the detections. Returns the runs in which a player holds the ball; what depends on the final
+    paths (events, quality, report) follows in finish_scene after the gaps are closed."""
     base, base_dir, out_dir, xy, total, tscale = game.base, game.base_dir, game.out_dir, game.xy, game.total, game.tscale
     slots, ball, ball_source, det_path = game.slots, game.ball, game.ball_source, run.det_path
     E = len(base["entities"])
@@ -111,25 +114,23 @@ def write_scene(run, game, result) -> None:
                 active[max(0, c - CONTACT_PULL):c + CONTACT_PULL + 1] = True
         xy[:, ball] = attach_ball(xy[:, ball], np.stack(result.toes, axis=1), OUT_FPS, active, eye=np.asarray(run.cam_pos[:2], float))
     carried = carry_ball(run, game, result)
-    print(f"Ball from {ball_source}; pulled to the foot where it was within {BALL_REACH} m of a toe"
+    print(f"Ball {'without a path' if ball_source == 'none' else 'from ' + ball_source}; pulled to the foot where it was within {BALL_REACH} m of a toe"
           + (f", only around {len(track.contacts)} detected contacts; height from the throwing parabola in {int(track.flight.sum())} frames" if track is not None else ""))
     # 2D keypoints per player at the pace of the output, for tools/veo_looks.py (stays local with the raw data)
-    np.savez_compressed(f"{det_path}.players{'_own' if run.no_veo else ''}.npz",
-                        **{f"{k}.{part}": v for k, view in result.views.items() for part, v in view.items()})
+    atomic_write.save_npz(f"{det_path}.players{'_own' if run.no_veo else ''}.npz",
+                          **{f"{k}.{part}": v for k, view in result.views.items() for part, v in view.items()})
     flat = np.array(game.data, np.int64).reshape(total, E, 3)
     flat[:, :, :2] = np.where(np.isnan(xy), base["tracks"]["missing"], np.round(xy / tscale))
     if ball_source == "Video":   # without physics (no .ball3d.npz): on the ground
         flat[:, ball, 2] = 0 if track is None else np.round(np.nan_to_num(track.z) / tscale)
-    with open(out_dir / "tracks.bin", "wb") as f:
-        array("h", flat.ravel().tolist()).tofile(f)
+    atomic_write.atomic_write(out_dir / "tracks.bin", array("h", flat.ravel().tolist()).tofile)
 
     pose_dir = out_dir / "poses"
     pose_dir.mkdir(exist_ok=True)
     per_chunk = CHUNK_FRAMES * len(slots) * J * 3
     chunks = math.ceil(total / CHUNK_FRAMES)
     for c in range(chunks):
-        with open(pose_dir / f"{c:03d}.bin", "wb") as f:
-            result.buf[c * per_chunk:(c + 1) * per_chunk].tofile(f)
+        atomic_write.atomic_write(pose_dir / f"{c:03d}.bin", result.buf[c * per_chunk:(c + 1) * per_chunk].tofile)
     # take along the images of the pitch (aerial image, backdrop) from the base match
     pitch = base["pitch"]
     for name in [pitch.get("texture", {}).get("file")] + [w.get("file") for w in pitch.get("backdrop", {}).get("walls", [])]:
@@ -158,14 +159,52 @@ def write_scene(run, game, result) -> None:
         looks = json.loads(old_meta.read_text()).get("looks")
         if looks:
             meta["looks"] = looks
+    atomic_write.write_json(out_dir / "meta.json", meta, trailing_newline=True, indent=2, ensure_ascii=False)
+    return carried
+
+
+def rename_holders(carried: list, merged: list) -> list:
+    """Held-ball runs with the IDs of tracks that gap closing joined into another one (scene_fill report `merged`: (target, source, frames)) renamed to the target."""
+    out = [dict(h) for h in carried]
+    for target, source, _ in merged:
+        for h in out:
+            if h["player"] == source:
+                h["player"] = target
+    return out
+
+
+def drop_removed_holders(carried: list, xy: np.ndarray, entities: list) -> list:
+    """Held-ball runs of players that have no position at all during the run in the closed scene (gap closing removed the track as noise) are dropped:
+    nobody holds the ball there, and the run would suppress real contacts."""
+    ids = [e["id"] for e in entities]
+    return [h for h in carried if h["player"] in ids and not np.isnan(xy[h["fromFrame"]:h["toFrame"], ids.index(h["player"]), 0]).all()]
+
+
+def final_paths(game, meta: dict) -> np.ndarray:
+    """Ground positions (frames, figures, 2) of the closed scene: as stored in tracks.bin where gap closing changed something, otherwise the unrounded
+    values from the computation (so a scene in which nothing is closed gets the same quality figures as before the closing existed)."""
+    stored = track_file.read_tracks(game.out_dir, meta)[:, :, :2]
+    written = np.where(np.isnan(game.xy), np.nan, np.round(game.xy / game.tscale) * meta["tracks"]["scale"])
+    unchanged = (stored == written) | (np.isnan(stored) & np.isnan(written))
+    return np.where(unchanged, game.xy, stored)
+
+
+def finish_scene(run, game, result, carried: list, merged: list) -> None:
+    """Final part of the scene, after the gaps are closed (tools/scene_fill.py rewrote tracks.bin and meta.json): ball events, contacts, held-ball runs and
+    `quality` from the paths as they are now, so they cover filled stretches; then the report with the check for impossible movements."""
+    out_dir, ball = game.out_dir, game.ball
+    meta = json.loads((out_dir / "meta.json").read_text())
     if ball is not None:
-        meta.update(ball_events(det_path, xy, meta["entities"], ball, held=carried))
-    if carried:
-        meta["ballHeld"] = carried
-    if ball is not None:
+        xy = final_paths(game, meta)
+        carried = drop_removed_holders(rename_holders(carried, merged), xy, meta["entities"])
+        closing = {key: meta.pop(key) for key in ("filled", "filledNote") if key in meta}   # these stay at the end of meta.json
+        meta.update(ball_events(run.det_path, xy, meta["entities"], ball, held=carried))
+        if carried:
+            meta["ballHeld"] = carried
         meta["quality"] = scene_quality.quality(meta, xy, run.cam)
-    (out_dir / "meta.json").write_text(json.dumps(meta, indent=2, ensure_ascii=False) + "\n")
-    report(result, total, out_dir)
+        meta.update(closing)
+    atomic_write.write_json(out_dir / "meta.json", meta, trailing_newline=True, indent=2, ensure_ascii=False)
+    report(result, game.total, out_dir)
 
 
 def report(result, total: int, out_dir: Path) -> None:

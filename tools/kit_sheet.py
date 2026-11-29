@@ -22,6 +22,7 @@ import cv2
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
+import atomic_write  # noqa: E402
 import image_api as api  # noqa: E402
 import photo_ai as ai  # noqa: E402
 
@@ -224,7 +225,7 @@ def to_scene(sheet_path, scene_dir, team):
     meta_path = scene_dir / "meta.json"
     meta = json.loads(meta_path.read_text())
     meta.setdefault("looks", {}).setdefault("kit", {}).setdefault("teams", {})[team] = {"file": f"kit/{team}.png", "size": [sheet.shape[1], sheet.shape[0]], "boxes": boxes, "shape": shape}
-    meta_path.write_text(json.dumps(meta, indent=2, ensure_ascii=False) + "\n")
+    atomic_write.write_json(meta_path, meta, trailing_newline=True, indent=2, ensure_ascii=False)
     print(f"{team}: kit sheet in {scene_dir / 'kit'}, {len(boxes)} rectangles in meta.json")
 
 
@@ -261,8 +262,8 @@ def main(a):
     cost = paid.cost
     if cost > a.max_cost:
         print(f"Warning: cost {cost:.3f} USD above the limit of {a.max_cost:.2f} USD")
-    out.write_bytes(paid.raw)
-    meta_path.write_text(json.dumps({"digest": digest, "model": a.model, "cost": cost, "inputs": [str(r) for r in refs], "prompt": prompt}, indent=1, ensure_ascii=False))
+    atomic_write.write_bytes(out, paid.raw)
+    atomic_write.write_json(meta_path, {"digest": digest, "model": a.model, "cost": cost, "inputs": [str(r) for r in refs], "prompt": prompt}, indent=1, ensure_ascii=False)
     print(f"{a.team}: ${cost:.4f} -> {out}")
 
 

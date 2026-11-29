@@ -22,6 +22,7 @@ from pathlib import Path
 import cv2
 
 sys.path.insert(0, str(Path(__file__).parent))
+import atomic_write  # noqa: E402
 import image_api as api  # noqa: E402
 import photo_ai_bench as bench  # noqa: E402
 
@@ -138,10 +139,10 @@ def mirror_sides(folder, views, only=None):
         for src, dst in (("left", "right"), ("right", "left")):
             a, b = d / f"{src}.png", d / f"{dst}.png"
             if dst in views and a.exists() and not b.exists():
-                cv2.imwrite(str(b), cv2.flip(cv2.imread(str(a)), 1))
+                atomic_write.write_bytes(b, cv2.imencode(".png", cv2.flip(cv2.imread(str(a)), 1))[1].tobytes())
                 index.setdefault(d.name, {})[dst] = {"ok": True, "model": "mirrored", "cost": 0.0, "digest": "mirror:" + hashlib.sha256(a.read_bytes()).hexdigest()[:16], "mirrored_from": src}
                 done.append(str(b))
-    index_path.write_text(json.dumps(index, indent=1, ensure_ascii=False))
+    atomic_write.write_json(index_path, index, indent=1, ensure_ascii=False)
     return done
 
 
@@ -249,7 +250,7 @@ def cmd_run(a):
                     if paid.raw is not None:
                         out = folder / player / f"{view}.png"
                         out.parent.mkdir(parents=True, exist_ok=True)
-                        out.write_bytes(paid.raw)
+                        atomic_write.write_bytes(out, paid.raw)
                         result = {"ok": True, "model": model, "cost": paid.cost, "digest": job["digest"], "input": str(inputs[0]), "from_crop": bool(job["src"]), "team": case["team"], "number": case["number"]}
                         break
                     result = {"ok": False, "error": paid.error}
@@ -262,7 +263,7 @@ def cmd_run(a):
                 if spent >= a.max_cost:
                     break
             index.setdefault(player, {})[view] = result
-            index_path.write_text(json.dumps(index, indent=1, ensure_ascii=False))
+            atomic_write.write_json(index_path, index, indent=1, ensure_ascii=False)
             if result["ok"]:
                 print(f"{case['id']}: {result['model']} ${result['cost']:.4f} (total ${spent:.3f})", flush=True)
     # in stages, each sees the finished images of the previous one: back, front (gets the back), then generate views without a crop from the existing ones,

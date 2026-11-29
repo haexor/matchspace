@@ -23,6 +23,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
+import atomic_write  # noqa: E402
 import track_file  # noqa: E402
 import veo_camera  # noqa: E402
 
@@ -149,7 +150,7 @@ def rank(cam_path, out_path, det_paths) -> list:
         name = Path(path).name.removesuffix(".det.json")
         rows.append({"scene": name, **score_clip(det, ball, cam)})
     rows.sort(key=lambda r: -r["points"])
-    Path(out_path).write_text(json.dumps(rows, indent=2, ensure_ascii=False) + "\n")
+    atomic_write.write_json(out_path, rows, trailing_newline=True, indent=2, ensure_ascii=False)
     return rows
 
 
