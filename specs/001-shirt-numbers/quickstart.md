@@ -92,8 +92,8 @@ sha256sum web/data/veo-scene-705-own/meta.json   # same before and after step 3
 ## 5. Viewer
 
 ```sh
-cd web && python3 -m http.server 8765
-# http://localhost:8765/?match=veo-scene-705-own
+nix develop --command pnpm -C web dev   # serves web/data and web/models too
+# http://127.0.0.1:8765/?match=veo-scene-705-own
 ```
 
 **Expected** (see [contracts/viewer-entities.md](contracts/viewer-entities.md)):

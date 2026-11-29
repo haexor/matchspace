@@ -54,7 +54,8 @@ export function useSceneAssets(match: string, options: SceneAssetOptions) {
       const avatars = track.poses
         ? Promise.all([loadAvatars(`${baseURL}models/player/player.glb`, { kit: options.kit, layer: options.layer }), looks.loadLooks()])
           .then(([factory]): AvatarFactory | null => factory)
-          .catch(() => {
+          .catch((cause) => {
+            console.error('the body model or the looks could not be loaded', cause) // the toast names no reason
             warn('modelMissing')
             return null
           })

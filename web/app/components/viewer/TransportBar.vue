@@ -83,7 +83,7 @@ const seek = computed({
       :options="playerOptions"
     />
     <UiSelect
-v-if="hasPoses"
+      v-if="hasPoses"
       v-model="look"
       class="w-36"
       :label="t('viewer.look.label')"
