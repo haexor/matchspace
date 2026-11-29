@@ -19,8 +19,8 @@ face into the skin atlas by facial landmarks. Research: [research.md](research.m
 three.js 0.170)
 **Primary Dependencies**: MPFB 2.0.18 (build time, pinned commit), MakeHuman 1.3.0 data (CC0), three.js addons
 (`GTAOPass`, `SMAAPass`, `EffectComposer`), `@haex-space/ui`, `@nuxtjs/i18n`; `mediapipe` only for US5
-**Storage**: files: `web/models/player/` (committed GLB and `presets.json`), `web/data/<scene>/` (local scene data)
-**Testing**: pytest (`tests/`), Vitest (`web/app/**/*.test.ts`), headless screenshots (`tools/viewer_shot.py`)
+**Storage**: files: `tools/template_presets.json` (committed), `web/models/player/` (built GLB and `presets.json`, git-ignored like today), `web/data/<scene>/` (local scene data)
+**Testing**: unittest (`tests/`), Vitest (`web/app/**/*.test.ts`), headless screenshots (`tools/viewer_shot.py`)
 **Target Platform**: browser (owner's laptop, RTX A2000 8 GB, Linux); build on Linux with Nix
 **Project Type**: web viewer plus offline Python tools
 **Performance Goals**: ≥ 30 fps in the demo scene with `fx=1`; squad page ready in ≤ 10 s
@@ -69,6 +69,7 @@ tools/
 ├── template_blender.py      NEW  runs inside Blender: MPFB human, rig, T-pose rest, skin maps, hair, face parts, export
 ├── template_garments.py     NEW  runs inside Blender: garment shells, plane-cut hems, atlas UVs, cover mask
 ├── template_preset.py       NEW  pure helpers (age/sex → macros, atlas layout, presets.json I/O), tested without Blender
+├── template_presets.json    NEW  preset definitions, atlas layout, source pins (committed)
 ├── kit_atlas.py             NEW  kit sheet → garment atlas per team
 ├── kit_sheet.py             CHANGED  --scene also writes the atlas; new --figure
 ├── hair_style.py            NEW  hair length/style from image-AI views
@@ -77,7 +78,7 @@ tools/
 tests/
 ├── test_template_preset.py  test_kit_atlas.py  test_hair_style.py  test_face_atlas.py   NEW
 web/
-├── models/player/presets.json, template-youth-14-male.glb, template-adult-female.glb, LICENSE.txt (updated)
+├── models/player/presets.json, template-*.glb  (build output, git-ignored like player.glb; LICENSE text in the build)
 ├── app/pages/squad.vue                                   NEW
 ├── app/components/squad/SquadStage.vue, SquadBar.vue    NEW
 ├── app/lib/squad/layout.ts (+ layout.test.ts)           NEW
@@ -91,7 +92,7 @@ web/
 ```
 
 **Structure Decision**: Same layout as before: offline tools in `tools/`, viewer in `web/app`. Blender-only code is split
-from pure helpers so that the helpers are tested with pytest without Blender.
+from pure helpers so that the helpers are tested with unittest without Blender.
 
 ## Implementation phases
 
@@ -111,7 +112,7 @@ from pure helpers so that the helpers are tested with pytest without Blender.
 
 ## Risks
 
-- Asset pack only in the Nix cache (R2): the committed GLB keeps working; rebuild needs the cached archive.
+- Asset pack only in the Nix cache (R2): a fresh checkout depends on the cache; existing machines keep a copy of the used subset.
 - Skin texture flaw on the forehead (spike): choose another diffuse variant or retouch the region in the build.
 - Performance of GTAO with 20 figures: lower GTAO resolution first, then make it optional per page.
 - Plane-cut hems on strongly bent elbows: the cut is in the rest pose; skin weights of the shell copy the body's, so the

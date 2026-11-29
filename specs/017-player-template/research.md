@@ -18,7 +18,7 @@ All findings were checked on 2026-11-29 on the owner's machine (Blender from nix
 
 - **Decision**: Code of MPFB is GPL and is only run at build time; it does not enter the repository or the viewer. The
   data (base mesh, targets, rigs, skins, hair, eyebrows, eyelashes, eyes) is CC0 (`LICENSE.ASSETS.md` of MPFB and
-  MakeHuman, `LICENSE.txt` of the asset pack). The exported GLB is CC0 and is committed like `player.glb` today.
+  MakeHuman, `LICENSE.txt` of the asset pack). The exported GLB is CC0; like `player.glb` today it is built locally into the git-ignored `web/models/` with one documented command.
 - **Supply**:
   - Base mesh, targets, rigs: inside MPFB (`src/mpfb/data`, 74 MB).
   - Eyes (`low-poly`, `high-poly`, brown material): MakeHuman source at commit
@@ -27,7 +27,8 @@ All findings were checked on 2026-11-29 on the owner's machine (Blender from nix
     are offline (HTTP 404 on 2026-11-29); the archive is still served by the Nix binary cache as the fixed-output
     `makehuman-assets-source` with hash `sha256-Jd2A0PAHVdFMnDLq4Mu5wsK/E6A4QpKjUyv66ix1Gbo=` (279 MB). The build
     fetches it by that hash.
-- **Risk**: if the cache ever drops the archive, rebuilding needs a copy of it; the committed GLB keeps working.
+- **Risk**: if the cache ever drops the archive, a fresh checkout cannot rebuild the template; the build keeps a copy of
+  the used asset subset under `data/work/template/` so that existing machines can rebuild.
   The build tool reports the missing hash clearly instead of failing obscurely.
 
 ## R3: Skeleton compatibility

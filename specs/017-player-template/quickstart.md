@@ -18,7 +18,7 @@ Unit tests: `nix develop --command pnpm -C web test` (squad layout, query parsin
 python tools/template_build.py youth-14-male --check     # sources, sizes, bones, cover mask
 python tools/template_build.py youth-14-male
 python tools/template_build.py adult-female             # configurability proof (FR-006a)
-.venv/bin/python -m pytest tests/test_template_build.py tests/test_kit_atlas.py
+.venv/bin/python -m unittest tests.test_template_preset tests.test_kit_atlas
 ```
 
 Expected: `web/models/player/template-*.glb` exist; `--check` lists `Head`, `pelvis`, … and the garments; total size

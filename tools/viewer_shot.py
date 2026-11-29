@@ -13,8 +13,11 @@ Browser and graphics:
 
 Usage:
     python tools/viewer_shot.py SCENE OUTPUT.png [--time 3.2] [--player own-6] [--mode follow|free|fp] [--zoom 0] [--no-ui]
-                                [--width 1200] [--height 800] [--original]
+                                [--width 1200] [--height 800] [--original] [--page squad] [--query "turn=0&side=back"]
+                                [--web ../matchspace/web] [--scale 1]
 SCENE is the folder under web/data/ (for example veo-scene-close-own). The original video under the scene stays off, except with --original.
+--page opens another page of the viewer (player, squad, play) with match=SCENE; --query adds parameters as they are.
+--web serves /data/ and /models/ from another web folder (a worktree has neither: point it at the main checkout's web/).
 """
 import argparse
 import http.server
@@ -45,7 +48,8 @@ def browser_options(environ):
     return list(GL_ARGS), env
 
 
-def viewer_url(port, scene, time, player, mode, ui, original):
+def viewer_url(port, scene, time, player, mode, ui, original, page="", extra=""):
+    """Address of a viewer page; `page` is the route without slash ('' = match viewer), `extra` further query parameters."""
     query = [f"match={scene}"]
     if time is not None:
         query.append(f"t={time}")
@@ -57,7 +61,9 @@ def viewer_url(port, scene, time, player, mode, ui, original):
         query.append("ui=0")
     if not original:
         query.append("ref=0")
-    return f"http://127.0.0.1:{port}/?" + "&".join(query)
+    if extra:
+        query.append(extra.lstrip("&?"))
+    return f"http://127.0.0.1:{port}/{page.strip('/')}?" + "&".join(query)
 
 
 def state_problem(state):
@@ -106,17 +112,21 @@ def main():
     ap.add_argument("--width", type=int, default=1200)
     ap.add_argument("--height", type=int, default=800)
     ap.add_argument("--wait", type=float, default=3.0, help="seconds after loading until the screenshot")
+    ap.add_argument("--page", default="", help="route of the page (player, squad, play); default: the match viewer")
+    ap.add_argument("--query", default="", help="further query parameters, for example \"turn=0&side=back\"")
+    ap.add_argument("--web", help="web folder that serves /data/ and /models/ (default: web/ of this checkout)")
+    ap.add_argument("--scale", type=float, default=1.0, help="device pixel ratio of the screenshot (3 for close-ups)")
     a = ap.parse_args()
     from playwright.sync_api import sync_playwright
-    server = serve()
+    server = serve(a.web)
     args, env = browser_options(os.environ)
     problems = []
     with sync_playwright() as p:
         browser = p.chromium.launch(args=args, env=env)
-        page = browser.new_page(viewport={"width": a.width, "height": a.height}, locale=LOCALE)
+        page = browser.new_page(viewport={"width": a.width, "height": a.height}, device_scale_factor=a.scale, locale=LOCALE)
         page.on("console", lambda m: problems.append(f"{m.type}: {m.text[:200]}") if m.type == "error" else None)
         page.on("pageerror", lambda e: problems.append(f"Page error: {str(e)[:300]}"))
-        page.goto(viewer_url(server.server_address[1], a.scene, a.time, a.player, a.mode, not a.no_ui, a.original))
+        page.goto(viewer_url(server.server_address[1], a.scene, a.time, a.player, a.mode, not a.no_ui, a.original, a.page, a.query))
         try:
             page.wait_for_function(READY, timeout=120000)
             message = state_problem(page.evaluate(STATE))

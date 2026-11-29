@@ -124,8 +124,9 @@ function hugHead(hair, body) {
 /**
  * options.layer: view layers (helper view): 'skin' shows the body without clothing (skin colour, without fabric padding), 'cloth' only the garments (shirt, shorts, socks, boots).
  * options.kit: clothing as separate shells is the default; false shows the old body texture instead of the kit sheet (garments.js).
+ * options.template: presets of the template figure (tools/template_build.py) and the folder they are in; not used yet, the previous model is shown.
  * @param {string} url
- * @param {{ kit?: boolean, layer?: 'both' | 'skin' | 'cloth' | null }} [options]
+ * @param {{ kit?: boolean, layer?: 'both' | 'skin' | 'cloth' | null, template?: { presets: unknown, base: string } }} [options]
  */
 export async function loadAvatars(url, options = {}) {
   const KIT = options.kit ?? true;

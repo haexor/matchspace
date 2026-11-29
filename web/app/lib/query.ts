@@ -8,12 +8,17 @@ export type CameraMode = 'free' | 'follow' | 'fp'
 export type LookMode = 'body' | 'sticks' | 'simple'
 /** Figure layers: 'both' is the normal figure, 'skin' the bare body, 'cloth' only the garments. */
 export type Layer = 'both' | 'skin' | 'cloth'
+/** Body model: the template built from MakeHuman (tools/template_build.py) or the previous reshaped model. */
+export type Figure = 'template' | 'legacy'
+export type Side = 'front' | 'back'
 
 export const DEFAULT_MATCH = 'game1'
 
 const MODES: readonly CameraMode[] = ['free', 'follow', 'fp']
 const LOOKS: readonly LookMode[] = ['body', 'sticks', 'simple']
 const LAYERS: readonly Layer[] = ['both', 'skin', 'cloth']
+const FIGURES: readonly Figure[] = ['template', 'legacy']
+const SIDES: readonly Side[] = ['front', 'back']
 
 const has = (q: RawQuery, name: string) => q[name] !== undefined
 
@@ -47,6 +52,10 @@ export interface SceneQuery {
   player: string | null
   /** Clothing as shells from the kit sheet (default); kit=0 shows the old body texture. */
   kit: boolean
+  /** figure=legacy shows the previous body model. */
+  figure: Figure
+  /** fx=0 renders without ambient occlusion, edge smoothing and the physical skin and fabric shading. */
+  fx: boolean
 }
 
 function sceneQuery(q: RawQuery): SceneQuery {
@@ -55,6 +64,8 @@ function sceneQuery(q: RawQuery): SceneQuery {
     far: text(q, 'far') === '1',
     player: text(q, 'player') || null,
     kit: text(q, 'kit') !== '0',
+    figure: choice(q, 'figure', FIGURES, 'template'),
+    fx: text(q, 'fx') !== '0',
   }
 }
 
@@ -145,6 +156,22 @@ export type PlayQuery = SceneQuery
 
 export function parsePlayQuery(q: RawQuery): PlayQuery {
   return sceneQuery(q)
+}
+
+/** `/squad`: every figure of a scene in the T-pose. */
+export interface SquadQuery extends SceneQuery {
+  /** turn=0: the turntables stand still. */
+  turn: boolean
+  /** Which side faces the camera while the turntables stand still. */
+  side: Side
+}
+
+export function parseSquadQuery(q: RawQuery): SquadQuery {
+  return {
+    ...sceneQuery(q),
+    turn: text(q, 'turn') !== '0',
+    side: choice(q, 'side', SIDES, 'front'),
+  }
 }
 
 /** `/review`: the disputed spots of a scene (served by tools/review_server.py). */

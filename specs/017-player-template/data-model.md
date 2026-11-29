@@ -1,6 +1,6 @@
 # Data Model: Player Template Figure and Squad Page
 
-## Body preset (`web/models/player/presets.json`, committed)
+## Body preset (`tools/template_presets.json`, committed; copied with the build result to `web/models/player/presets.json`)
 
 ```json
 {
@@ -20,7 +20,7 @@
 - `atlas.regions` is the fixed garment atlas layout written by the build and read by the kit transfer and the viewer.
 - Validation: every `file` exists; `default` names a preset; regions do not overlap and lie inside `size`.
 
-## Template GLB (`web/models/player/template-<preset>.glb`, committed, CC0)
+## Template GLB (`web/models/player/template-<preset>.glb`, CC0, built locally like `player.glb`: `web/models/` is git-ignored)
 
 | Node / mesh | Content |
 |---|---|

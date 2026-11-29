@@ -15,17 +15,17 @@ for screenshots (see project memory on `viewer_shot.serve`).
 
 ## Phase 1: Setup
 
-- [ ] T001 Add `data/work/template/` to the ignore rules if `data/work/` is not ignored already, in `.gitignore`
-- [ ] T002 [P] Add a link-folder helper for worktree screenshots (worktree build + main-checkout `web/data` and `web/models`) as option `--web DIR` of `tools/viewer_shot.py`, test in `tests/test_viewer_shot.py`
+- [x] T001 Add `data/work/template/` to the ignore rules if `data/work/` is not ignored already, in `.gitignore` (already ignored)
+- [x] T002 [P] Add a link-folder helper for worktree screenshots (worktree build + main-checkout `web/data` and `web/models`) as option `--web DIR` of `tools/viewer_shot.py`, test in `tests/test_viewer_shot.py`
 
 ---
 
 ## Phase 2: Foundational (blocks all stories)
 
-- [ ] T003 Parse `figure` (`template` | `legacy`, default `template`) and `fx` (`0` | `1`, default `1`) for `/`, `/player`, `/play` and the new squad query (`match`, `turn` default `1`, `side` `front` | `back` default `front`) in `web/app/lib/query.ts`
-- [ ] T004 [P] Unit tests for T003 (defaults, invalid values fall back to defaults) in `web/app/lib/query.test.ts`
-- [ ] T005 Pass `figure` from the query into `useSceneAssets` and `loadAvatars` options (legacy path unchanged; `template` falls back to legacy while no template file exists, with a toast) in `web/app/composables/useSceneAssets.ts` and `web/app/lib/scene/avatar.js`
-- [ ] T006 [P] Add i18n keys for the squad page, the figure switch and the fx switch to `web/i18n/locales/de.json` and `web/i18n/locales/en.json` (identical key sets, guarded by the existing catalogue key-parity test or a new one in `web/app/lib/i18n.test.ts`)
+- [x] T003 Parse `figure` (`template` | `legacy`, default `template`) and `fx` (`0` | `1`, default `1`) for `/`, `/player`, `/play` and the new squad query (`match`, `turn` default `1`, `side` `front` | `back` default `front`) in `web/app/lib/query.ts`
+- [x] T004 [P] Unit tests for T003 (defaults, invalid values fall back to defaults) in `web/app/lib/query.test.ts`
+- [x] T005 Pass `figure` from the query into `useSceneAssets` and `loadAvatars` options (legacy path unchanged; `template` falls back to legacy while no template file exists, with a toast) in `web/app/composables/useSceneAssets.ts` and `web/app/lib/scene/avatar.js`
+- [x] T006 [P] Add i18n keys for the squad page, the figure switch and the fx switch to `web/i18n/locales/de.json` and `web/i18n/locales/en.json` (identical key sets, guarded by the existing catalogue key-parity test or a new one in `web/app/lib/i18n.test.ts`)
 
 **Checkpoint**: query and asset plumbing ready; nothing visible changes with the defaults.
 
@@ -37,14 +37,14 @@ for screenshots (see project memory on `viewer_shot.serve`).
 **Independent test**: `/squad?match=veo-szene-nah-ki` shows all 20 figures (count against the scene's entities); a click
 opens `/player?…&player=<id>&tpose=1`.
 
-- [ ] T007 [P] [US1] Squad layout helper: rows own team, opponent, others; sorted by number, unknown numbers last by id; label = number else id; grid positions with spacing per row in `web/app/lib/squad/layout.ts`
-- [ ] T008 [P] [US1] Unit tests for T007 (grouping, sorting, labels, referee row, empty scene) in `web/app/lib/squad/layout.test.ts`
-- [ ] T009 [US1] `SquadStage.vue`: one renderer, all figures from the figure factory in the T-pose at the layout positions, turntable rotation, `side=back` turns all by 180°, orbit camera framing all rows, ray-cast click emitting the player id, ready signal via `useThreeStage` in `web/app/components/squad/SquadStage.vue`
-- [ ] T010 [P] [US1] `SquadBar.vue`: scene choice (the scene list the match viewer already uses), turntable switch, front/back switch, figure switch (haex-ui controls, texts from the catalogue) in `web/app/components/squad/SquadBar.vue`
-- [ ] T011 [US1] Page `/squad`: query state written back with `router.replace`, click navigates to `/player?match=…&player=…&tpose=1&figure=…`, load errors as toasts in `web/app/pages/squad.vue`
-- [ ] T012 [P] [US1] Link from the single-player bar back to `/squad` (same match and figure) in `web/app/components/player/PlayerBar.vue`
-- [ ] T013 [US1] `--page squad` (and query passthrough) in `tools/viewer_shot.py`, test in `tests/test_viewer_shot.py`
-- [ ] T014 [US1] Screenshot check of `/squad` for `veo-szene-nah-ki` front and back with the legacy figure; count figures; measure the time until the ready signal (target ≤ 10 s, SC-001); note results in `specs/017-player-template/checks.md`
+- [x] T007 [P] [US1] Squad layout helper: rows own team, opponent, others; sorted by number, unknown numbers last by id; label = number else id; grid positions with spacing per row in `web/app/lib/squad/layout.ts`
+- [x] T008 [P] [US1] Unit tests for T007 (grouping, sorting, labels, referee row, empty scene) in `web/app/lib/squad/layout.test.ts`
+- [x] T009 [US1] `SquadStage.vue`: one renderer, all figures from the figure factory in the T-pose at the layout positions, turntable rotation, `side=back` turns all by 180°, orbit camera framing all rows, ray-cast click emitting the player id, ready signal via `useThreeStage` in `web/app/components/squad/SquadStage.vue`
+- [x] T010 [P] [US1] `SquadBar.vue`: scene field (folder name under `web/data`, applied on Enter; the static build cannot list folders), turntable switch, front/back switch, figure switch (haex-ui controls, texts from the catalogue) in `web/app/components/squad/SquadBar.vue`
+- [x] T011 [US1] Page `/squad`: query state written back with `router.replace`, click navigates to `/player?match=…&player=…&tpose=1&figure=…`, load errors as toasts in `web/app/pages/squad.vue`
+- [x] T012 [P] [US1] Link from the single-player bar back to `/squad` (same match and figure) in `web/app/components/player/PlayerBar.vue`
+- [x] T013 [US1] `--page squad` (and query passthrough) in `tools/viewer_shot.py`, test in `tests/test_viewer_shot.py`
+- [x] T014 [US1] Screenshot check of `/squad` for `veo-szene-nah-ki` front and back with the legacy figure; count figures; measure the time until the ready signal (target ≤ 10 s, SC-001); note results in `specs/017-player-template/checks.md`
 
 **Checkpoint**: US1 works with the legacy figure and becomes the yardstick for the following stories.
 
@@ -58,11 +58,11 @@ same poses; `template_build.py --check` lists the bones.
 
 - [ ] T015 [P] [US2] Pure helpers: age (years 1–90) and sex (`male` | `female`) → MakeHuman macros (age 1 → 0, 11 → 0.1875, 25 → 0.5, 90 → 1, piecewise linear), preset validation ("every `file` exists; `default` names a preset; regions do not overlap and lie inside `size`"), `presets.json` read/write in `tools/template_preset.py`
 - [ ] T016 [P] [US2] Unit tests for T015 in `tests/test_template_preset.py`, including the size budget check (download of a preset's GLB plus its textures ≤ 15 MB, FR-008) that `template_build.py --check` enforces with exit 1
-- [ ] T017 [US2] Initial `web/models/player/presets.json` with presets `youth-14-male` (age 14, male, default) `adult-male` (age 30, male, referee) and `adult-female` (age 25, female), hair map `short` → `short02`, `medium` → `short04`, `long` → `long01`, and `source` pins (MPFB `d0a32e57a7f915cb2f2b95410e2117648c7bbb7e`, MakeHuman `1f508f6083b2f823dab15de924b3bde72e08d77c`, assets `sha256-Jd2A0PAHVdFMnDLq4Mu5wsK/E6A4QpKjUyv66ix1Gbo=`)
+- [ ] T017 [US2] Initial `tools/template_presets.json` (committed; the build copies it to `web/models/player/presets.json`) with presets `youth-14-male` (age 14, male, default) `adult-male` (age 30, male, referee) and `adult-female` (age 25, female), hair map `short` → `short02`, `medium` → `short04`, `long` → `long01`, and `source` pins (MPFB `d0a32e57a7f915cb2f2b95410e2117648c7bbb7e`, MakeHuman `1f508f6083b2f823dab15de924b3bde72e08d77c`, assets `sha256-Jd2A0PAHVdFMnDLq4Mu5wsK/E6A4QpKjUyv66ix1Gbo=`)
 - [ ] T018 [US2] `tools/template_build.py`: fetch MPFB and MakeHuman eyes by commit (GitHub archive, checksum recorded), asset pack by Nix hash (`nix build --impure --expr` fixed-output fetch), isolated Blender profile under `data/work/template/` (`BLENDER_USER_RESOURCES`, MPFB installed with `blender --command extension install-file`, user data linked to the assets), run `nix shell --inputs-from . nixpkgs#blender --command blender -b --python tools/template_blender.py -- …`; clear exit 1 when a pin cannot be fetched; `--check` mode
 - [ ] T019 [US2] `tools/template_blender.py` body: create human from the preset macros, `game_engine` rig, rename `head` → `Head`, pose arms horizontal and apply as rest pose (T-pose), eyes (`low-poly`, brown), eyebrows, eyelashes, three hair styles as separate meshes `Hair_short`, `Hair_medium`, `Hair_long`, GLB export to `web/models/player/template-<preset>.glb`
 - [ ] T020 [US2] Skin maps in `tools/template_blender.py`: choose the young diffuse variant without the forehead patch (compare the three variants in renders), generate normal map (diffuse high-pass + procedural pore tile) and roughness map (lips and eye area glossier), textures downscaled so the GLB stays within the 15 MB budget (FR-008)
-- [ ] T021 [US2] Build `youth-14-male`; render front, profile, back with Cycles for a first look; commit GLB and update `web/models/player/LICENSE.txt` (sources, CC0, build command)
+- [ ] T021 [US2] Build `youth-14-male`; render front, profile, back with Cycles for a first look; the build writes `web/models/player/LICENSE.txt` (sources, CC0, build command); GLB stays local (git-ignored)
 - [ ] T022 [US2] `web/app/lib/scene/template.js`: load the preset GLB of a team (`presets.json`, `teams.<team>.figure`, default), skin as `MeshStandardMaterial` with normal and roughness maps, hair material with alpha test, eyes; return the same model interface as the legacy preparation (template object, skinned meshes, bone names) without `reshape` and `dress`
 - [ ] T023 [US2] `avatar.js`: with `figure=template` use `template.js` instead of `reshape`/`dress`/`garmentBases`; keep the pose driver (`BONE`, `DRIVEN`, finger curl) unchanged; legacy path untouched in `web/app/lib/scene/avatar.js`
 - [ ] T024 [US2] Screenshot checks: `/squad` template vs legacy, `/player` face camera `cam=1.33,0.6,0` for own-6, demo scene playback frames at 2 s, 5 s, 8 s (feet on ground, no stray limbs); results in `specs/017-player-template/checks.md`
@@ -134,8 +134,8 @@ measurements looks like the template in team kit.
 
 ## Phase 9: Polish and acceptance
 
-- [ ] T050 Documentation: README (squad page, `figure`, `fx`, template build commands), `web/README.md`, `web/models/player/LICENSE.txt`
-- [ ] T051 [P] Run all checks: `pnpm -C web lint`, `typecheck`, `test`, `generate`; `.venv/bin/python -m pytest`
+- [ ] T050 Documentation: README (squad page, `figure`, `fx`, template build commands), `web/README.md`
+- [ ] T051 [P] Run all checks: `pnpm -C web lint`, `typecheck`, `test`, `generate`; `.venv/bin/python -m unittest discover tests`
 - [ ] T052 Owner acceptance on `/squad` and in the demo scene (SC-002, SC-003, SC-007); record the decision in `specs/017-player-template/checks.md`
 - [ ] T053 After acceptance: remove the legacy figure (`web/models/player/player.glb`, `build.py`, reshaping in `web/app/lib/scene/avatar-body.js`, run-time cutting in `web/app/lib/scene/garments.js`, `figure=legacy`), update docs and tests
 - [ ] T054 Refresh the graphify graph (`graphify-out/`) and open the PR (Conventional Commits, rebase merge, no agent attribution)

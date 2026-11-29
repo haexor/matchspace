@@ -11,7 +11,8 @@ python tools/template_build.py PRESET [--out web/models/player] [--work data/wor
 - Fetches MPFB (commit pinned in `presets.json.source.mpfb`), the MakeHuman eyes (pinned commit) and the asset pack
   (Nix hash) into `--work`, prepares an isolated Blender profile there and runs
   `nix shell --inputs-from . nixpkgs#blender --command blender -b --python tools/template_blender.py -- ...`.
-- Writes `template-<PRESET>.glb` and updates the preset entry and `atlas` in `presets.json`.
+- Writes `web/models/player/template-<PRESET>.glb` and `web/models/player/presets.json` (from `tools/template_presets.json`
+  plus the atlas layout), and `web/models/player/LICENSE.txt` (sources, CC0).
 - `--check`: prints sizes, vertex counts, bone names and the `cover` coverage without writing.
 - Exit 1 with a clear message if a pinned source cannot be fetched or its hash differs.
 

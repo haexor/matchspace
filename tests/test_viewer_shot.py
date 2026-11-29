@@ -38,6 +38,10 @@ class UrlTest(unittest.TestCase):
         url = vs.viewer_url(8000, "scene", 3.2, "own-6", "follow", False, False)
         self.assertEqual(url, "http://127.0.0.1:8000/?match=scene&t=3.2&player=own-6&mode=follow&ui=0&ref=0")
 
+    def test_other_page_with_extra_parameters(self):
+        url = vs.viewer_url(8000, "scene", None, None, None, True, True, "/squad", "?turn=0&side=back")
+        self.assertEqual(url, "http://127.0.0.1:8000/squad?match=scene&turn=0&side=back")
+
 
 class ServeTest(unittest.TestCase):
     def setUp(self):

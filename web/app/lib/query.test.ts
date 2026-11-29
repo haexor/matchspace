@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { parseMatchQuery, parsePlayQuery, parsePlayerQuery, parseReviewQuery } from './query'
+import { parseMatchQuery, parsePlayQuery, parsePlayerQuery, parseReviewQuery, parseSquadQuery } from './query'
 
 describe('parseMatchQuery', () => {
   it('has the defaults of the previous viewer for an empty query', () => {
     expect(parseMatchQuery({})).toEqual({
-      match: 'game1', far: false, player: null, kit: true,
+      match: 'game1', far: false, player: null, kit: true, figure: 'template', fx: true,
       t: null, mode: 'free', look: 'body', zoom: 1, orbit: 0, tilt: 1,
       topView: false, ui: true, labels: true, trail: true, reference: true, bake: false, layer: 'both',
     })
@@ -13,10 +13,10 @@ describe('parseMatchQuery', () => {
   it('reads every parameter', () => {
     const q = parseMatchQuery({
       match: 'veo-1', t: '12.5', mode: 'fp', player: 'own-6', look: 'sticks', zoom: '0.5', orbit: '90', tilt: '2',
-      view: 'top', ui: '0', labels: '0', trail: '0', ref: '0', bake: '1', kit: '0', layer: 'skin', far: '1',
+      view: 'top', ui: '0', labels: '0', trail: '0', ref: '0', bake: '1', kit: '0', layer: 'skin', far: '1', figure: 'legacy', fx: '0',
     })
     expect(q).toEqual({
-      match: 'veo-1', far: true, player: 'own-6', kit: false,
+      match: 'veo-1', far: true, player: 'own-6', kit: false, figure: 'legacy', fx: false,
       t: 12.5, mode: 'fp', look: 'sticks', zoom: 0.5, orbit: 90, tilt: 2,
       topView: true, ui: false, labels: false, trail: false, reference: false, bake: true, layer: 'skin',
     })
@@ -34,8 +34,8 @@ describe('parseMatchQuery', () => {
   })
 
   it('falls back for values outside the allowed ones', () => {
-    const q = parseMatchQuery({ mode: 'orbit', look: 'wire', layer: 'x', view: 'side', ui: '1', far: 'yes', match: '' })
-    expect([q.mode, q.look, q.layer, q.topView, q.ui, q.far, q.match]).toEqual(['free', 'body', 'both', false, true, false, 'game1'])
+    const q = parseMatchQuery({ mode: 'orbit', look: 'wire', layer: 'x', view: 'side', ui: '1', far: 'yes', match: '', figure: 'old', fx: 'no' })
+    expect([q.mode, q.look, q.layer, q.topView, q.ui, q.far, q.match, q.figure, q.fx]).toEqual(['free', 'body', 'both', false, true, false, 'game1', 'template', true])
   })
 
   it('takes the first of a repeated parameter and treats a bare parameter as given without a value', () => {
@@ -46,7 +46,7 @@ describe('parseMatchQuery', () => {
 
 describe('parsePlayerQuery', () => {
   it('has the defaults of the previous page', () => {
-    expect(parsePlayerQuery({})).toEqual({ match: 'game1', far: false, player: null, kit: true, frame: null, tpose: false, layer: 'both', cam: null })
+    expect(parsePlayerQuery({})).toEqual({ match: 'game1', far: false, player: null, kit: true, figure: 'template', fx: true, frame: null, tpose: false, layer: 'both', cam: null })
   })
 
   it('reads frame, tpose, layer and kit', () => {
@@ -70,8 +70,24 @@ describe('parsePlayerQuery', () => {
 
 describe('parsePlayQuery', () => {
   it('reads match, player and kit', () => {
-    expect(parsePlayQuery({ match: 'm', player: 'p', kit: '0' })).toEqual({ match: 'm', far: false, player: 'p', kit: false })
+    expect(parsePlayQuery({ match: 'm', player: 'p', kit: '0' })).toEqual({ match: 'm', far: false, player: 'p', kit: false, figure: 'template', fx: true })
     expect(parsePlayQuery({}).match).toBe('game1')
+  })
+})
+
+describe('parseSquadQuery', () => {
+  it('turns the figures and shows their front by default', () => {
+    expect(parseSquadQuery({ match: 'm' })).toEqual({ match: 'm', far: false, player: null, kit: true, figure: 'template', fx: true, turn: true, side: 'front' })
+  })
+
+  it('reads turn, side and figure', () => {
+    const q = parseSquadQuery({ turn: '0', side: 'back', figure: 'legacy' })
+    expect([q.turn, q.side, q.figure]).toEqual([false, 'back', 'legacy'])
+  })
+
+  it('falls back for values outside the allowed ones', () => {
+    const q = parseSquadQuery({ turn: 'no', side: 'left', figure: 'x' })
+    expect([q.turn, q.side, q.figure]).toEqual([true, 'front', 'template'])
   })
 })
 

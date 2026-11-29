@@ -16,7 +16,7 @@ const router = useRouter()
 const q = parsePlayerQuery(route.query)
 useHead({ title: () => t('player.title') })
 
-const options = reactive({ allowFar: q.far, kit: q.kit, layer: q.layer })
+const options = reactive({ allowFar: q.far, kit: q.kit, layer: q.layer, figure: q.figure })
 const assets = useSceneAssets(q.match, options)
 
 const players = shallowRef<PlayerOption[]>([])
@@ -60,6 +60,8 @@ function writeQuery() {
   else delete query.tpose
   if (options.kit) delete query.kit
   else query.kit = '0'
+  if (options.figure === 'legacy') query.figure = 'legacy'
+  else delete query.figure
   void router.replace({ query })
 }
 watchDebounced([player, frame, tpose, () => options.layer, () => options.kit], writeQuery, { debounce: 150 })
@@ -68,7 +70,7 @@ watchDebounced([player, frame, tpose, () => options.layer, () => options.kit], w
 <template>
   <main class="fixed inset-0 overflow-hidden bg-background">
     <PlayerStage
-      :key="`${options.layer}-${options.kit}`"
+      :key="`${options.layer}-${options.kit}-${options.figure}`"
       :assets="assets"
       :player-id="player"
       :frame="frame"
@@ -93,6 +95,7 @@ watchDebounced([player, frame, tpose, () => options.layer, () => options.kit], w
       :frames="frames"
       :match="q.match"
       :status="status"
+      :figure="options.figure"
     />
     <div v-if="assets.canOpenAnyway.value" class="absolute inset-0 flex items-center justify-center">
       <ShadcnButton variant="outline" @click="assets.openAnyway()">{{ t('scene.openAnyway') }}</ShadcnButton>

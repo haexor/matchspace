@@ -35,7 +35,8 @@
       "looksMissing": "Videotextur nicht geladen, zeige Mannschaftsfarben.",
       "kitMissing": "Kit-Blatt nicht geladen.",
       "backPatchMissing": "Rückenpartie nicht geladen.",
-      "poseChunk": "Körperhaltung für Abschnitt {chunk} nicht geladen, die Spieler erscheinen dort ohne Haltung."
+      "poseChunk": "Körperhaltung für Abschnitt {chunk} nicht geladen, die Spieler erscheinen dort ohne Haltung.",
+      "templateMissing": "Vorlagenfigur noch nicht gebaut (tools/template_build.py), zeige die bisherige Figur."
     }
   },
   "viewer": {
@@ -126,6 +127,9 @@
       "tpose": "{status} · Grundhaltung (T)",
       "poseLoading": "Haltung wird geladen … (oder in diesem Bild nicht erkannt)",
       "noFigures": "Keine Figuren verfügbar (keine Körperhaltungen oder Körpermodell fehlt)."
+    },
+    "squad": {
+      "link": "Kader"
     }
   },
   "play": {
@@ -248,5 +252,20 @@
     "box": {
       "estimated": "{letter} (geschätzt)"
     }
+  },
+  "squad": {
+    "title": "MatchSpace · Kader",
+    "heading": "Kader",
+    "scene": "Szene",
+    "turn": "Drehteller",
+    "back": "Von hinten",
+    "figure": {
+      "label": "Figur",
+      "template": "Vorlage",
+      "legacy": "Bisherige"
+    },
+    "others": "Weitere",
+    "empty": "Keine Figuren mit Haltung in dieser Szene.",
+    "count": "{count} Figuren · Klick öffnet eine einzeln"
   }
 }
