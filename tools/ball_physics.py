@@ -79,7 +79,7 @@ def fit(origins, dirs, t, ranges, mode: str) -> Fit | None:
     A, b = _equations(origins, dirs, t, np.asarray(ranges, float), mode, t0)
     theta, *_ = np.linalg.lstsq(A, b, rcond=None)
     resid = A @ theta - b
-    dof = max(1, len(b) - len(theta))
+    dof = max(1, 2 * len(t) - len(theta))      # a row block is projected off the viewing ray (rank 2): two independent equations per observation, not three
     s2 = float(resid @ resid) / dof
     s2 = max(s2, (NOISE_FLOOR_RAD) ** 2)
     rms = float(np.sqrt(resid @ resid / len(t))) * float(np.mean(ranges))   # angle back in metres (roughly, with the mean distance)

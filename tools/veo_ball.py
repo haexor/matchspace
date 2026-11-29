@@ -29,6 +29,7 @@ import cv2
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
+import atomic_write  # noqa: E402
 import ball_gapfill  # noqa: E402
 import ball_look  # noqa: E402
 import track_file  # noqa: E402
@@ -67,7 +68,8 @@ def detect(video):
 
 
 def annotate_white(video, cands):
-    """Attaches the white share (tools/ball_look.py) to every candidate [lens, u, v, confidence] and reads the video once for it."""
+    """Attaches the white share (tools/ball_look.py) to every candidate [lens, u, v, confidence] and reads the video once for it.
+    Raises OSError if the video ends before the last frame: a result with missing frames must never be taken for a complete one."""
     if all(len(c) >= 5 for cs in cands for c in cs):
         return cands
     cap = video_io.open_video(video)
@@ -76,10 +78,29 @@ def annotate_white(video, cands):
     for cs in cands:
         ok, image = cap.read()
         if not ok:
-            out.append([])
-            continue
+            raise OSError(f"Video ends after {len(out)} of {len(cands)} frames: {video} is cut off or damaged; "
+                          "the white share cannot be read for all candidates")
         out.append([[li, u, v, conf, ball_look.white_share((image[:half], image[half:])[int(li)], u, v)] for li, u, v, conf, *_ in cs])
     return out
+
+
+def read_cache(path):
+    """The candidates of a cache file, or None if it is missing or not a complete result (cut off while writing, wrong shape)."""
+    try:
+        cands = json.loads(Path(path).read_text())
+    except (OSError, ValueError):
+        return None
+    if not isinstance(cands, list) or not all(isinstance(cs, list) and all(isinstance(c, list) and len(c) >= 4 for c in cs) for cs in cands):
+        return None
+    return cands
+
+
+def write_cache(path, cands):
+    """Writes the cache in one step: a run that stops in between leaves no half file behind."""
+    path = Path(path)
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(json.dumps(cands))
+    tmp.replace(path)
 
 
 def lens_cutter(video):
@@ -252,14 +273,13 @@ def main(video, det_path, camera_path, base_dir=None, start=None):
     L, W = cam["pitch"]["length"], cam["pitch"]["width"]
 
     cache = Path(f"{det_path}.ballcands.json")   # raw hits: the search takes minutes, the selection seconds
-    if cache.exists():
-        cands = json.loads(cache.read_text())
-    else:
+    cands = read_cache(cache)
+    if cands is None:
         print("Searching for the ball in every frame ...", flush=True)
         cands = detect(video)
     if not all(len(c) >= 5 for cs in cands for c in cs):
         cands = annotate_white(video, cands)
-        cache.write_text(json.dumps(cands))
+        write_cache(cache, cands)
     n = len(cands)
     cands = [[c for c in cs if c[4] >= ball_look.MIN_WHITE] for cs in cands]   # false hits that do not look like a ball
     cands, dropped, static = split_static(cands, fps)
@@ -314,7 +334,7 @@ def main(video, det_path, camera_path, base_dir=None, start=None):
           f"{static} fixed spots excluded, of which {rest} frames connected as a resting ball, {local} frames by local follow-up search")
     if base_dir is not None:   # for comparison only: distance to Veo's ball track
         compare_veo(pos, fps, base_dir, float(start))
-    np.savez_compressed(f"{det_path}.ball.npz", pos=pos, pixel=pix, fps=fps, source=source)
+    atomic_write.save_npz(f"{det_path}.ball.npz", pos=pos, pixel=pix, fps=fps, source=source)
     print(f"-> {det_path}.ball.npz")
 
 

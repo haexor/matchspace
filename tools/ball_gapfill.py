@@ -45,8 +45,8 @@ def expected(pix: np.ndarray, known: np.ndarray, f: int):
     x = a if (a is not None and (b is None or f - a <= b - f)) else b
     lens, p = int(pix[x, 0]), pix[x, 1:].copy()
     step = 1 if x == a else -1   # velocity from the find before (or after), away from the edge of the gap
-    y = x - step
-    if 0 <= y < len(known) and known[y] and abs(y - x) <= VEL_FRAMES and pix[y, 0] == lens:
+    y = next((x - step * k for k in range(1, VEL_FRAMES + 1) if 0 <= x - step * k < len(known) and known[x - step * k]), None)   # nearest find within VEL_FRAMES
+    if y is not None and pix[y, 0] == lens:
         p = p + (pix[x, 1:] - pix[y, 1:]) * (f - x) / (x - y)
     return lens, float(p[0]), float(p[1]), radius
 

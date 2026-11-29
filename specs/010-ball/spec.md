@@ -116,20 +116,26 @@ The viewer user wants to see where the ball came from and is going, and no scene
   positions on the pitch (up to 2 m beside it) count. The ground position uses the ball centre at 0.11 m, so it is
   distorted for a high ball (tool comment).
 - **FR-004**: Gaps MUST be searched again locally (260 x 260 px crop, confidence from 0.05, radius 30 px plus 10 px
-  per frame up to 120, 8 rounds); the origin per frame (none, chain, rest, local) MUST be stored.
+  per frame up to 120, 8 rounds); the origin per frame (none, chain, rest, local) MUST be stored. Where only one find
+  is near a gap frame, the expected spot moves on with the velocity from the nearest find at most `VEL_FRAMES` = 3
+  frames further back (`tests/test_ball_gapfill_velocity.py`).
 
 - **FR-005**: Between contacts, at least 8 observations MUST be fitted to the viewing rays as rolling or as a
   projectile parabola (9.81 m/s²). Flight is chosen only if its residual error is below 0.7 times the rolling one,
   the apex is above 0.35 m, the path stays above ground (tolerance 0.12 m), at least 3 m in front of the camera,
   below 15 m and inside 65 x 45 m.
-- **FR-006**: A flight with a height uncertainty above `MAX_Z_SIGMA` = 0.6 m MUST NOT be reported. *Partly met:
-  the uncertainty is underestimated.*
+- **FR-006**: A flight with a height uncertainty above `MAX_Z_SIGMA` = 0.6 m MUST NOT be reported. The residual
+  variance behind the uncertainty MUST be divided by 2n − 6 (two independent equations per observation, six
+  unknowns), checked against a known noise (`tests/test_ball_physics_sigma.py`).
 - **FR-007**: A piece that two models explain at least twice as well after a cut (only above 0.05 m residual,
   depth 2, 8 observations per part) MUST be split (bounce, missed contact). *Partly met for 005 FR-009 ("bouncing
   with loss"): a bounce is two fitted pieces, there is no loss factor.*
 - **FR-008**: Neighbouring pieces MUST agree at their contact within `JUMP_M` = 1.5 m, else the more uncertain piece
-  is dropped. A fitted path reaches at most 6 frames past the last observation; a flight reaches as far as the track
-  stays within 0.10 m of the parabola.
+  is dropped. A join that stays must also not make the viewer refuse the scene: the ground step across it is at most
+  `scene_quality.BALL_JUMP_MS` / source fps per frame (times the number of frames in a hole at the join); the excess
+  is taken out of the following piece over `SOFTEN_FRAMES` = 8 frames (`soften_joins`, tied to the gate constant by
+  `tests/test_ball_join_gate.py`). A fitted path reaches at most 6 frames past the last observation; a flight reaches
+  as far as the track stays within 0.10 m of the parabola.
 - **FR-009**: Gaps in the 25 fps output MUST be closed: up to 0.8 s and 22 m/s in a straight line (short fast gaps
   between ground positions get an arc); longer ones (up to 3.5 s) only by a computed flight with residual error up to
   0.30 m and landing within 2.5 m of the seen place; otherwise empty. Raw detections outside fitted pieces are taken
@@ -142,8 +148,11 @@ The viewer user wants to see where the ball came from and is going, and no scene
 - **FR-011**: Exported contacts MUST carry time, kind, speeds from the spatial track, confidence and the nearest
   player within 1.5 m (hip to ball), or none. *Partly met for 005 FR-011: no body part or foot is reported.*
 - **FR-012**: A ball in hands MUST be recognised when the ray passes within 0.45 m of a wrist above 0.9 m for at least
-  6 frames (gaps up to 8; one player at a time, more hits win); its position is the wrist midpoint plus 0.05 m,
-  shifted towards the ray where the ball was seen. Contacts inside such a run are dropped, the release stays.
+  6 frames (gaps up to 8); at most one player holds the ball in a frame: where runs of two players overlap, more
+  hits win (a tie: the nearer hand on average, then the lower index) and the other keeps what is left if it still has
+  6 hits; extensions into unknown frames are shared by distance to the nearer run
+  (`tests/test_ball_carry_holder.py`). Its position is the wrist midpoint plus 0.05 m, shifted towards the ray where
+  the ball was seen. Contacts inside such a run are dropped, the release stays.
 - **FR-013**: A reliable flight starting within 1.5 m of the touchline, at least 1.3 m high, at most 25 m/s, without
   rolling in the 3 frames before MUST be a throw-in event; the thrower is the nearest player within 2.5 m.
 - **FR-014**: A flight's continuation (parabola from the last 12 frames, at most 4 s, landing, verdict at the goal line
@@ -204,14 +213,14 @@ FR-014 and FR-022 (inferred marking).
 
 | File | Responsibility | Tests |
 |------|----------------|-------|
-| `tools/veo_ball.py` | Video search, fixed spots, resting ball, chain, local follow-up | `tests/test_veo_ball.py` (selection logic only) |
+| `tools/veo_ball.py` | Video search, fixed spots, resting ball, chain, local follow-up | `tests/test_veo_ball.py` (selection logic), `tests/test_veo_ball_cache.py` (candidate cache, white-ball annotation errors) |
 | `tools/ball_look.py` | White share of a hit | `tests/test_ball_look.py` |
-| `tools/ball_gapfill.py` | Local crop search, expected spot, rounds | `tests/test_ball_gapfill.py` |
-| `tools/ball_physics.py` | Rolling and flight fit on rays, uncertainty, model choice, split | `tests/test_ball_physics.py` |
-| `tools/ball_motion.py` | Pieces between contacts, continuity, fit to viewing rays | `tests/test_ball_motion.py` |
+| `tools/ball_gapfill.py` | Local crop search, expected spot, rounds | `tests/test_ball_gapfill.py`, `tests/test_ball_gapfill_velocity.py` |
+| `tools/ball_physics.py` | Rolling and flight fit on rays, uncertainty, model choice, split | `tests/test_ball_physics.py`, `tests/test_ball_physics_sigma.py` |
+| `tools/ball_motion.py` | Pieces between contacts, continuity, join softening, fit to viewing rays | `tests/test_ball_motion.py`, `tests/test_ball_join_gate.py` |
 | `tools/ball_output.py` | Output track at the output rate, gap closing (bridging, computed flights, raw rescue) | `tests/test_ball_output.py` |
 | `tools/ball_events.py` | Contact search, kind, nearest foot (`assign`) | `tests/test_ball_events.py` |
-| `tools/ball_carry.py` | Ball in hands from ray and wrists | `tests/test_ball_carry.py` |
+| `tools/ball_carry.py` | Ball in hands from ray and wrists, one holder per frame | `tests/test_ball_carry.py`, `tests/test_ball_carry_holder.py` |
 | `tools/ball_outlook.py` | Parabola per flight, continuation, goal verdict, throw-ins | `tests/test_ball_outlook.py` |
 | `tools/game_analysis.py` | Offside line, shooting lane | `tests/test_game_analysis.py` |
 | `tools/ball_reference.py` | Contact reference format and validation | `tests/test_ball_reference.py` |
@@ -225,20 +234,23 @@ Wired in by `tools/scene_positions.py` (bridges the path), `tools/scene_output.p
 
 ## Known gaps and deviations
 
-- **Jump tolerance against the viewer gate.** `tools/ball_motion.py` accepts `JUMP_M` = 1.5 m between two pieces at a
-  contact (3-D distance, pieces up to 4 source frames apart). The gate in `tools/scene_quality.py` refuses the scene
-  if a single step of the ground position exceeds 25 m/s, 1.0 m per frame at 25 fps, with zero tolerance. The limits
-  are not derived from each other and no test relates them; a jump the path stage allows can trip the gate if it falls
-  within one or two output frames (how often was never measured). Elsewhere: 35 m/s in search and physics, 22 m/s for
-  gaps, 15 m/s for raw detections.
+- **Jump tolerance against the viewer gate.** *Fixed.* `JUMP_M` = 1.5 m (3-D distance between two pieces at a contact,
+  pieces up to 4 source frames apart) stays the ceiling for dropping a piece, but a join below it was a single-frame step
+  of up to 1.5 m, above the gate of `tools/scene_quality.py` (25 m/s, 1.0 m per frame at 25 fps). Measured on nine real
+  ball paths: 68 accepted joins, 2 above 0.83 m (one produced an output step of 26.5 m/s). `soften_joins` now
+  removes the excess from the piece behind a join, so a join never adds a step over the gate (the 25 fps output steps
+  at most fps / 25 times a source step); it reads the gate constant from `scene_quality`. Not covered: steps over the
+  gate inside one fitted piece (fast "rolling" fits of poor residual error, 26 output steps in two scenes) and
+  35 m/s in search and physics, 22 m/s for gaps, 15 m/s for raw detections.
 - **Gate before the gap filling.** `tools/scene_output.py` writes `quality` in `write_scene`;
   `tools/scene_fill.fill_scene` runs afterwards (`tools/veo_scene.py`). The straight connection of a gap (`MAX_SPEED`
   9.0 m/s in `fill_xy`) can put more than 1.0 m between two output frames after the check, and the gate in
   `web/track.js` loads the scene although it no longer keeps the 25 m/s limit. No test covers the order.
-- **Degrees of freedom of the height uncertainty.** In `tools/ball_physics.py` each observation adds three rows, but
-  after projecting off the ray they have rank 2. The residual variance is divided by 3n − 6, not 2n − 6, which
-  underestimates sigma (and `z_sigma`) by about 25 % at 8 observations and 18 % for long pieces; `MAX_Z_SIGMA` =
-  0.6 m is effectively 0.73 to 0.8 m. The rolling fit has the same flaw. No test checks it against a known error.
+- **Degrees of freedom of the height uncertainty.** *Fixed*: the residual variance is divided by 2n − 6. With the
+  corrected sigma and the unchanged `MAX_Z_SIGMA` = 0.6 m, no accepted flight changed on nine real ball paths (10 of
+  about 3,970 flight candidates crossed the limit, all of them rejected anyway for other reasons). The largest
+  accepted flight now has 0.54 m (it had 0.41 m), close to the limit. The rolling fit has the same count but its
+  uncertainty is not used.
 - **`inferred` never reaches the data or the viewer.** `tools/ball_motion.py` stores it in the path file;
   `OutputTrack.inferred` is read by nobody, `meta.json` has no such block, `web/` reads none (005 T023 says so). So 005
   FR-014, FR-022 (ball) and SC-005 are not met. `filled` from `tools/scene_fill.py` marks what that stage filled, not
@@ -272,6 +284,5 @@ Wired in by `tools/scene_positions.py` (bridges the path), `tools/scene_output.p
 
 ## Open questions
 
-- Should the gate's 25 m/s and the contact tolerance of 1.5 m be tied to one value?
 - Should `inferred` and the height uncertainty go into `meta.json` and the viewer, or does `filled` replace them?
 - Is the ball mode of the review tool still wanted, or should the reference be built another way?

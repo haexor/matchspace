@@ -87,12 +87,38 @@ def ball_in_hands(hands: np.ndarray) -> np.ndarray:
     return mid
 
 
+def claim(runs_: list, cores: list, T: int) -> list:
+    """Gives every frame to at most one holder. runs_ are the extended runs (from, to exclusive, player), cores the runs before extension; the same
+    index belongs together. A frame inside a core belongs to its player (cores never overlap); any other frame claimed by several extended runs goes to
+    the one whose core is nearest in time, a tie to the earlier core. Returns: runs (from, to exclusive, player), sorted, disjoint."""
+    holder = np.full(T, -1)
+    best = np.full(T, np.inf)
+    for (lo, hi, p), (a, b, _) in zip(runs_, cores):
+        for f in range(lo, hi):
+            d = 0 if a <= f < b else (a - f if f < a else f - (b - 1))
+            if d < best[f]:                       # cores come in time order: on a tie the earlier core keeps the frame
+                holder[f], best[f] = p, d
+    out, f = [], 0
+    while f < T:
+        if holder[f] < 0:
+            f += 1
+            continue
+        g = f
+        while g < T and holder[g] == holder[f]:
+            g += 1
+        out.append((f, g, int(holder[f])))
+        f = g
+    return out
+
+
 def carry(origins, directions, observed: np.ndarray, hands: np.ndarray, unknown: np.ndarray, track_xy: np.ndarray | None = None) -> tuple:
     """All runs in which a player holds the ball. origins/directions (T, 3) viewing ray per output frame (NaN without a find), observed (T,) ball detected,
     hands (P, T, 2, 3) wrists, unknown (T,) ball not known in the path, track_xy (T, 2) position of the ball track (where it
     deviates from the hands by more than WRONG_M, it is extended as well: the track then shows another ball on the ground).
-    Runs are searched for each player separately (another player whose hand happens to be close to the ray as well does not end it); if
-    runs of two players overlap, the one with more hits stays. Returns: (runs [(from, to, player)], xyz (T, 3) with the position in the runs, otherwise NaN)."""
+    Runs are searched for each player separately (another player whose hand happens to be close to the ray as well does not end it). At most one player holds
+    the ball in a frame: where candidate runs overlap, the one with more hits keeps the frames (a tie: the nearer hand on average, then the lower index) and the other
+    keeps what is left of it if that still has MIN_FRAMES hits; the extensions of two runs into unknown frames are shared by distance (claim).
+    Returns: (runs [(from, to, player)] sorted and disjoint, xyz (T, 3) with the position in the runs, otherwise NaN)."""
     T, P = len(observed), len(hands)
     near = np.full((P, T), np.inf)
     for f in range(T):
@@ -101,24 +127,31 @@ def carry(origins, directions, observed: np.ndarray, hands: np.ndarray, unknown:
     cand = []
     for p in range(P):
         owner = np.where(near[p] <= HELD_TOL, p, -2)
-        cand += [(a, b, p, int((owner[a:b] == p).sum())) for a, b, _ in runs(owner)]
+        for a, b, _ in runs(owner):
+            held = near[p, a:b] <= HELD_TOL
+            cand.append((a, b, p, int(held.sum()), float(near[p, a:b][held].mean())))
     taken, chosen = np.zeros(T, bool), []
-    for a, b, p, hits in sorted(cand, key=lambda c: -c[3]):
-        if not taken[a:b].any():
-            taken[a:b] = True
-            chosen.append((a, b, p))
-    found = []
-    for a, b, p in sorted(chosen):
+    for a, b, p, hits, mean_dist in sorted(cand, key=lambda c: (-c[3], c[4], c[2])):
+        f = a
+        while f < b:                                       # what the winners left of this run, piece by piece
+            if taken[f]:
+                f += 1
+                continue
+            g = f
+            while g < b and not taken[g]:
+                g += 1
+            mine = np.flatnonzero(near[p, f:g] <= HELD_TOL) + f
+            if len(mine) >= MIN_FRAMES:
+                chosen.append((int(mine[0]), int(mine[-1]) + 1, p))
+                taken[mine[0]:mine[-1] + 1] = True
+            f = g
+    chosen.sort()
+    extended = []
+    for a, b, p in chosen:
         mine = ball_in_hands(hands[p])
         far = ~unknown & (np.linalg.norm(track_xy - mine[:, :2], axis=1) > WRONG_M) if track_xy is not None else np.zeros(T, bool)
-        found += [(lo, hi, p) for lo, hi, _ in extend([(a, b, p)], unknown | np.nan_to_num(far, nan=False))]
-    merged = []
-    for a, b, p in sorted(found):          # merge overlapping runs of the same player
-        if merged and merged[-1][2] == p and a <= merged[-1][1]:
-            merged[-1] = (merged[-1][0], max(b, merged[-1][1]), p)
-        else:
-            merged.append((a, b, p))
-    found = merged
+        extended += extend([(a, b, p)], unknown | np.nan_to_num(far, nan=False))
+    found = claim(extended, chosen, T)
     xyz = np.full((T, 3), np.nan)
     for a, b, p in found:
         mid = ball_in_hands(hands[p])
