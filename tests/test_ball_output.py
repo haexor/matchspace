@@ -419,7 +419,7 @@ class FirstContactTest(unittest.TestCase):
         return np.tile(np.array(points, float)[None], (self.N, 1, 1))
 
     def test_the_first_frame_next_to_a_player_is_the_contact(self):
-        players = self.players([2.0, 0.0])                             # reached after 2 m = frame 10, within 0.8 m from frame 6
+        players = self.players([2.0, 0.0])                             # reached after 2 m = frame 10, within 0.8 m from frame 7 (at frame 6 it is exactly 0.8 m away)
         self.assertEqual(bo._first_contact(range(1, 30), self.P0, self.V, 0, self.FPS, players, 0), 7)
 
     def test_a_player_far_off_the_line_is_no_contact(self):

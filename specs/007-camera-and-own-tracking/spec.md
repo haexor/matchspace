@@ -213,7 +213,7 @@ computed ground position is from the truth.
 | `tools/body_colour.py` | Trunk chromaticity per body reading, team reference colours | `tests/test_body_pose.py` |
 | `tools/track_players.py` | Ground points, Kalman tracking, stitching, bib split, vendor comparison | `tests/test_jersey_eval.py` (`match_reference` only) |
 | `tools/track_limits.py` | Splitting jumps, speed and acceleration limits | none |
-| `tools/own_scene.py` | Team, goalkeeper, non-player decision, naming, identity file; ball helpers (ball group) | `tests/test_own_scene.py`, `tests/test_ball_motion.py` |
+| `tools/own_scene.py` | Team, goalkeeper, non-player decision, naming, identity file; ball helpers (ball group) | `tests/test_own_scene.py` |
 | `tools/own_match.py`, `tools/no_veo_check.py` | Match description check, own match folder, scene clock; audit-hook run proving no vendor file is opened | `tests/test_own_match.py`, `tests/test_no_veo_check.py` |
 | `tools/line_check.py` | Ground position check at foot-on-line spots | `tests/test_line_check.py` (helpers only) |
 | `tools/veo_align.py`, `tools/veo_tracks.py` | Vendor shares to real pitch, time offset; vendor tracks in metres | `tests/test_veo_tracks.py` (number vote only) |
