@@ -454,6 +454,22 @@ class FolderNamesTest(Case):
         self.run_main(self.root, "--apply", "--rename-folders")
         self.assertTrue((self.root / "data" / "veo-scene-close2-photo").is_dir())
 
+    def test_a_folder_name_with_a_newline_does_not_abort_the_plan(self):
+        self.assertEqual(mig.folder_token("na\nh2"), "na\nh2")
+        make_scene(self.root / "data", "veo-szene-a\nb")
+        self.assertEqual(self.run_main(self.root, "--rename-folders")[0], 0)
+
+    def test_a_reference_is_not_rewritten_when_its_folder_rename_loses_a_duplicate_target(self):
+        data = self.root / "data"
+        make_scene(data, "veo-szene-close2")
+        make_scene(data, "veo-szene-nah2")
+        put(data / "a.identity.json", {"scene": str(data / "veo-szene-nah2"), "teams": {}})
+        code, out, _ = self.run_main(self.root, "--apply", "--rename-folders")
+        self.assertEqual(code, 1)
+        self.assertIn("conflict", out)
+        self.assertTrue((data / "veo-szene-nah2").is_dir())
+        self.assertEqual(get(data / "a.identity.json")["scene"], str(data / "veo-szene-nah2"))
+
     def test_the_scene_field_of_identity_files_follows_a_renamed_scene_folder_and_other_names_stay(self):
         self.build()
         self.apply(mig.plan([self.root], True))
