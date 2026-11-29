@@ -58,20 +58,23 @@ def main():
     ap.add_argument("--to", type=int, default=None, dest="end")
     a = ap.parse_args()
     from playwright.sync_api import sync_playwright
-    server = viewer_shot.serve(viewer_shot.WEB)
+    server = viewer_shot.serve()
     args, env = viewer_shot.browser_options(os.environ)
     began = time.time()
     with sync_playwright() as p:
         browser = p.chromium.launch(args=args, env=env)
-        page = browser.new_page(viewport={"width": 640, "height": 400})
+        page = browser.new_page(viewport={"width": 640, "height": 400}, locale=viewer_shot.LOCALE)
         page.on("pageerror", lambda e: print("Page error:", str(e)[:200]))
         page.goto(f"http://127.0.0.1:{server.server_address[1]}/?match={a.scene}&ui=0&ref=0&bake=1&mode=free&t={a.start / 25}")
-        page.wait_for_function(viewer_shot.LOADING, timeout=120000)
+        page.wait_for_function(viewer_shot.READY, timeout=120000)
+        message = viewer_shot.state_problem(page.evaluate(viewer_shot.STATE))
+        if message:
+            raise SystemExit(message)
         page.wait_for_function("window.__bake && window.__bake.avatars.size > 0", timeout=120000)
         page.wait_for_timeout(2000)
         static = page.evaluate(STATIC)
-        fps = page.evaluate("document.getElementById('seek').max")
-        last = int(fps) if a.end is None else a.end
+        total = page.evaluate("window.__bake.frames")
+        last = total - 1 if a.end is None else a.end
         frames = {}
         for f in range(a.start, last + 1):
             frames[f] = page.evaluate(FRAME, f)

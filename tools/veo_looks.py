@@ -21,7 +21,7 @@ shirt numbers cannot be made out. Light and shadow of the match day are baked in
 Usage (after tools/veo_scene.py, which writes DETECTIONS.json.players.npz):
     .venv/bin/python tools/veo_looks.py SCENEVIDEO DETECTIONS.json CAMERA.json BACKGROUND.png SCENE_DIR [CHECK_IMAGE.jpg] [--quality P] [--alignment N] [--mask] [--views N]
 
-Writes SCENE_DIR/looks.png and the "looks" entry in meta.json. web/avatar.js computes the same coordinates
+Writes SCENE_DIR/looks.png and the "looks" entry in meta.json. web/app/lib/scene/avatar.js computes the same coordinates
 for every point of the body model from the rest pose and reads the colour there.
 """
 import argparse

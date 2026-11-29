@@ -6,15 +6,25 @@ Current state: a web viewer that plays back tracking data in the project's own f
 ## Starting the viewer
 
 ```sh
-python3 -m http.server 8765 --directory web
-# then open http://localhost:8765
+nix develop --command pnpm -C web install   # first time
+nix develop --command pnpm -C web dev       # serves web/data and web/models too
+# then open http://127.0.0.1:8765
 ```
 
-URL parameters: `?match=game1` (folder under `web/data/`), `&t=600` (start time in
+The viewer is a Nuxt 4 app in `web/` (static build; Node and pnpm come from the dev shell). Other commands:
+`pnpm -C web generate|lint|typecheck|test` (run them with `nix develop --command`). The build lands in `web/.output/public`;
+the Python tools `viewer_shot.py`, `avatar_bake.py` and `review_server.py` need it. Texts are in `web/i18n/locales/{de,en}.json`:
+the browser language selects German or English (default German). More in `web/README.md`.
+
+Pages: `/` (match viewer), `/player` (single player), `/play` (play preview), `/review` (review tool, only behind
+`tools/review_server.py`).
+
+URL parameters of `/`: `?match=game1` (folder under `web/data/`), `&t=600` (start time in
 seconds), `&mode=free|follow|fp`, `&player=own-9`, `&look=body|sticks|simple` (body model,
 stick skeleton or simple figure), `&zoom=0.5` (camera distance when following), `&orbit=90` and
 `&tilt=0.5` (direction and height of the follow camera), `&view=top`, `&ui=0` (without controls, for
-videos), `&labels=0` (without number tags and rings).
+videos), `&labels=0` (without number tags and rings). Further parameters: `trail`, `ref`, `bake`, `kit`, `layer`, `far`.
+`/player` takes `match`, `player`, `frame`, `tpose`, `layer`, `kit`, `cam`; `/play` takes `match`, `player`, `kit`.
 
 The body model is located at `web/models/player/player.glb` (source and licence in `LICENSE.txt` next to it); if it is missing, the viewer shows stick skeletons.
 It supplies only the shape. The appearance comes from the video: If a match has a `looks.png` (see
@@ -23,10 +33,12 @@ boots, skin, hair). Without it, the kit is one colour per body region; the defau
 team colour from `meta.json` (`teams.<team>.kit` with `shirt`, `shorts`, `socks` overrides it).
 Matches with images from the video are lit under an overcast sky as on the day of recording.
 
-Structure of the viewer (`web/`): `main.js` holds scene, actors, controls and the render loop; the parts live in their own modules:
-`track.js` (load and sample match data and poses), `stadium.js` (pitch, backdrop, goals), `props.js` (number tag,
-ball), `looks.js` (video texture and shirt per player), `avatar.js` (map the body model onto the joints),
-`avatar-body.js` (reshape and dress the model) and `avatar-look.js` (video texture on the model, shader).
+Structure of the viewer (`web/`): the pages are in `app/pages/` (`index.vue`, `player.vue`, `play.vue`, `review.vue`), their
+components in `app/components/`. The scene code is in `app/lib/scene/`: `track.ts` (load and sample match data and poses),
+`stadium.js` (pitch, backdrop, goals), `props.js` (number tag, ball), `looks.js` (video texture and shirt per player),
+`avatar.js` (map the body model onto the joints), `avatar-body.js` (reshape and dress the model) and `avatar-look.js` (video
+texture on the model, shader). The play logic is in `app/lib/play/`, the review logic in `app/lib/review/`; three.js comes
+from the npm package.
 
 ## Generating sample data
 
@@ -89,12 +101,12 @@ python3 tools/convert_veo.py $V/export.json web/data/veo-2026-11-01 $W/veo_align
 #        $W/scene_705.det.json web/data/match-2026-11-01 web/data/veo-scene-705-own
 #    only for checking: decide disputed spots yourself, then measure against the own reference (Veo only with --veo)
 #    .venv/bin/python tools/review_spots.py $W/scene_705.det.json $W/camera.json
-#    .venv/bin/python tools/review_server.py $W/scene_705.mp4 $W/scene_705.det.json   # browser: http://127.0.0.1:8766/
+#    .venv/bin/python tools/review_server.py $W/scene_705.mp4 $W/scene_705.det.json   # prints the page URL (/review)
 #    .venv/bin/python tools/jersey_eval.py $W/scene_705.det.json $W/camera.json [--veo $V $W/veo_align.json 705]
 #    .venv/bin/python tools/line_check.py $W/scene_705.mp4 $W/scene_705.det.json $W/camera.json web/data/veo-scene-705-own
 # 6. Appearance per player from the video (about 4 minutes per scene); repeat after every new pose
 .venv/bin/python tools/veo_looks.py $W/scene_705.mp4 $W/scene_705.det.json $W/camera.json $W/background.png web/data/veo-scene-705
-# then http://localhost:8765/?match=veo-2026-11-01 or ?match=veo-scene-705
+# then http://127.0.0.1:8765/?match=veo-2026-11-01 or ?match=veo-scene-705
 # 7. Pose from the body model instead of from the template (about 8 s per frame with 16 people, GPU; setup see below).
 #    Runs on a finished scene (paths of the players) and is read afterwards when the scene is rebuilt:
 #    models/sam-3d-body/.venv-sam/bin/python tools/veo_body.py web/data/veo-scene-705-own $W/camera.json $W/scene_705.mp4 \
@@ -105,7 +117,7 @@ python3 tools/convert_veo.py $V/export.json web/data/veo-2026-11-01 $W/veo_align
 #    .venv/bin/python tools/scene_reference.py web/data/veo-scene-705-own $W/camera.json $W/scene_705.mp4
 # 9. Sharp back and front views per player with an image AI (OpenRouter, paid; key OPENROUTER_API_KEY in .env, see .env.example).
 #    --dry-run only selects the crops and states the costs; without --dry-run it generates (cache, cost limit --max-cost).
-#    Mesh: tools/avatar_bake.py (once, viewer with ?bake=1). Result: new scene, single view http://localhost:8765/player.html?match=NAME&player=own-6
+#    Mesh: tools/avatar_bake.py (once, needs the build: `pnpm -C web generate`; the viewer runs with ?bake=1). Result: new scene, single view http://127.0.0.1:8765/player?match=NAME&player=own-6
 #    .venv/bin/python tools/looks_ai.py $W/scene_705.mp4 $W/scene_705.det.json $W/camera.json $W/background.png web/data/veo-scene-705-own \
 #        data/work/mesh.pkl --work-dir data/work/ai-705 --output web/data/veo-scene-705-ai [--dry-run]
 ```
@@ -304,8 +316,8 @@ its own browser (`playwright install chromium`) and the graphics of the machine.
   `team_detect.py` detects team colours and long sleeves itself (the back lettering only if it is confidently legible, otherwise the back stays plain),
   `photo_ai.py` has an image AI (default GPT Image 2.5 via OpenRouter, Meta Muse as a fallback; comparison in `photo_ai_bench.py`) generate a straight view from crop,
   colours and number (the front view gets the back view as a reference), `looks_from_photo.py` lays the views over the joint points
-  onto trunk, head, legs and arms of the avatar. `kit_sheet.py` has a sheet drawn per team with shirt (front, back, without number), shorts and socks individually on a neutral background (about 0.04 to 0.08 USD per sheet), `kit_player.py` reads per player base layer and boot colour from the video texture; `web/garments.js` uses these to put on own clothing shells by default (`?kit=0` shows the old body texture). The face is a plausible substitute, not a likeness. The images go to a third-party service (youth players): decide deliberately.
-- Controlling a player (preview): `web/play.html?match=SCENE&player=own-6`, W A S D, Shift, Space, E. Values per player in `web/profile.js`, rating from the paths with `tools/player_rating.py`; see `docs/play/README.md`.
+  onto trunk, head, legs and arms of the avatar. `kit_sheet.py` has a sheet drawn per team with shirt (front, back, without number), shorts and socks individually on a neutral background (about 0.04 to 0.08 USD per sheet), `kit_player.py` reads per player base layer and boot colour from the video texture; `web/app/lib/scene/garments.js` uses these to put on own clothing shells by default (`?kit=0` shows the old body texture). The face is a plausible substitute, not a likeness. The images go to a third-party service (youth players): decide deliberately.
+- Controlling a player (preview): `/play?match=SCENE&player=own-6` (http://127.0.0.1:8765), W A S D, Shift, Space, E. Values per player in `web/app/lib/play/profile.ts`, rating from the paths with `tools/player_rating.py`; see `docs/play/README.md`.
 - Intermediate results are stored next to the detections: `*.det.json.keypoints.npz` (joint points per box),
   `*.det.json.virtual.npz` (search for players without a box) and `*.det.json.players.npz` (joint points,
   body height and lying per player, for `veo_looks.py`). They stay local with the raw data.

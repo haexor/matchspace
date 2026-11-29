@@ -62,8 +62,8 @@ In addition, `meta.json` must have the same checksum before and after the measur
 Per scene, choose 10 former break points from the output of step 1 and follow the player:
 
 ```sh
-cd web && python3 -m http.server 8765
-# http://localhost:8765/?match=veo-scene-705-own&player=own-15&mode=follow&t=…
+nix develop --command pnpm -C web dev   # serves web/data and web/models too
+# http://127.0.0.1:8765/?match=veo-scene-705-own&player=own-15&mode=follow&t=…
 ```
 
 **Expected**: In at least 8 of 10 cases the camera stays with the correct player. Cross-checking is done

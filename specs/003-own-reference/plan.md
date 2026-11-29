@@ -45,7 +45,7 @@ Own match folder under `web/data/<spiel>/` (`<spiel>` = match; not checked in).
 
 **Target Platform**: Linux; review tool in Chromium or Firefox on the same computer
 
-**Project Type**: command-line tools (`tools/`) plus a local page (`web/review/`)
+**Project Type**: command-line tools (`tools/`) plus a local page (the `/review` route of the web app in `web/`)
 
 **Performance Goals**: find spots in under 10 s per scene; page jumps to the next spot without noticeable waiting;
 deciding takes at most 10 minutes per scene (SC-001); position check under 1 minute per scene
@@ -91,7 +91,7 @@ Checked against `.spaex/constitution.md`.
 | `jersey_eval` (`evaluate`, `wrong_time_share`, `switches`, `depth_offset`) | metrics stay, the truth becomes exchangeable (reference or Veo); `depth_offset` and `shift_depth` are dropped |
 | `identity_link`, `own_scene.split_and_link` | provide splits and merges for the disputed spots; `own_scene` writes the assignment file |
 | `track_players.match_reference` | stays for the Veo column (matching via ground position) |
-| Viewer `web/main.js` | unchanged; the review tool's page is separate (`web/review/`) |
+| Viewer (`web/app/pages/index.vue`) | unchanged; the review tool's page is separate (`web/app/pages/review.vue`) |
 
 **Result**: Gate passed.
 
@@ -122,8 +122,7 @@ tools/
 ├── veo_scene.py         # CHANGE (small): without Veo only the own match folder
 └── veo_camera.py        # CHANGE: start without Veo camera position and corners
 
-web/review/
-├── index.html, review.js, review.css   # NEW: review tool
+web/app/pages/review.vue, web/app/lib/review/   # NEW: review tool
 
 tests/ (see Testing)
 docs/adr/0003-own-reference.md
@@ -138,7 +137,7 @@ access. The page lives separately from the viewer so that the latter stays uncha
 ```text
 veo_scene (without Veo, own match folder) ──▶ {det}.identity.json
 review_spots ──▶ {det}.reference.json (spots)
-review_server + web/review ──▶ user decides ──▶ {det}.reference.json (answers)
+review_server + /review page ──▶ user decides ──▶ {det}.reference.json (answers)
 jersey_eval: identity + reference ──▶ metrics; optionally --veo: second column and contradictions
 line_check: ankles on pitch lines ──▶ depth error per source ──▶ if needed correction in veo_scene
 no_veo_check: check run without access to Veo files
@@ -149,7 +148,7 @@ no_veo_check: check run without access to Veo files
 1. `refactor(identity):` `own_scene` writes `{det}.identity.json` (without behaviour change).
 2. `feat(reference):` `reference.py` and `review_spots.py` with tests; measure the number of spots per scene
    (expectation 30–50).
-3. `feat(reference):` `review_server.py` and `web/review/` with tests; screenshot in the scratchpad.
+3. `feat(reference):` `review_server.py` and the `/review` page (`web/app/pages/review.vue`, `web/app/lib/review/`) with tests; screenshot in the scratchpad.
 4. **User step**: You decide the disputed spots of 705 and 722, time stopped, plus 5 repetitions per scene. Without
    this step there are no own measured values.
 5. `feat(numbers):` `jersey_eval.py` against the reference, Veo as a second column; re-determine the measured values

@@ -1,0 +1,82 @@
+import { toast } from 'vue-sonner'
+import { loadAvatars } from '~/lib/scene/avatar'
+import { createLooks } from '~/lib/scene/looks'
+import { SceneLoadError, loadTrack, sceneBase } from '~/lib/scene/track'
+import type { Track } from '~/lib/scene/track'
+import type { Layer } from '~/lib/query'
+
+export type AvatarFactory = Awaited<ReturnType<typeof loadAvatars>>
+export type Looks = ReturnType<typeof createLooks>
+
+export interface SceneAssetOptions {
+  /** URL parameter far=1: open a scene although its quality gate failed. */
+  allowFar: boolean
+  /** Clothing as shells from the kit sheet (false: the old body texture). */
+  kit: boolean
+  layer: Layer
+}
+
+export interface SceneAssets {
+  track: Track
+  /** Directory url of the scene (`<baseURL>data/<match>/`). */
+  base: string
+  looks: Looks
+  /**
+   * The body model factory, ready once the model and the looks are loaded; null where the scene has no poses or a
+   * warning toast reported that they could not be loaded. The match viewer draws skeletons meanwhile and need not wait;
+   * the pages that show only figures await it.
+   */
+  avatars: Promise<AvatarFactory | null>
+}
+
+/**
+ * Loads what every scene page needs: the track, the looks and the body model. A scene that cannot be loaded and a texture
+ * that could not be loaded show as a toast (catalogue `scene.error.*`, `scene.warning.*`); call it in `setup`, `load` later
+ * (it is the body of the `build` callback of useThreeStage).
+ */
+export function useSceneAssets(match: string, options: SceneAssetOptions) {
+  const { t } = useI18n({ useScope: 'global' })
+  const baseURL = useRuntimeConfig().app.baseURL
+  const route = useRoute()
+  const router = useRouter()
+  const failure = shallowRef<SceneLoadError | null>(null)
+
+  const warn = (key: string, params: Record<string, string | number> = {}) => toast.error(t(`scene.warning.${key}`, params), { id: `scene-warning-${key}` })
+
+  async function load(): Promise<SceneAssets> {
+    try {
+      const base = sceneBase(baseURL, match)
+      const track = await loadTrack(base, (url, init) => fetch(url, init), {
+        allowFar: options.allowFar,
+        onWarning: ({ chunk }) => warn('poseChunk', { chunk }),
+      })
+      const looks = createLooks(track.meta, base, (code) => warn(code))
+      const avatars = track.poses
+        ? Promise.all([loadAvatars(`${baseURL}models/player/player.glb`, { kit: options.kit, layer: options.layer }), looks.loadLooks()])
+          .then(([factory]): AvatarFactory | null => factory)
+          .catch((cause) => {
+            console.error('the body model or the looks could not be loaded', cause) // the toast names no reason
+            warn('modelMissing')
+            return null
+          })
+        : Promise.resolve(null)
+      return { track, base, looks, avatars }
+    } catch (cause) {
+      if (cause instanceof SceneLoadError) {
+        failure.value = cause
+        toast.error(t(`scene.error.${cause.code}`, cause.params), { id: 'scene-load' })
+      }
+      throw cause
+    }
+  }
+
+  /** The scene was refused by its quality gate: the page offers `openAnyway` (a button with `scene.openAnyway`, no message line). */
+  const canOpenAnyway = computed(() => failure.value?.code === 'tooFar' || failure.value?.code === 'ballJumps')
+
+  /** Reloads the page with far=1. */
+  function openAnyway() {
+    window.location.assign(router.resolve({ path: route.path, query: { ...route.query, far: '1' } }).href)
+  }
+
+  return { load, canOpenAnyway, openAnyway }
+}

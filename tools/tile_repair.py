@@ -14,7 +14,7 @@ FACE_Z, FACE_TOP, FACE_X = (0.0, 0.03), (1.75, 1.79), (0.082, 0.1)      # m: fac
 GARMENT_WAIST, GARMENT_SEAM, GARMENT_SEAM_MARGIN = 0.954, 0.12, 12.0      # shirt/shorts seam: height of the hip (m, rest pose: pelvis bone + 5 mm), width of the band around it (m), distance in Lab by which the other fabric colour must be closer
 GARMENT_SKIN_CHROMA, GARMENT_DARK_L, GARMENT_DARK_REL, GARMENT_MAX_Y = 16.0, 45.0, 0.7, 1.49      # fabric: colour distance (a, b in Lab) to the skin below which a texel counts as skin; brightness (0 to 255) below which fabric counts as dark, and share of the fabric brightness below which a texel counts as an error; height (m) from which the neckline begins
 GAP_SPREAD = 17            # texels: this far the skin colour extends beyond the edge of the mesh surface (head/neck, neck/torso)
-NECKLINE, NECKLINE_EDGE = (0.018, 0.55, 0.3), 0.008      # neckline of the shirt as in the viewer (fields in web/avatar.js): height above the neck bone, rise per m sideways, rise per m backwards (up to 6 cm); soft edge in m
+NECKLINE, NECKLINE_EDGE = (0.018, 0.55, 0.3), 0.008      # neckline of the shirt as in the viewer (fields in web/app/lib/scene/avatar.js): height above the neck bone, rise per m sideways, rise per m backwards (up to 6 cm); soft edge in m
 NECK_RADII, NECK_EDGE = (0.09, 0.09), (1.0, 1.25)      # m: neck tube: semi-axes (x, z) around the neck bone; skin up to the edge (fraction, soft from to)
 NECK_LOW = (1.655, 1.685)      # m: below this the head (jaw, nape) is skin all round; up to 1.685 m soft transition to the hair
 LIPS_Y, LIPS_RADIUS, LIP_TINT = 1.618, (0.024, 0.0075), (0.82, 0.74, 1.0)      # m: mouth (height, semi-axes x/y) and colour factor (BGR) of the lips relative to the skin
@@ -61,7 +61,7 @@ def spread_into_gaps(weight, ok, size=GAP_SPREAD):
 
 def garment_cleanup(tile, wear, ok, P, skin_lab, skin_bgr):
     """Remove holes, spikes and specks in shirt, shorts and socks: The mesh knows per texel what is worn there (`wear`: shirt, shorts, socks; metres, positive = covered, like
-    `fields` in web/avatar.js). Texels of a garment that are skin-coloured or (for light fabric) black get the fabric colour (median of the remaining texels of the piece); texels without
+    `fields` in web/app/lib/scene/avatar.js). Texels of a garment that are skin-coloured or (for light fabric) black get the fabric colour (median of the remaining texels of the piece); texels without
     clothing (legs between shorts and socks, knee) get the player's skin colour throughout. The photo does not hit hem and hip exactly, and what the arm or another player covers stood as skin
     or black in the fabric (spikes at the hem, stripes at the hip, tears at the knee). Real patterns (stripes, number, collar) are neither skin-coloured nor black and remain."""
     h, w = tile.shape[:2]
@@ -133,7 +133,7 @@ def model_face(tile, shape, P, ok, skin_bgr):
 
 def model_neck(tile, P, skin_bgr, ok, neck):
     """Neck on the torso in the player's skin colour instead of read from the photo: The photo gave blotchy, pink skin at nape and shoulder and a different tone from the face (the neck
-    looked stuck on). Skin is whatever lies above the neckline of the shirt (the same cut-out as in the viewer, `fields` in web/avatar.js: V-shaped, higher at the back; `neck` is the
+    looked stuck on). Skin is whatever lies above the neckline of the shirt (the same cut-out as in the viewer, `fields` in web/app/lib/scene/avatar.js: V-shaped, higher at the back; `neck` is the
     neck bone) and inside the ellipse NECK_RADII around the neck axis. The collar runs as a ring at the neckline; skin and print blend softly into each other."""
     h, w = tile.shape[:2]
     x, y, z = np.nan_to_num(P[:, 0]), np.nan_to_num(P[:, 1]), np.nan_to_num(P[:, 2])

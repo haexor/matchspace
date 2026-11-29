@@ -1,0 +1,55 @@
+<script setup lang="ts">
+import type { StageStatus } from '~/composables/useThreeStage'
+import type { Track } from '~/lib/scene/track'
+
+/** Title, standing state and help text over the scene: the loading text while the scene loads, then the source, rate,
+ *  pitch size and where the body poses come from. A refused scene shows the "open anyway" button (the reason is a toast). */
+const props = defineProps<{
+  track: Track | null
+  status: StageStatus
+  canOpenAnyway: boolean
+}>()
+defineEmits<{ openAnyway: [] }>()
+
+const { t } = useI18n({ useScope: 'global' })
+
+const round1 = (value: number) => Math.round(value * 10) / 10
+
+const info = computed(() => {
+  const track = props.track
+  if (!track) return ''
+  const summary = t('viewer.status.summary', {
+    name: track.meta.source.name,
+    fps: track.meta.fps,
+    length: round1(track.length),
+    width: round1(track.width),
+  })
+  const poses = track.poses
+  if (!poses) return summary
+  if (poses.synthetic) return summary + t('viewer.status.pose.synthetic')
+  if (poses.estimatedShare === undefined) return summary + t('viewer.status.pose.estimated')
+  return summary + t('viewer.status.pose.share', { percent: Math.round(poses.estimatedShare * 100) })
+})
+</script>
+
+<template>
+  <div class="pointer-events-none absolute inset-x-3 top-2.5 flex items-start justify-between gap-4 [text-shadow:0_1px_3px_#000]">
+    <div>
+      <b class="text-base tracking-[0.04em]">{{ t('viewer.brand') }}</b>
+      <p class="opacity-85">
+        <template v-if="status === 'loading'">{{ t('scene.loading') }}</template>
+        <template v-else>{{ info }}</template>
+      </p>
+      <UiButton
+        v-if="canOpenAnyway"
+        class="pointer-events-auto mt-2"
+        variant="outline"
+        size="sm"
+        @click="$emit('openAnyway')"
+      >
+        {{ t('scene.openAnyway') }}
+      </UiButton>
+    </div>
+    <p class="hidden max-w-65 text-right text-xs opacity-70 min-[700px]:block">{{ t('viewer.help') }}</p>
+  </div>
+</template>

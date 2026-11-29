@@ -113,7 +113,7 @@ contains no images and no names.
   - **Reachability**: The server listens only on `127.0.0.1`.
 - [X] T010 [US1] `tools/review_server.py` per [contracts/review-api.md](contracts/review-api.md) (standard library
   only; atomic writing via temporary file and rename).
-- [X] T011 [US1] `web/review/index.html`, `review.js`, `review.css`:
+- [X] T011 [US1] `/review` page: `web/app/pages/review.vue`, `web/app/components/review/`, `web/app/lib/review/`:
   - **Display**: List of the spots with reason and state. For each spot the clip plays in a loop; lens cropped and
     enlarged, boxes of those involved with letters, before and after.
   - **Keys**:
@@ -251,7 +251,7 @@ and the clock is correct.
   - `git ls-files` without new image files;
   - `git grep -nE "/home/|~/" -- . ':!specs'` empty;
   - new modules under 400 lines;
-  - the page loads nothing from outside (`grep -n "http" web/review/*`).
+  - the page loads nothing from outside (`grep -rn "http" web/app/pages/review.vue web/app/components/review web/app/lib/review`).
 - [X] T031 Walk through [quickstart.md](quickstart.md) (result and missed goals: research.md R16).
   - Record measured values and missed goals in [research.md](research.md) and at the end of this file.
   - Commit `docs: record own reference results`.

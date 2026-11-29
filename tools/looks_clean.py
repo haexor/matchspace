@@ -2,7 +2,7 @@
 """Prepare the players' video texture: remove the print blob, clean the boots, enlarge the atlas.
 
 The video texture (tools/veo_looks.py) has only 64 × 64 texels per player for the whole torso; the print on the back is about 20 pixels wide
-in the video and becomes a smeared blob with smear streaks there. The viewer prints the shirt number itself, sharp, onto the shirt (web/avatar.js,
+in the video and becomes a smeared blob with smear streaks there. The viewer prints the shirt number itself, sharp, onto the shirt (web/app/lib/scene/avatar.js,
 where the number is known). The smeared blob gets in the way behind it. Here:
  1. The blob of the shirt number (and whatever print is smeared beneath it) is covered with the surrounding shirt colour, but only for players with a
     known number: With an unknown number the blob at least shows that something is printed there. Small lettering (club, sponsor) cannot be read from

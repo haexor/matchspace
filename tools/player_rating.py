@@ -3,7 +3,7 @@
 
 From the paths (tracks.bin, positions only) and the ball contacts (meta.json `ballContacts`) the following is measured per player: distance covered, top speed, sprints, ball contacts.
 From this two things arise, both only from measured values, nothing is estimated or entered:
-- Values for the player profile (web/profile.js), as far as they can be measured: pace (from the top speed), acceleration (from the greatest acceleration), stamina
+- Values for the player profile (web/app/lib/play/profile.ts), as far as they can be measured: pace (from the top speed), acceleration (from the greatest acceleration), stamina
   (from the distance covered per minute compared with the others). Everything else (dribbling, duels, shooting, passing) stays at the default until it can be measured.
 - A match rating from 1 to 10: how much a player has achieved in this match compared with the others (mean of the distances from the average of all
   players in each measured quantity, 6 = average). It needs enough players (MIN_PEERS) and enough time seen (MIN_SECONDS); otherwise it stays empty.
@@ -12,7 +12,7 @@ A short scene (seconds) says little about stamina and rating: the values are mea
 
 Usage:
     .venv/bin/python tools/player_rating.py SCENE_DIR [--write]
---write stores `profile` (ratings, match) per player in meta.json; the viewer (web/play.html) reads the values from there.
+--write stores `profile` (ratings, match) per player in meta.json; the viewer (the /play page) reads the values from there.
 """
 import argparse
 import json
@@ -31,7 +31,7 @@ SPRINT_MIN_S = 1.0        # ... if it lasts at least this long
 ACCEL_WINDOW_S = 1.0      # s: window over which the acceleration is measured
 MIN_SECONDS = 30.0        # s of time seen from which stamina and rating say something
 MIN_PEERS = 4             # players with enough data from which a comparison is possible
-PACE_RANGE = (4.6, 8.8)   # m/s: top speed corresponding to value 0 and 99 (same as physicsOf in web/profile.js)
+PACE_RANGE = (4.6, 8.8)   # m/s: top speed corresponding to value 0 and 99 (same as physicsOf in web/app/lib/play/profile.ts)
 ACCEL_RANGE = (2.0, 5.5)  # m/s²: greatest acceleration corresponding to value 0 and 99
 STAMINA_AROUND = 70       # stamina value for the mean distance covered per minute; each standard deviation more: +15
 WEIGHTS = {"distancePerMin": 1.0, "topSpeed": 1.0, "sprintsPerMin": 0.7, "touchesPerMin": 0.8}   # weights of the quantities in the rating

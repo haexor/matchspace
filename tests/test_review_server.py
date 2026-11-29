@@ -31,10 +31,15 @@ class ServerTest(unittest.TestCase):
                         {"A": "A", "B": "B"}, 2.0)
         self.ref_path = Path(f"{det}.reference.json")
         self.ref_path.write_text(json.dumps(ref.to_json("scene", "x", [spot], [], 1)))
-        web = d / "web"
-        web.mkdir()
-        for name in ("index.html", "review.js", "review.css"):
-            (web / name).write_text(name)
+        web = d / "build"   # a fake build of the web app
+        (web / "review").mkdir(parents=True)
+        (web / "_nuxt" / "sub").mkdir(parents=True)
+        (web / "review" / "index.html").write_text("index.html")
+        (web / "index.html").write_text("main page")
+        (web / "_nuxt" / "app.js").write_text("app.js")
+        (web / "_nuxt" / "app.css").write_text("app.css")
+        (web / "_nuxt" / "sub" / "x.js").write_text("x.js")
+        (d / "x").write_text("outside the build")
         self.server = rv.make_server(rv.Review(d / "scene.mp4", det, web), 0)
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
         self.addCleanup(self.server.server_close)
@@ -56,7 +61,8 @@ class ServerTest(unittest.TestCase):
         self.assertEqual((r.status, len(r.read()), r.headers["Content-Range"]), (206, 100, "bytes 0-99/1024"))
 
     def test_page_and_spots(self):
-        self.assertEqual(self.get("/").read(), b"index.html")
+        for path in ("/review", "/review/", "/review?spot=2"):
+            self.assertEqual(self.get(path).read(), b"index.html", path)
         data = json.loads(self.get("/spots").read())
         self.assertEqual((len(data["spots"]), data["open"], data["fps"]), (1, 1, 10))
 
@@ -82,9 +88,24 @@ class ServerTest(unittest.TestCase):
             self.assertEqual(e.exception.code, 400)
         self.assertEqual(ref.from_json(json.loads(self.ref_path.read_text()))[1], [])
 
+    def test_root_redirects_to_the_review_page(self):
+        class Stay(urllib.request.HTTPRedirectHandler):
+            def redirect_request(self, *args, **kwargs):
+                return None
+        with self.assertRaises(urllib.error.HTTPError) as e:
+            urllib.request.build_opener(Stay).open(self.base + "/")
+        self.assertEqual((e.exception.code, e.exception.headers["Location"]), (302, "/review"))
+        self.assertEqual(self.get("/").read(), b"index.html")   # followed to the page
+
+    def test_assets_come_with_their_type(self):
+        for name, kind in (("app.js", "text/javascript; charset=utf-8"), ("app.css", "text/css; charset=utf-8")):
+            r = self.get(f"/_nuxt/{name}")
+            self.assertEqual((r.read(), r.headers["Content-Type"]), (name.encode(), kind))
+
     def test_other_paths_are_not_served(self):
-        for path in ("/../scene.det.json", "/scene.mp4", "/web/index.html"):
-            with self.assertRaises(urllib.error.HTTPError) as e:
+        for path in ("/../scene.det.json", "/scene.mp4", "/web/index.html", "/index.html", "/review/index.html", "/review.js",
+                     "/_nuxt/../x", "/_nuxt/sub/x.js", "/_nuxt/%2e%2e/x", "/_nuxt/sub", "/_nuxt/..", "/_nuxt/", "/_nuxt/missing.js"):
+            with self.subTest(path=path), self.assertRaises(urllib.error.HTTPError) as e:
                 self.get(path)
             self.assertEqual(e.exception.code, 404)
 
@@ -118,6 +139,11 @@ class ServerTest(unittest.TestCase):
         with self.assertRaises(SystemExit) as e:
             rv.Review(Path(self.tmp.name) / "scene.mp4", Path(self.tmp.name) / "scene.det.json")
         self.assertIn("review_spots.py", str(e.exception))
+
+    def test_a_missing_build_stops_with_a_message(self):
+        with self.assertRaises(SystemExit) as e:
+            rv.Review(Path(self.tmp.name) / "scene.mp4", Path(self.tmp.name) / "scene.det.json", Path(self.tmp.name) / "nobuild")
+        self.assertIn("pnpm -C web generate", str(e.exception))
 
 
 if __name__ == "__main__":

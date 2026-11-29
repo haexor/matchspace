@@ -1,0 +1,88 @@
+import { describe, expect, it } from 'vitest'
+import { parseMatchQuery, parsePlayQuery, parsePlayerQuery, parseReviewQuery } from './query'
+
+describe('parseMatchQuery', () => {
+  it('has the defaults of the previous viewer for an empty query', () => {
+    expect(parseMatchQuery({})).toEqual({
+      match: 'game1', far: false, player: null, kit: true,
+      t: null, mode: 'free', look: 'body', zoom: 1, orbit: 0, tilt: 1,
+      topView: false, ui: true, labels: true, trail: true, reference: true, bake: false, layer: 'both',
+    })
+  })
+
+  it('reads every parameter', () => {
+    const q = parseMatchQuery({
+      match: 'veo-1', t: '12.5', mode: 'fp', player: 'own-6', look: 'sticks', zoom: '0.5', orbit: '90', tilt: '2',
+      view: 'top', ui: '0', labels: '0', trail: '0', ref: '0', bake: '1', kit: '0', layer: 'skin', far: '1',
+    })
+    expect(q).toEqual({
+      match: 'veo-1', far: true, player: 'own-6', kit: false,
+      t: 12.5, mode: 'fp', look: 'sticks', zoom: 0.5, orbit: 90, tilt: 2,
+      topView: true, ui: false, labels: false, trail: false, reference: false, bake: true, layer: 'skin',
+    })
+  })
+
+  it('takes 0 as a value, not as missing', () => {
+    const q = parseMatchQuery({ t: '0', zoom: '0', orbit: '0', tilt: '0' })
+    expect([q.t, q.zoom, q.orbit, q.tilt]).toEqual([0, 0, 0, 0])
+  })
+
+  it.each(['', ' ', 'abc', 'NaN', 'Infinity'])('falls back for the number "%s"', (raw) => {
+    const q = parseMatchQuery({ zoom: raw, tilt: raw, t: raw })
+    expect([q.zoom, q.tilt]).toEqual([1, 1])
+    expect(q.t).toBe(0) // given but no number: from the start
+  })
+
+  it('falls back for values outside the allowed ones', () => {
+    const q = parseMatchQuery({ mode: 'orbit', look: 'wire', layer: 'x', view: 'side', ui: '1', far: 'yes', match: '' })
+    expect([q.mode, q.look, q.layer, q.topView, q.ui, q.far, q.match]).toEqual(['free', 'body', 'both', false, true, false, 'game1'])
+  })
+
+  it('takes the first of a repeated parameter and treats a bare parameter as given without a value', () => {
+    const q = parseMatchQuery({ match: ['a', 'b'], bake: null, t: null })
+    expect([q.match, q.bake, q.t]).toEqual(['a', true, 0])
+  })
+})
+
+describe('parsePlayerQuery', () => {
+  it('has the defaults of the previous page', () => {
+    expect(parsePlayerQuery({})).toEqual({ match: 'game1', far: false, player: null, kit: true, frame: null, tpose: false, layer: 'both', cam: null })
+  })
+
+  it('reads frame, tpose, layer and kit', () => {
+    const q = parsePlayerQuery({ player: 'own-6', frame: '22', tpose: '1', layer: 'cloth', kit: '0' })
+    expect([q.player, q.frame, q.tpose, q.layer, q.kit]).toEqual(['own-6', 22, true, 'cloth', false])
+    expect(parsePlayerQuery({ frame: '0' }).frame).toBe(0)
+    expect(parsePlayerQuery({ frame: 'x' }).frame).toBeNull()
+    expect(parsePlayerQuery({ tpose: 'true' }).tpose).toBe(false)
+  })
+
+  it('reads the close-up camera with three or four numbers', () => {
+    expect(parsePlayerQuery({ cam: '1.2,0.8,180' }).cam).toEqual({ height: 1.2, distance: 0.8, turn: 180, aside: 0 })
+    expect(parsePlayerQuery({ cam: '1.2,0.8,180,-0.3' }).cam).toEqual({ height: 1.2, distance: 0.8, turn: 180, aside: -0.3 })
+    expect(parsePlayerQuery({ cam: '0,0,0' }).cam).toEqual({ height: 0, distance: 0, turn: 0, aside: 0 })
+  })
+
+  it.each(['', '1,2', '1,2,3,4,5', '1,x,3', '1,2,Infinity'])('rejects the close-up camera "%s"', (cam) => {
+    expect(parsePlayerQuery({ cam }).cam).toBeNull()
+  })
+})
+
+describe('parsePlayQuery', () => {
+  it('reads match, player and kit', () => {
+    expect(parsePlayQuery({ match: 'm', player: 'p', kit: '0' })).toEqual({ match: 'm', far: false, player: 'p', kit: false })
+    expect(parsePlayQuery({}).match).toBe('game1')
+  })
+})
+
+describe('parseReviewQuery', () => {
+  it.each([
+    ['6', 6], ['1', 1], ['6x', 6], ['0', null], ['-2', null], ['', null], ['x', null],
+  ])('reads spot "%s" as %s', (raw, spot) => {
+    expect(parseReviewQuery({ spot: raw }).spot).toBe(spot)
+  })
+
+  it('has no spot by default', () => {
+    expect(parseReviewQuery({}).spot).toBeNull()
+  })
+})

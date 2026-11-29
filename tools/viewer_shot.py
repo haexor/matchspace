@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Image of the viewer (web/) with WebGL, without a window: for checking scenes, textures and pose where no screen is available.
 
-Starts a small web server for web/, opens the viewer in a Chromium via Playwright, waits until the scene is loaded, and saves an image.
+Starts a small web server for the built viewer (web/.output/public, from `pnpm -C web generate`) with web/data and web/models laid over it, opens the
+viewer in a Chromium via Playwright, waits until the page reports its state (`<html data-viewer-state>` is no longer `loading`), and saves an image.
+Build the viewer first: nix develop --command pnpm -C web generate
 
 Browser and graphics:
   - In the Nix devShell (atom com.github.haexmas.atoms.nix-playwright) the shell sets PLAYWRIGHT_BROWSERS_PATH to the browsers of the pinned nixpkgs and
@@ -15,14 +17,19 @@ Usage:
 SCENE is the folder under web/data/ (for example veo-scene-close-own). The original video under the scene stays off, except with --original.
 """
 import argparse
-import functools
 import http.server
 import os
 import threading
 from pathlib import Path
 
 WEB = Path(__file__).resolve().parent.parent / "web"
-LOADING = "document.getElementById('status').textContent.indexOf('Lade') !== 0"
+BUILD = WEB / ".output" / "public"
+OVERLAY_PREFIXES = ("/data/", "/models/")      # served from WEB (git-ignored local data); everything else from BUILD
+BUILD_HINT = "build the viewer first: nix develop --command pnpm -C web generate"
+# Language-independent ready signal of the page: set, and not `loading` any more (`ready` or `error`).
+READY = "(() => { const s = document.documentElement.dataset.viewerState; return Boolean(s) && s !== 'loading'; })()"
+STATE = "document.documentElement.dataset.viewerState"
+LOCALE = "de-DE"                                # screenshots stay German whatever the machine's locale is
 GL_ARGS = ["--use-angle=gl", "--ignore-gpu-blocklist", "--disable-gpu-sandbox"]
 
 
@@ -53,11 +60,35 @@ def viewer_url(port, scene, time, player, mode, ui, original):
     return f"http://127.0.0.1:{port}/?" + "&".join(query)
 
 
-def serve(directory):
-    class Quiet(http.server.SimpleHTTPRequestHandler):
+def state_problem(state):
+    """Message for a page state that is not `ready` (None when it is)."""
+    if state == "ready":
+        return None
+    return f"Viewer state: {state or 'not reported'}"
+
+
+def require_build(build=None):
+    """Exit with a clear message when the viewer has not been built (build/index.html missing)."""
+    build = Path(BUILD if build is None else build)
+    if not (build / "index.html").is_file():
+        raise SystemExit(BUILD_HINT)
+    return build
+
+
+def serve(web=None, build=None):
+    """Serve the built viewer: /data/ and /models/ from `web`, everything else from `build`."""
+    web = str(WEB if web is None else web)
+    build = str(require_build(build))
+
+    class Overlay(http.server.SimpleHTTPRequestHandler):
+        def translate_path(self, path):
+            url_path = path.split("?", 1)[0].split("#", 1)[0]
+            self.directory = web if url_path.startswith(OVERLAY_PREFIXES) else build
+            return super().translate_path(path)
+
         def log_message(self, *args):
             pass
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=str(directory)))
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Overlay)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     return server
 
@@ -77,17 +108,20 @@ def main():
     ap.add_argument("--wait", type=float, default=3.0, help="seconds after loading until the screenshot")
     a = ap.parse_args()
     from playwright.sync_api import sync_playwright
-    server = serve(WEB)
+    server = serve()
     args, env = browser_options(os.environ)
     problems = []
     with sync_playwright() as p:
         browser = p.chromium.launch(args=args, env=env)
-        page = browser.new_page(viewport={"width": a.width, "height": a.height})
+        page = browser.new_page(viewport={"width": a.width, "height": a.height}, locale=LOCALE)
         page.on("console", lambda m: problems.append(f"{m.type}: {m.text[:200]}") if m.type == "error" else None)
         page.on("pageerror", lambda e: problems.append(f"Page error: {str(e)[:300]}"))
         page.goto(viewer_url(server.server_address[1], a.scene, a.time, a.player, a.mode, not a.no_ui, a.original))
         try:
-            page.wait_for_function(LOADING, timeout=120000)
+            page.wait_for_function(READY, timeout=120000)
+            message = state_problem(page.evaluate(STATE))
+            if message:
+                problems.append(message)
         except Exception as err:   # noqa: BLE001 - a timeout is a message here, not an abort
             problems.append(f"Scene not loaded: {str(err)[:120]}")
         page.wait_for_timeout(int(a.wait * 1000))

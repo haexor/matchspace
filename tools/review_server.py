@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Local server for the review tool (web/review/): decide the disputed spots of a scene.
+"""Local server for the review tool (the /review page of the web app): decide the disputed spots of a scene.
 
-Bound to 127.0.0.1 only, standard library only (specs/003-own-reference/contracts/review-api.md). Serves the page, the
-scene video (with range requests for seeking) and the spots; every answer is saved immediately to {det}.reference.json
-(temporary file, then rename). Frames never leave the machine.
+Bound to 127.0.0.1 only, standard library only (specs/003-own-reference/contracts/review-api.md). Serves the built web
+app (only the review page and its /_nuxt assets), the scene video (with range requests for seeking) and the spots; every
+answer is saved immediately to {det}.reference.json (temporary file, then rename). Frames never leave the machine.
+The page must be built first: nix develop --command pnpm -C web generate
 
 Usage:
     .venv/bin/python tools/review_server.py SCENEVIDEO DETECTIONS.json [--port 8766]
@@ -20,9 +21,12 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 import reference as ref  # noqa: E402
 
-WEB = Path(__file__).resolve().parent.parent / "web" / "review"
-STATIC = {"/": ("index.html", "text/html; charset=utf-8"), "/review.js": ("review.js", "text/javascript; charset=utf-8"),
-          "/review.css": ("review.css", "text/css; charset=utf-8")}
+WEB = Path(__file__).resolve().parent.parent / "web" / ".output" / "public"   # the built web app
+PAGE = "/review"
+ASSET = re.compile(r"/_nuxt/([A-Za-z0-9._-]+)")
+ASSET_TYPES = {".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
+               ".json": "application/json; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg",
+               ".webp": "image/webp", ".ico": "image/x-icon", ".woff": "font/woff", ".woff2": "font/woff2", ".map": "application/json"}
 CHOICES = ("proposed", "swapped", "mapped", "unclear")
 CHUNK = 1 << 20
 MAX_ANSWER_BYTES = 64 << 10
@@ -41,6 +45,8 @@ class Review:
         for needed, made_by in ((Path(f"{det_path}.identity.json"), "tools/veo_scene.py"), (self.path, "tools/review_spots.py")):
             if not needed.exists():
                 sys.exit(f"{needed} is missing; run {made_by} first.")
+        if not (web / "review" / "index.html").is_file():
+            sys.exit(f"{web / 'review' / 'index.html'} is missing; build the web app first: nix develop --command pnpm -C web generate")
         self.identity = json.loads(Path(f"{det_path}.identity.json").read_text())
         det = json.loads(Path(det_path).read_text())
         self.fps, self.lens_size = det["fps"], det.get("lensSize")
@@ -130,9 +136,14 @@ def handler(review: Review):
             if not self.addressed_here():
                 return self.send(403, b"only from the own computer", "text/plain; charset=utf-8")
             path = self.path.split("?")[0]
-            if path in STATIC:
-                name, kind = STATIC[path]
-                return self.send(200, (review.web / name).read_bytes(), kind)
+            if path == "/":
+                return self.send(302, b"", "text/plain; charset=utf-8", {"Location": PAGE})
+            if path in (PAGE, PAGE + "/"):
+                return self.send(200, (review.web / "review" / "index.html").read_bytes(), "text/html; charset=utf-8")
+            if m := ASSET.fullmatch(path):   # one plain file name, never a path: no way out of the folder
+                asset = review.web / "_nuxt" / m.group(1)
+                if asset.is_file():
+                    return self.send(200, asset.read_bytes(), ASSET_TYPES.get(asset.suffix, "application/octet-stream"))
             if path == "/spots":
                 return self.json(200, review.state())
             if path == "/video":
@@ -200,7 +211,7 @@ def main(argv: list[str] | None = None) -> None:
     args = ap.parse_args(argv)
     review = Review(args.video, args.detections)
     server = make_server(review, args.port)
-    print(f"{len(review.spots)} spots, {review.open()} open. Open in the browser: http://127.0.0.1:{server.server_port}/ "
+    print(f"{len(review.spots)} spots, {review.open()} open. Open in the browser: http://127.0.0.1:{server.server_port}{PAGE} "
           "(stop with Ctrl+C; every answer is saved immediately)", flush=True)
     try:
         server.serve_forever()

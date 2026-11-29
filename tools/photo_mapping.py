@@ -28,7 +28,7 @@ SIDES = ("left", "right")
 ARM_BAND = 0.17            # this wide (m, with margin) the hanging arm including the sleeve edge lies in the photo (the photo sees no torso there)
 EAR_Y, EAR_Z = 1.686, -0.016      # m: centre of the mesh ears in the rest pose (ear mesh y 1.658 to 1.715, z -0.031 to -0.001)
 EYE_ABOVE_HEAD = 0.099      # m: eye height of the avatar above the head joint (eye mesh 1.684 to 1.714 m with head joint at 1.600 m)
-BACK_HALF, BACK_CELL = 0.15, 256      # back patch: half side length (m) and cell size (pixels; dimensions like plate in web/avatar.js)
+BACK_HALF, BACK_CELL = 0.15, 256      # back patch: half side length (m) and cell size (pixels; dimensions like plate in web/app/lib/scene/avatar.js)
 
 
 class UnusablePhoto(RuntimeError):
@@ -275,7 +275,7 @@ def skin_like(image, inner, ref):
 
 def back_patch(fm, image, yc, half=BACK_HALF, size=BACK_CELL):
     """Back patch of the back photo as its own image: square of side length 2·half (m) around height yc, with the same mapping as the tile, only at the full resolution of the photo instead of
-    256 texels around the whole body (the shirt number is blurry in the tile). The axes belong to the viewer (plateUv in web/avatar.js): u grows against x, the top row is at the top."""
+    256 texels around the whole body (the shirt number is blurry in the tile). The axes belong to the viewer (plateUv in web/app/lib/scene/avatar.js): u grows against x, the top row is at the top."""
     cols, rows = np.meshgrid(np.arange(size), np.arange(size))
     x = (0.5 - (cols.ravel() + 0.5) / size) * 2.0 * half
     y = yc + (0.5 - (rows.ravel() + 0.5) / size) * 2.0 * half
