@@ -14,6 +14,8 @@ const props = defineProps<{
   assets: ReturnType<typeof useSceneAssets>
   turn: boolean
   side: Side
+  /** fx=0 of the address: no post-processing (read when the stage is built). */
+  fx: boolean
 }>()
 
 const emit = defineEmits<{
@@ -23,7 +25,7 @@ const emit = defineEmits<{
 }>()
 
 const host = ref<HTMLElement | null>(null)
-const { status } = useThreeStage(host, build, { camera: { fov: 38, near: 0.1, far: 200 }, shadowType: THREE.PCFShadowMap })
+const { status } = useThreeStage(host, build, { camera: { fov: 38, near: 0.1, far: 200 }, shadowType: THREE.PCFShadowMap, fx: props.fx })
 watch(status, (s) => emit('status', s), { immediate: true })
 
 const TURN_SPEED = 0.5 // radians per second

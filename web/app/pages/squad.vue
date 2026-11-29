@@ -51,6 +51,7 @@ function openPlayer(id: string) {
       :assets="assets"
       :turn="turn"
       :side="back ? 'back' : 'front'"
+      :fx="q.fx"
       @loaded="(n) => (count = n)"
       @pick="openPlayer"
       @status="(s) => (stageStatus = s)"

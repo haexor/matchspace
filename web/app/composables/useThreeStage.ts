@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { SceneLoadError } from '~/lib/scene/track'
+import { createPostfx, postfxOptions } from '~/lib/scene/postfx'
 
 export type StageStatus = 'loading' | 'ready' | 'error'
 
@@ -22,6 +23,8 @@ export interface StageOptions {
   camera?: { fov?: number, near?: number, far?: number }
   shadowType?: THREE.ShadowMapType
   toneMappingExposure?: number
+  /** fx=1 of the address: ambient occlusion and edge smoothing (lib/scene/postfx.ts); false renders directly. */
+  fx?: boolean
 }
 
 /**
@@ -86,6 +89,12 @@ export function useThreeStage(
     observer.observe(el)
     resize()
 
+    const fx = postfxOptions(options.fx ?? false)
+    const postfx = fx ? createPostfx(r, scene, camera, fx) : null
+    if (postfx) {
+      resizers.unshift((width, height) => postfx.setSize(width, height))
+      disposers.push(() => postfx.dispose())
+    }
     const frame = await build({
       renderer: r,
       scene,
@@ -100,7 +109,8 @@ export function useThreeStage(
       const dt = Math.max(0, (now - last) / 1000)
       last = now
       frame(dt, now)
-      r.render(scene, camera)
+      if (postfx) postfx.render()
+      else r.render(scene, camera)
     })
     status.value = 'ready'
   }

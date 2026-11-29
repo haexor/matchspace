@@ -55,6 +55,7 @@ function release() {
     <PlayStage
       :assets="assets"
       :player-id="player"
+      :fx="q.fx"
       @loaded="onLoaded"
       @figure="(id, look) => (figure = { id, look })"
       @status="(s) => (stageStatus = s)"

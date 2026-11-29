@@ -61,7 +61,7 @@ const { status } = useThreeStage(host, async (stage) => {
   // tools/avatar_bake.py reads the figures' meshes per frame
   if (q.bake) Object.assign(window, { __bake: { avatars: matchScene.avatars, ENTITIES: loaded.track.entities, setTime: matchScene.setTime, frames: loaded.track.frames } })
   return (dt) => matchScene.update(dt)
-})
+}, { fx: q.fx })
 onBeforeUnmount(() => { Reflect.deleteProperty(window, '__bake') })
 
 // ---------- The original video ----------
