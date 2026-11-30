@@ -18,6 +18,8 @@ Usage:
 SCENE is the folder under web/data/ (for example veo-scene-close-own). The original video under the scene stays off, except with --original.
 --page opens another page of the viewer (player, squad, play) with match=SCENE; --query adds parameters as they are.
 --web serves /data/ and /models/ from another web folder (a worktree has neither: point it at the main checkout's web/).
+--clip (with --page compare): OUTPUT is an .mp4 under data/work/ (it shows minors): the page is stepped frame by frame through its range
+(window.__compare) and the images are encoded with ffmpeg at 25 fps of playback time times the speed of --query (speed=0.25 default).
 """
 import argparse
 import http.server
@@ -100,6 +102,58 @@ def serve(web=None, build=None):
     return server
 
 
+CLIP_FPS = 25
+CLIP_FOLDER = ("data", "work")   # clips show minors: they stay with the local work data (git-ignored) of a checkout
+STEP_SETTLE = "new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(true))))"
+
+
+def clip_frames(first, last, speed, fps=CLIP_FPS, scene_fps=25):
+    """Scene frames of a clip of the range first..last played at `speed` and recorded at `fps`."""
+    step = scene_fps * speed / fps
+    count = int(math.floor((last - first) / step)) + 1 if last >= first else 0
+    return [first + i * step for i in range(count)]
+
+
+def clip_speed(query):
+    """speed of a /compare query string (0.25 when missing or not one of 0.25, 0.5, 1)."""
+    for part in query.lstrip("?&").split("&"):
+        key, _, value = part.partition("=")
+        if key == "speed":
+            try:
+                speed = float(value)
+            except ValueError:
+                break
+            return speed if speed in (0.25, 0.5, 1.0) else 0.25
+    return 0.25
+
+
+def clip_output(path):
+    """The clip's path; SystemExit unless it is an .mp4 inside a data/work/ folder (footage of minors stays local)."""
+    out = Path(path).resolve()
+    if out.suffix != ".mp4":
+        raise SystemExit("--clip writes an .mp4")
+    parts = out.parent.parts
+    if not any(parts[i:i + 2] == CLIP_FOLDER for i in range(len(parts) - 1)):
+        raise SystemExit("--clip writes only under data/work/ (the clip shows minors and stays local)")
+    return out
+
+
+def record_clip(page, output, speed, tmp):
+    """Steps the compare page through its range and encodes the images with ffmpeg. Returns the number of frames."""
+    import subprocess
+    first, last = page.evaluate("window.__compare.frames")
+    frames = clip_frames(first, last, speed)
+    for i, f in enumerate(frames):
+        page.evaluate(f"window.__compare.setFrame({f})")
+        page.evaluate(STEP_SETTLE)
+        page.wait_for_timeout(40)                          # the original video seeks to the frame
+        page.screenshot(path=str(Path(tmp) / f"{i:05d}.png"))
+    output.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-framerate", str(CLIP_FPS), "-i", str(Path(tmp) / "%05d.png"),
+                    "-vf", "pad=ceil(iw/2)*2:ceil(ih/2)*2", "-pix_fmt", "yuv420p", "-c:v", "libx264", "-crf", "20", str(output)], check=True)
+    return len(frames)
+
+
 FRAME_MS = "document.documentElement.dataset.frameMs"
 
 
@@ -137,7 +191,11 @@ def main():
     ap.add_argument("--web", help="web folder that serves /data/ and /models/ (default: web/ of this checkout)")
     ap.add_argument("--scale", type=float, default=1.0, help="device pixel ratio of the screenshot (3 for close-ups)")
     ap.add_argument("--frame-time", action="store_true", help="also print the mean frame time the page measures (<html data-frame-ms>, 5 s windows)")
+    ap.add_argument("--clip", action="store_true", help="--page compare: write an .mp4 of the range under data/work/ instead of an image")
     a = ap.parse_args()
+    clip = clip_output(a.output) if a.clip else None
+    if clip is not None and a.page.strip("/") != "compare":
+        raise SystemExit("--clip needs --page compare")
     from playwright.sync_api import sync_playwright
     server = serve(a.web)
     args, env = browser_options(os.environ)
@@ -162,7 +220,13 @@ def main():
                 page.mouse.wheel(0, -300)
                 page.wait_for_timeout(120)
             page.wait_for_timeout(1500)
-        page.screenshot(path=a.output)
+        if clip is not None:
+            import tempfile
+            with tempfile.TemporaryDirectory() as tmp:
+                count = record_clip(page, clip, clip_speed(a.query), tmp)
+            print(f"clip: {count} frames")
+        else:
+            page.screenshot(path=a.output)
         if a.frame_time:
             frame_ms = read_frame_time(page)
         browser.close()
