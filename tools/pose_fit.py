@@ -232,8 +232,44 @@ def natural_motion(positions, ball, fps, lengths, xy=None, weight=None, A=None, 
             p += advance[t]
             phase[t] = p
     d = _turn(clips.directions(phase, speed), facing)
+    d = follow_through(d, heading, speed, fps, present)
     d[~present] = np.nan
     return d, backwards
+
+
+G = 9.81
+CURVE_LEAN = math.radians(25)    # largest lean into a curve (sprinters reach about 20-25°)
+SPEED_LEAN = math.radians(15)    # largest lean forwards when speeding up (backwards when slowing down)
+LEAN_SMOOTH = 0.3                # s: the lean follows the path's turn and acceleration this calmly (the path jitters)
+
+
+def follow_through(d, heading, speed, fps, present):
+    """Running-pattern directions (T, 20, 3) leaning into curves and with the acceleration, from the path alone: the body leans so that
+    its weight balances the push (tan(lean) = a / g; sideways a = v * turn rate, forwards the change of speed). The feet stay flat on the
+    grass (heels and toes do not turn along). Nothing else is added: no feint is made up where nothing was measured."""
+    from scipy.ndimage import gaussian_filter1d
+    out = d.copy()
+    sigma = LEAN_SMOOTH * fps
+    feet = [I[n] for n in ("lHeel", "rHeel", "lToe", "rToe")]
+    body = [i for i in range(d.shape[1]) if i not in feet]
+    for a, b in scene_util.segments(present, 3):
+        h = gaussian_filter1d(np.unwrap(heading[a:b]), sigma, mode="nearest")
+        v = gaussian_filter1d(speed[a:b], sigma, mode="nearest")
+        turn = np.gradient(h) * fps
+        side = np.clip(np.arctan(v * turn / G), -CURVE_LEAN, CURVE_LEAN)              # positive: curve to the left, lean to the left
+        ahead = np.clip(np.arctan(np.gradient(v) * fps / G), -SPEED_LEAN, SPEED_LEAN)
+        fwd = np.stack([np.cos(h), np.sin(h), np.zeros_like(h)], axis=1)
+        left = np.stack([-np.sin(h), np.cos(h), np.zeros_like(h)], axis=1)
+        for k, (axis, angle) in enumerate(((fwd, -side), (left, ahead))):
+            # Rodrigues: about `fwd` by -side tips the top to the left; about `left` by +ahead tips it forwards
+            x = out[a:b][:, body]
+            ax = axis[:, None, :]
+            c, s_ = np.cos(angle)[:, None, None], np.sin(angle)[:, None, None]
+            rotated = x * c + np.cross(ax, x) * s_ + ax * (ax * x).sum(-1, keepdims=True) * (1 - c)
+            seg = out[a:b]
+            seg[:, body] = rotated
+            out[a:b] = seg
+    return out
 
 
 def _unit(v):
