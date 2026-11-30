@@ -129,8 +129,8 @@ body readings (`data/work/**`) are local and come from the main checkout (`viewe
 - [x] T043 [P] Docs: README (motion measurement, pose-only rebuild, comparison page, clip export, where clips go) and `web/README.md` (`/compare`, pose format v2)
 - [x] T044 [P] Run all tests (`.venv/bin/python -m unittest discover tests`, `nix develop --command pnpm -C web test`, `pnpm -C web typecheck`) and fix failures
 - [x] T045 SC-007: time of the pose step before and after, recorded in `specs/018-natural-motion/checks.md`
-- [ ] T046 Owner acceptance: SC-004 (five largest candidates), SC-005 (scene at normal speed), SC-006 (falls); after acceptance `motion_update.py --drop-previous` on the test scenes
-- [ ] T047 PR to main (haexor token, rebase merge, no attribution)
+- [x] T046 Owner acceptance: SC-004 (five largest candidates), SC-005 (scene at normal speed), SC-006 (falls); after acceptance `motion_update.py --drop-previous` on the test scenes
+- [x] T047 PR to main (haexor token, rebase merge, no attribution)
 
 ---
 

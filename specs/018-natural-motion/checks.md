@@ -145,4 +145,4 @@ wrong way. Fix: rotate from the model camera into its crop axes first (`model_ax
   there the acceleration from the 1 s averaged path is least reliable. Between them no frame violates a rule. The median distance of
   the balance point from the feet over all players drops slightly (0.112 → 0.109 m).
 
-- Open for the owner: SC-004 (five largest candidates against the video), SC-005 (scene at normal speed), SC-006 (falls of 722).
+- Owner acceptance 2026-11-30 (SC-004, SC-005, SC-006): accepted for now; the previous motions of both test scenes are dropped. Next: realistic figures (lighting and materials, body shape, hands and head, faces) as its own feature.
