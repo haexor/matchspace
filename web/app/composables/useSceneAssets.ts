@@ -7,6 +7,7 @@ import type { PresetListing, SceneTeams } from '~/lib/scene/presets'
 import { SceneLoadError, loadTrack, sceneBase } from '~/lib/scene/track'
 import type { Track } from '~/lib/scene/track'
 import type { Figure, Layer } from '~/lib/query'
+import type { Stage } from '~/composables/useThreeStage'
 
 export type { AvatarFactory }
 export type Looks = ReturnType<typeof createLooks>
@@ -39,7 +40,8 @@ export interface SceneAssets {
 /**
  * Loads what every scene page needs: the track, the looks and the body model. A scene that cannot be loaded and a texture
  * that could not be loaded show as a toast (catalogue `scene.error.*`, `scene.warning.*`); call it in `setup`, `load` later
- * (it is the body of the `build` callback of useThreeStage).
+ * (it is the body of the `build` callback of useThreeStage) with the stage's `onDispose`: the body model factory belongs to that stage
+ * and is released with it.
  */
 export function useSceneAssets(match: string, options: SceneAssetOptions) {
   const { t } = useI18n({ useScope: 'global' })
@@ -74,7 +76,7 @@ export function useSceneAssets(match: string, options: SceneAssetOptions) {
     return loadAvatars(`${models}player.glb`, settings)
   }
 
-  async function load(): Promise<SceneAssets> {
+  async function load(onDispose: Stage['onDispose']): Promise<SceneAssets> {
     try {
       const base = sceneBase(baseURL, match)
       const track = await loadTrack(base, (url, init) => fetch(url, init), {
@@ -84,7 +86,10 @@ export function useSceneAssets(match: string, options: SceneAssetOptions) {
       const looks = createLooks(track.meta, base, (code) => warn(code))
       const avatars = track.poses
         ? Promise.all([loadFigure(track.meta.teams ?? {}), looks.loadLooks()])
-          .then(([factory]): AvatarFactory | null => factory)
+          .then(([factory]): AvatarFactory | null => {
+            onDispose(() => factory.dispose?.()) // runs at once when the stage has already been torn down
+            return factory
+          })
           .catch((cause) => {
             console.error('the body model or the looks could not be loaded', cause) // the toast names no reason
             warn('modelMissing')

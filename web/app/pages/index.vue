@@ -39,7 +39,7 @@ function syncReference(): void {
 }
 
 const { status } = useThreeStage(host, async (stage) => {
-  const loaded = await assets.load()
+  const loaded = await assets.load(stage.onDispose)
   track.value = loaded.track
   base.value = loaded.base
   const matchScene = createMatchScene(

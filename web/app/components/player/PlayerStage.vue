@@ -72,7 +72,7 @@ async function build({ renderer, scene, camera, onDispose }: Stage): Promise<Fra
     sun.shadow.dispose()
   })
 
-  const { track, looks, avatars } = await props.assets.load()
+  const { track, looks, avatars } = await props.assets.load(onDispose)
   const factory = await avatars
   const roster = factory ? playerOptions(track) : []
   emit('loaded', roster, track.frames)

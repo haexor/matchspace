@@ -6,6 +6,8 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js'
 import type { Layer } from '~/lib/query'
 import { fabricMaterial, skinMaterial, withKnitUv } from './fabric'
 import { bootMaterial, garmentUv } from './garments.js'
+import { stageFaceTextures } from './face'
+import type { FaceTextures } from './face'
 import { disposeFigure } from './figure-dispose'
 import { curlFingers, measureSkull, poseDriver } from './pose-driver'
 import type { SetPose } from './pose-driver'
@@ -72,10 +74,12 @@ export interface Avatar {
   dispose: () => void
 }
 
-/** Creates figures (template and previous figure alike; the previous one ignores `who`). */
+/** Creates figures (template and previous figure alike; the previous one ignores `who`). A factory belongs to one stage. */
 export interface AvatarFactory {
   create: (kit: AvatarKit, number: number | null, seed?: string | number, look?: AvatarLook | null, outfit?: AvatarOutfit | null,
     who?: AvatarWho | null) => Avatar
+  /** Releases what the factory keeps for its stage (the template's face textures) when the stage is torn down; figures dispose themselves. */
+  dispose?: () => void
 }
 
 const HAIR_STYLE = 'short' // without a measured style (looks.hair, tools/hair_style.py)
@@ -117,33 +121,15 @@ function meanColour(texture: THREE.Texture | null | undefined, minAlpha = 0): TH
   return new THREE.Color().setRGB(channel(0), channel(1), channel(2), THREE.SRGBColorSpace)
 }
 
-const faceLoader = new THREE.TextureLoader()
-// ponytail: face textures stay for the whole session (one image per player of the scenes opened); a page that cycles through many scenes would
-// need an eviction here
-const faceTextures = new Map<string, Promise<THREE.Texture>>()
-/** The face image at `url`, loaded once and shared by every figure that shows it (figures never dispose it); a failed load is tried again. */
-export function faceTexture(url: string): Promise<THREE.Texture> {
-  let texture = faceTextures.get(url)
-  if (!texture) {
-    texture = faceLoader.loadAsync(url).then((t) => {
-      t.flipY = false // texture coordinates of glTF count from the top, as the rectangle does
-      t.colorSpace = THREE.SRGBColorSpace
-      t.needsUpdate = true
-      return t
-    })
-    faceTextures.set(url, texture)
-    texture.catch(() => faceTextures.delete(url))
-  }
-  return texture
-}
-
 /**
  * The player's face (tools/face_atlas.py) over the skin texture: inside its rectangle the face image replaces the tinted skin by its alpha
- * (the colours of the front view stay as they are); until it has loaded the skin shows alone.
+ * (the colours of the front view stay as they are); until it has loaded the skin shows alone. The texture comes from the stage's `faces`
+ * (face.ts), which dispose it with the stage; after that a late image is not attached.
  */
-function withFace(material: THREE.Material, face: AvatarFace): void {
+function withFace(material: THREE.Material, face: AvatarFace, faces: FaceTextures): void {
   const uniforms = { faceMap: { value: null as THREE.Texture | null }, faceRect: { value: face.rect }, faceOn: { value: 0 } }
-  faceTexture(face.url).then((texture) => {
+  faces.get(face.url).then((texture) => {
+    if (!texture) return // the stage closed while the image loaded
     uniforms.faceMap.value = texture
     uniforms.faceOn.value = 1
   }, (err) => console.warn(`face texture ${face.url} not loaded, the skin shows alone`, err))
@@ -203,10 +189,12 @@ interface PresetSettings {
   /** Garments wear the team's kit sheet where there is one (false: team colours). */
   useSheet?: boolean
   layer?: Layer
+  /** The face textures of the stage (shared by the presets of one factory). */
+  faces: FaceTextures
 }
 
 /** One preset: the loaded model prepared for driving, and a create function. */
-async function loadPreset(url: string, physical: boolean, { useSheet = true, layer = 'both' }: PresetSettings = {}) {
+async function loadPreset(url: string, physical: boolean, { useSheet = true, layer = 'both', faces }: PresetSettings) {
   const gltf = await new GLTFLoader().loadAsync(url)
   const template = gltf.scene
   template.updateMatrixWorld(true)
@@ -348,7 +336,7 @@ async function loadPreset(url: string, physical: boolean, { useSheet = true, lay
       } else if (o.name === 'Body') {
         o.material = physical ? skinMaterial(o.material) : o.material.clone()
         tint(o.material, skin, skinMean)
-        if (face) withFace(o.material, face)
+        if (face) withFace(o.material, face, faces)
       } else if (sheet && SHEET[o.name]) {
         o.geometry = onSheet(o.name, o.geometry, sheet)
         o.material = physical ? fabricMaterial({ map: sheet.texture, vertexColors: true }) : new THREE.MeshStandardMaterial({ map: sheet.texture, vertexColors: true, roughness: 0.85, metalness: 0 })
@@ -396,7 +384,8 @@ export async function loadTemplate({ presets, base, physical = true, teams = {},
   const built = presets.built
   // the presets this scene's teams wear (presets.ts): the own youth by default, the referee an adult, others as `teams.<team>.figure` says
   const names = scenePresets(teams, presets)
-  const settings = { useSheet: kit, layer }
+  const faces = stageFaceTextures() // one set for the factory, so one for its stage
+  const settings = { useSheet: kit, layer, faces }
   // a preset that cannot be loaded does not take the others with it: its teams wear the default preset (which must load)
   const results = await Promise.all(names.map(async (n) => {
     try { return [n, await loadPreset(`${base}${built[n]!.file}`, physical, settings)] as const } catch (err) {
@@ -410,5 +399,5 @@ export async function loadTemplate({ presets, base, physical = true, teams = {},
   function create(kit: AvatarKit, number: number | null, seed?: string | number, look?: AvatarLook | null, outfit?: AvatarOutfit | null, who: AvatarWho | null = null): Avatar {
     return (loaded.get(presetFor(who?.team, teams, presets)) ?? loaded.get(name)!).create(kit, number, seed, look, outfit)
   }
-  return { create }
+  return { create, dispose: () => faces.dispose() }
 }

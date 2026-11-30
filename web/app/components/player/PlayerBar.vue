@@ -38,21 +38,24 @@ const switches = computed(() => [
   <header class="absolute inset-x-0 top-0 flex flex-wrap items-center gap-x-4 gap-y-2 bg-background/80 px-4 py-2 backdrop-blur-sm">
     <b>{{ t('player.heading') }}</b>
     <UiSelect v-model="playerId" class="w-60" :label="t('common.figure')" :options="playerOptions" />
-    <ShadcnLabel class="flex items-center gap-2 text-muted-foreground">
+    <ShadcnLabel class="flex items-center gap-2 whitespace-nowrap text-muted-foreground">
       {{ t('player.pose.label') }}
       <ShadcnSlider v-model="frameModel" class="w-40" :min="0" :max="Math.max(0, frames - 1)" :step="1" />
     </ShadcnLabel>
-    <ShadcnLabel v-for="s in switches" :key="s.id" :for="`player-${s.id}`" class="flex items-center gap-2 text-muted-foreground">
+    <ShadcnLabel v-for="s in switches" :key="s.id" :for="`player-${s.id}`" class="flex items-center gap-2 whitespace-nowrap text-muted-foreground">
       <ShadcnSwitch :id="`player-${s.id}`" v-model="s.model.value" />
       {{ s.label }}
     </ShadcnLabel>
-    <div class="w-56"><UiSelect v-model="layerModel" class="w-56" :label="t('player.layer.label')" :options="layerOptions" />
-    <NuxtLink :to="{ path: '/play', query: { match, player: playerId ?? undefined } }" class="text-primary hover:underline">
-      {{ t('player.play.link') }}
-    </NuxtLink>
-    <NuxtLink :to="{ path: '/squad', query: { match, figure: figure === 'legacy' ? 'legacy' : undefined, far: route.query.far, fx: route.query.fx } }" class="text-primary hover:underline">
-      {{ t('player.squad.link') }}
-    </NuxtLink>
-    <span class="ml-auto text-xs text-muted-foreground">{{ status }}</span>
-  </div></header>
+    <UiSelect v-model="layerModel" class="w-56" :label="t('player.layer.label')" :options="layerOptions" />
+    <div class="flex items-center gap-4 whitespace-nowrap">
+      <NuxtLink :to="{ path: '/play', query: { match, player: playerId ?? undefined } }" class="text-primary hover:underline">
+        {{ t('player.play.link') }}
+      </NuxtLink>
+      <NuxtLink :to="{ path: '/squad', query: { match, figure: figure === 'legacy' ? 'legacy' : undefined, far: route.query.far, fx: route.query.fx } }" class="text-primary hover:underline">
+        {{ t('player.squad.link') }}
+      </NuxtLink>
+    </div>
+    <!-- fills the rest of its row; below its minimum width it takes a row of its own instead of a narrow column -->
+    <span class="min-w-60 flex-1 text-xs sm:text-right text-muted-foreground">{{ status }}</span>
+  </header>
 </template>

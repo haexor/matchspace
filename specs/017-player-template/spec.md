@@ -176,8 +176,9 @@ owner's laptop.
 
 - **FR-001**: A page lists every figure of a scene (everyone with poses or a track: players, goalkeepers, referee) in the
   T-pose, grouped by team and sorted by number, each labelled with number and team (id if no number).
-- **FR-002**: The page has a turntable switch, a front/back switch, a figure switch and a choice of scene (from the
-  scenes the viewer can list); its state is kept in the URL.
+- **FR-002**: The page has a turntable switch, a front/back switch, a figure switch and a scene field that takes the
+  scene's folder name under `web/data` and applies it on Enter (the static build cannot list the scene folders, so
+  there is no list to choose from); its state is kept in the URL.
 - **FR-003**: Clicking a figure opens the single-player page of that player in the T-pose.
 - **FR-004**: All texts come from the German and English catalogues; controls follow the project's UI layer.
 
@@ -200,8 +201,10 @@ owner's laptop.
 - **FR-009**: Shirt (short and long sleeve), base layer, shorts, socks, boots and gloves are separate garment meshes
   fitted to the template, each with a modelled hem; they share one fixed texture layout (atlas).
 - **FR-010**: The team kit sheet is carried over into the atlas once per team; the printed number is added per player.
-- **FR-011**: Garments follow the body in every pose; the body underneath is hidden where it is covered, so that it
-  cannot poke through.
+- **FR-011**: Garments follow the body in every pose; the body underneath is hidden where it is covered. Penetration
+  limit: a checked frame is a violation for a figure when a covered body vertex under a visible garment lies more than
+  2 mm outside the garment surface, measured along the body normal; violations stay below 1 % of the checked frames
+  per figure (SC-004, check T032).
 
 **Per-player adaptation**
 
@@ -245,7 +248,8 @@ owner's laptop.
   silhouette, ears or jaw, and judges the face "nice" for own-6 and opponent-15.
 - **SC-003**: In close-ups of sleeve end, cuff, shirt hem and sock top of one player per team, no zigzag edge is
   visible (owner's judgement, with screenshots at three times the pixel density).
-- **SC-004**: Over the demo scene, the body pokes through a garment in fewer than 1 % of the checked frames per figure.
+- **SC-004**: Over the demo scene, fewer than 1 % of the checked frames per figure violate the penetration limit of
+  FR-011 (body more than 2 mm outside the garment along the body normal).
 - **SC-005**: Two players with different measured skin tone, hair colour or build differ visibly in these and only in
   these properties.
 - **SC-006**: Playback of the demo scene with all rendering improvements stays at 30 frames per second or more on the
