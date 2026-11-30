@@ -29,6 +29,30 @@ class PromptTest(unittest.TestCase):
     def test_no_undershirt_gloves_or_boots_on_the_team_sheet(self):
         self.assertIn("Do not draw any undershirt, gloves or boots", kit_sheet.prompt_for(TEAM))
 
+    def test_a_long_sleeved_team_gets_long_sleeves_spread_out(self):
+        p = kit_sheet.prompt_for({**TEAM, "sleeves": "long"})
+        self.assertIn("long-sleeved shirt", p)
+        self.assertIn("stretched out to the sides", p)
+        self.assertNotIn("short-sleeved", p)
+        self.assertIn("short-sleeved shirt", kit_sheet.prompt_for(TEAM))
+
+
+class SleevesTest(unittest.TestCase):
+    def test_short_unless_the_facts_say_long(self):
+        self.assertEqual(kit_sheet.sleeves_of(TEAM), "short")
+        self.assertEqual(kit_sheet.sleeves_of(None), "short")
+        self.assertEqual(kit_sheet.sleeves_of({**TEAM, "sleeves": "long"}), "long")
+
+    def test_an_unknown_length_is_refused(self):
+        with self.assertRaises(ValueError):
+            kit_sheet.sleeves_of({"sleeves": "three-quarter"})
+
+    def test_explicit_empty_values_are_refused_only_missing_or_null_default(self):
+        self.assertEqual(kit_sheet.sleeves_of({"sleeves": None}), "short")
+        for value in (False, "", 0):
+            with self.assertRaises(ValueError):
+                kit_sheet.sleeves_of({"sleeves": value})
+
 
 def sheet_with_items():
     """Sheet (1024 × 1024, light grey background) with six pieces: two per row, left and right."""
@@ -114,6 +138,24 @@ class ShirtShapeTest(unittest.TestCase):
         self.assertLess(s["sleeveW"][1], s["sleeveW"][0])              # shorter at the cuff than at the root
         self.assertAlmostEqual(s["sleeveS"][1], 51 / 280, delta=0.06)
 
+    def test_a_stripe_in_the_background_colour_does_not_narrow_the_torso(self):
+        m = shirt_mask()
+        m[154:210, 145:155] = False                                    # enclosed in the torso: a pattern, not the edge of the shirt
+        s = kit_sheet.shirt_shape(m)
+        self.assertAlmostEqual(s["body"][0], 70 / 300, delta=0.01)
+        self.assertAlmostEqual(s["body"][1], 230 / 300, delta=0.01)
+
+    def test_a_long_sleeve_spread_out_reaches_far_beyond_the_torso(self):
+        # the layout the prompt asks for: long sleeves stretched out sideways at a gentle slant; the torso is still read where it is
+        m = np.zeros((360, 760), np.uint8)
+        m[12:350, 260:500] = 1
+        cv2.fillPoly(m, [np.array([[260, 12], [260, 90], [10, 250], [0, 200]], np.int32)], 1)
+        cv2.fillPoly(m, [np.array([[500, 12], [500, 90], [750, 250], [759, 200]], np.int32)], 1)
+        s = kit_sheet.shirt_shape(m.astype(bool))
+        self.assertAlmostEqual(s["body"][0], 260 / 760, delta=0.01)
+        self.assertLess(s["sleeveC"][0], 0.03)
+        self.assertGreater(s["sleeveC"][1], 0.5)
+
     def test_a_shirt_without_sleeves_gives_none(self):
         m = np.zeros((280, 300), bool)
         m[12:260, 70:230] = True
@@ -170,7 +212,10 @@ class ToSceneTest(unittest.TestCase):
             team = json.loads((scene / "meta.json").read_text())["looks"]["kit"]["teams"]["own"]
             self.assertEqual(set(team["boxes"]), {"shirtFront", "shirtBack", "shortsFront", "shortsBack", "sockL", "sockR"})
             self.assertIn("sleeveW", team["shape"])
+            self.assertEqual(team["sleeves"], "short")
             self.assertTrue((scene / "kit" / "own.png").exists())
+            kit_sheet.to_scene(sheet, scene, "own", "long")
+            self.assertEqual(json.loads((scene / "meta.json").read_text())["looks"]["kit"]["teams"]["own"]["sleeves"], "long")
 
 
 

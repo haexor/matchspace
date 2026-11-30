@@ -11,6 +11,7 @@ import { curlFingers, measureSkull, poseDriver } from './pose-driver'
 import type { SetPose } from './pose-driver'
 import { numberTexture } from './props.js'
 import { presetFor, scenePresets } from './presets'
+import { hiddenGarments, sleevesOf } from './sleeves'
 import type { PresetListing, SceneTeams } from './presets'
 
 /** Colours of a figure (looks.js avatarFor): the team kit, optional hair colour and hair style (looks.hair, tools/hair_style.py). */
@@ -55,6 +56,8 @@ export interface AvatarOutfit {
   boxes?: object
   shape?: unknown
   size?: [number, number]
+  /** 'long' dresses the long-sleeved shirt (looks.kit.teams.<team>.sleeves). */
+  sleeves?: string
 }
 
 /** Who the figure is: its team chooses the body preset. */
@@ -240,12 +243,16 @@ async function loadPreset(url: string, physical: boolean, { useSheet = true, lay
 
   // physical (fx=1): knitted fabric with stitch relief and sheen (fabric.ts); otherwise plain cloth
   const cloth = (colour: THREE.ColorRepresentation) => (physical ? fabricMaterial({ color: colour }) : new THREE.MeshStandardMaterial({ color: colour, roughness: 0.85, metalness: 0 }))
-  // Where the kit sheet lies on the garments (garments.js): the sleeve from the shoulder joint over half the upper arm, as tools/template_garments.py cuts it
-  const sleeve: Record<string, { from: THREE.Vector3, dir: THREE.Vector3, length: number }> = {}
+  // Where the kit sheet lies on the garments (garments.js): the sleeve from the shoulder joint over half the upper arm, as tools/template_garments.py cuts it;
+  // the long sleeve (Garment_shirtLong) down to 4 mm before the wrist joint, where the build ends it
+  type SleeveBox = { from: THREE.Vector3, dir: THREE.Vector3, length: number }
+  const sleeve: Record<string, SleeveBox> = {}, sleeveLong: Record<string, SleeveBox> = {}
   for (const [side, s] of [['Left', 'l'], ['Right', 'r']]) {
-    sleeve[s] = { from: rest[side + 'Arm']!.p, dir: driver.restDir[side + 'Arm']!, length: 0.5 * rest[side + 'ForeArm']!.p.distanceTo(rest[side + 'Arm']!.p) }
+    sleeve[s!] = { from: rest[side + 'Arm']!.p, dir: driver.restDir[side + 'Arm']!, length: 0.5 * rest[side + 'ForeArm']!.p.distanceTo(rest[side + 'Arm']!.p) }
+    sleeveLong[s!] = { ...sleeve[s!], length: rest[side + 'Hand']!.p.distanceTo(rest[side + 'Arm']!.p) - 0.004 }
   }
   const sheetCtx = { sleeve, wristX: rest.LeftHand!.p.x, shortsSpan: 0.86 } // shortsSpan: the hem of the shorts stays inside the drawn shorts of the sheet
+  const sheetCtxOf: Record<string, typeof sheetCtx> = { Garment_shirtLong: { ...sheetCtx, sleeve: sleeveLong } }
   // Football boots (tools/template_garments.py football_boots): studs below the floor, a thin plate up to BOOT.sole, laces along the instep
   const BOOT = { studs: 0.0005, sole: 0.012, laces: 0.045, laceWidth: 0.017 }
   const bootZones = (colour: THREE.ColorRepresentation) => {
@@ -254,13 +261,13 @@ async function loadPreset(url: string, physical: boolean, { useSheet = true, lay
   }
   // Garments with texture coordinates for a kit sheet, once per garment and sheet layout (the teams' sheets differ, the players of a team share one)
   const sheetGeometry = new Map<object | undefined, Map<string, THREE.BufferGeometry>>()
-  function onSheet(name: string, source: THREE.BufferGeometry, kit: AvatarOutfit): THREE.BufferGeometry {
+  function onSheet(name: string, source: THREE.BufferGeometry, kit: AvatarOutfit): THREE.BufferGeometry { // name: the mesh (Garment_…)
     let byLayout = sheetGeometry.get(kit.boxes)
     if (!byLayout) sheetGeometry.set(kit.boxes, (byLayout = new Map()))
     let g = byLayout.get(name)
     if (!g) {
       g = source.index ? source.toNonIndexed() : source.clone()
-      g.setAttribute('uv', new THREE.BufferAttribute(garmentUv(name, g, kit, sheetCtx), 2))
+      g.setAttribute('uv', new THREE.BufferAttribute(garmentUv(SHEET[name]!, g, kit, sheetCtxOf[name] ?? sheetCtx), 2))
       // no shade() of the previous figure: it darkens the bottom rim of the shirt per vertex, which the long triangles at the sides of these
       // garments drew up into dark wedges; the hems are real here and the shadow of the shirt on the shorts comes from the build
       if (!g.attributes.color) g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(g.attributes.position!.count * 3).fill(1), 3))
@@ -269,7 +276,7 @@ async function loadPreset(url: string, physical: boolean, { useSheet = true, lay
     }
     return g
   }
-  const SHEET: Record<string, string> = { Garment_shirt: 'shirt', Garment_shorts: 'shorts', Garment_socks: 'socks' }
+  const SHEET: Record<string, string> = { Garment_shirt: 'shirt', Garment_shirtLong: 'shirt', Garment_shorts: 'shorts', Garment_socks: 'socks' }
 
   /** The shirt with the number printed on the back (shader on the rest position: the shirt has no texture coordinates yet). */
   function shirtMaterial(colour: THREE.ColorRepresentation, number: number | null, textures: THREE.Texture[]) {
@@ -298,8 +305,9 @@ async function loadPreset(url: string, physical: boolean, { useSheet = true, lay
   /**
    * kit: { shirt, shorts, socks } as THREE.Color, optional hair (colour) and hairStyle (looks.js avatarFor); look: the player's look, its skin
    * colour tints the skin (looks.js lookOf); number: shirt number or null; outfit: { flat?, variant: { baseLayer,
-   * gloves, boots } } (what the player wears in addition, tools/kit_player.py) and, with a kit sheet, { texture, boxes, shape, size } (looks.js
-   * kitFor: the sheet with the player's number printed on the back). Without a sheet the garments wear the team colours.
+   * gloves, boots } } (what the player wears in addition, tools/kit_player.py) and, with a kit sheet, { texture, boxes, shape, size, sleeves }
+   * (looks.js kitFor: the sheet with the player's number printed on the back; sleeves 'long' dresses the long-sleeved shirt). Without a sheet the
+   * garments wear the team colours.
    */
   function create(kit: AvatarKit, number: number | null, _seed?: string | number, look: AvatarLook | null = null, outfit: AvatarOutfit | null = null): Avatar {
     const root = new THREE.Group()
@@ -313,10 +321,12 @@ async function loadPreset(url: string, physical: boolean, { useSheet = true, lay
     const face = look?.face ?? null
     const skin = face?.skin ?? look?.skin ?? null // with the face of the front view the rest of the skin takes its colour, so they meet without a seam
     const hairMesh = `Hair_${meshes[`Hair_${kit.hairStyle}`] ? kit.hairStyle : HAIR_STYLE}`
+    const hidden = hiddenGarments(sleevesOf(outfit), Object.keys(meshes)) // the shirt of the kit's sleeve length (sleeves.ts)
     model.traverse((o) => {
       if (!isSkinned(o)) return
       // view layers (helper view): 'skin' without garments, 'cloth' only the garments
       if (layer === 'skin' ? o.name.startsWith('Garment_') : layer === 'cloth' && !o.name.startsWith('Garment_')) { drop.push(o); return }
+      if (hidden.has(o.name)) { drop.push(o); return }
       if (physical && o.name.startsWith('Garment_') && o.name !== 'Garment_boots') withKnitUv(o.geometry) // shared by all players; added once
       o.frustumCulled = false
       o.castShadow = true // no receiveShadow: with the stage lights the figure shadowing itself gives a scaly pattern (shadow acne)
@@ -340,9 +350,9 @@ async function loadPreset(url: string, physical: boolean, { useSheet = true, lay
         tint(o.material, skin, skinMean)
         if (face) withFace(o.material, face)
       } else if (sheet && SHEET[o.name]) {
-        o.geometry = onSheet(SHEET[o.name]!, o.geometry, sheet)
+        o.geometry = onSheet(o.name, o.geometry, sheet)
         o.material = physical ? fabricMaterial({ map: sheet.texture, vertexColors: true }) : new THREE.MeshStandardMaterial({ map: sheet.texture, vertexColors: true, roughness: 0.85, metalness: 0 })
-      } else if (o.name === 'Garment_shirt') {
+      } else if (o.name === 'Garment_shirt' || o.name === 'Garment_shirtLong') {
         o.material = shirtMaterial(colours.shirt, look?.printKept ? null : number, textures)
       } else if (o.name === 'Garment_shorts') {
         o.material = cloth(colours.shorts)

@@ -1,9 +1,14 @@
+import contextlib
+import io
 import json
+import shutil
+import struct
 import tempfile
 import unittest
 from pathlib import Path
 
 from tests import helpers  # noqa: F401  (makes tools/ importable)
+import template_build
 import template_preset as tp
 
 
@@ -75,3 +80,108 @@ class CheckRobustness(unittest.TestCase):
         self.assertTrue(tp.check({k: v for k, v in good.items() if k != "boots"}))
         renamed = {**good, "presets": {"Bad/Name": next(iter(good["presets"].values())), **good["presets"]}}
         self.assertTrue(any("a-z" in p for p in tp.check(renamed)))
+
+
+TOOL_FILES = {name: f"# {name}\n".encode() for name in tp.FINGERPRINT_TOOLS}
+
+
+class FingerprintTest(unittest.TestCase):
+    def setUp(self):
+        self.data = tp.load()
+
+    def changed(self, edit, preset="youth-14-male", tools=TOOL_FILES):
+        data = json.loads(json.dumps(self.data))
+        edit(data)
+        return tp.fingerprint(data, preset, tools) != tp.fingerprint(self.data, preset, TOOL_FILES)
+
+    def test_the_same_inputs_give_the_same_fingerprint(self):
+        fp = tp.fingerprint(self.data, "youth-14-male", TOOL_FILES)
+        self.assertRegex(fp, r"^[0-9a-f]{64}$")
+        reordered = {**{k: self.data[k] for k in reversed(list(self.data))}}
+        self.assertEqual(tp.fingerprint(reordered, "youth-14-male", dict(reversed(list(TOOL_FILES.items())))), fp)
+        self.assertNotEqual(tp.fingerprint(self.data, "adult-male", TOOL_FILES), fp)
+
+    def test_preset_assets_pins_and_scripts_enter_it(self):
+        self.assertTrue(self.changed(lambda d: d["presets"]["youth-14-male"].update(weight=0.6)))
+        self.assertTrue(self.changed(lambda d: d["hair"].update(short="short04.mhclo")))
+        self.assertTrue(self.changed(lambda d: d["face"].update(eyes="high-poly.mhclo")))
+        self.assertTrue(self.changed(lambda d: d.update(boots="shoes01.mhclo")))
+        self.assertTrue(self.changed(lambda d: d["source"]["mpfb"].update(commit="0" * 40)))
+        self.assertTrue(self.changed(lambda d: None, tools={**TOOL_FILES, "template_garments.py": b"# other garments\n"}))
+
+    def test_other_presets_budget_and_licence_do_not(self):
+        self.assertFalse(self.changed(lambda d: d["presets"]["adult-male"].update(weight=0.9)))
+        self.assertFalse(self.changed(lambda d: d.update(budgetMB=20, licence="other")))
+
+    def test_current_fingerprint_reads_the_scripts(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for name, content in TOOL_FILES.items():
+                (Path(tmp) / name).write_bytes(content)
+            self.assertEqual(tp.current_fingerprint(self.data, "youth-14-male", tmp), tp.fingerprint(self.data, "youth-14-male", TOOL_FILES))
+        self.assertEqual(len(tp.current_fingerprint(self.data, "youth-14-male")), 64)      # the scripts of this checkout
+
+
+class SplitCurrentTest(unittest.TestCase):
+    def test_only_figures_built_from_the_current_inputs_are_kept(self):
+        found = {"a": {"file": "template-a.glb", "fingerprint": "1"}, "b": {"file": "template-b.glb", "fingerprint": "old"},
+                 "c": {"file": "template-c.glb", "fingerprint": None}, "d": {"file": "template-d.glb", "fingerprint": "4"}}
+        built, stale = tp.split_current(found, {"a": "1", "b": "2", "c": "3"})
+        self.assertEqual(built, {"a": found["a"]})
+        self.assertEqual(stale, ["b", "c", "d"])      # changed inputs, no fingerprint, preset no longer defined
+
+
+def fake_glb(path, fingerprint=None):
+    """A GLB with only a JSON chunk (one mesh node) and a small binary chunk, stamped with `fingerprint` when given."""
+    text = json.dumps({"asset": {"version": "2.0"}, "nodes": [{"name": "Body", "mesh": 0}]}).encode()
+    text += b" " * (-len(text) % 4)
+    binary = b"\x01\x02\x03\x04"
+    raw = struct.pack("<IIIII", 0x46546C67, 2, 20 + len(text) + 8 + len(binary), len(text), 0x4E4F534A) + text + struct.pack("<II", len(binary), 0x004E4942) + binary
+    Path(path).write_bytes(template_build.stamp(raw, fingerprint) if fingerprint else raw)
+
+
+class ListingTest(unittest.TestCase):
+    def setUp(self):
+        self.data = tp.load()
+        self.out = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.out)
+
+    def listed(self):
+        with contextlib.redirect_stderr(io.StringIO()) as err:
+            template_build.publish_listing(self.out, self.data)
+        path = self.out / "presets.json"
+        return (json.loads(path.read_text())["built"] if path.exists() else None), err.getvalue()
+
+    def test_the_stamp_survives_in_the_file(self):
+        fake_glb(self.out / "template-youth-14-male.glb", "abc")
+        info = template_build.describe(self.out / "template-youth-14-male.glb")
+        self.assertEqual((info["fingerprint"], info["meshes"]), ("abc", ["Body"]))
+        self.assertEqual(info["bytes"] % 4, 0)
+        fake_glb(self.out / "old.glb")
+        self.assertIsNone(template_build.describe(self.out / "old.glb")["fingerprint"])
+
+    def test_stale_figures_are_left_out_and_named(self):
+        fake_glb(self.out / "template-youth-14-male.glb", tp.current_fingerprint(self.data, "youth-14-male"))
+        fake_glb(self.out / "template-adult-male.glb", "0" * 64)                 # older inputs
+        fake_glb(self.out / "template-adult-female.glb")                           # built before fingerprints existed
+        (self.out / "template-broken.glb").write_bytes(b"glTF")                    # truncated
+        built, err = self.listed()
+        self.assertEqual(set(built), {"youth-14-male"})
+        self.assertEqual(built["youth-14-male"]["fingerprint"], tp.current_fingerprint(self.data, "youth-14-male"))
+        self.assertIn("adult-female, adult-male", err)
+        self.assertIn("python3 tools/template_build.py adult-male", err)
+        self.assertIn("template-broken.glb is not a readable figure", err)
+
+    def test_figures_whose_inputs_did_not_change_stay_listed(self):
+        for name in ("youth-14-male", "adult-male"):
+            fake_glb(self.out / f"template-{name}.glb", tp.current_fingerprint(self.data, name))
+        built, err = self.listed()
+        self.assertEqual(set(built), {"youth-14-male", "adult-male"})
+        self.assertNotIn("warning", err)
+
+    def test_a_stale_default_leaves_no_listing(self):
+        (self.out / "presets.json").write_text(json.dumps({"default": "youth-14-male", "built": {"youth-14-male": {"file": "x"}}}))
+        fake_glb(self.out / "template-youth-14-male.glb")
+        fake_glb(self.out / "template-adult-male.glb", tp.current_fingerprint(self.data, "adult-male"))
+        built, err = self.listed()
+        self.assertIsNone(built)
+        self.assertIn("python3 tools/template_build.py youth-14-male", err)

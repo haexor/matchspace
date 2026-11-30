@@ -4,7 +4,8 @@
 
 export interface PresetListing {
   default: string
-  built?: Record<string, { file: string, bytes?: number }>
+  /** Figures built from the current inputs (tools/template_build.py leaves stale ones out); fingerprint: sha256 of those inputs. */
+  built?: Record<string, { file: string, bytes?: number, fingerprint?: string }>
 }
 
 export type SceneTeams = Record<string, { figure?: string } | undefined>

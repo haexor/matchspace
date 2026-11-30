@@ -211,3 +211,33 @@ light spot at a shorts hem). Close-ups of the hips from behind, in front and the
 - Close-ups (device scale 2) of own-6 and opponent-15 from the front and the side: one neckline with the collar rib at the edge, no
   patches at the armpits. Open: the lower edge of the opponents' white collar rib is slightly ragged (the band is narrower than the
   triangles there).
+
+## Long sleeves (2026-11-30)
+
+- FR-009 asks for both sleeve lengths; there was only the short-sleeved shirt, and the base layer (coloured per player) could not carry
+  a kit's sleeve design. `tools/template_garments.py` now also builds `Garment_shirtLong`: the same shirt (collar, hem, hanging profile,
+  the short shirt's 11 mm distance from the arm) with the sleeve going on to 4 mm before the wrist joint, coming down to 8 mm over 6 cm
+  and lying on the wrist as a 3 cm cuff (outside the gloves). `youth-14-male`: 7.2 MB (was 5.8), long shirt 0 folded faces.
+- The sleeve length is a fact of the team (`sleeves` in TEAMS.json → `looks.kit.teams.<team>.sleeves`); a guess from the sheet's shape
+  was tried on synthetic silhouettes and dropped: long sleeves hanging down reach the rows in which `shirt_shape` reads the torso. The
+  torso edges are now read on the run through the middle of each row, and the prompt asks for long sleeves stretched out sideways.
+- No long-sleeved kit sheet exists yet (no paid call made): the checks used the opponent's short-sleeve sheet with `sleeves: "long"` set
+  in a local copy of `veo-szene-nah-ki`, so the drawn short sleeve (green with a white band before the cuff) is stretched from the shoulder
+  to the wrist. opponent-15 in the T-pose (front, along the arm), posed (front, both sides), opponent-7 posed from behind, close-ups of
+  both cuffs at device scale 2: the sleeve runs to the wrist with the sheet's sleeve design and its cuff, the end is a smooth ring with
+  visible fabric thickness lying on the wrist, it bends with the elbow; the base layer is hidden. Because the short sheet sleeve is
+  stretched to about three times its length, the white band is soft at its edges; a real long-sleeve sheet will not have that.
+  own-6 (short sleeves, base layer): unchanged. The seam between sleeve and torso mapping at the back of the shoulder is a little
+  ragged, as on the short shirt.
+
+## Build fingerprint (2026-11-30)
+
+- `presets.json` listed every `template-*.glb` in the output folder, also figures built from older inputs. Each figure now carries the
+  fingerprint of its inputs in the GLB, and the listing keeps only the current ones. Built `adult-male`, `youth-14-male` and
+  `adult-female` in that order into a fresh folder holding the old `youth-14-male`: the first build named the stale `youth-14-male`
+  with its rebuild command and removed the old listing; after `youth-14-male` the listing had both, after `adult-female` all three
+  (7.1, 7.2 and 7.1 MB with the long shirt); `--check` reports `current: true` for each and fails on the old figure.
+- Viewer with the three rebuilt figures: squad page (own team short sleeves with base layer, opponents long sleeves, referee in
+  `adult-male`) and match page at 5 s load and show every figure. opponent-15 in `adult-female` with long sleeves (a local copy of the
+  meta): the sleeves and cuffs sit as on the youth; the forearm hanging at the hip cuts into the side of the shirt, and skin shows at the
+  side of the shorts, as noted before for the adult presets (not tuned; T032 penetration check still open).

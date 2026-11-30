@@ -21,6 +21,10 @@ COLLAR = (0.05, 0.004)
 # The sleeves lie on the arm: over this length before the sleeve end the shirt comes down to this distance from the skin (m); it stays outside
 # the base layer (its distance plus thickness).
 SLEEVE = (0.08, 0.011)
+# The long-sleeved shirt (Garment_shirtLong, for kits with long sleeves) is the same shirt with the sleeve going on at SLEEVE[1] to a cuff at
+# the wrist: over the first length the distance comes down to the second, and the cuff itself (the third length, m) lies on the wrist at
+# it; it stays outside the gloves (their distance plus thickness) and ends where the base layer ends.
+CUFF = (0.06, 0.008, 0.03)
 # Shorts: the pelvis profile holds fully from the first height above the crotch, not at all from the second; the leg profiles hold fully from the
 # first height below the crotch (m).
 SHORTS_CROTCH = (0.03, 0.08)
@@ -30,6 +34,11 @@ PROFILE_LIFT = 30
 # Body faces deeper than this under a garment that every figure wears are removed (m of field value).
 COVER_MARGIN = 0.03
 ALWAYS = ("shirt", "shorts", "socks", "boots")
+
+
+def sleeve_end(L, sleeves="short"):
+    """Distance of the sleeve end from the middle of the body (m, T-pose: the arms lie along x): half the upper arm, or the wrist."""
+    return L["wristX"] - 0.004 if sleeves == "long" else L["shoulderX"] + 0.5 * L["upperArm"]
 
 
 def landmarks(rig):
@@ -47,13 +56,14 @@ def fields(p, L):
     x, y, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
     front = np.clip(-y / 0.08, 0.0, 1.0)
     neckline = L["neck"] + 0.015 - 0.035 * front + 0.8 * np.maximum(0.0, x - 0.06) - z
-    shirt = np.minimum.reduce([neckline, z - hem_height("shirt", L), L["shoulderX"] + 0.5 * L["upperArm"] - x])
+    shirt = np.minimum.reduce([neckline, z - hem_height("shirt", L), sleeve_end(L) - x])
+    shirt_long = np.minimum.reduce([neckline, z - hem_height("shirt", L), sleeve_end(L, "long") - x])
     base = np.minimum.reduce([x - (L["shoulderX"] - 0.02), L["wristX"] - 0.004 - x, z - (L["shoulderZ"] - 0.16)])
     shorts = np.minimum(L["pelvis"] + 0.1 - z, z - hem_height("shorts", L))
     socks = np.minimum(L["knee"] - 0.07 - z, z - L["ankle"])
     boots = L["ankle"] + 0.035 - z
     gloves = x - (L["wristX"] - 0.008)
-    return {"neckline": neckline, "shirt": shirt, "baseLayer": base, "shorts": shorts, "socks": socks, "boots": boots, "gloves": gloves}
+    return {"neckline": neckline, "shirt": shirt, "shirtLong": shirt_long, "baseLayer": base, "shorts": shorts, "socks": socks, "boots": boots, "gloves": gloves}
 
 
 def hem_height(name, L):
@@ -365,16 +375,18 @@ def clip(pos, nor, tri, f):
     return np.array(P), np.array(N), faces
 
 
-def make_garment(name, pos, nor, faces, body, rig, L, profile=None):
+def make_garment(name, pos, nor, faces, body, rig, L, profile=None, sleeves="short"):
     """Mesh object of a garment: offset (shirt and shorts onto their hanging profiles), thickness, skin weights of the body, armature modifier,
-    parented to the rig."""
+    parented to the rig. sleeves "long": the shirt with long sleeves, named Garment_shirtLong (its points are those of the field shirtLong)."""
     pad = np.full(len(pos), PAD[name])
     if name == "shirt" and len(pos):            # collar and sleeve ends lie on neck and arm: the distance runs down over the last COLLAR[0] and SLEEVE[0] m
         ease = lambda t: t * t * (3 - 2 * t)  # noqa: E731
         t = np.clip(fields(pos, L)["neckline"] / COLLAR[0], 0.0, 1.0)
-        sleeve_end = L["shoulderX"] + 0.5 * L["upperArm"] - np.abs(pos[:, 0])
-        u = np.clip(sleeve_end / SLEEVE[0], 0.0, 1.0)
+        u = np.clip((sleeve_end(L) - np.abs(pos[:, 0])) / SLEEVE[0], 0.0, 1.0)
         pad = np.minimum(COLLAR[1] + (PAD[name] - COLLAR[1]) * ease(t), SLEEVE[1] + (PAD[name] - SLEEVE[1]) * ease(u))
+        if sleeves == "long":                   # on along the forearm at SLEEVE[1], down to the cuff
+            v = np.clip((sleeve_end(L, "long") - np.abs(pos[:, 0]) - CUFF[2]) / CUFF[0], 0.0, 1.0)
+            pad = np.minimum(pad, CUFF[1] + (PAD[name] - CUFF[1]) * ease(v))
     pts = pos + nor * pad[:, None]
     if name in ("shirt", "shorts") and profile is not None:
         # the offset along the normals also moves points up and down (under the buttocks the normals point downwards), which makes the hem wavy;
@@ -387,7 +399,8 @@ def make_garment(name, pos, nor, faces, body, rig, L, profile=None):
         pts = shape_shorts(pts, faces, profile[0], profile[1], L)
     if len(faces):
         print(f"{name}: {flipped(pos, pts, faces).sum()} of {len(faces)} faces turned over")
-    mesh = bpy.data.meshes.new(f"Garment_{name}")
+    label = f"Garment_{name}Long" if sleeves == "long" else f"Garment_{name}"
+    mesh = bpy.data.meshes.new(label)
     mesh.from_pydata([Vector(p) for p in pts], [], faces)
     mesh.validate()
     bm = bmesh.new()
@@ -396,9 +409,9 @@ def make_garment(name, pos, nor, faces, body, rig, L, profile=None):
     bm.to_mesh(mesh)
     bm.free()
     mesh.polygons.foreach_set("use_smooth", [True] * len(mesh.polygons))
-    obj = bpy.data.objects.new(f"Garment_{name}", mesh)
+    obj = bpy.data.objects.new(label, mesh)
     bpy.context.scene.collection.objects.link(obj)
-    material = bpy.data.materials.new(f"Garment_{name}")
+    material = bpy.data.materials.new(label)
     material.use_nodes = True
     material.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = 0.8
     mesh.materials.append(material)
@@ -617,6 +630,9 @@ def build(body, rig):
             profile = (pelvis, legs)
         if faces:
             made.append(make_garment(name, p, n, faces, body, rig, L, profile))
+        if name == "shirt":            # the variant with long sleeves for long-sleeved kits; the viewer shows one of the two
+            p, n, faces = clip(pos, nor, tri, f["shirtLong"])
+            made.append(make_garment(name, p, n, faces, body, rig, L, profile=profile, sleeves="long"))
     removed = remove_covered(body, L)
     print(f"garments: {', '.join(o.name for o in made)}; body faces removed under the garments: {removed}")
     return made
