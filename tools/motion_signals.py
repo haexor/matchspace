@@ -13,7 +13,8 @@ or limit) with the motion the viewer plays. Both are turned into the same angle 
 
 Movement of the human body lies in the band BAND (Hz); what is faster is jitter. `kept` is the least-squares gain of the shown series
 onto the raw one in the band (1: the figure makes all of the measured movement, 0.5: half of it), `correlation` whether it makes it at
-the same time, `jitter` the RMS of the shown series above the band. Deterministic. Tests: tests/test_motion_signals.py.
+the same time, `jitter` the RMS of the shown series above the band. `keptQuick` is the gain in the quick part QUICK alone: slow lean and
+turning dominate the whole band and survive any smoothing, the feints live above 2 Hz. Deterministic. Tests: tests/test_motion_signals.py.
 """
 import math
 from pathlib import Path
@@ -27,6 +28,7 @@ from scene_util import segments, unit  # noqa: E402
 from synth_poses import I  # noqa: E402
 
 BAND = (0.5, 6.0)          # Hz: human body movement (trunk, pelvis, shoulders turn back and forth at most about 6 times per second)
+QUICK = (2.0, 6.0)         # Hz: the quick part of it (feints, a dropped shoulder within 0.2 s); slow movement dominates BAND
 MIN_SEGMENT = 25           # frames: shorter stretches are not filtered (the band filter needs about a second)
 MAX_GAP = 3                # frames: shorter gaps in a reading are bridged in a straight line before filtering
 PARTS = ("trunkLean", "trunkPitch", "trunkTwist", "pelvisTilt", "shoulderTilt", "sideShift")
@@ -79,20 +81,20 @@ def bridge(x, max_gap=MAX_GAP):
     return x
 
 
-def _filtered(x, mask, fps, kind):
+def _filtered(x, mask, fps, kind, band=None):
     out = np.full(len(x), np.nan)
-    lo, hi = BAND
+    lo, hi = band or BAND
     b, a = butter(2, [lo / (fps / 2), min(hi / (fps / 2), 0.99)], "band") if kind == "band" else butter(2, min(hi / (fps / 2), 0.99), "high")
     for s, e in segments(mask, MIN_SEGMENT):
         out[s:e] = filtfilt(b, a, x[s:e])
     return out
 
 
-def in_band(x, fps, mask=None):
-    """Band-passed series (BAND), NaN outside segments of at least MIN_SEGMENT frames (where mask and x are valid)."""
+def in_band(x, fps, mask=None, band=None):
+    """Band-passed series (BAND or the given band), NaN outside segments of at least MIN_SEGMENT frames (where mask and x are valid)."""
     x = np.asarray(x, float)
     mask = ~np.isnan(x) if mask is None else mask & ~np.isnan(x)
-    return _filtered(x, mask, fps, "band")
+    return _filtered(x, mask, fps, "band", band)
 
 
 def above_band(x, fps):
@@ -114,14 +116,19 @@ def compare(raw, shown, fps):
     kept and correlation are None when the two overlap for less than MIN_SEGMENT frames or the raw series does not move in the band."""
     raw = bridge(raw)
     both = ~np.isnan(raw) & ~np.isnan(shown)
-    r, s = in_band(raw, fps, both), in_band(shown, fps, both)
-    ok = ~np.isnan(r) & ~np.isnan(s)
-    kept = correlation = None
-    energy = float((r[ok] ** 2).sum()) if ok.any() else 0.0
-    if ok.sum() >= MIN_SEGMENT and energy > 1e-9:
-        kept = float((s[ok] * r[ok]).sum() / energy)
-        correlation = float((s[ok] * r[ok]).sum() / math.sqrt(energy * max(float((s[ok] ** 2).sum()), 1e-12)))
-    return {"kept": kept, "correlation": correlation, "jitter": jitter(shown, fps), "frames": int(ok.sum())}
+
+    def gain(band):
+        r, s = in_band(raw, fps, both, band), in_band(shown, fps, both, band)
+        ok = ~np.isnan(r) & ~np.isnan(s)
+        energy = float((r[ok] ** 2).sum()) if ok.any() else 0.0
+        if ok.sum() < MIN_SEGMENT or energy <= 1e-9:
+            return None, None, int(ok.sum())
+        cross = float((s[ok] * r[ok]).sum())
+        return cross / energy, cross / math.sqrt(energy * max(float((s[ok] ** 2).sum()), 1e-12)), int(ok.sum())
+
+    kept, correlation, frames = gain(BAND)
+    quick, _, _ = gain(QUICK)
+    return {"kept": kept, "keptQuick": quick, "correlation": correlation, "jitter": jitter(shown, fps), "frames": frames}
 
 
 def speed(x, fps, span=5):

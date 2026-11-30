@@ -81,6 +81,13 @@ class CompareTest(unittest.TestCase):
         self.assertLess(c["frames"], 200)
         self.assertAlmostEqual(c["kept"], 1.0, places=2)
 
+    def test_quick_part_is_measured_on_its_own(self):
+        slow = 8 * np.sin(2 * math.pi * 0.8 * self.t)
+        quick = 3 * np.sin(2 * math.pi * 4 * self.t)
+        c = ms.compare(slow + quick, slow + quick / 4, FPS)
+        self.assertGreater(c["kept"], 0.8)                      # the slow part dominates the whole band
+        self.assertAlmostEqual(c["keptQuick"], 0.25, delta=0.05)
+
     def test_no_overlap_gives_no_number(self):
         c = ms.compare(np.full(200, np.nan), self.raw, FPS)
         self.assertIsNone(c["kept"])

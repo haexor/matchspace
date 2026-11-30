@@ -75,7 +75,8 @@ def measure(folder, raw: dict) -> dict:
         parts = {}
         for part in ms.PARTS:
             c = ms.compare(measured[part], show[part], fps)
-            parts[part] = {"kept": r(c["kept"]), "correlation": r(c["correlation"]), "jitter": r(c["jitter"]), "unit": ms.UNITS[part]}
+            parts[part] = {"kept": r(c["kept"]), "keptQuick": r(c["keptQuick"]), "correlation": r(c["correlation"]), "jitter": r(c["jitter"]),
+                           "unit": ms.UNITS[part]}
         players[pid] = {"measured": True, "read": r(share), "parts": parts}
         candidates += find_candidates(pid, measured, fps, float(raw["start"]))
     candidates.sort(key=lambda c: (-c["score"], c["player"], c["frame"]))
@@ -104,10 +105,17 @@ def find_candidates(pid, measured: dict, fps: float, start: float) -> list:
 
 def scene_mean(players: dict) -> dict:
     measured = [p for p in players.values() if p["measured"]]
-    per_player = [np.mean(ks) for p in measured if (ks := [p["parts"][q]["kept"] for q in ms.SCENE_PARTS if p["parts"][q]["kept"] is not None])]
-    kept_parts = {q: r(np.mean(v)) if (v := [p["parts"][q]["kept"] for p in measured if p["parts"][q]["kept"] is not None]) else None for q in ms.PARTS}
-    jitter = {q: r(np.mean(v)) if (v := [p["parts"][q]["jitter"] for p in players.values() if p["parts"][q]["jitter"] is not None]) else None for q in ms.PARTS}
-    return {"kept": r(np.mean(per_player)) if per_player else None, "keptParts": kept_parts, "jitter": jitter, "measuredPlayers": len(measured)}
+
+    def mean_over(key, parts, pool):
+        return {q: r(np.mean(v)) if (v := [p["parts"][q][key] for p in pool if p["parts"][q].get(key) is not None]) else None for q in parts}
+
+    def player_mean(key):
+        per_player = [np.mean(ks) for p in measured if (ks := [p["parts"][q][key] for q in ms.SCENE_PARTS if p["parts"][q][key] is not None])]
+        return r(np.mean(per_player)) if per_player else None
+
+    return {"kept": player_mean("kept"), "keptQuick": player_mean("keptQuick"), "keptParts": mean_over("kept", ms.PARTS, measured),
+            "keptQuickParts": mean_over("keptQuick", ms.PARTS, measured), "jitter": mean_over("jitter", ms.PARTS, players.values()),
+            "measuredPlayers": len(measured)}
 
 
 def report(scene, previous=False, count=10) -> dict:
@@ -129,8 +137,8 @@ def fmt(x, unit=""):
 
 
 def table(rep: dict) -> str:
-    lines = [f"{rep['scene']} (motion {rep['version']}); band {rep['band'][0]}-{rep['band'][1]} Hz; per part: kept / correlation / jitter"]
-    head = f"{'player':16}" + "".join(f"{p:>22}" for p in ms.PARTS)
+    lines = [f"{rep['scene']} (motion {rep['version']}); band {rep['band'][0]}-{rep['band'][1]} Hz; per part: kept / quick kept / correlation / jitter"]
+    head = f"{'player':16}" + "".join(f"{p:>27}" for p in ms.PARTS)
     lines.append(head)
     before = rep.get("previous", {}).get("players", {})
     for pid, p in rep["players"].items():
@@ -142,13 +150,15 @@ def table(rep: dict) -> str:
             c = p["parts"][part]
             old = before.get(pid, {}).get("parts", {}).get(part, {}).get("kept")
             kept = f"{fmt(old)}>{fmt(c['kept'])}" if old is not None else fmt(c["kept"])
-            cells.append(f"{kept} {fmt(c['correlation'])} {fmt(c['jitter'])}".rjust(22))
+            cells.append(f"{kept} {fmt(c['keptQuick'])} {fmt(c['correlation'])} {fmt(c['jitter'])}".rjust(27))
         lines.append(f"{pid:16}" + "".join(cells))
     m = rep["scene_mean"]
     prev = rep.get("previous", {}).get("scene_mean")
-    lines.append(f"scene mean kept (trunk, pelvis, shoulders; {m['measuredPlayers']} players): "
-                 + (f"{fmt(prev['kept'])} -> " if prev else "") + fmt(m["kept"]))
-    lines.append("kept per part: " + ", ".join(f"{q} {fmt(v)}" for q, v in m["keptParts"].items()))
+    for key, label in (("kept", f"{ms.BAND[0]}-{ms.BAND[1]} Hz"), ("keptQuick", f"quick, {ms.QUICK[0]}-{ms.QUICK[1]} Hz")):
+        lines.append(f"scene mean {key} (trunk, pelvis, shoulders; {label}; {m['measuredPlayers']} players): "
+                     + (f"{fmt(prev[key])} -> " if prev else "") + fmt(m[key]))
+        lines.append(f"  per part: " + ", ".join(f"{q} " + (f"{fmt(prev[key + 'Parts'][q])} -> " if prev else "") + fmt(v)
+                                               for q, v in m[key + "Parts"].items()))
     lines.append("jitter per part (all players): " + ", ".join(
         f"{q} " + (f"{fmt(prev['jitter'][q])} -> " if prev else "") + f"{fmt(v)} {ms.UNITS[q]}" for q, v in m["jitter"].items()))
     lines.append(f"feint candidates ({len(rep['candidates'])}):")
