@@ -68,7 +68,7 @@ function openPlayer(id: string) {
     <nav
       v-if="teams?.length"
       :aria-label="t('squad.list.label')"
-      class="absolute inset-x-0 bottom-0 flex flex-wrap items-center gap-x-5 gap-y-1 bg-background/80 px-4 py-2 backdrop-blur-sm"
+      class="absolute inset-x-0 bottom-0 flex max-h-[40vh] flex-wrap overflow-y-auto items-center gap-x-5 gap-y-1 bg-background/80 px-4 py-2 backdrop-blur-sm"
     >
       <div v-for="team in teams" :key="team.team" role="group" :aria-label="team.name" class="flex flex-wrap items-center gap-1">
         <span class="mr-1 text-xs text-muted-foreground" aria-hidden="true">{{ team.name }}</span>
