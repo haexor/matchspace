@@ -86,10 +86,15 @@ New: `looks.hair.<player>`:
 New (stage 2): `looks.face.<player>`:
 
 ```json
-{ "file": "faces/<player>.png", "landmarks": 478, "source": "ai-front", "reason": null }
+{ "file": "faces/<player>.png", "version": "3f9a0c1d2e4b", "rect": [u0, v0, u1, v1], "skin": [r, g, b], "landmarks": 478,
+  "source": "ai-front", "reason": null }
 ```
 
 - Written by `tools/face_atlas.py`; without a detectable face: `file` null, `reason` says why.
+- `rect` is the image's place in the template's skin texture (texture coordinates), `skin` the face's skin colour (RGB 0..255).
+- `version` is the first 12 hex digits of the SHA-256 of the PNG. The image is rewritten at the same path and its `rect` may change, so
+  the viewer loads `file?v=<version>`: an unchanged image keeps its cache entry, a changed one gets a new one. Without `version` (scenes
+  written before it existed) the viewer loads `file` as it is.
 
 ## State of the squad page (URL)
 

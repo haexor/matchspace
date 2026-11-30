@@ -1,6 +1,7 @@
 // Appearance of the players from the video (looks.png, tools/veo_looks.py): one tile per player; if it is missing, the
 // team colours apply. Plus the shirt colours from the team's details.
 import * as THREE from 'three';
+import { faceUrl } from './face';
 import { sleevesOf } from './sleeves';
 
 /**
@@ -88,12 +89,12 @@ export function createLooks(meta, base, onWarning = () => {}) {
     return { skin: rgb ? new THREE.Color().setRGB(rgb[0] / 255, rgb[1] / 255, rgb[2] / 255, THREE.SRGBColorSpace) : null, back, face: faceOf(entity), printKept: Boolean(LOOKS.cleaned?.printKept), photo: Boolean(LOOKS.fromPhoto?.[entity.id]?.front) && !LOOKS.faceFromModel, map: lookAtlas, tile, size: [lookAtlas.image.width, lookAtlas.image.height],
       rects: LOOKS.segments.map((s) => new THREE.Vector4(...s.rect)), ranges: LOOKS.segments.map((s) => new THREE.Vector2(...s.t)) };
   }
-  /** The player's face from the image-AI front view on the template's skin texture (tools/face_atlas.py): image url, its rectangle in
-   *  texture coordinates (u0, v0, u1, v1) and the skin colour of the face; null without one. */
+  /** The player's face from the image-AI front view on the template's skin texture (tools/face_atlas.py): image url (with the image's
+   *  content version, face.ts faceUrl), its rectangle in texture coordinates (u0, v0, u1, v1) and the skin colour of the face; null without one. */
   function faceOf(entity) {
     const f = LOOKS?.face?.[entity.id];
     if (!f?.file) return null;
-    return { url: `${base}${f.file}`, rect: new THREE.Vector4(...f.rect), skin: f.skin ? new THREE.Color().setRGB(f.skin[0] / 255, f.skin[1] / 255, f.skin[2] / 255, THREE.SRGBColorSpace) : null };
+    return { url: faceUrl(base, f.file, f.version), rect: new THREE.Vector4(...f.rect), skin: f.skin ? new THREE.Color().setRGB(f.skin[0] / 255, f.skin[1] / 255, f.skin[2] / 255, THREE.SRGBColorSpace) : null };
   }
 
   /** Mean colour of the top of the head (topmost tenth of the head area) in the tile: hair colour for the eyebrows. */

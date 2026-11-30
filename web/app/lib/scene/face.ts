@@ -68,3 +68,11 @@ export function stageFaceTextures(image: FaceImageLoad = faceImage): FaceTexture
   }
 }
 
+/**
+ * Address of a face image: `file` (relative to the scene folder `base`) with its content `version` (written by tools/face_atlas.py) as
+ * `?v=`, so that a rewritten image is not taken from a cache while an unchanged one keeps its entry. Without a version (scenes written
+ * before it existed) the bare file.
+ */
+export function faceUrl(base: string, file: string, version?: unknown): string {
+  return typeof version === 'string' && version !== '' ? `${base}${file}?v=${encodeURIComponent(version)}` : `${base}${file}`
+}

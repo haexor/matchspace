@@ -84,5 +84,19 @@ class ViewTest(unittest.TestCase):
             self.assertEqual(fa.view_file(d, "own-5").name, "vorn.png")
 
 
+class FaceImageTest(unittest.TestCase):
+    def test_version_follows_the_content(self):
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "faces").mkdir()
+            name, first = fa.write_face_image(d, "own-6", b"face one")
+            self.assertEqual(name, "faces/own-6.png")
+            self.assertEqual((Path(d) / name).read_bytes(), b"face one")
+            self.assertRegex(first, r"^[0-9a-f]{12}$")
+            self.assertEqual(fa.write_face_image(d, "own-6", b"face one")[1], first)       # unchanged image: same cache entry in the viewer
+            _, second = fa.write_face_image(d, "own-6", b"face two")                       # rewritten at the same path
+            self.assertNotEqual(second, first)
+            self.assertEqual((Path(d) / name).read_bytes(), b"face two")
+
+
 if __name__ == "__main__":
     unittest.main()

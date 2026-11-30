@@ -11,11 +11,13 @@ averaging with the video). A mask limits it to the face: the face oval with a so
 view must not be painted on the forehead). Skin colour of the face (median of the cheeks), so that the viewer tints the rest of the skin
 to match the face.
 
-Writes SCENE_DIR/faces/<player>.png (RGBA, the face area of the texture) and looks.face.<player> = { file, rect [u0, v0, u1, v1] (texture
-coordinates of the image), skin [r, g, b], landmarks, source: "ai-front", reason } into SCENE_DIR/meta.json; without a usable face: file
-null and the reason. The images show minors: they stay with the scene data (git-ignored).
+Writes SCENE_DIR/faces/<player>.png (RGBA, the face area of the texture) and looks.face.<player> = { file, version (content hash of the
+image, the viewer asks for file?v=version), rect [u0, v0, u1, v1] (texture coordinates of the image), skin [r, g, b], landmarks,
+source: "ai-front", reason } into SCENE_DIR/meta.json; without a usable face: file null and the reason. The images show minors: they stay
+with the scene data (git-ignored).
 """
 import argparse
+import hashlib
 import io
 import json
 import struct
@@ -261,6 +263,15 @@ def skin_colour(image, points):
 
 # ---------------------------------------------------------------- command line
 
+def write_face_image(scene, player, png):
+    """Writes the encoded face image of a player to SCENE/faces/<player>.png (atomically) and returns (that path relative to the scene,
+    content version). The image is rewritten at the same path and its rectangle may change: the version (first 12 hex digits of the
+    SHA-256 of the PNG) tells the viewer's cache a changed image from an unchanged one."""
+    name = f"faces/{player}.png"
+    atomic_write.write_bytes(Path(scene) / name, png)
+    return name, hashlib.sha256(png).hexdigest()[:12]
+
+
 def view_file(ai_dir, player):
     for name in ("front", "vorn"):
         path = Path(ai_dir) / player / f"{name}.png"
@@ -314,12 +325,11 @@ def main():
             print(f"{player}: {err}")
             continue
         rgba, (x0, y0, x1, y1) = warp_face(image, points, dst, size)
-        name = f"faces/{player}.png"
         ok, png = cv2.imencode(".png", rgba)
-        atomic_write.write_bytes(scene / name, png.tobytes())
+        name, version = write_face_image(scene, player, png.tobytes())
         if debug:
             cv2.imwrite(str(debug / f"{player}.png"), rgba)
-        faces[player] = {"file": name, "rect": [x0 / size[0], y0 / size[1], x1 / size[0], y1 / size[1]], "skin": skin_colour(image, points),
+        faces[player] = {"file": name, "version": version, "rect": [x0 / size[0], y0 / size[1], x1 / size[0], y1 / size[1]], "skin": skin_colour(image, points),
                          "landmarks": int((~np.isnan(dst).any(axis=1)).sum()), "source": "ai-front", "reason": None}
         print(f"{player}: face {x1 - x0}×{y1 - y0} px of the texture, skin {faces[player]['skin']}")
     meta["looks"]["face"] = faces

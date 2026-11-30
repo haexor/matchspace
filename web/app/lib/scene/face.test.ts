@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { describe, expect, it, vi } from 'vitest'
-import { faceImageCache, stageFaceTextures } from './face'
+import { faceImageCache, faceUrl, stageFaceTextures } from './face'
 
 /** A fake image loader: each call is pending until the test resolves or rejects it. */
 function fakeLoader() {
@@ -68,3 +68,15 @@ describe('face textures of a stage', () => {
   })
 })
 
+describe('faceUrl', () => {
+  it('appends the content version so a rewritten image gets its own cache entry', () => {
+    expect(faceUrl('/data/s/', 'faces/own-6.png', 'a1b2c3')).toBe('/data/s/faces/own-6.png?v=a1b2c3')
+    expect(faceUrl('/data/s/', 'faces/own-6.png', 'a b')).toBe('/data/s/faces/own-6.png?v=a%20b')
+  })
+
+  it('keeps the bare file for scenes written without a version', () => {
+    expect(faceUrl('/data/s/', 'faces/own-6.png')).toBe('/data/s/faces/own-6.png')
+    expect(faceUrl('/data/s/', 'faces/own-6.png', null)).toBe('/data/s/faces/own-6.png')
+    expect(faceUrl('/data/s/', 'faces/own-6.png', '')).toBe('/data/s/faces/own-6.png')
+  })
+})
