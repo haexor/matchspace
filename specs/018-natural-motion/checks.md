@@ -121,4 +121,28 @@ readings: its motion is unchanged by this step.
 - Comparison page checked with `viewer_shot.py --page compare` (own-6, 1.5–1.7 s, original video below) and a 21-frame clip under
   `data/work/`; `veo-szene-nah-ki` got its original crop (`tools/scene_reference.py`).
 - FR-010: the candidates are clear in the 25 fps readings; reading the unused video frames is not needed for now.
+
+### Model camera (code afb008f, after the owner's first look)
+
+The owner saw some figures standing slightly slanted. Cause: the body model gives its 3D points in its own pinhole camera over the whole
+lens image (checked: `kp3d + cam_t` projects exactly with `focal` onto `kp2d` around the image centre), `body_pose.world_joints` took them
+as given in the axes of the crop. Off the image centre (16° median, up to 25°) the figure leaned by that angle and faced slightly the
+wrong way. Fix: rotate from the model camera into its crop axes first (`model_axes`). Only scenes with body readings change
+(`veo-szene-722` has none).
+
+| `veo-szene-nah-ki`, per-player median (deg) | before (d39d101) | after (afb008f) |
+|---|---|---|
+| sideways lean, mean of \|median\| | 3.8 | 2.9 |
+| forward lean, mean | 7.0 | 6.0 |
+| pelvis tilt / shoulder tilt, mean of \|median\| | 3.9 / 3.9 | 3.0 / 3.2 |
+| the slanted ones (opponent-1006, own-1006, own-1008): lean / pelvis / shoulders | ≈ 6 / 6 / 6 | ≤ 1.4 / ≤ 1.6 / ≤ 1.4 |
+| keptQuick / kept | 0.83 / 0.97 | 0.84 / 0.97 |
+| jitter | ≤ 0.23°, ≤ 0.23 cm | ≤ 0.23°, ≤ 0.22 cm |
+| violations | 8 frames, 0.16 % | 33 frames, 0.66 % (all Balance) |
+| rebuild time | 240 s | 434 s (the change adds one 3×3 rotation per reading; the dev server ran alongside, not re-measured) |
+
+- All 33 Balance frames lie in the first or last 0.8 s of the scene (frames 7–20 and 229–241 of 250), mostly "body behind the feet":
+  there the acceleration from the 1 s averaged path is least reliable. Between them no frame violates a rule. The median distance of
+  the balance point from the feet over all players drops slightly (0.112 → 0.109 m).
+
 - Open for the owner: SC-004 (five largest candidates against the video), SC-005 (scene at normal speed), SC-006 (falls of 722).
