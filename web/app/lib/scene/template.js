@@ -43,6 +43,36 @@ function meanColour(texture, minAlpha = 0) {
   return new THREE.Color().setRGB(channel(0), channel(1), channel(2), THREE.SRGBColorSpace);
 }
 
+const faceLoader = new THREE.TextureLoader();
+/**
+ * The player's face (tools/face_atlas.py) over the skin texture: inside its rectangle the face image replaces the tinted skin by its alpha
+ * (the colours of the front view stay as they are); until it has loaded the skin shows alone.
+ */
+function withFace(material, face) {
+  const uniforms = { faceMap: { value: null }, faceRect: { value: face.rect }, faceOn: { value: 0 } };
+  faceLoader.load(face.url, (texture) => {
+    texture.flipY = false;      // texture coordinates of glTF count from the top, as the rectangle does
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.needsUpdate = true;
+    uniforms.faceMap.value = texture;
+    uniforms.faceOn.value = 1;
+  });
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, uniforms);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform sampler2D faceMap;\nuniform vec4 faceRect;\nuniform float faceOn;')
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        #ifdef USE_MAP
+        vec2 faceUv = (vMapUv - faceRect.xy) / (faceRect.zw - faceRect.xy);
+        if (faceOn > 0.5 && faceUv.x > 0.0 && faceUv.x < 1.0 && faceUv.y > 0.0 && faceUv.y < 1.0) {
+          vec4 faceColour = texture2D(faceMap, faceUv);
+          diffuseColor.rgb = mix(diffuseColor.rgb, faceColour.rgb, faceColour.a);
+        }
+        #endif`);
+  };
+  material.customProgramCacheKey = () => 'matchspace-template-face';
+}
+
 /** Eyes: opaque (exported as blended, the inside of the eye socket showed through), iris recoloured, white desaturated. */
 function eyeMaterial(material, iris = IRIS) {
   Object.assign(material, { transparent: false, depthWrite: true, alphaTest: 0 });
@@ -183,7 +213,8 @@ async function loadPreset(url, physical) {
     const colours = outfit?.flat ?? kit;
     const sheet = outfit && !outfit.flat && outfit.texture ? outfit : null;      // the team's kit sheet with this player's number (looks.js kitFor)
     const drop = [], add = [];
-    const skin = look?.skin ?? null;
+    const face = look?.face ?? null;
+    const skin = face?.skin ?? look?.skin ?? null;      // with the face of the front view the rest of the skin takes its colour, so they meet without a seam
     const hairMesh = `Hair_${meshes[`Hair_${kit.hairStyle}`] ? kit.hairStyle : HAIR_STYLE}`;
     model.traverse((o) => {
       if (!o.isSkinnedMesh) return;
@@ -201,12 +232,14 @@ async function loadPreset(url, physical) {
         edge.castShadow = false;
         add.push([o.parent, edge]);
       } else if (o.name === 'Eyebrows') {
+        if (face) { drop.push(o); return; }      // the face of the front view brings its own eyebrows
         o.material = o.material.clone();
         if (kit.hair) browColour(o.material, kit.hair.clone().lerp(skin ?? skinMean, BROW_TO_SKIN));
         o.castShadow = false;
       } else if (o.name === 'Body') {
         o.material = physical ? skinMaterial(o.material) : o.material.clone();
         tint(o.material, skin, skinMean);
+        if (face) withFace(o.material, face);
       } else if (sheet && SHEET[o.name]) {
         o.geometry = onSheet(SHEET[o.name], o.geometry, sheet);
         o.material = physical ? fabricMaterial({ map: sheet.texture, vertexColors: true }) : new THREE.MeshStandardMaterial({ map: sheet.texture, vertexColors: true, roughness: 0.85, metalness: 0 });

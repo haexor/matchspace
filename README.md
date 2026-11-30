@@ -317,6 +317,13 @@ its own browser (`playwright install chromium`) and the graphics of the machine.
   `photo_ai.py` has an image AI (default GPT Image 2.5 via OpenRouter, Meta Muse as a fallback; comparison in `photo_ai_bench.py`) generate a straight view from crop,
   colours and number (the front view gets the back view as a reference), `looks_from_photo.py` lays the views over the joint points
   onto trunk, head, legs and arms of the avatar. `kit_sheet.py` has a sheet drawn per team with shirt (front, back, without number), shorts and socks individually on a neutral background (about 0.04 to 0.08 USD per sheet), `kit_player.py` reads per player base layer and boot colour from the video texture; `web/app/lib/scene/garments.js` uses these to put on own clothing shells by default (`?kit=0` shows the old body texture). The face is a plausible substitute, not a likeness. The images go to a third-party service (youth players): decide deliberately.
+- Template figure (feature 017, `tools/template_build.py PRESET`; MakeHuman/MPFB in Blender, CC0): one body per preset with
+  face, hair styles and modelled garments. Per player from the image-AI views: `hair_style.py SCENE --ai-dir AI_DIR` measures hair
+  length and colour (`looks.hair`), `face_atlas.py SCENE --ai-dir AI_DIR` lays the face of the front view onto the template's skin
+  texture by facial landmarks (`faces/<player>.png`, `looks.face`). `face_atlas.py` needs MediaPipe and its Face Landmarker model:
+  `uv pip install --python .venv/bin/python mediapipe==1.2.3` and
+  `curl -L -o models/face_landmarker.task https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task`
+  (sha256 `64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff`; MediaPipe and the model are Apache-2.0).
 - Controlling a player (preview): `/play?match=SCENE&player=own-6` (http://127.0.0.1:8765), W A S D, Shift, Space, E. Values per player in `web/app/lib/play/profile.ts`, rating from the paths with `tools/player_rating.py`; see `docs/play/README.md`.
 - Intermediate results are stored next to the detections: `*.det.json.keypoints.npz` (joint points per box),
   `*.det.json.virtual.npz` (search for players without a box) and `*.det.json.players.npz` (joint points,

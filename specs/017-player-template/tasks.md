@@ -123,12 +123,12 @@ measurements looks like the template in team kit.
 **Goal**: the AI front view, unchanged, aligned by landmarks into the face area of the skin atlas.
 **Independent test**: own-6 and opponent-15 on the squad page: features in place, no double features, no seam.
 
-- [ ] T044 [US5] Add `mediapipe` (pinned version) and the Face Landmarker model (pinned by hash, downloaded to `models/`) to the Python environment setup documented in `README.md`
-- [ ] T045 [US5] Render a front view of the template with UV per pixel (build output `web/models/player/template-<preset>-face.json`: landmarks of the template face in atlas UV) in `tools/template_blender.py`
-- [ ] T046 [P] [US5] `tools/face_atlas.py`: landmarks on the AI front view, piecewise affine warp onto the template's atlas landmarks, feathered face mask; AI pixels not changed in colour; writes `faces/<player>.png` and `looks.face.<player>` = `{ file, landmarks, source: "ai-front", reason }`; no face → `file` null and reason
-- [ ] T047 [P] [US5] Tests for T046 with a synthetic face (known landmark positions map onto target positions; colours unchanged inside the mask; no-face case) in `tests/test_face_atlas.py`
-- [ ] T048 [US5] Viewer: per-player face texture over the skin atlas in the face mask in `web/app/lib/scene/template.js`; skin tint applies outside the mask only
-- [ ] T049 [US5] Run on the demo scene; squad page and face-camera screenshots for own-6 and opponent-15 in `specs/017-player-template/checks.md`
+- [x] T044 [US5] Add `mediapipe` (pinned version) and the Face Landmarker model (pinned by hash, downloaded to `models/`) to the Python environment setup documented in `README.md`
+- [x] T045 [US5] Render a front view of the template with UV per pixel (build output `web/models/player/template-<preset>-face.json`: landmarks of the template face in atlas UV) in `tools/template_blender.py` (done differently: `tools/face_atlas.py` rasterises the head of the built GLB itself, about a second; Blender cannot render headless here and no build output is needed)
+- [x] T046 [P] [US5] `tools/face_atlas.py`: landmarks on the AI front view, piecewise affine warp onto the template's atlas landmarks, feathered face mask; AI pixels not changed in colour; writes `faces/<player>.png` and `looks.face.<player>` = `{ file, landmarks, source: "ai-front", reason }`; no face → `file` null and reason
+- [x] T047 [P] [US5] Tests for T046 with a synthetic face (known landmark positions map onto target positions; colours unchanged inside the mask; no-face case) in `tests/test_face_atlas.py`
+- [x] T048 [US5] Viewer: per-player face texture over the skin atlas in the face mask in `web/app/lib/scene/template.js`; skin tint applies outside the mask only
+- [x] T049 [US5] Run on the demo scene; squad page and face-camera screenshots for own-6 and opponent-15 in `specs/017-player-template/checks.md`
 
 ---
 

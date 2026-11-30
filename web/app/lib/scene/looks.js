@@ -84,9 +84,17 @@ export function createLooks(meta, base, onWarning = () => {}) {
     const bp = LOOKS.backPatch, cell = bp?.players?.[entity.id];
     const back = backAtlas && cell !== undefined ? { map: backAtlas, cell: new THREE.Vector4((cell % bp.columns) * bp.cell, Math.floor(cell / bp.columns) * bp.cell, bp.cell, bp.half), y: bp.y, size: new THREE.Vector2(backAtlas.image.width, backAtlas.image.height) } : null;
     const rgb = LOOKS.skin?.[entity.id];      // the player's skin colour (RGB 0..255, from the photo)
-    return { skin: rgb ? new THREE.Color().setRGB(rgb[0] / 255, rgb[1] / 255, rgb[2] / 255, THREE.SRGBColorSpace) : null, back, printKept: Boolean(LOOKS.cleaned?.printKept), photo: Boolean(LOOKS.fromPhoto?.[entity.id]?.front) && !LOOKS.faceFromModel, map: lookAtlas, tile, size: [lookAtlas.image.width, lookAtlas.image.height],
+    return { skin: rgb ? new THREE.Color().setRGB(rgb[0] / 255, rgb[1] / 255, rgb[2] / 255, THREE.SRGBColorSpace) : null, back, face: faceOf(entity), printKept: Boolean(LOOKS.cleaned?.printKept), photo: Boolean(LOOKS.fromPhoto?.[entity.id]?.front) && !LOOKS.faceFromModel, map: lookAtlas, tile, size: [lookAtlas.image.width, lookAtlas.image.height],
       rects: LOOKS.segments.map((s) => new THREE.Vector4(...s.rect)), ranges: LOOKS.segments.map((s) => new THREE.Vector2(...s.t)) };
   }
+  /** The player's face from the image-AI front view on the template's skin texture (tools/face_atlas.py): image url, its rectangle in
+   *  texture coordinates (u0, v0, u1, v1) and the skin colour of the face; null without one. */
+  function faceOf(entity) {
+    const f = LOOKS?.face?.[entity.id];
+    if (!f?.file) return null;
+    return { url: `${base}${f.file}`, rect: new THREE.Vector4(...f.rect), skin: f.skin ? new THREE.Color().setRGB(f.skin[0] / 255, f.skin[1] / 255, f.skin[2] / 255, THREE.SRGBColorSpace) : null };
+  }
+
   /** Mean colour of the top of the head (topmost tenth of the head area) in the tile: hair colour for the eyebrows. */
   function hairOf(look) {
     const head = LOOKS.segments.find((s) => s.name === 'head').rect;

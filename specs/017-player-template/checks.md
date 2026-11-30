@@ -158,3 +158,21 @@ light spot at a shorts hem). Close-ups of the hips from behind, in front and the
 - The light spot at the front of a shorts hem is a small white mark the image AI drew into the kit sheet; kept (AI views are used
   unchanged).
 - Open: gloves have 248 folded faces (only worn by players with gloves; not seen in this scene).
+
+## T044–T049 – face from the image-AI front view (2026-11-30)
+
+- MediaPipe 1.2.3 added to `.venv` with uv (five new packages, nothing replaced; numpy 2 stays); Face Landmarker model pinned by
+  sha256 in README.
+- Template: the head of the GLB rasterised from the front in Python (Blender's renderers crash headless here); 468 points found,
+  mapped to texture coordinates. Players: on the whole 1152 × 1536 view the face (about 110 px) was too small for the
+  landmarker; on a head crop (person mask, upscaled to 512 px) all 18 players with a front view gave 478 points, also on dark skin.
+  opponent-1011 has no front view (reason written).
+- The face lies rotated by 90° in the MakeHuman texture; the warp works in texture pixels, so it does not matter.
+- First run: the views have the fringe down to the brows and its shadow above them; painted on the forehead it gave a dark band,
+  and the template's eyebrows doubled those of the view. Now the face fades out from the upper edge of the brows to 22 % of the
+  way to the top of the forehead, the template's eyebrows are left out when a face is used, the mask edge is 8 % of the face width.
+- With a face, the rest of the skin takes the skin colour of the face (median of the cheeks of the view) instead of the video's,
+  so face and neck meet without a seam.
+- Close-ups (device scale 2, front) of own-6, opponent-15, own-1008, opponent-1004 next to their views: features in place, no
+  double features, no visible seam. Limits: the face of the view is about 110 px wide, so it is soft up close; its light is that
+  of the view (front light) on top of the viewer's.
