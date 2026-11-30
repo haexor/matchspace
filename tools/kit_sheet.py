@@ -10,7 +10,8 @@ Usage (key OPENROUTER_API_KEY from the environment or .env in the project folder
     python tools/kit_sheet.py TEAM AI_DIR TEAMS.json --reference PLAYER --output FOLDER [--model M] [--max-cost 0.5] [--redo] [--dry-run]
     python tools/kit_sheet.py TEAM AI_DIR TEAMS.json --reference PLAYER --output FOLDER --scene web/data/SCENE     # put an existing sheet into the scene
     ... --scene web/data/SCENE --figure adult-female     # also: the body preset of the template figure this team wears (tools/template_presets.json)
-AI_DIR is the folder of photo_ai.py (PLAYER/back.png, front.png, left.png, right.png), TEAMS.json the same file as there (colours per team).
+AI_DIR is the folder of photo_ai.py (PLAYER/back.png, front.png, left.png, right.png), TEAMS.json the same file as there (colours per team;
+`sleeves: "long"` for a team whose shirt has long sleeves: the sheet then shows them, and the import records it for the viewer).
 Writes FOLDER/TEAM_kit.png and records cost in FOLDER/costs.jsonl; a second call with the same input costs nothing (--redo forces a new one).
 """
 import argparse
@@ -29,6 +30,15 @@ import photo_ai as ai  # noqa: E402
 
 ASPECT = "1:1"
 VIEWS = ("front", "back", "left", "right")
+SLEEVES = ("short", "long")
+
+
+def sleeves_of(team):
+    """Sleeve length of a team's shirt from its facts (`sleeves` in TEAMS.json): short unless it says long."""
+    value = (team or {}).get("sleeves") or "short"
+    if value not in SLEEVES:
+        raise ValueError(f"sleeves must be one of {SLEEVES}, not {value!r}")
+    return value
 
 
 def prompt_for(team):
@@ -37,11 +47,15 @@ def prompt_for(team):
     back_print = (f'The back of the shirt carries only the text "{text}" in small letters across the upper back, nothing else.' if text
                   else "The back of the shirt is completely plain: no number, no name, no text, no logo, no print of any kind, even if the input images show a number.")
     front = team.get("front") or "plain: no number and no text; at most a tiny club crest on the left chest"
+    # long sleeves spread out to the sides: hanging down they would reach the rows in which shirt_shape reads the torso
+    shirt = ("the long-sleeved shirt twice, seen from the front on the left and from the back on the right, laid flat with the sleeves "
+             "stretched out to the sides at a gentle downward slant, each sleeve complete down to its cuff" if sleeves_of(team) == "long"
+             else "the short-sleeved shirt twice, seen from the front on the left and from the back on the right, laid flat with the sleeves spread out")
     return "\n".join([
         "The input images are photographs of one youth football player from the front, the back and both sides.",
         "Create ONE sharp, clean product sheet of only the team's playing kit: every garment drawn separately, laid out in a tidy grid with generous empty space between the items, "
         "on a plain light grey background, evenly lit from the front, like a catalogue flat-lay. No person, no mannequin, no body, no hands, no feet, no boots, no shadows on the floor, no labels or captions.",
-        "Layout, top to bottom: (1) the short-sleeved shirt twice, seen from the front on the left and from the back on the right, laid flat with the sleeves spread out; "
+        f"Layout, top to bottom: (1) {shirt}; "
         "(2) the shorts twice, front on the left and back on the right; (3) the pair of socks, each sock shown fully flat and complete from the top band to the toe. "
         "Do not draw any undershirt, gloves or boots.",
         f"Kit: {team['shirt']} shirt, {team['shorts']} shorts, {team['socks']} socks. The front of the shirt is {front}. {back_print}",
@@ -105,13 +119,14 @@ def front_neckline(shirt):
 
 def shirt_shape(mask):
     """Shape of the shirt on the sheet from its silhouette (bool, height × width of the shirt rectangle), everything as a share of the rectangle (x, y):
-    body = [left edge, right edge, top edge of the torso] (mean over the rows 55 to 75 % of the height, or the centre column),
+    body = [left edge, right edge, top edge of the torso] (median over the rows 55 to 75 % of the height, or the centre column),
     sleeveS = root of the left sleeve (centre of the sleeve at the torso edge), sleeveC = centre of its cuff (outermost 6 % along the principal axis of the sleeve area),
     sleeveW = width of the sleeve perpendicular to the axis (share of the rectangle height) at the root and at the cuff (the viewer uses it to keep the mapping inside the sleeve area). None if the shirt has no sleeve."""
     h, w = mask.shape
-    rows = range(int(0.55 * h), int(0.75 * h))
-    left = float(np.median([np.nonzero(mask[r])[0].min() for r in rows if mask[r].any()])) / w
-    right = float(np.median([np.nonzero(mask[r])[0].max() for r in rows if mask[r].any()])) / w
+    # per row the run of the silhouette through the middle: the cuffs of long sleeves can reach down into these rows beside the torso
+    runs = [_run_around(np.nonzero(mask[r])[0], w / 2) for r in range(int(0.55 * h), int(0.75 * h)) if mask[r].any()]
+    left = float(np.median([lo for lo, _ in runs])) / w
+    right = float(np.median([hi for _, hi in runs])) / w
     col = np.nonzero(mask[:, w // 2])[0]
     top = float(col.min()) / h if len(col) else 0.0
     xs, ys = np.nonzero(mask.T)
@@ -226,8 +241,9 @@ def remove_specks(sheet, boxes):
     return out
 
 
-def to_scene(sheet_path, scene_dir, team):
-    """Put the kit sheet into a scene (web/data/SCENE/kit/TEAM.png with continued edges) and enter rectangles in meta.json (looks.kit.teams): the viewer shows them by default."""
+def to_scene(sheet_path, scene_dir, team, sleeves="short"):
+    """Put the kit sheet into a scene (web/data/SCENE/kit/TEAM.png with continued edges) and enter rectangles in meta.json (looks.kit.teams): the viewer shows them by default.
+    sleeves: sleeve length of the shirt ("short" or "long", sleeves_of); the viewer dresses the team in the shirt of that length."""
     sheet = cv2.imread(str(sheet_path))
     boxes = boxes_of(sheet)
     if boxes is None:
@@ -248,7 +264,8 @@ def to_scene(sheet_path, scene_dir, team):
     cv2.imwrite(str(scene_dir / "kit" / f"{team}.png"), extend_edges(remove_specks(sheet, boxes)))
     meta_path = scene_dir / "meta.json"
     meta = json.loads(meta_path.read_text())
-    meta.setdefault("looks", {}).setdefault("kit", {}).setdefault("teams", {})[team] = {"file": f"kit/{team}.png", "size": [sheet.shape[1], sheet.shape[0]], "boxes": boxes, "shape": shape}
+    meta.setdefault("looks", {}).setdefault("kit", {}).setdefault("teams", {})[team] = {"file": f"kit/{team}.png", "size": [sheet.shape[1], sheet.shape[0]], "boxes": boxes, "shape": shape,
+                                                                                   "sleeves": sleeves}
     atomic_write.write_json(meta_path, meta, trailing_newline=True, indent=2, ensure_ascii=False)
     print(f"{team}: kit sheet in {scene_dir / 'kit'}, {len(boxes)} rectangles in meta.json")
 
@@ -286,16 +303,18 @@ def main(a):
     if figure and not a.scene:
         sys.exit("--figure needs --scene")
     if a.scene:
+        teams_file = getattr(a, "teams", None)      # the facts of the team: sleeve length (callers that build the arguments themselves may leave it out)
+        sleeves = sleeves_of(json.loads(Path(teams_file).read_text()).get(a.team)) if teams_file else "short"
         if figure:
             check_preset(figure)
             if not out.exists():      # preset only: nothing to import
                 set_figure(a.scene, a.team, figure)
                 print(f"kit not imported: {out} does not exist")
                 return None
-            result = to_scene(out, a.scene, a.team)      # a kit sheet that is refused leaves the scene unchanged, preset included
+            result = to_scene(out, a.scene, a.team, sleeves)      # a kit sheet that is refused leaves the scene unchanged, preset included
             set_figure(a.scene, a.team, figure)
             return result
-        return to_scene(out, a.scene, a.team)
+        return to_scene(out, a.scene, a.team, sleeves)
     folder = Path(a.output)
     folder.mkdir(parents=True, exist_ok=True)
     team = json.loads(Path(a.teams).read_text())[a.team]

@@ -1,6 +1,7 @@
 // Appearance of the players from the video (looks.png, tools/veo_looks.py): one tile per player; if it is missing, the
 // team colours apply. Plus the shirt colours from the team's details.
 import * as THREE from 'three';
+import { sleevesOf } from './sleeves';
 
 /**
  * State for a match: loads looks.png and provides appearance, hair colour and shirt per figure.
@@ -46,7 +47,7 @@ export function createLooks(meta, base, onWarning = () => {}) {
       lookPixels = g.getImageData(0, 0, cv.width, cv.height);
     })).catch((err) => onWarning('looksMissing', err));
   }
-  /** Clothing of a player from the sheet of his team: texture with his shirt number, plus what he additionally wears according to the texture (base layer, gloves, boots); null without a sheet. */
+  /** Clothing of a player from the sheet of his team: texture with his shirt number, sleeve length of the team's shirt, plus what he additionally wears according to the texture (base layer, gloves, boots); null without a sheet. */
   function kitFor(entity) {
     if (entity.role === 'goalkeeper') return null;      // the goalkeeper wears a different shirt than his sheet (no sheet: plain colour, see outfitOf)
     const sheet = kitSheets.get(entity.team), meta = LOOKS?.kit?.teams?.[entity.team];
@@ -73,7 +74,7 @@ export function createLooks(meta, base, onWarning = () => {}) {
       texture.flipY = false;      // texture coordinates count from the top (pixels of the sheet)
       texture.colorSpace = THREE.SRGBColorSpace;
       texture.anisotropy = 4;
-      kitCache.set(entity.id, { texture, boxes: meta.boxes, shape: meta.shape, size: meta.size, variant: LOOKS.kit?.players?.[entity.id] ?? {} });
+      kitCache.set(entity.id, { texture, boxes: meta.boxes, shape: meta.shape, size: meta.size, sleeves: sleevesOf(meta), variant: LOOKS.kit?.players?.[entity.id] ?? {} });
     }
     return kitCache.get(entity.id);
   }

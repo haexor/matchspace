@@ -28,15 +28,26 @@
 | `Body` | skin; vertex attribute `cover` (bit mask: 1 shirt torso, 2 short sleeve, 4 long sleeve, 8 shorts, 16 socks, 32 boots, 64 gloves) |
 | `Eyes`, `Eyebrows`, `Eyelashes` | face parts |
 | `Hair_short`, `Hair_medium`, `Hair_long` | hair styles, one shown per player |
-| `Garment_shirt`, `Garment_sleeveShort`, `Garment_baseLayer`, `Garment_shorts`, `Garment_socks`, `Garment_boots`, `Garment_gloves` | garment shells with hems, UVs in the atlas |
+| `Garment_shirt`, `Garment_shirtLong`, `Garment_baseLayer`, `Garment_shorts`, `Garment_socks`, `Garment_boots`, `Garment_gloves` | garment shells with hems; the viewer maps the kit sheet onto them at run time |
+
+- `Garment_shirt` has short sleeves (ending halfway along the upper arm), `Garment_shirtLong` is the same shirt (same collar, hem and
+  hanging profile, same kit-sheet mapping) with the sleeve down to 4 mm before the wrist joint, where a 3 cm cuff lies on the wrist.
+  A figure wears one of the two (see the kit sheet's `sleeves` below). `Garment_baseLayer` stays an optional undershirt of its own,
+  coloured per player; under long sleeves it is not shown (it would lie entirely under them).
 | materials | skin (colour, normal, roughness), hair (colour with alpha, normal), eyes, garment (atlas placeholder) |
 
 Size limit: the GLB of one preset (with its textures) stays below 15 MB (FR-008); `template_build.py` refuses to publish a larger one.
 
 ## Team kit sheet (`web/data/<scene>/kit/<team>.png`, local)
 
-- Imported by `tools/kit_sheet.py --scene`; registered in `meta.json` as `looks.kit.teams.<team> = { file, size, boxes, shape }`. The viewer
+- Imported by `tools/kit_sheet.py --scene`; registered in `meta.json` as `looks.kit.teams.<team> = { file, size, boxes, shape, sleeves }`. The viewer
   maps the sheet onto the garments at run time (no atlas, `tools/kit_atlas.py` was dropped).
+- `sleeves`: `"short"` or `"long"`, the sleeve length of the team's shirt. It comes from the team's facts (`sleeves` in the TEAMS.json of
+  `tools/kit_sheet.py`, default short), which also make the image AI draw the long-sleeved shirt with its sleeves stretched out sideways.
+  The sheet's shape is not used to guess it (hanging long sleeves make the torso unreadable there). Missing (sheets imported before the
+  flag) or any other value means short. With `long` the viewer shows `Garment_shirtLong` with the sheet's sleeve stretched from the
+  shoulder to the cuff (`web/app/lib/scene/sleeves.ts`, `template.js`); a figure built before `Garment_shirtLong` existed keeps the short
+  shirt. Plain outfits without a sheet (goalkeeper, referee, team without a sheet) wear short sleeves.
 
 ## Figure preset per team (`meta.json`, local)
 

@@ -25,6 +25,13 @@ The kit sheet is mapped onto the garments at run time (`garmentUv`, see plan.md)
 
 - Sets `teams.<team>.figure` in the scene's `meta.json`; unknown preset → exit 1 listing the presets.
 
+## `tools/kit_sheet.py` and the sleeve length
+
+- `sleeves: "long"` in the team's entry of TEAMS.json: the prompt asks for the long-sleeved shirt with the sleeves stretched out to the
+  sides (cuff included); without it the prompt is unchanged (short-sleeved shirt). Any other value than `short` or `long` stops with an error.
+- `--scene` records it as `looks.kit.teams.<team>.sleeves` (`short` when TEAMS.json does not say); the viewer dresses the team in
+  `Garment_shirtLong` for `long`.
+
 ## `tools/hair_style.py`
 
 ```
