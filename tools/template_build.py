@@ -9,7 +9,7 @@ a commit, the MakeHuman source (eyes) and the MakeHuman asset pack (skins, hair,
 `source.nixpkgs` (the asset pack is offline upstream; the Nix binary cache still has it under its content hash). Blender comes from the nixpkgs of
 this repository's flake. MPFB is installed into a Blender profile of its own under WORK, the user's Blender settings stay untouched.
 
-Writes OUT/template-PRESET.glb, OUT/presets.json (the presets file plus the built files) and OUT/LICENSE.txt. MPFB code is GPL and only runs
+Writes OUT/template-PRESET.glb, OUT/presets.json (the presets file plus the built files) and OUT/LICENSE-template.txt. MPFB code is GPL and only runs
 here; the data and therefore the built figure are CC0.
 """
 import argparse
@@ -91,7 +91,8 @@ def zip_folder(parent, name, target):
 
 def blender(args, profile, check=True):
     """Run Blender from the flake's nixpkgs with the isolated profile."""
-    env = {**os.environ, "BLENDER_USER_RESOURCES": str(profile)}
+    env = {k: v for k, v in os.environ.items() if not k.startswith("BLENDER_USER_")}      # the caller's directories would win over the isolated profile
+    env["BLENDER_USER_RESOURCES"] = str(profile)
     cmd = ["nix", "shell", "--inputs-from", str(ROOT), "nixpkgs#blender", "--command", "blender", *args]
     run = subprocess.run(cmd, env=env, text=True, capture_output=True)
     if check and run.returncode != 0:
@@ -141,11 +142,11 @@ def describe(path):
 
 
 def write_outputs(out, data, built):
-    """presets.json and LICENSE.txt next to the figures."""
+    """presets.json and LICENSE-template.txt next to the figures (LICENSE.txt stays the notice of the previous figure, player.glb)."""
     listing = {**data, "built": built}
     atomic_write.write_json(out / "presets.json", listing, trailing_newline=True, indent=2)
     s = data["source"]
-    atomic_write.write_text(out / "LICENSE.txt",
+    atomic_write.write_text(out / "LICENSE-template.txt",
         "template-*.glb – template figures of the viewer\n\n"
         f"{data['licence']}\n\n"
         f"MPFB: {s['mpfb']['repository']} commit {s['mpfb']['commit']} (code GPL, only run to build; data CC0)\n"
@@ -191,17 +192,23 @@ def main():
     log.write_text(run.stdout + run.stderr)
     if run.returncode != 0 or not staged.exists():
         raise SystemExit(f"Blender did not build {target.name}; log: {log}\n{(run.stdout + run.stderr)[-3000:]}")
-    describe(staged)                               # must be a readable GLB before it replaces the previous figure
+    info = describe(staged)
+    if not template_preset.within_budget([info["bytes"]], data["budgetMB"]):
+        raise SystemExit(f"{target.name}: {info['bytes'] / 1e6:.1f} MB, over the budget of {data['budgetMB']} MB; the published figure is unchanged")
     atomic_write.write_bytes(target, staged.read_bytes())
     built = {}
     for glb in sorted(out.glob("template-*.glb")):
-        info = describe(glb)
-        built[glb.stem.removeprefix("template-")] = {"file": info["file"], "bytes": info["bytes"]}
-    write_outputs(out, data, built)
-    info = describe(target)
+        try:
+            sibling = describe(glb)
+        except (ValueError, KeyError, IndexError, struct.error, OSError) as err:      # a truncated file of another preset must not block this build
+            print(f"warning: {glb.name} is not a readable figure and is not listed ({err})", file=sys.stderr)
+            continue
+        built[glb.stem.removeprefix("template-")] = {"file": sibling["file"], "bytes": sibling["bytes"]}
+    if data["default"] in built:
+        write_outputs(out, data, built)
+    else:      # without the default preset the viewer rejects the catalogue; no catalogue keeps the previous figure as the fallback
+        print(f"note: the default preset {data['default']} is not built yet; presets.json is not written (build it with tools/template_build.py {data['default']})", file=sys.stderr)
     print(f"{target}: {info['bytes'] / 1e6:.1f} MB, meshes {', '.join(info['meshes'])}, {len(info['bones'])} bones")
-    if not template_preset.within_budget([info["bytes"]], data["budgetMB"]):
-        print(f"warning: over the budget of {data['budgetMB']} MB", file=sys.stderr)
 
 
 if __name__ == "__main__":

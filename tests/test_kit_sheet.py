@@ -185,6 +185,41 @@ class FigureTest(unittest.TestCase):
                 kit_sheet.set_figure(scene, "guests", "adult-male")
             self.assertIn("own", str(stop.exception))
 
+    def args(self, tmp, scene, figure, team="own"):
+        import argparse
+        return argparse.Namespace(team=team, scene=str(scene), figure=figure, output=str(tmp) + "/kit")
+
+    def test_figure_without_scene_stops(self):
+        import argparse
+        with self.assertRaises(SystemExit) as stop:
+            kit_sheet.main(argparse.Namespace(team="own", scene=None, figure="adult-male", output="x"))
+        self.assertIn("--figure needs --scene", str(stop.exception))
+
+    def test_preset_only_run_enters_the_preset_without_importing_a_kit(self):
+        import json
+        import tempfile
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as tmp:
+            scene = self.scene(tmp)
+            with mock.patch.object(kit_sheet, "to_scene") as imported:
+                self.assertIsNone(kit_sheet.main(self.args(tmp, scene, "adult-female")))
+            imported.assert_not_called()
+            self.assertEqual(json.loads((scene / "meta.json").read_text())["teams"]["own"]["figure"], "adult-female")
+
+    def test_a_refused_kit_sheet_leaves_the_preset_unchanged(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as tmp:
+            scene = self.scene(tmp)
+            (Path(tmp) / "kit").mkdir()
+            (Path(tmp) / "kit" / "own_kit.png").write_bytes(b"")
+            with mock.patch.object(kit_sheet, "to_scene", side_effect=SystemExit("wrong garment count")):
+                with self.assertRaises(SystemExit):
+                    kit_sheet.main(self.args(tmp, scene, "adult-female"))
+            self.assertNotIn("figure", json.loads((scene / "meta.json").read_text())["teams"]["own"])
+
 
 class SpeckTest(unittest.TestCase):
     def sheet(self):

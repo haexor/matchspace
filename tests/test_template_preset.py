@@ -36,7 +36,7 @@ class FileTest(unittest.TestCase):
     def test_the_committed_presets_are_valid(self):
         data = tp.load()
         self.assertIn(data["default"], data["presets"])
-        self.assertEqual(set(data["presets"]), {"youth-14-male", "adult-male", "adult-female"})
+        self.assertLessEqual({"youth-14-male", "adult-male", "adult-female"}, set(data["presets"]))      # further age groups may follow
 
     def test_problems_are_reported(self):
         data = {"default": "missing", "presets": {"a": {"age": 14, "sex": "x"}}, "hair": {"short": "s.mhclo"}}

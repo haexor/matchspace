@@ -31,13 +31,12 @@
 | `Garment_shirt`, `Garment_sleeveShort`, `Garment_baseLayer`, `Garment_shorts`, `Garment_socks`, `Garment_boots`, `Garment_gloves` | garment shells with hems, UVs in the atlas |
 | materials | skin (colour, normal, roughness), hair (colour with alpha, normal), eyes, garment (atlas placeholder) |
 
-Size limit: all presets in use plus textures below 15 MB download (FR-008).
+Size limit: the GLB of one preset (with its textures) stays below 15 MB (FR-008); `template_build.py` refuses to publish a larger one.
 
-## Team kit atlas (`web/data/<scene>/kit/<team>-atlas.png`, local)
+## Team kit sheet (`web/data/<scene>/kit/<team>.png`, local)
 
-- Written by `tools/kit_atlas.py` from the team's kit sheet; registered in `meta.json`:
-  `looks.kit.teams.<team>.atlas = { "file": "kit/<team>-atlas.png", "size": [2048, 2048] }`.
-- Number printed by the viewer into `atlas.number` of `presets.json`.
+- Imported by `tools/kit_sheet.py --scene`; registered in `meta.json` as `looks.kit.teams.<team> = { file, size, boxes, shape }`. The viewer
+  maps the sheet onto the garments at run time (no atlas, `tools/kit_atlas.py` was dropped).
 
 ## Figure preset per team (`meta.json`, local)
 

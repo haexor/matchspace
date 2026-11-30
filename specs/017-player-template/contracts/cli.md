@@ -11,19 +11,15 @@ python tools/template_build.py PRESET [--out web/models/player] [--work data/wor
 - Fetches MPFB (commit pinned in `presets.json.source.mpfb`), the MakeHuman eyes (pinned commit) and the asset pack
   (Nix hash) into `--work`, prepares an isolated Blender profile there and runs
   `nix shell --inputs-from . nixpkgs#blender --command blender -b --python tools/template_blender.py -- ...`.
-- Writes `web/models/player/template-<PRESET>.glb` and `web/models/player/presets.json` (from `tools/template_presets.json`
-  plus the atlas layout), and `web/models/player/LICENSE.txt` (sources, CC0).
-- `--check`: prints sizes, vertex counts, bone names and the `cover` coverage without writing.
+- Builds in `--work`, checks the file (readable, within the budget) and only then replaces `web/models/player/template-<PRESET>.glb`; a failed
+  build leaves the published figure as it was. Writes `web/models/player/presets.json` (the presets file plus the built files; only once the
+  default preset is built) and `web/models/player/LICENSE-template.txt` (sources, CC0; `LICENSE.txt` stays the notice of `player.glb`).
+- `--check`: prints size, meshes and bone names of the built figure and fails over the budget; writes nothing.
 - Exit 1 with a clear message if a pinned source cannot be fetched or its hash differs.
 
-## `tools/kit_atlas.py`
+## `tools/kit_atlas.py` (dropped)
 
-```
-python tools/kit_atlas.py web/data/SCENE [--team TEAM]
-```
-
-- Reads `looks.kit.teams.<team>` (sheet, boxes, shape) and `presets.json.atlas`; writes `kit/<team>-atlas.png` and the
-  `atlas` entry in `meta.json` (atomic write). Also run by `tools/kit_sheet.py --scene`.
+The kit sheet is mapped onto the garments at run time (`garmentUv`, see plan.md); there is no atlas step.
 
 ## `tools/kit_sheet.py --scene ... --figure PRESET` (new option)
 

@@ -72,6 +72,14 @@ class SelfContactTest(unittest.TestCase):
         np.testing.assert_allclose(np.linalg.norm(fixed[:, I["rShoulder"]] - fixed[:, I["rElbow"]], axis=-1),
                                    np.linalg.norm(p[:, I["rShoulder"]] - p[:, I["rElbow"]], axis=-1), atol=1e-6)
 
+    def test_an_upper_arm_through_the_head_is_detected_and_moved_out(self):
+        p = standing()
+        p[:, I["rElbow"]] = (0.06, 0.0, 1.83)          # the upper arm runs through the skull, elbow and forearm lie outside it
+        p[:, I["rWrist"]] = (0.23, 0.0, 2.02)
+        self.assertGreater(sc.penetration(p)[:, 1].min(), 0.01)
+        fixed = sc.keep_arms_out(p)
+        self.assertLess(sc.penetration(fixed).max(), 0.01)
+
     def test_a_hand_resting_on_the_head_stays(self):
         p = standing()
         p[:, I["rElbow"]] = (-0.26, 0.0, 1.62)

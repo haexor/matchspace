@@ -15,10 +15,10 @@ Unit tests: `nix develop --command pnpm -C web test` (squad layout, query parsin
 ## 2. Build the template (US2, US3)
 
 ```sh
-python tools/template_build.py youth-14-male --check     # sources, sizes, bones, cover mask
 python tools/template_build.py youth-14-male
+python tools/template_build.py youth-14-male --check     # size budget, meshes, bones
 python tools/template_build.py adult-female             # configurability proof (FR-006a)
-.venv/bin/python -m unittest tests.test_template_preset tests.test_kit_atlas
+.venv/bin/python -m unittest tests.test_template_preset tests.test_kit_sheet
 ```
 
 Expected: `web/models/player/template-*.glb` exist; `--check` lists `Head`, `pelvis`, … and the garments; total size
@@ -27,11 +27,11 @@ of the default preset below 15 MB.
 ## 3. Kit and per-player data (US3, US4)
 
 ```sh
-.venv/bin/python tools/kit_atlas.py web/data/veo-szene-nah-ki
-.venv/bin/python tools/hair_style.py web/data/veo-szene-nah-ki <AI folder of the scene>
+.venv/bin/python tools/kit_sheet.py ... --scene web/data/veo-szene-nah-ki --figure youth-14-male    # kit sheet and body preset of a team
+.venv/bin/python tools/hair_style.py web/data/veo-szene-nah-ki --ai-dir <AI folder of the scene>
 ```
 
-Expected: `kit/<team>-atlas.png` per team; `looks.hair` for every player with views.
+Expected: `kit/<team>.png` per team; `looks.hair` for every player with views.
 
 ## 4. Visual checks (owner)
 
@@ -42,16 +42,12 @@ Expected: `kit/<team>-atlas.png` per team; `looks.hair` for every player with vi
 
 ## 5. Garment penetration (SC-004)
 
-```sh
-nix develop --command .venv/bin/python tools/viewer_shot.py veo-szene-nah-ki /tmp/pen.json --penetration
-```
-
-Expected: share of frames with body vertices outside the covering garment below 1 % per figure.
+Not implemented yet (T032): the automatic penetration check. Until then penetration is judged on the close-up screenshots (step 4).
 
 ## 6. Face stage 2 (US5)
 
 ```sh
-.venv/bin/python tools/face_atlas.py web/data/veo-szene-nah-ki <AI folder> --player own-6
+.venv/bin/python tools/face_atlas.py web/data/veo-szene-nah-ki --ai-dir <AI folder> --player own-6
 ```
 
 Expected: face texture for own-6, opponent-15; on the squad page eyes, nose and mouth sit in place, no seam.

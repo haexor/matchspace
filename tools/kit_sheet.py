@@ -230,12 +230,17 @@ def to_scene(sheet_path, scene_dir, team):
     print(f"{team}: kit sheet in {scene_dir / 'kit'}, {len(boxes)} rectangles in meta.json")
 
 
-def set_figure(scene_dir, team, preset):
-    """Enter the body preset of the template figure for a team (teams.TEAM.figure in meta.json); exits listing the presets when it is unknown."""
+def check_preset(preset):
+    """Exits listing the presets when `preset` is unknown."""
     import template_preset
     known = template_preset.load()["presets"]
     if preset not in known:
         sys.exit(f"unknown preset {preset}; presets: {', '.join(known)}")
+
+
+def set_figure(scene_dir, team, preset):
+    """Enter the body preset of the template figure for a team (teams.TEAM.figure in meta.json); exits listing the presets when it is unknown."""
+    check_preset(preset)
     meta_path = Path(scene_dir) / "meta.json"
     meta = json.loads(meta_path.read_text())
     if team not in meta.get("teams", {}):
@@ -259,9 +264,14 @@ def main(a):
         sys.exit("--figure needs --scene")
     if a.scene:
         if figure:
-            set_figure(a.scene, a.team, figure)
-            if not out.exists():
+            check_preset(figure)
+            if not out.exists():      # preset only: nothing to import
+                set_figure(a.scene, a.team, figure)
+                print(f"kit not imported: {out} does not exist")
                 return None
+            result = to_scene(out, a.scene, a.team)      # a kit sheet that is refused leaves the scene unchanged, preset included
+            set_figure(a.scene, a.team, figure)
+            return result
         return to_scene(out, a.scene, a.team)
     folder = Path(a.output)
     folder.mkdir(parents=True, exist_ok=True)

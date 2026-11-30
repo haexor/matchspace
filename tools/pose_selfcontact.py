@@ -87,7 +87,9 @@ def penetration(p):
     for k, side in enumerate("lr"):
         s, e, w = (p[:, I[side + n]] for n in ("Shoulder", "Elbow", "Wrist"))
         for t in UPPER:
-            depth[:, k] = np.maximum(depth[:, k], inside(locate(s + t * (e - s), p, axes), UPPER_RADIUS)[0] * axes[3])
+            q = s + t * (e - s)
+            depth[:, k] = np.maximum(depth[:, k], inside(locate(q, p, axes), UPPER_RADIUS)[0] * axes[3])
+            depth[:, k] = np.maximum(depth[:, k], inside_head(q, p, UPPER_RADIUS)[0])
         for t in FORE:
             q = e + t * (w - e)
             depth[:, k] = np.maximum(depth[:, k], inside(locate(q, p, axes), FORE_RADIUS)[0] * axes[3])
@@ -111,8 +113,12 @@ def keep_arms_out(p, passes=PASSES):
             upper, fore = np.linalg.norm(e - s, axis=-1, keepdims=True), np.linalg.norm(w - e, axis=-1, keepdims=True)
             push_e, push_w = np.zeros_like(e), np.zeros_like(w)
             for t in UPPER:
-                depth, out_dir = inside(locate(s + t * (e - s), x, axes), UPPER_RADIUS)
+                q = s + t * (e - s)
+                depth, out_dir = inside(locate(q, x, axes), UPPER_RADIUS)
                 step = (out_dir[:, :1] * left + out_dir[:, 1:] * fwd) * (depth * scale)[:, None] / t
+                push_e = np.where(np.linalg.norm(step, axis=-1, keepdims=True) > np.linalg.norm(push_e, axis=-1, keepdims=True), step, push_e)
+                depth, out_dir = inside_head(q, x, UPPER_RADIUS)
+                step = out_dir * depth[:, None] / t
                 push_e = np.where(np.linalg.norm(step, axis=-1, keepdims=True) > np.linalg.norm(push_e, axis=-1, keepdims=True), step, push_e)
             for t in FORE:
                 q = e + t * (w - e)
