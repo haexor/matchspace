@@ -109,7 +109,7 @@ the renderer draws directly. Every stage writes its mean frame time over 5 s to 
 
 ```ts
 const assets = useSceneAssets(q.match, { allowFar: q.far, kit: q.kit, layer: q.layer })   // in setup (uses i18n, route, runtime config)
-const { track, base, looks, avatars } = await assets.load()      // inside build(); avatars: Promise<factory | null>
+const { track, base, looks, avatars } = await assets.load(stage.onDispose)      // inside build(); avatars: Promise<factory | null>
 assets.canOpenAnyway: ComputedRef<boolean>                       // quality gate refused the scene: show a button with t('scene.openAnyway')
 assets.openAnyway(): void                                        // reloads the page with far=1
 ```
