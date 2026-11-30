@@ -21,6 +21,7 @@ import body_pose  # noqa: E402
 import foot_fit  # noqa: E402
 import foot_planting  # noqa: E402
 import motion_raw  # noqa: E402
+import motion_smoothing  # noqa: E402
 import overlap  # noqa: E402
 import ground_motion  # noqa: E402
 import pose_fit  # noqa: E402
@@ -154,18 +155,20 @@ def fit_poses(run, observed, smooth, joints, floor, game) -> PoseResult:
             d = ground_motion.sequence(d, smooth[key]["share"][nearest], lying_now, down & present, way, OUT_FPS)
             result.grounded += int((down & present).sum())
         sam = seen_sam = np.zeros(total, bool)
+        trust = None   # quality of the body reading per frame (tools/motion_smoothing.py); None: fixed smoothing as before
         if body_data is not None:   # pose from the body model, where it has read the player (except on the ground: there the proven sequence)
             reading = motion_raw.readings(body_data, e["id"], total, cam, veo_camera.rays, NAMES, covered)
             seen_by_model = reading["directions"]
             seen_sam = ~np.isnan(seen_by_model[:, 1, 0]) & present & ~down
             if seen_sam.any():
                 result.raw[e["id"]] = {k: np.where(seen_sam.reshape((-1,) + (1,) * (v.ndim - 1)), v, np.nan) for k, v in reading.items()}
+                trust = np.where(seen_sam, motion_smoothing.quality(reading["height_px"], reading["occluded"], 1.0), 0.0)
             seen_by_model, bridged = body_pose.fill_gaps(seen_by_model, present & ~down, int(GAP_SECONDS * OUT_FPS))   # occluded: bridge between the neighbours
             sam = seen_sam | bridged
             d[sam] = seen_by_model[sam]
             result.body_frames += int(seen_sam.sum())
             result.body_bridged += int(bridged.sum())
-        d = pose_limits.smooth_directions(pose_limits.limit_turn(d, OUT_FPS), OUT_FPS)
+        d = pose_limits.smooth_directions(pose_limits.limit_turn(d, OUT_FPS), OUT_FPS, trust)
         allowed = lean if key in smooth else pose_limits.MAX_LEAN
         d = pose_limits.limit_directions(d, allowed)   # smoothing can violate limits again
         d, pos = pose_limits.balance_depth(d, lengths, pos, cam_pos, OUT_FPS, skip=down | sam)   # the model dictates the lean

@@ -29,7 +29,8 @@ import numpy as np
 from scipy.signal import butter, filtfilt
 
 sys.path.insert(0, str(Path(__file__).parent))
-from scene_util import segments, unit  # noqa: E402
+import motion_smoothing  # noqa: E402
+from scene_util import convolve_same, segments, unit  # noqa: E402
 from synth_poses import I, NAMES, ORDER, PARENT  # noqa: E402
 
 # H36M: 0 pelvis, 1-3 right leg, 4-6 left leg, 7 spine, 8 chest, 9 neck/nose, 10 top of head,
@@ -39,6 +40,12 @@ H_PARENT = [0, 0, 1, 2, 0, 4, 5, 0, 7, 8, 9, 8, 11, 12, 8, 14, 15]
 SPEED = {"neck": (6, 3), "head": (10, 4), "nose": (10, 4), "Shoulder": (8, 3), "Elbow": (18, 5), "Wrist": (25, 6),
          "Hip": (6, 3), "Knee": (15, 5), "Ankle": (25, 6), "Heel": (30, 6), "Toe": (30, 6)}
 DEG = math.pi / 180
+# Trunk, pelvis and shoulders with a quality per frame (body-model readings): smoothing by trust instead of the fixed filter above
+# (tools/motion_smoothing.py): highest turning speed (rad/s, the human limit instead of the calm 6-8), jerk of the motion model,
+# measurement noise of a fully trusted reading (rad), single-frame jump threshold (rad). Research: specs/018-natural-motion/research.md R3.
+# Jerk chosen on the demo scene (specs/018-natural-motion/checks.md): 2-6 Hz kept about 0.8, jitter above 6 Hz below 0.3 degrees.
+BY_QUALITY = {"neck": (15, 1000.0, 0.035, 15 * math.pi / 180), "Hip": (15, 1000.0, 0.035, 15 * math.pi / 180),
+              "Shoulder": (20, 1500.0, 0.045, 20 * math.pi / 180)}
 MAX_LEAN = 35 * DEG
 SHOULDER_DROOP = 18 * DEG   # shoulder joints lie slightly below the base of the neck
 # Body proportions as a share of the "chain" leg (hip-knee-ankle) plus trunk (hip line to shoulder line). The chain is what
@@ -267,8 +274,41 @@ def directions_from_h36m(p):
     return d
 
 
-def smooth_directions(d, fps):
-    """Limits the turning speed per bone and smooths; d: (T, 20, 3), NaN = player not present."""
+BLEND_FRAMES = 7   # frames over which the smoothing by quality fades into the fixed filter where readings start or end
+
+
+def smooth_directions(d, fps, quality=None):
+    """Limits the turning speed per bone and smooths; d: (T, 20, 3), NaN = player not present.
+
+    quality (T,) in [0, 1] (trust in each frame's body reading, tools/motion_smoothing.py; 0 = no reading): trunk, pelvis and shoulders are
+    then smoothed by it where there are readings (quick movement of clear readings stays, poor ones are smoothed hard); frames without a
+    reading (running patterns, falls, gaps) keep the fixed filter, faded over BLEND_FRAMES at the borders. Without quality every bone
+    gets the fixed filter."""
+    out = _fixed_filter(d, fps)
+    if quality is None or not (np.asarray(quality) > 0).any():
+        return out
+    q = np.nan_to_num(np.asarray(quality, float))
+    read = (q > 0).astype(float)
+    weight = np.clip(convolve_same(read, np.ones(BLEND_FRAMES) / BLEND_FRAMES) * 2 - 1, 0, 1) * read   # 0 at a border, 1 inside
+    present = ~np.isnan(d[:, 1, 0])
+    for a, b in segments(present, 1):
+        if not (q[a:b] > 0).any():
+            continue
+        for name in ORDER:
+            key = name if name in SPEED else name[1:]
+            if key not in BY_QUALITY:
+                continue
+            j = I[name]
+            rate, jerk, sigma0, jump = BY_QUALITY[key]
+            y = motion_smoothing.smooth_direction(d[a:b, j], np.maximum(q[a:b], motion_smoothing.FLOOR), fps, jerk, sigma0, jump)
+            y = motion_smoothing.cap_rate(y, rate / fps)
+            w = weight[a:b, None]
+            out[a:b, j] = unit(w * y + (1 - w) * out[a:b, j])
+    return out
+
+
+def _fixed_filter(d, fps):
+    """The fixed filter: rate limit and Butterworth per bone (SPEED)."""
     out = d.copy()
     present = ~np.isnan(d[:, 1, 0])
     for a, b in segments(present, 1):
