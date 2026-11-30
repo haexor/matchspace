@@ -87,3 +87,38 @@ readings: its motion is unchanged by this step.
 - Violations 8 player frames (0.16 %) against 7 (0.14 %): the extra one is own-1005 in the first two frames after it appears (frame 20,
   35 and 33 cm beside the feet for the 30 cm rule, averaged over 0.6 s at the start of the track). In the previous motion these frames
   were not judged at all (no foot on the grass); it is an edge of the rule's averaging, not a new lean. Recorded, not tuned away.
+
+## Shoulders, weight shift, follow-through, comparison (T021–T041)
+
+- Shoulders: the droop of the shoulder joints below the base of the neck is taken from the reading (median 18.7°, 1–99 % 3–28° in the close
+  scene). The skeleton keeps the neck → shoulder length, so a raised shoulder widens the drawn shoulder line; the shrug is bounded to ±1.2 %
+  of the rest width (both ends within the 3 % bone-length rule whatever the player's usual droop). First tries (25° range, then 2.5 % around
+  the player's median, then 1.5 % around the rest) gave 4.1 %, 0.14 % and 0.18 % bone-length violations.
+- Pelvis tilt and shrug only where the body model read the player (`freedom`, faded over 7 frames): applied to every frame they turned
+  keypoint fits and running patterns of the foul scene into spinning forearms and hip lines (1.87 % violations). Without a reading the
+  chain now gives the same directions as main (largest difference 1e-15).
+- Weight shift in the path: the quick sideways part of the ground point the model's feet give (RTS, jerk 1000 m/s³, σ 0.07 m) is added
+  across the heading; the path limit stays 8 m/s² (the motion check allows 9). Offline: `pathSide` keptQuick 0.01 → 0.46, jitter 0.13 cm.
+  Not from feet read in a box covered 30 % or more (a duel pushed two players onto the minimum distance: one frame at 9.1 m/s²).
+- Running patterns lean into curves (tan = v·ω/g, up to 25°) and with the change of speed (up to 15°), feet flat; nothing where readings
+  exist.
+- Viewer: chest frame along the shoulder line, clavicles lifted by the shoulder droop (`pose-driver.js`). Pose format v2 was not needed:
+  the shoulder joints already carry what the acromions would have given.
+
+### Final numbers (code d39d101)
+
+| | `veo-szene-nah-ki` baseline | now | `veo-szene-722` baseline | now |
+|---|---|---|---|---|
+| keptQuick (SC-001, ≥ 0.70) | 0.40 | **0.83** (trunkLean 0.83, trunkTwist 0.85, pelvisTilt 0.82, shoulderTilt 0.84) | – (no readings) | – |
+| kept 0.5–6 Hz | 0.76 | 0.97 | – | – |
+| sideShift / pathSide keptQuick | 0.66 / – | 0.73 / 0.30 | – | – |
+| jitter (SC-002, ≤ 0.3°, ≤ 0.5 cm) | ≤ 0.14°, 0.20 cm | ≤ 0.23°, ≤ 0.23 cm | ≤ 0.19°, 0.21 cm | ≤ 0.21°, ≤ 0.23 cm |
+| violations (SC-003) | 7 frames, 0.14 % | 8 frames, 0.16 % | 192 frames, 1.54 % | 179 frames, 1.43 % |
+| rebuild time (SC-007) | 273 s | 240 s | 92 s | 76 s |
+
+- The one extra frame in the close scene is own-1005 at its first frames (see above): judged now, not judged before.
+- The foul scene improves on balance (139 → 124 frames) from the lean into curves and accelerations.
+- Comparison page checked with `viewer_shot.py --page compare` (own-6, 1.5–1.7 s, original video below) and a 21-frame clip under
+  `data/work/`; `veo-szene-nah-ki` got its original crop (`tools/scene_reference.py`).
+- FR-010: the candidates are clear in the 25 fps readings; reading the unused video frames is not needed for now.
+- Open for the owner: SC-004 (five largest candidates against the video), SC-005 (scene at normal speed), SC-006 (falls of 722).
