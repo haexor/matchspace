@@ -13,11 +13,13 @@ Prerequisites: `.venv` (numpy, scipy), the body readings of the demo scene (`dat
    .venv/bin/python tools/check_motion.py web/data/veo-szene-nah-ki
    ```
 
-   Expected: a table per player and body part; scene mean `kept` well below 0.7 (recorded in `checks.md` as the baseline); 10 candidates
-   with video times; violations as today (0.2 % in the close scene).
+   Expected at baseline code `17b0659` (recorded in `checks.md`): a table per player and body part; scene mean `kept` 0.76 in the whole
+   0.5–6 Hz band and `keptQuick` 0.40 in the 2–6 Hz band (below the 0.70 quick-motion target); 10 candidates with video times; violations
+   0.14 % in the close scene. These values hold for that revision only; later code changes the numbers.
 
 2. After each step of the chain: rebuild again (the first previous motion stays in `motion.previous/`), measure with `--previous`.
-   Expected: `kept` rises towards ≥ 0.7 (SC-001), `jitter` not above the baseline (SC-002), violations not above the baseline (SC-003).
+   Expected: `kept` rises towards ≥ 0.7 (SC-001), `jitter` within the SC-002 limits (≤ 0.3° RMS, ≤ 0.5 cm RMS), violations not above the
+   baseline (SC-003).
 
 3. Look at the five largest candidates in the comparison page and judge them against the video (SC-004):
 

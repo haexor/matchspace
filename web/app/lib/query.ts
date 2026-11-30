@@ -204,6 +204,14 @@ export function parseCompareQuery(q: RawQuery): CompareQuery {
   }
 }
 
+/** Frame range of `/compare`: `from`/`to` in scene seconds, clamped to the loaded track (0 to its final frame). */
+export function compareFrames(from: number | null, to: number | null, fps: number, frames: number): { first: number, last: number } {
+  const end = Math.max(0, frames - 1)
+  const first = Math.min(end, Math.max(0, Math.round((from ?? 0) * fps)))
+  const last = Math.max(first, Math.min(end, to === null ? end : Math.round(to * fps)))
+  return { first, last }
+}
+
 /** `/review`: the disputed spots of a scene (served by tools/review_server.py). */
 export interface ReviewQuery {
   /** Spot to open, counted from 1; the page checks it against the number of spots. */

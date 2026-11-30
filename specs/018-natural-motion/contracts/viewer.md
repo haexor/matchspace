@@ -1,14 +1,14 @@
 # Viewer contracts: Natural motion
 
-## Pose format v2
+## Pose format
 
-- `meta.poses.version` 2; joints 0-19 as in version 1, then `chest` (20), `lClavicle` (21), `rClavicle` (22). Missing value as version 1.
-- `track.ts` exposes the extra joints when present; `avatar.js` and the template's pose driver build:
+- The 20-joint skeleton stays as it is; no extra joints and no version 2. `meta.poses.version` stays absent (version 1).
+- `track.ts` exposes the joints the skeleton states; the template's pose driver builds:
   - hips frame from the hip line with its own up (pelvis tilt kept),
-  - chest frame from the shoulder line with its own up (mid-shoulders → neck),
+  - chest frame from the shoulder line with its own up (shoulder line → neck),
   - Spine, Spine1, Spine2 between the two frames (slerp 1/3, 2/3, 1),
-  - clavicles lifted towards `lClavicle`/`rClavicle`.
-- Version-1 scenes render as today.
+  - clavicles lifted by the droop of the shoulder joints against the chest's up (`clavicleLift`).
+- Both frames and the lift come from the existing shoulder joints and the neck; nothing is added to the data.
 
 ## Previous motion
 
@@ -30,6 +30,8 @@ Query (parsed by `parseCompareQuery` in `~/lib/query`):
 
 - The stage shows the chosen player with the current motion, the previous motion as the same figure at opacity 0.35 (no depth write,
   drawn after), and the original video of the same time beside it; plays the range in a loop at `speed`.
-- No previous motion: an i18n note `compare.noPrevious`, the current motion alone.
-- Page hook for clips: `window.__compare = { frames: [first, last], setFrame(f) }` and `<html data-viewer-state>` as on the other pages.
-- Texts: namespace `compare` in `web/i18n/locales/{de,en}.json` (title, player, range, speed, ghost, noPrevious, export hint).
+- No previous motion: an i18n note `compare.noPrevious`, the current motion alone; a previous motion whose request failed shows
+  `compare.previousFailed` instead, and the ghost switch stays disabled in both cases.
+- Page hook for clips: `window.__compare = { frames: [first, last], setFrame(f), poseReady(f) }` and `<html data-viewer-state>` as on the
+  other pages; `poseReady(f)` is true once the current pose of exactly that frame has been sampled.
+- Texts: namespace `compare` in `web/i18n/locales/{de,en}.json` (title, player, range, speed, ghost, noPrevious, previousFailed, export hint).

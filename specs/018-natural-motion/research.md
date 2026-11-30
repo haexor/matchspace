@@ -51,12 +51,11 @@
 
 - **Decision**: pelvis frame from the hip line and the pelvis→neck "up" made orthogonal to the hip line (instead of the hip line forced
   orthogonal to the trunk): the pelvis may tilt up to ±20° against the trunk (hip drop of standing on one leg and of feints is 5-15°).
-  Chest frame from the shoulder line and the neck: its own "up" (mid-shoulders→neck), so lower and upper back can bend differently; the
-  bend between pelvis and chest frame is limited to the human range of the spine (lateral flexion ±30°, flexion 45°/extension 25°,
-  rotation ±45° as today). Shoulder lift: acromion height above the shoulder joint (MHR 67/68 vs. 5/6) gives the clavicle elevation,
-  limited to 0-30°; the shoulder joint is no longer rebuilt with a fixed droop when the reading has acromions. Pose format v2 adds
-  `chest` (mid-shoulders), `lClavicle`/`rClavicle` (acromions); the viewer derives Spine/Spine1/Spine2 from pelvis and chest frames and
-  lifts the clavicle bones.
+  Chest frame from the shoulder line and the neck: its own "up" (shoulder line→neck), so lower and upper back can bend differently; the
+  shoulder girdle keeps its twist ±45° and tilt ±20° as today. Shoulder lift: the droop of the shoulder joints of the reading against the
+  chest's up gives the clavicle elevation, limited to 0-30°; the shoulder joint is no longer rebuilt with a fixed droop where a reading
+  exists. The 20-joint format stays: the chest frame and the clavicle lift are derived from the existing shoulder joints and the neck, and
+  the viewer derives Spine/Spine1/Spine2 from pelvis and chest frames and lifts the clavicle bones.
 - **Rationale**: these are the degrees of freedom a feint uses; all three come from points the body model already delivers.
 - **Alternatives**: storing the body model's internal joint rotations (spine) — needs a new run of the body model on all scenes and a
   different reader; deferred until the measurement shows it is needed.
@@ -93,5 +92,6 @@
 - **Decision**: `/compare?match=SCENE&player=ID&from=S&to=S&speed=0.25`: the figure plays the current motion; the previous motion is the
   same figure as a translucent ghost (shared materials with opacity 0.35, no depth write); the original video at the same time beside it
   (existing reference video component); loop over the range. Clip export: `tools/viewer_shot.py --page compare --clip OUT.mp4` steps the
-  page frame by frame (page hook `window.__compare.setTime`) and encodes with ffmpeg; written under `data/work/` (minors).
+  page frame by frame (page hook `window.__compare.setFrame`, awaited per frame through `window.__compare.poseReady`) and encodes with
+  ffmpeg; written under `data/work/` (minors).
 - **Alternatives**: side by side (owner chose overlay); browser-side recording (MediaRecorder gives variable frame rate, harder to judge).

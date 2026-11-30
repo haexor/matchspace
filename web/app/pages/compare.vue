@@ -3,10 +3,11 @@ import { useWindowSize, watchDebounced } from '@vueuse/core'
 import type { LocationQueryRaw } from 'vue-router'
 import CompareStage from '~/components/compare/CompareStage.vue'
 import ReferenceVideo from '~/components/viewer/ReferenceVideo.vue'
-import { COMPARE_SPEEDS, parseCompareQuery } from '~/lib/query'
+import { COMPARE_SPEEDS, compareFrames, parseCompareQuery } from '~/lib/query'
 import type { CompareSpeed } from '~/lib/query'
 import type { PlayerOption } from '~/lib/player/roster'
 import { parseReference, referenceHeight } from '~/lib/scene/reference'
+import type { PreviousMotion } from '~/lib/scene/meta'
 import type { Track } from '~/lib/scene/track'
 
 /** One player's current motion with the previous one as a ghost (tools/motion_update.py keeps it), in a loop over a range, slowed
@@ -21,25 +22,25 @@ useHead({ title: () => t('compare.title') })
 const assets = useSceneAssets(q.match, { allowFar: q.far, kit: q.kit, layer: 'both', figure: q.figure, fx: q.fx })
 const players = shallowRef<PlayerOption[]>([])
 const track = shallowRef<Track | null>(null)
-const hasPrevious = ref(true)
+const previous = ref<PreviousMotion>('absent')
+const hasPrevious = computed(() => previous.value === 'loaded')
 const player = ref<string | null>(null)
 const frame = ref(0)
+const sampled = ref<number | null>(null)
 const playing = ref(true)
 const speed = ref<CompareSpeed>(q.speed)
 const ghost = ref(q.ghost)
 const reference = useTemplateRef<InstanceType<typeof ReferenceVideo>>('reference')
 
 const fps = computed(() => track.value?.meta.fps ?? 25)
-const first = computed(() => Math.max(0, Math.round((q.from ?? 0) * fps.value)))
-const last = computed(() => {
-  const end = (track.value?.frames ?? 1) - 1
-  return Math.max(first.value, Math.min(end, q.to === null ? end : Math.round(q.to * fps.value)))
-})
+const frames = computed(() => compareFrames(q.from, q.to, fps.value, track.value?.frames ?? 1))
+const first = computed(() => frames.value.first)
+const last = computed(() => frames.value.last)
 
-function onLoaded(list: PlayerOption[], loaded: Track, previous: boolean) {
+function onLoaded(list: PlayerOption[], loaded: Track, motion: PreviousMotion) {
   players.value = list
   track.value = loaded
-  hasPrevious.value = previous
+  previous.value = motion
   player.value = list.find((p) => p.id === q.player)?.id ?? list[0]?.id ?? null
   frame.value = first.value
 }
@@ -61,6 +62,7 @@ onMounted(() => {
         playing.value = false
         frame.value = f
       },
+      poseReady: (f: number) => sampled.value === f,
     },
   })
 })
@@ -75,6 +77,10 @@ const speedModel = computed({
 })
 const time = computed(() => (frame.value / fps.value).toFixed(2))
 const range = computed(() => ({ from: (first.value / fps.value).toFixed(1), to: (last.value / fps.value).toFixed(1) }))
+const previousNote = computed(() => {
+  if (previous.value === 'absent') return t('compare.noPrevious')
+  return previous.value === 'failed' ? t('compare.previousFailed') : t('compare.legend')
+})
 
 function writeQuery() {
   const query: LocationQueryRaw = { ...route.query, speed: String(speed.value) }
@@ -101,6 +107,7 @@ watchDebounced([player, speed, ghost], writeQuery, { debounce: 150 })
         :fx="q.fx"
         @loaded="onLoaded"
         @frame="(f) => (frame = f)"
+        @sampled="(f) => (sampled = f)"
       />
     </div>
     <ReferenceVideo
@@ -121,7 +128,7 @@ watchDebounced([player, speed, ghost], writeQuery, { debounce: 150 })
         {{ t('compare.ghost') }}
       </ShadcnLabel>
       <span class="text-muted-foreground">{{ t('compare.range', range) }} · {{ t('compare.time', { time }) }}</span>
-      <span class="ml-auto text-xs text-muted-foreground">{{ hasPrevious ? t('compare.legend') : t('compare.noPrevious') }}</span>
+      <span class="ml-auto text-xs text-muted-foreground">{{ previousNote }}</span>
     </header>
     <div v-if="assets.canOpenAnyway.value" class="absolute inset-0 flex items-center justify-center">
       <ShadcnButton variant="outline" @click="assets.openAnyway()">{{ t('scene.openAnyway') }}</ShadcnButton>

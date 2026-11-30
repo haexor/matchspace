@@ -409,7 +409,9 @@ order of `entities` (without the ball).
 
 `poses.skeleton` defines joints and bones, the viewer draws whatever is stated there.
 Currently 20 joints: pelvis, neck, head, nose, shoulders, elbows, wrists,
-hips, knees, ankles, heels, toes. If a block or a player in it is missing,
+hips, knees, ankles, heels, toes. The chest frame and the clavicle lift of the
+viewer are derived from the shoulder joints and the neck; no further joints are
+stored. If a block or a player in it is missing,
 the viewer shows the simple figure.
 
 Not yet included: uncertainty per measurement, ball height from real data, freely

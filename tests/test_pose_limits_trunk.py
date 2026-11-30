@@ -62,6 +62,28 @@ def droop(d, side):
     return float(np.degrees(np.arcsin(-d[0, I[side + "Shoulder"], 2])))
 
 
+def droop_against_chest(d, side):
+    """Shoulder joint below the base of the neck, against the chest's up (as the viewer's clavicle lift measures it)."""
+    line = d[0, I["lShoulder"]] - d[0, I["rShoulder"]]
+    line = line / np.linalg.norm(line)
+    up = d[0, I["neck"]]
+    chest_up = up - (up @ line) * line
+    chest_up = chest_up / np.linalg.norm(chest_up)
+    return float(np.degrees(np.arcsin(-(d[0, I[side + "Shoulder"]] @ chest_up))))
+
+
+def tilted_shoulders(d, tilt_deg, droop_deg):
+    """Shoulder joints on a line tilted by tilt_deg (left side up), hanging droop_deg below the base of the neck against the chest's up."""
+    d = d.copy()
+    r, s = np.radians(tilt_deg), np.radians(droop_deg)
+    line = np.array([np.cos(r), 0.0, np.sin(r)])
+    chest_up = np.array([0.0, 0.0, 1.0]) - np.sin(r) * line
+    chest_up = chest_up / np.linalg.norm(chest_up)
+    for side, sign in (("l", 1.0), ("r", -1.0)):
+        d[:, I[side + "Shoulder"]] = np.cos(s) * sign * line - np.sin(s) * chest_up
+    return d
+
+
 class ShoulderLiftTest(unittest.TestCase):
     def test_a_shrug_is_kept_within_the_fixed_shoulder_width(self):
         d = shoulders(with_legs(standing(5)), 18.0, 18.0)
@@ -90,6 +112,18 @@ class ShoulderLiftTest(unittest.TestCase):
         self.assertGreater(line[2], 0.05)                                         # left side higher
         self.assertAlmostEqual(droop(out, "l") + droop(out, "r"), 36.0, delta=1.0)
 
+    def test_rest_droop_follows_a_tilted_shoulder_line(self):
+        out = pl.limit_directions(tilted_shoulders(with_legs(standing(1)), 10.0, 18.0))
+        self.assertAlmostEqual(droop_against_chest(out, "l"), 18.0, places=4)
+        self.assertAlmostEqual(droop_against_chest(out, "r"), 18.0, places=4)
+
+    def test_a_fractional_freedom_keeps_the_shoulder_droop_across_passes(self):
+        free = np.array([0.5])
+        once = pl.limit_directions(shoulders(with_legs(standing(1)), 17.0, 17.0), freedom=free)
+        twice = pl.limit_directions(once, freedom=pl.caps_only(free))
+        self.assertAlmostEqual(droop(once, "l"), 17.5, places=4)
+        self.assertAlmostEqual(droop(twice, "l"), 17.5, places=4)
+
 
 
 class WithoutReadingTest(unittest.TestCase):
@@ -102,6 +136,17 @@ class WithoutReadingTest(unittest.TestCase):
     def test_freedom_fades_the_tilt_in(self):
         d = with_legs(tilt_pelvis(standing(3), np.array([12.0, 12.0, 12.0])))
         np.testing.assert_allclose(pelvis_tilt(pl.limit_directions(d, freedom=np.array([0.0, 0.5, 1.0]))), [0, 6, 12], atol=1e-6)
+
+    def test_a_fractional_freedom_is_not_faded_again_by_later_passes(self):
+        free = np.array([0.5])
+        once = pl.limit_directions(with_legs(tilt_pelvis(standing(1), np.array([12.0]))), freedom=free)
+        twice = pl.limit_directions(once, freedom=pl.caps_only(free))
+        np.testing.assert_allclose(pelvis_tilt(once), [6.0], atol=1e-6)
+        np.testing.assert_allclose(pelvis_tilt(twice), [6.0], atol=1e-6)
+
+    def test_caps_only_keeps_the_frames_that_kept_a_reading(self):
+        self.assertIsNone(pl.caps_only(None))
+        np.testing.assert_allclose(pl.caps_only(np.array([0.0, 0.4, 1.0])), [0.0, 1.0, 1.0])
 
     def test_fade_weights_a_stretch_of_readings(self):
         read = np.zeros(30, bool)

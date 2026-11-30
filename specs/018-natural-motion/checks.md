@@ -141,8 +141,12 @@ wrong way. Fix: rotate from the model camera into its crop axes first (`model_ax
 | violations | 8 frames, 0.16 % | 33 frames, 0.66 % (all Balance) |
 | rebuild time | 240 s | 434 s (the change adds one 3×3 rotation per reading; the dev server ran alongside, not re-measured) |
 
-- All 33 Balance frames lie in the first or last 0.8 s of the scene (frames 7–20 and 229–241 of 250), mostly "body behind the feet":
-  there the acceleration from the 1 s averaged path is least reliable. Between them no frame violates a rule. The median distance of
-  the balance point from the feet over all players drops slightly (0.112 → 0.109 m).
+- On the first build after the model-camera fix, 33 Balance frames lay in the first or last 0.8 s of the scene (frames 7–20 and
+  229–241 of 250), mostly "body behind the feet". The centred path average had an edge transient there; the interior had no violations.
+  The median distance of the balance point from the feet over all players dropped slightly (0.112 → 0.109 m).
+- Rebuilt in an isolated scene copy with the trend-preserving edge treatment for the same two 1 s path averages (revision `95581e8-dirty`;
+  331 s). `check_motion.py`: 0 of 5000 player frames violate any rule (Balance 0; baseline: 7/5000, 0.14 %). `motion_report.py --previous`
+  confirms the rebuilt motion retains the same measured features; SC-002 remains within its limits. SC-003 passes without changing any
+  thresholds. The tracked scene was not overwritten.
 
 - Owner acceptance 2026-11-30 (SC-004, SC-005, SC-006): accepted for now; the previous motions of both test scenes are dropped. Next: realistic figures (lighting and materials, body shape, hands and head, faces) as its own feature.

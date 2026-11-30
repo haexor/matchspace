@@ -11,12 +11,12 @@ motion with the raw body-model reading per player and body part (kept share in t
 feint candidates; it fixes today's baseline. Then the pose chain is changed step by step, each step measured against that baseline:
 (1) the fixed per-bone smoothing of trunk, pelvis and shoulders becomes a smoother that trusts a reading according to its quality
 (single-frame jumps rejected, then a zero-lag smoother whose measurement noise follows the player's size in the image, occlusion and the
-agreement of neighbouring frames; rate caps at physical limits); (2) the trunk gets separate pelvis and chest frames from the data
-(pelvis tilt no longer forced square to the trunk, lower/upper back between them, shoulder lift from the acromion points), carried
-through a pose format v2 and the viewer; (3) the body path keeps measured sideways weight shifts; (4) running patterns (no readings) get
-speed- and curve-dependent follow-through. A pose-only rebuild (`tools/motion_update.py`) recomputes the motion of an existing scene and
-keeps the previous one next to it; the viewer gets a comparison page that overlays the previous motion as a ghost, in sync with the
-video, and can export a short clip. Details and alternatives in [research.md](research.md).
+agreement of neighbouring frames; rate caps at physical limits); (2) the trunk gets separate pelvis and chest frames (pelvis tilt no
+longer forced square to the trunk, lower/upper back between them, shoulder lift from the shoulder joints of the reading), derived in the
+chain and in the viewer from the existing 20 joints; (3) the body path keeps measured sideways weight shifts; (4) running patterns (no
+readings) get speed- and curve-dependent follow-through. A pose-only rebuild (`tools/motion_update.py`) recomputes the motion of an
+existing scene and keeps the previous one next to it; the viewer gets a comparison page that overlays the previous motion as a ghost, in
+sync with the video, and can export a short clip. Details and alternatives in [research.md](research.md).
 
 ## Technical Context
 
@@ -76,8 +76,8 @@ specs/018-natural-motion/
 ├── data-model.md
 ├── quickstart.md
 ├── contracts/
-│   ├── cli.md          # motion_report.py, motion_update.py, viewer_shot.py --clip, check_motion.py additions
-│   └── viewer.md       # pose format v2, /compare page and its query, page hook
+│   ├── cli.md          # motion_report.py, motion_update.py, viewer_shot.py --clip
+│   └── viewer.md       # pose format (20 joints), /compare page and its query, page hook
 └── tasks.md            # /speckit-tasks
 ```
 
@@ -89,23 +89,23 @@ tools/
 ├── motion_report.py        # new: liveliness report and feint candidates (US1)
 ├── motion_smoothing.py     # new: single-frame jump rejection + quality-weighted zero-lag smoother (US2)
 ├── motion_update.py        # new: pose-only rebuild of an existing scene, keeps motion.previous/ (FR-011)
-├── pose_limits.py          # changed: pelvis tilt, spine bend between pelvis and chest, clavicle lift, physical rate caps
-├── body_pose.py            # changed: chest and acromion points from the 70 MHR points
+├── pose_limits.py          # changed: pelvis tilt, shoulder droop against the chest's up, physical rate caps
+├── body_pose.py            # changed: readings in world axes through the model's own camera
 ├── scene_poses.py          # changed: new smoother, writes motion/raw.npz, sideways path component
 ├── scene_positions.py, track_limits.py    # changed: sideways component keeps measured weight shifts (US4)
 ├── pose_fit.py, motion_clips.py           # changed: follow-through of running patterns (FR-013a)
-├── synth_poses.py          # changed: pose format v2 joints
-├── check_motion.py         # changed: rules for pelvis tilt, spine bend, clavicle lift
+├── synth_poses.py          # unchanged: the 20-joint skeleton stays
+├── check_motion.py         # unchanged: pelvis tilt and shoulder droop are bounded in pose_limits within the existing rules
 └── viewer_shot.py          # changed: --clip for the comparison page
 
 web/app/
 ├── pages/compare.vue, components/compare/   # new: comparison page (US5)
-├── lib/scene/track.ts                       # pose format v2, previous motion
-├── lib/scene/avatar.js (and the template's pose driver)   # spine from pelvis and chest frames, clavicle lift
+├── lib/scene/track.ts                       # unchanged 20-joint format, previous motion
+├── lib/scene/pose-driver.ts (and avatar.js)   # spine from pelvis and chest frames, clavicle lift from the shoulder joints
 └── lib/query.ts                             # parseCompareQuery
 
 tests/   test_motion_signals.py, test_motion_report.py, test_motion_smoothing.py, test_motion_update.py,
-         test_pose_limits_trunk.py, test_follow_through.py, test_check_motion_trunk.py
+         test_pose_limits_trunk.py, test_follow_through.py, test_weight_shift.py, test_viewer_shot_clip.py
 ```
 
 **Structure Decision**: existing layout; new modules for new concerns (measurement, smoother, rebuild, comparison), changes in place
@@ -116,7 +116,7 @@ where the chain already has the step.
 1. Measurement and baseline (US1): `motion_signals`, `motion_report`, raw directions written by the chain, `motion_update` (pose-only
    rebuild, previous motion kept); baseline of both test scenes in `checks.md`.
 2. Adaptive filtering (US2): `motion_smoothing` for trunk, pelvis and shoulders; measured against the baseline; `check_motion` gate.
-3. Articulated trunk and pelvis (US3): chest frame, acromions, pelvis tilt, pose format v2, viewer spine and clavicles.
+3. Articulated trunk and pelvis (US3): chest frame, pelvis tilt, shoulder droop against the chest's up, viewer spine and clavicles.
 4. Weight shift in the path (US4).
 5. Running-pattern follow-through (FR-013a), checked on the foul scene.
 6. Comparison page and clip export (US5).

@@ -5,7 +5,7 @@ import { playerOptions } from '~/lib/player/roster'
 import type { PlayerOption } from '~/lib/player/roster'
 import { makeGhost } from '~/lib/scene/ghost'
 import { previousMotion } from '~/lib/scene/meta'
-import type { PlayerEntity } from '~/lib/scene/meta'
+import type { PlayerEntity, PreviousMotion } from '~/lib/scene/meta'
 import { loadTrack } from '~/lib/scene/track'
 import type { Track } from '~/lib/scene/track'
 import type { FrameCallback, Stage, StageStatus } from '~/composables/useThreeStage'
@@ -27,8 +27,9 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  loaded: [players: PlayerOption[], track: Track, previous: boolean]
+  loaded: [players: PlayerOption[], track: Track, previous: PreviousMotion]
   frame: [frame: number]
+  sampled: [frame: number]
   status: [status: StageStatus]
 }>()
 
@@ -54,14 +55,12 @@ async function build({ renderer, scene, camera, onDispose }: Stage): Promise<Fra
   const controls = new OrbitControls(camera, renderer.domElement)
   controls.target.set(0, 0.9, 0)
   controls.enableDamping = true
-  const disposables: THREE.Material[] = []
   onDispose(() => {
     controls.dispose()
     floor.geometry.dispose()
     floor.material.dispose()
     grid.dispose()
     sun.shadow.dispose()
-    for (const m of disposables) m.dispose()
   })
 
   const { track, base, looks, avatars } = await props.assets.load(onDispose)
@@ -74,7 +73,7 @@ async function build({ renderer, scene, camera, onDispose }: Stage): Promise<Fra
     : null
   const factory = await avatars
   const roster = factory ? playerOptions(track) : []
-  emit('loaded', roster, track, previous !== null)
+  emit('loaded', roster, track, folder === null ? 'absent' : previous ? 'loaded' : 'failed')
   if (!factory || roster.length === 0) return () => controls.update()
 
   const joints = Array.from({ length: track.joints.length }, () => new THREE.Vector3())
@@ -85,15 +84,21 @@ async function build({ renderer, scene, camera, onDispose }: Stage): Promise<Fra
   let shownId: string | null = null
   let t = props.frame
 
+  onDispose(() => {
+    current?.dispose()
+    ghost?.dispose()
+  })
+
   function show(option: PlayerOption) {
-    for (const figure of [current, ghost]) if (figure) scene.remove(figure.root)
+    for (const figure of [current, ghost]) figure?.dispose()
+    current = null
+    ghost = null
     const entity = track.entities[option.entity] as PlayerEntity
     current = looks.avatarFor(entity, factory)
     scene.add(current.root)
-    ghost = null
     if (previous) {
       ghost = looks.avatarFor(entity, factory)
-      disposables.push(...makeGhost(ghost.root))
+      makeGhost(ghost.root)
       scene.add(ghost.root)
     }
     shownId = option.id
@@ -102,14 +107,19 @@ async function build({ renderer, scene, camera, onDispose }: Stage): Promise<Fra
   /** Both poses at frame f, placed around the current figure's hips; the ghost keeps its own path (offset to the current one). */
   function pose(option: PlayerOption, f: number) {
     if (!current) return
-    if (!track.sample(option.entity, f, here)) return
-    if (!track.samplePose(option.slot, f, { x: 0, z: 0 }, joints)) return
+    if (!track.sample(option.entity, f, here) || !track.samplePose(option.slot, f, { x: 0, z: 0 }, joints)) {
+      current.root.visible = false
+      if (ghost) ghost.root.visible = false
+      return
+    }
+    current.root.visible = true
     mid.addVectors(joints[track.jointIndex.lHip]!, joints[track.jointIndex.rHip]!).multiplyScalar(0.5)
     for (const p of joints) {
       p.x -= mid.x
       p.z -= mid.z
     }
     current.setPose(joints, track.jointIndex)
+    emit('sampled', f)
     if (!ghost || !previous) return
     const seen = props.ghost && previous.sample(option.entity, f, there)
       && previous.samplePose(option.slot, f, { x: there.x - here.x, z: there.z - here.z }, ghostJoints)

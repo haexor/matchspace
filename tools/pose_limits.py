@@ -158,7 +158,7 @@ def limit_directions(d, max_lean=MAX_LEAN, freedom=None):
     for side, sign in (("l", 1.0), ("r", -1.0)):
         # how far the shoulder joint hangs below the base of the neck, as read (a shrug raises it), within the human range and the fixed length
         droop = free * np.clip(read[side], lowest, highest) + (1 - free) * SHOULDER_DROOP
-        below = unit(free * chest_up + (1 - free) * up)   # without a reading exactly as before: hanging along the trunk axis
+        below = chest_up   # the droop is measured against the chest's up, as the viewer's clavicle lift does
         x[:, I[side + "Shoulder"]] = unit(np.cos(droop) * sign * line - np.sin(droop) * below)
         elbow, wrist = I[side + "Elbow"], I[side + "Wrist"]
         x[:, elbow], x[:, wrist] = limit_arm(x[:, elbow], x[:, wrist], sign * flat, chest, up)
@@ -167,6 +167,14 @@ def limit_directions(d, max_lean=MAX_LEAN, freedom=None):
     x[:, I["head"]] = head
     out[ok] = x
     return out
+
+
+def caps_only(freedom):
+    """Freedom for the limiter passes after the first: the blend is applied once, later passes only enforce the caps.
+
+    freedom (T,) in [0, 1] or None: 1 where the first pass kept a reading (its pelvis tilt and shoulder droop stay, capped), 0 where it
+    did not (pelvis square to the trunk, shoulders at rest)."""
+    return None if freedom is None else (np.asarray(freedom, float) > 0).astype(float)
 
 
 def limit_joints(p, max_lean=MAX_LEAN):

@@ -282,6 +282,7 @@
     "pause": "Pause",
     "time": "{time} s",
     "noPrevious": "This scene has no previous motion; only the current one is shown.",
+    "previousFailed": "The previous motion could not be loaded; only the current one is shown.",
     "legend": "Solid: current motion · see-through: previous",
     "export": "Clip: tools/viewer_shot.py SCENE data/work/…/clip.mp4 --page compare --clip (stays local)"
   }

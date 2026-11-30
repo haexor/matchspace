@@ -99,6 +99,9 @@ export function previousMotion(meta: SceneMeta): string | null {
   return /^[A-Za-z0-9._-]+$/.test(folder) && folder !== '.' && folder !== '..' ? `${folder}/` : null
 }
 
+/** How the previous motion of a scene came out: the scene has none, it loaded, or its request failed. */
+export type PreviousMotion = 'absent' | 'loaded' | 'failed'
+
 type Rec = Record<string, unknown>
 
 const isRec = (value: unknown): value is Rec => typeof value === 'object' && value !== null && !Array.isArray(value)

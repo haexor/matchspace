@@ -26,7 +26,7 @@ import numpy as np
 from scipy.signal import butter, filtfilt
 
 sys.path.insert(0, str(Path(__file__).parent))
-from scene_util import segments, unit  # noqa: E402
+from scene_util import convolve_same, segments, unit  # noqa: E402
 from synth_poses import I  # noqa: E402
 
 BAND = (0.5, 6.0)          # Hz: human body movement (trunk, pelvis, shoulders turn back and forth at most about 6 times per second)
@@ -78,14 +78,17 @@ PATH_MEAN = 13   # frames (0.5 s at 25 fps): the run itself, removed from the pl
 
 
 def local(place, window=PATH_MEAN):
-    """Place (T, 2) minus its centred running mean over `window` frames (NaN-aware): only the quick deviation from the run is left."""
+    """Place (T, 2) minus its centred running mean over `window` frames (NaN-aware): only the quick deviation from the run is left.
+
+    A value needs the whole window inside the series and every frame of it valid: at the borders and next to a gap the mean would be
+    taken over a shorter stretch and would leave a false deviation, so those frames stay NaN."""
     place = np.asarray(place, float)
-    ok = ~np.isnan(place[:, 0])
+    ok = ~np.isnan(place).any(axis=1)
     k = np.ones(window)
-    total = np.stack([np.convolve(np.where(ok, place[:, i], 0.0), k, "same") for i in range(2)], axis=1)
-    count = np.convolve(ok.astype(float), k, "same")[:, None]
+    total = np.stack([convolve_same(np.where(ok, place[:, i], 0.0), k) for i in range(2)], axis=1)
+    count = convolve_same(ok.astype(float), k)[:, None]
     with np.errstate(invalid="ignore", divide="ignore"):
-        return np.where(ok[:, None] & (count > window / 2), place - total / count, np.nan)
+        return np.where(ok[:, None] & (count >= window), place - total / count, np.nan)
 
 
 def heading_left(d):

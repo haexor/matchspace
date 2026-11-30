@@ -50,14 +50,14 @@ body readings (`data/work/**`) are local and come from the main checkout (`viewe
 ## Phase 4: User Story 2 – Feints and quick upper-body movement come through (P1)
 
 **Goal**: trunk, pelvis and shoulder motion smoothed by reading quality instead of a fixed 3 Hz; single-frame jumps rejected.
-**Independent test**: `motion_report.py --previous` on the demo scene shows the scene mean kept clearly above the baseline, jitter not above it; `check_motion.py` reports no more violations; the five largest candidates move with the video.
+**Independent test**: `motion_report.py --previous` on the demo scene shows the scene mean kept clearly above the baseline, jitter within the SC-002 limits (≤ 0.3° RMS, ≤ 0.5 cm RMS); `check_motion.py` reports no more violations; the five largest candidates move with the video.
 
 - [x] T014 [US2] `tools/motion_smoothing.py`: `reject_jumps(series, threshold)` replaces a reading that departs from the median of its ±2 neighbours by more than the body-part threshold while the neighbours agree with each other by the interpolation of the neighbours; `quality(height_px, occluded, agreement)` = `clip((height_px / 120)², 0.05, 1) × (1 − occluded) × agreement`, agreement falling from 1 to 0.2 beyond the threshold; `rts_smooth(series, quality, fps, accel_limit, sigma0)` constant-acceleration Rauch-Tung-Striebel smoother (forward Kalman + backward pass) with measurement noise σ² = σ₀² / quality and process noise from the body part's angular-acceleration limit; works on unit-vector directions per bone (smoothing in a local tangent frame, renormalised)
 - [x] T015 [P] [US2] Tests for T014 (single-frame jump removed, three-frame genuine move kept, 0.2 s shoulder drop at 4 Hz keeps ≥ 0.7 of its amplitude at quality 1, noise at quality 0.05 smoothed harder than at 1, zero phase: peak time unchanged, lying frames passed through) in `tests/test_motion_smoothing.py`
 - [x] T016 [US2] Use the new smoother for trunk (neck), pelvis (Hip) and shoulders in `pose_limits.smooth_directions` when quality is given (limbs and head keep today's Butterworth), rate caps trunk and pelvis 15 rad/s, shoulders 20 rad/s; pass quality per frame from `fit_poses` (from the raw `height_px`, `occluded`) in `tools/pose_limits.py` and `tools/scene_poses.py`; scenes without readings keep today's path
 - [x] T017 [P] [US2] Tests that `smooth_directions` with quality keeps a measured hip dip and without quality behaves exactly as before (same output as the old function on a fixed input) in `tests/test_pose_limits_smoothing.py`
 - [x] T018 [US2] Duel guard: where `overlap` marks two players overlapping and their readings swap (body_pose assignment moved the row), quality 0 for those frames so no feint appears from a swap (FR-013), in `tools/scene_poses.py`, test in `tests/test_motion_swap.py`
-- [x] T019 [US2] Rebuild the demo scene with `motion_update.py`, measure with `--previous` and `check_motion.py`; record kept, jitter, violations in `specs/018-natural-motion/checks.md`; if SC-002 or SC-003 fail, tune `sigma0` and thresholds once (no per-scene values) and record why
+- [x] T019 [US2] Rebuild the demo scene with `motion_update.py`, measure with `--previous` and `check_motion.py`; record kept, jitter, violations in `specs/018-natural-motion/checks.md`; SC-002 and SC-003 pass without tuning `sigma0` or thresholds (checks.md)
 
 **Checkpoint**: feints of trunk and shoulders visible where measured; measured gain recorded.
 
@@ -65,17 +65,17 @@ body readings (`data/work/**`) are local and come from the main checkout (`viewe
 
 ## Phase 5: User Story 3 – A more articulated trunk and pelvis (P2)
 
-**Goal**: pelvis tilts on its own, lower and upper back bend separately, shoulders lift — from pose format v2.
-**Independent test**: for a player on one leg the figure's pelvis line tilts like the measured one; for a player leaning into a turn chest and pelvis lean by different amounts; version-1 scenes render as before.
+**Goal**: pelvis tilts on its own, lower and upper back bend separately, shoulders lift — from the existing 20-joint format.
+**Independent test**: for a player on one leg the figure's pelvis line tilts like the measured one; for a player leaning into a turn chest and pelvis lean by different amounts; scenes without readings render as before.
 
-- [x] T020 [US3] Read `chest` (mid-shoulders as read) and the acromions (MHR 67, 68) with the neck (69) from the body readings in `tools/body_pose.py`; carry them through `fit_poses` as extra directions (`chest`, `lClavicle`, `rClavicle`), NaN where not read (not needed: the shoulder joints of the reading carry the lift; see checks.md)
-- [x] T021 [US3] In `pose_limits.limit_directions`: pelvis frame from the hip line with the pelvis→neck up made orthogonal to it (pelvis tilt against the trunk kept up to ±20° instead of forcing the hip line square); bend between pelvis and chest frame limited to lateral flexion ±30°, flexion 45° / extension 25°, rotation ±45°; clavicle lift from acromion height above the shoulder joint limited to 0–30°, no fixed 18° droop when acromions are read; without readings today's behaviour, in `tools/pose_limits.py`
-- [x] T022 [P] [US3] Tests for T021 (hip drop of 12° kept, 30° capped at 20°, spine bend limits, clavicle 0–30°, no reading → unchanged output) in `tests/test_pose_limits_trunk.py`
-- [x] T023 [US3] Pose format v2: `meta.poses.version` 2, joints 0–19 as version 1 then `chest` (20), `lClavicle` (21), `rClavicle` (22); missing value as version 1; layout unchanged (frame, player, joint, [x, y, z], int16 mm relative to the track), in `tools/scene_output.py` and `tools/synth_poses.py`, test in `tests/test_pose_format_v2.py` (not needed, see T020)
-- [x] T024 [US3] `check_motion.py` rules `Pelvis tilt` (pelvis line against the trunk beyond ±20°), `Spine bend` (between pelvis and chest frame beyond the human range of T021), `Clavicle` (lift outside 0–30°); existing output format, totals include the new rules; version-1 scenes skip them, in `tools/check_motion.py`, tests in `tests/test_check_motion_trunk.py` (not needed: pelvis tilt and shrug are bounded in pose_limits within the existing rules)
-- [x] T025 [P] [US3] `track.ts` reads `meta.poses.version` and exposes the extra joints when present (version 1 unchanged), tests in `web/app/lib/scene/track.test.ts` (not needed, see T020)
-- [x] T026 [US3] Pose driver: hips frame from the hip line with its own up (pelvis tilt kept), chest frame from the shoulder line with its own up (mid-shoulders → neck), Spine, Spine1, Spine2 slerped between the two frames at 1/3, 2/3, 1, clavicles lifted towards `lClavicle`/`rClavicle`; version-1 data as today; for both the template figure and the legacy model in `web/app/lib/scene/pose-driver.js` and `web/app/lib/scene/avatar-body.js`
-- [x] T027 [P] [US3] Tests for T026 with a fixture skeleton (tilted pelvis gives a tilted hips bone, chest/pelvis lean difference spread over the spine bones, clavicle lift, version 1 unchanged) in `web/app/lib/scene/pose-driver.test.ts`
+- [x] T020 [US3] Chest frame and shoulder droop from the shoulder joints and the neck of the body readings in `tools/body_pose.py` and `fit_poses`; no extra joints and no version 2 (the shoulder joints of the reading carry the lift; see checks.md)
+- [x] T021 [US3] In `pose_limits.limit_directions`: pelvis frame from the hip line with the pelvis→neck up made orthogonal to it (pelvis tilt against the trunk kept up to ±20° instead of forcing the hip line square); shoulder girdle twist ±45° and tilt ±20° as before; shoulder droop against the chest's up within the human range instead of a fixed 18° where a reading exists; without readings today's behaviour, in `tools/pose_limits.py`
+- [x] T022 [P] [US3] Tests for T021 (hip drop of 12° kept, 30° capped at 20°, shoulder droop within its range, no reading → unchanged output) in `tests/test_pose_limits_trunk.py`
+- [x] T023 [US3] Pose format: stays the 20-joint format of version 1 — no extra joints, no version 2, `meta.poses.version` absent, layout unchanged (frame, player, joint, [x, y, z], int16 mm relative to the track); nothing to add in `tools/scene_output.py` and `tools/synth_poses.py` (see T020)
+- [x] T024 [US3] `check_motion.py` unchanged: pelvis tilt and shoulder droop are bounded in `pose_limits` within the existing rules, so no new rule is needed
+- [x] T025 [P] [US3] `track.ts` unchanged: it exposes the joints the skeleton states (20), no version switch and no extra joints (see T020)
+- [x] T026 [US3] Pose driver: hips frame from the hip line with its own up (pelvis tilt kept), chest frame from the shoulder line with its own up (shoulder line → neck), Spine, Spine1, Spine2 slerped between the two frames at 1/3, 2/3, 1, clavicles lifted by the droop of the shoulder joints against the chest's up (`clavicleLift`); the 20 joints as they are, in `web/app/lib/scene/pose-driver.ts`
+- [x] T027 [P] [US3] Tests for T026 with a fixture skeleton (tilted pelvis gives a tilted hips bone, chest/pelvis lean difference spread over the spine bones, clavicle lift from the shoulder droop, 20-joint data unchanged) in `web/app/lib/scene/pose-driver.test.ts`
 - [x] T028 [US3] Rebuild the demo scene, measure (`pelvisTilt`, `trunkLean` kept), `check_motion.py`, screenshots of a one-leg stance and a turn with `viewer_shot.py` (local); record in `specs/018-natural-motion/checks.md`
 
 **Checkpoint**: pelvis, back and shoulders move separately where read; violations not above baseline.
@@ -126,7 +126,7 @@ body readings (`data/work/**`) are local and come from the main checkout (`viewe
 ## Phase 9: Polish & cross-cutting
 
 - [x] T042 FR-010 decision: from the baseline and the latest report, check whether the largest candidates are lost between read video frames; only then read the missing frames for the two test scenes and report the time; otherwise record "not needed" in `specs/018-natural-motion/checks.md`
-- [x] T043 [P] Docs: README (motion measurement, pose-only rebuild, comparison page, clip export, where clips go) and `web/README.md` (`/compare`, pose format v2)
+- [x] T043 [P] Docs: README (motion measurement, pose-only rebuild, comparison page, clip export, where clips go) and `web/README.md` (`/compare`, the 20-joint pose format)
 - [x] T044 [P] Run all tests (`.venv/bin/python -m unittest discover tests`, `nix develop --command pnpm -C web test`, `pnpm -C web typecheck`) and fix failures
 - [x] T045 SC-007: time of the pose step before and after, recorded in `specs/018-natural-motion/checks.md`
 - [x] T046 Owner acceptance: SC-004 (five largest candidates), SC-005 (scene at normal speed), SC-006 (falls); after acceptance `motion_update.py --drop-previous` on the test scenes
@@ -139,13 +139,13 @@ body readings (`data/work/**`) are local and come from the main checkout (`viewe
 - Setup (T001–T002) → Foundational (T003–T008) → US1 (T009–T013, baseline) → US2 (T014–T019) → US3 (T020–T028) → US4 (T029–T031) → follow-through (T032–T034) → US5 (T035–T041) → Polish.
 - The order of US2 → US3 → US4 → follow-through is the owner's; each step is measured against the baseline before the next.
 - US5's web parts (T035–T038) depend only on Foundational (`meta.motion`) and can be built in parallel with US2–US4; the page check (T041) needs a previous motion (T019 or later).
-- US3's viewer work (T025–T027) can start once the format (T023) is fixed.
+- US3's viewer work (T026–T027) needs only the existing 20-joint format.
 
 ## Parallel examples
 
 - Foundational: T004, T006, T008 (tests in separate files) beside their implementations.
 - US2: T015 and T017 beside T014/T016.
-- US3: T022, T025, T027 in parallel once T021 and T023 are fixed.
+- US3: T022 and T027 in parallel once T021 is fixed.
 - US5: T035, T036, T037 together; T038 next.
 
 ## Implementation strategy

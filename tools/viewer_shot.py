@@ -28,7 +28,8 @@ import os
 import threading
 from pathlib import Path
 
-WEB = Path(__file__).resolve().parent.parent / "web"
+ROOT = Path(__file__).resolve().parent.parent
+WEB = ROOT / "web"
 BUILD = WEB / ".output" / "public"
 OVERLAY_PREFIXES = ("/data/", "/models/")      # served from WEB (git-ignored local data); everything else from BUILD
 BUILD_HINT = "build the viewer first: nix develop --command pnpm -C web generate"
@@ -103,7 +104,6 @@ def serve(web=None, build=None):
 
 
 CLIP_FPS = 25
-CLIP_FOLDER = ("data", "work")   # clips show minors: they stay with the local work data (git-ignored) of a checkout
 STEP_SETTLE = "new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(true))))"
 
 
@@ -128,14 +128,24 @@ def clip_speed(query):
 
 
 def clip_output(path):
-    """The clip's path; SystemExit unless it is an .mp4 inside a data/work/ folder (footage of minors stays local)."""
+    """The clip's path; SystemExit unless it is an .mp4 inside this checkout's data/work/ folder (footage of minors stays local)."""
     out = Path(path).resolve()
     if out.suffix != ".mp4":
         raise SystemExit("--clip writes an .mp4")
-    parts = out.parent.parts
-    if not any(parts[i:i + 2] == CLIP_FOLDER for i in range(len(parts) - 1)):
-        raise SystemExit("--clip writes only under data/work/ (the clip shows minors and stays local)")
+    try:
+        out.relative_to((ROOT / "data" / "work").resolve())
+    except ValueError:
+        raise SystemExit("--clip writes only under data/work/ (the clip shows minors and stays local)") from None
     return out
+
+
+POSE_READY = "window.__compare.poseReady({frame})"
+CLIP_POSE_TIMEOUT = 10000   # ms: a pose chunk that never arrives ends the clip instead of exporting a stale image
+
+
+def pose_ready(frame):
+    """Page expression that is true once the current pose of exactly this frame has been sampled."""
+    return POSE_READY.format(frame=frame)
 
 
 def record_clip(page, output, speed, tmp):
@@ -145,6 +155,7 @@ def record_clip(page, output, speed, tmp):
     frames = clip_frames(first, last, speed)
     for i, f in enumerate(frames):
         page.evaluate(f"window.__compare.setFrame({f})")
+        page.wait_for_function(pose_ready(f), timeout=CLIP_POSE_TIMEOUT)
         page.evaluate(STEP_SETTLE)
         page.wait_for_timeout(40)                          # the original video seeks to the frame
         page.screenshot(path=str(Path(tmp) / f"{i:05d}.png"))

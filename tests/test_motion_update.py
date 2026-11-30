@@ -2,6 +2,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from tests import helpers  # noqa: F401  (makes tools/ importable)
 import motion_update as mu
@@ -84,6 +85,42 @@ class UpdateTest(unittest.TestCase):
     def test_no_temporary_folder_is_left(self):
         mu.update(self.scene, builder(tag="new"), version="abc")
         self.assertEqual(sorted(p.name for p in self.scene.parent.iterdir()), ["scene"])
+
+    def test_an_interrupted_staging_is_recovered_before_the_next_update(self):
+        staging = self.scene / ".motion.previous.tmp"
+        staging.mkdir()
+        (staging / "tracks.bin").write_bytes(b"old")          # moved before the interruption
+        (self.scene / "tracks.bin").unlink()
+        mu.update(self.scene, builder(tag="new"), version="abc")
+        self.assertEqual((self.scene / "motion.previous" / "tracks.bin").read_bytes(), b"old")
+        self.assertEqual((self.scene / "tracks.bin").read_bytes(), b"new")
+        self.assertFalse(staging.exists())
+
+    def test_a_failure_while_staging_restores_the_moved_originals(self):
+        write_json = mu.atomic_write.write_json
+
+        def failing(path, *args, **kwargs):
+            if Path(path).name == "note.json":
+                raise OSError("no space left")
+            return write_json(path, *args, **kwargs)
+
+        with mock.patch.object(mu.atomic_write, "write_json", failing):
+            with self.assertRaises(OSError):
+                mu.update(self.scene, builder(tag="new"), version="abc")
+        self.assertEqual((self.scene / "tracks.bin").read_bytes(), b"old")
+        self.assertEqual((self.scene / "poses" / "000.bin").read_bytes(), b"old")
+        self.assertFalse((self.scene / "motion.previous").exists())
+        self.assertFalse((self.scene / ".motion.previous.tmp").exists())
+
+    def test_a_collision_between_staged_and_scene_entries_keeps_both_copies(self):
+        staging = self.scene / ".motion.previous.tmp"
+        staging.mkdir()
+        (staging / "tracks.bin").write_bytes(b"staged")
+        with self.assertRaises(mu.Staging):
+            mu.update(self.scene, builder(tag="new"), version="abc")
+        self.assertEqual((staging / "tracks.bin").read_bytes(), b"staged")
+        self.assertEqual((self.scene / "tracks.bin").read_bytes(), b"old")
+        self.assertFalse((self.scene / "motion.previous").exists())
 
 
 class ArgsTest(unittest.TestCase):

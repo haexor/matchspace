@@ -47,7 +47,7 @@ class SeriesTest(unittest.TestCase):
         place[20, 0] -= 0.2                                                  # a quick step to the left (-x)
         s = ms.series(standing(T), np.zeros((T, 3)), place)
         self.assertAlmostEqual(s["pathSide"][20], 20 * 12 / 13, places=6)
-        self.assertAlmostEqual(s["pathSide"][5], 0.0, places=9)               # the run itself and the place far out do not count
+        self.assertAlmostEqual(s["pathSide"][10], 0.0, places=9)              # the run itself and the place far out do not count
         self.assertTrue(np.isnan(ms.series(standing(T), np.zeros((T, 3)))["pathSide"]).all())
 
     def test_missing_frames_stay_missing(self):
@@ -56,6 +56,31 @@ class SeriesTest(unittest.TestCase):
         s = ms.series(d, np.zeros((4, 3)))
         self.assertTrue(np.isnan(s["trunkLean"][2]))
         self.assertFalse(np.isnan(s["trunkLean"][1]))
+
+
+class LocalTest(unittest.TestCase):
+    def test_a_straight_run_has_no_path_side_at_the_borders(self):
+        T = 40
+        angle = math.radians(20)
+        travel = np.array([math.sin(angle), math.cos(angle)])   # 20° off the direction across the heading (-x)
+        place = np.outer(np.arange(T) * 0.2, travel)
+        s = ms.series(standing(T), np.zeros((T, 3)), place)
+        self.assertTrue(np.isnan(s["pathSide"][:6]).all())
+        self.assertTrue(np.isnan(s["pathSide"][-6:]).all())
+        np.testing.assert_allclose(s["pathSide"][6:-6], 0, atol=1e-9)
+
+    def test_a_gap_leaves_the_window_incomplete(self):
+        place = np.column_stack([np.zeros(40), 0.2 * np.arange(40)])
+        place[20, 0] = np.nan
+        out = ms.local(place)
+        self.assertTrue(np.isnan(out[14:27, 0]).all())
+        self.assertFalse(np.isnan(out[13, 0]))
+        self.assertFalse(np.isnan(out[27, 0]))
+
+    def test_a_short_input_keeps_its_length(self):
+        out = ms.local(np.zeros((5, 2)))
+        self.assertEqual(out.shape, (5, 2))
+        self.assertTrue(np.isnan(out).all())
 
 
 class CompareTest(unittest.TestCase):

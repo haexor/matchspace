@@ -128,4 +128,4 @@ all scene pages), `viewer` (page `/`: title, status.summary, status.pose.*, help
 look.*, topview.*, clock), `player` (title, heading, pose, turn, kit, layer.*, wire, play.link, status.*), `play` (title, heading,
 tpose.link, hud.speed, help.*, status.*, rating.*), `review` (title, scene.placeholder, repeat.*, hint + hintBoxes + hintBefore,
 keys.*, kind.*, empty, documentTitle, progress, autoNote, question.*, button.*, mapping.*, proposal.*, error.notSaved, warning.prefix,
-phase.*, box.estimated), `compare` (title, heading, player, range, speed, ghost, play, pause, time, noPrevious, legend, export). Add a key to both files in the same change; do not reuse a page's keys from another page except `common` and `scene`.
+phase.*, box.estimated), `compare` (title, heading, player, range, speed, ghost, play, pause, time, noPrevious, previousFailed, legend, export). Add a key to both files in the same change; do not reuse a page's keys from another page except `common` and `scene`.

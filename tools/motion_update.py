@@ -37,6 +37,10 @@ class Mismatch(Exception):
     """The rebuilt motion does not belong to the scene (other entities, order or length)."""
 
 
+class Staging(RuntimeError):
+    """The staging folder of the previous motion cannot be recovered (a staged and a scene entry of the same name)."""
+
+
 def code_version() -> str:
     """Short commit of the code that computed the motion, with '-dirty' when tools/ has uncommitted changes."""
     here = Path(__file__).parent
@@ -70,6 +74,25 @@ def check_match(scene_meta: dict, new_meta: dict) -> None:
         raise Mismatch(f"entities differ: missing {gone}, new {added}" if gone or added else "entities in a different order")
 
 
+def recover(staging, scene) -> bool:
+    """Moves the originals an interrupted staging still holds back into the scene and removes the staging folder.
+
+    Returns whether there was a staging folder. A name that exists in both places is not touched: Staging is raised and both copies stay."""
+    staging, scene = Path(staging), Path(scene)
+    if not staging.exists():
+        return False
+    for name in MOVED:
+        staged, target = staging / name, scene / name
+        if staged.exists() and target.exists():
+            raise Staging(f"{staged} and {target} both exist; nothing removed")
+    for name in MOVED:
+        staged = staging / name
+        if staged.exists():
+            shutil.move(str(staged), str(scene / name))
+    shutil.rmtree(staging)
+    return True
+
+
 def update(scene, build, version=None, reason="pose chain changed") -> float:
     """Rebuilds the motion of `scene`; build(out_dir) runs the pipeline into out_dir. Returns the seconds the build took."""
     scene = Path(scene)
@@ -85,14 +108,22 @@ def update(scene, build, version=None, reason="pose chain changed") -> float:
         previous = scene / PREVIOUS
         if not previous.exists():
             staging = scene / f".{PREVIOUS}.tmp"
-            shutil.rmtree(staging, ignore_errors=True)
+            recover(staging, scene)
             staging.mkdir()
-            for name in MOVED:
-                if (scene / name).exists():
-                    shutil.move(str(scene / name), str(staging / name))
-            atomic_write.write_json(staging / "meta.json", meta, trailing_newline=True, indent=2, ensure_ascii=False)   # readers of the old poses need its layout
-            atomic_write.write_json(staging / "note.json", {"date": datetime.date.today().isoformat(), "version": meta.get("motion", {}).get("version", "before 018"),
-                                                            "reason": reason}, trailing_newline=True, indent=2)
+            moved = []
+            try:
+                for name in MOVED:
+                    if (scene / name).exists():
+                        shutil.move(str(scene / name), str(staging / name))
+                        moved.append(name)
+                atomic_write.write_json(staging / "meta.json", meta, trailing_newline=True, indent=2, ensure_ascii=False)   # readers of the old poses need its layout
+                atomic_write.write_json(staging / "note.json", {"date": datetime.date.today().isoformat(), "version": meta.get("motion", {}).get("version", "before 018"),
+                                                                "reason": reason}, trailing_newline=True, indent=2)
+            except BaseException:
+                for name in moved:
+                    shutil.move(str(staging / name), str(scene / name))
+                shutil.rmtree(staging, ignore_errors=True)
+                raise
             staging.rename(previous)
         for name in COPIED:
             target, source = scene / name, out / name

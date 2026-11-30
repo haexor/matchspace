@@ -35,12 +35,13 @@ Written by the pose step for the measurement; per scene:
   the shown series above the band.
 - A player counts as measured when at least 40 % of its frames have a reading.
 
-## Pose format v2 (`meta.poses`, `poses/NNN.bin`)
+## Pose format (`meta.poses`, `poses/NNN.bin`)
 
-- `meta.poses.version`: 2 (absent = 1). The skeleton gains joints after the 20 of version 1, so version-1 readers that index by name keep
-  working: `chest` (middle of the shoulder joints as read, before rebuilding), `lClavicle`, `rClavicle` (acromions). Layout unchanged
-  (frame, player, joint, [x, y, z], int16 mm relative to the track).
-- Readers without the new joints (version 1 scenes) derive the chest frame as today.
+- The 20-joint skeleton stays as it is; no extra joints and no version 2 are written. `meta.poses.version` stays absent (version 1).
+- The chest frame and the clavicle lift are derived from the existing shoulder joints (`lShoulder`, `rShoulder`) and the neck: the chest
+  frame runs along the shoulder line with its own up, the droop of the shoulder joints against that up gives the clavicle lift. Nothing
+  of it is serialized.
+- Layout unchanged (frame, player, joint, [x, y, z], int16 mm relative to the track).
 
 ## Previous motion (`web/data/<scene>/motion.previous/`)
 
