@@ -29,7 +29,7 @@ function applyScene() {
     <b>{{ t('squad.heading') }}</b>
     <ShadcnLabel for="squad-scene" class="flex items-center gap-2 text-muted-foreground">
       {{ t('squad.scene') }}
-      <ShadcnInput id="squad-scene" v-model="scene" class="w-56" @keydown.enter="applyScene" @blur="applyScene" />
+      <ShadcnInput id="squad-scene" v-model="scene" class="w-56" @keydown.enter="applyScene" />
     </ShadcnLabel>
     <ShadcnLabel for="squad-turn" class="flex items-center gap-2 text-muted-foreground">
       <ShadcnSwitch id="squad-turn" v-model="turn" />
@@ -40,6 +40,6 @@ function applyScene() {
       {{ t('squad.back') }}
     </ShadcnLabel>
     <UiSelect v-model="figureModel" class="w-44" :label="t('squad.figure.label')" :options="figureOptions" />
-    <span v-if="count !== null" class="ml-auto text-xs text-muted-foreground">{{ t('squad.count', { count }) }}</span>
+    <span v-if="count !== null" class="ml-auto text-xs text-muted-foreground">{{ t('squad.count', { count }, count) }}</span>
   </header>
 </template>

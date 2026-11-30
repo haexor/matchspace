@@ -72,6 +72,12 @@ class MeasureTest(unittest.TestCase):
         with self.assertRaises(hs.UnclearHair):
             hs.head_rows(np.zeros((100, 100), bool))
 
+    def test_tiny_person(self):
+        mask = np.zeros((100, 100), bool)
+        mask[10:15, 40:60] = True
+        with self.assertRaises(hs.UnclearHair):
+            hs.head_rows(mask)
+
 
 class PlayerTest(unittest.TestCase):
     def test_no_view_gives_default_with_reason(self):

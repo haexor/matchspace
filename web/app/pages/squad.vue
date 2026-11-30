@@ -38,6 +38,7 @@ function openScene(match: string) {
 
 function openPlayer(id: string) {
   const query: LocationQueryRaw = { match: q.match, player: id, tpose: '1' }
+  for (const key of ['far', 'fx']) if (route.query[key] !== undefined) query[key] = route.query[key]      // quality gate and effects switch stay
   if (options.figure === 'legacy') query.figure = 'legacy'
   if (!options.kit) query.kit = '0'
   void router.push({ path: '/player', query })

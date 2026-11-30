@@ -13,6 +13,7 @@ Writes OUT/template-PRESET.glb, OUT/presets.json (the presets file plus the buil
 here; the data and therefore the built figure are CC0.
 """
 import argparse
+import atomic_write
 import json
 import os
 import shutil
@@ -142,9 +143,9 @@ def describe(path):
 def write_outputs(out, data, built):
     """presets.json and LICENSE.txt next to the figures."""
     listing = {**data, "built": built}
-    (out / "presets.json").write_text(json.dumps(listing, indent=2) + "\n")
+    atomic_write.write_json(out / "presets.json", listing, trailing_newline=True, indent=2)
     s = data["source"]
-    (out / "LICENSE.txt").write_text(
+    atomic_write.write_text(out / "LICENSE.txt",
         "template-*.glb – template figures of the viewer\n\n"
         f"{data['licence']}\n\n"
         f"MPFB: {s['mpfb']['repository']} commit {s['mpfb']['commit']} (code GPL, only run to build; data CC0)\n"
@@ -180,15 +181,18 @@ def main():
     profile = prepare_profile(work, mpfb, makehuman, assets, data["source"]["mpfb"]["commit"])
     preset = data["presets"][a.preset]
     spec = {"name": a.preset, "macros": template_preset.macros(preset), "skin": preset["skin"], "hair": data["hair"], "face": data["face"], "boots": data["boots"],
-            "output": str(target), "tools": str(Path(__file__).resolve().parent)}
+            "output": str(staged), "tools": str(Path(__file__).resolve().parent)}
     spec_file = work / f"{a.preset}.json"
     spec_file.write_text(json.dumps(spec, indent=2))
-    target.unlink(missing_ok=True)                 # a failed build must not leave the previous figure looking like a result
+    staged = work / f"{a.preset}.glb"              # built next to the log; the viewer's figure is replaced only by a finished build
+    staged.unlink(missing_ok=True)
     run = blender(["-b", "--python-exit-code", "1", "--python", str(BLENDER_SCRIPT), "--", str(spec_file)], profile, check=False)
     log = work / f"{a.preset}.log"
     log.write_text(run.stdout + run.stderr)
-    if run.returncode != 0 or not target.exists():
+    if run.returncode != 0 or not staged.exists():
         raise SystemExit(f"Blender did not build {target.name}; log: {log}\n{(run.stdout + run.stderr)[-3000:]}")
+    describe(staged)                               # must be a readable GLB before it replaces the previous figure
+    atomic_write.write_bytes(target, staged.read_bytes())
     built = {}
     for glb in sorted(out.glob("template-*.glb")):
         info = describe(glb)

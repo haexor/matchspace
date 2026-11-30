@@ -56,6 +56,8 @@ const status = computed(() => {
 function writeQuery() {
   if (player.value === null) return
   const query: LocationQueryRaw = { ...route.query, player: player.value, frame: String(frame.value), layer: options.layer }
+  if (turn.value) delete query.turn
+  else query.turn = '0'
   if (tpose.value) query.tpose = '1'
   else delete query.tpose
   if (options.kit) delete query.kit
@@ -64,7 +66,7 @@ function writeQuery() {
   else delete query.figure
   void router.replace({ query })
 }
-watchDebounced([player, frame, tpose, () => options.layer, () => options.kit], writeQuery, { debounce: 150 })
+watchDebounced([player, frame, tpose, turn, () => options.layer, () => options.kit], writeQuery, { debounce: 150 })
 </script>
 
 <template>

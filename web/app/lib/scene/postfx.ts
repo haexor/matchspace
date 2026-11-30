@@ -93,11 +93,12 @@ export function createPostfx(renderer: THREE.WebGLRenderer, scene: THREE.Scene, 
     } else if (name === 'output') composer.addPass(new OutputPass())
     else composer.addPass(new SMAAPass(size.x * ratio, size.y * ratio))
   }
+  const shown = new THREE.Color()      // the background drawn in place of the real one (reused every frame)
   return {
     render: () => {
       const background = scene.background
       if (background instanceof THREE.Color && renderer.toneMapping === THREE.NeutralToneMapping) {
-        scene.background = new THREE.Color(...untoned([background.r, background.g, background.b], renderer.toneMappingExposure))
+        scene.background = shown.setRGB(...untoned([background.r, background.g, background.b], renderer.toneMappingExposure))
         composer.render()
         scene.background = background
       } else composer.render()

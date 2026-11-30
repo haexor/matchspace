@@ -66,7 +66,7 @@ def main():
         browser = p.chromium.launch(args=args, env=env)
         page = browser.new_page(viewport={"width": 640, "height": 400}, locale=viewer_shot.LOCALE)
         page.on("pageerror", lambda e: print("Page error:", str(e)[:200]))
-        page.goto(f"http://127.0.0.1:{server.server_address[1]}/?match={a.scene}&ui=0&ref=0&bake=1&mode=free&t={a.start / 25}")
+        page.goto(f"http://127.0.0.1:{server.server_address[1]}/?match={a.scene}&ui=0&ref=0&bake=1&figure=legacy&fx=0&mode=free&t={a.start / 25}")
         page.wait_for_function(viewer_shot.READY, timeout=120000)
         message = viewer_shot.state_problem(page.evaluate(viewer_shot.STATE))
         if message:

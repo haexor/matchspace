@@ -1,7 +1,7 @@
 # MatchSpace web app
 
 Nuxt 4 single-page app (`ssr: false`, static `generate`) with `@nuxtjs/i18n` (German default, English) and the UI layer
-`@haex-space/ui`. Routes: `/` (match viewer), `/player`, `/play`, `/review`. The scene data live in `data/<scene>` and the
+`@haex-space/ui`. Routes: `/` (match viewer), `/player`, `/play`, `/squad` (every figure of a scene in the T-pose), `/review`. The scene data live in `data/<scene>` and the
 models in `models/`; both stay next to the app, are git-ignored and are never copied into the build.
 
 ```bash

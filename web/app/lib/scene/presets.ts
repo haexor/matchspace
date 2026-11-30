@@ -16,7 +16,7 @@ export const REFEREE_PRESET = 'adult-male'
 export function presetFor(team: string | undefined, teams: SceneTeams, presets: PresetListing): string {
   const built = presets.built ?? {}
   const wanted = (team && teams[team]?.figure) || (team === 'referee' ? REFEREE_PRESET : null)
-  return wanted && built[wanted] ? wanted : presets.default
+  return wanted && Object.hasOwn(built, wanted) ? wanted : presets.default
 }
 
 /** The presets a scene needs: the default and one per team. */

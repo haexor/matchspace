@@ -193,7 +193,7 @@ owner's laptop.
   external metadata); without a setting the default preset applies.
 - **FR-007**: The template's skeleton is driven by the existing pose data without changes to the pose pipeline; the
   previous figure stays selectable by a URL switch until the owner accepts the new one.
-- **FR-008**: The download size of the template (body, hair, garments, maps) stays below 15 MB.
+- **FR-008**: The download size of the template (body, hair, garments, maps) stays below 15 MB per preset (a scene with three different presets loads their sum).
 
 **Garments**
 

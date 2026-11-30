@@ -303,6 +303,10 @@ def main():
             print(f"{player}: no front view")
             continue
         image = cv2.imread(str(path))
+        if image is None:
+            faces[player] = {"file": None, "reason": "unreadable front view"}
+            print(f"{player}: unreadable front view")
+            continue
         try:
             points = player_face(landmarker, seg, image)
         except NoFace as err:

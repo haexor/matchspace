@@ -60,3 +60,18 @@ class BudgetTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CheckRobustness(unittest.TestCase):
+    def test_wrongly_typed_values_are_reported(self):
+        good = tp.load()
+        for patch in ({"presets": []}, {"default": ["x"]}, {"presets": {"a": "text"}, "default": "a"}):
+            self.assertTrue(tp.check({**good, **patch}), patch)
+        broken = {**good, "presets": {**good["presets"], "x": {"sex": "male", "age": None, "skin": "s"}}}
+        self.assertTrue(any("x" in p for p in tp.check(broken)))
+
+    def test_missing_sections_and_bad_names_are_reported(self):
+        good = tp.load()
+        self.assertTrue(tp.check({k: v for k, v in good.items() if k != "boots"}))
+        renamed = {**good, "presets": {"Bad/Name": next(iter(good["presets"].values())), **good["presets"]}}
+        self.assertTrue(any("a-z" in p for p in tp.check(renamed)))

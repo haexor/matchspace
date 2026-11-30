@@ -264,8 +264,7 @@
       "template": "Vorlage",
       "legacy": "Bisherige"
     },
-    "others": "Weitere",
     "empty": "Keine Figuren mit Haltung in dieser Szene.",
-    "count": "{count} Figuren · Klick öffnet eine einzeln"
+    "count": "{count} Figur · Klick öffnet sie einzeln | {count} Figuren · Klick öffnet eine einzeln"
   }
 }

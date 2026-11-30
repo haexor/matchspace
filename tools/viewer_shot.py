@@ -21,6 +21,7 @@ SCENE is the folder under web/data/ (for example veo-scene-close-own). The origi
 """
 import argparse
 import http.server
+import math
 import os
 import threading
 from pathlib import Path
@@ -113,7 +114,7 @@ def read_frame_time(page, timeout=20000):
 
 def frame_line(ms):
     """Report line of a frame time measurement."""
-    if ms is None or ms <= 0:
+    if ms is None or not math.isfinite(ms) or ms <= 0:
         return "frame time: not measured"
     return f"frame time: {ms:.1f} ms ({1000 / ms:.0f} fps)"
 

@@ -111,7 +111,7 @@ function tint(material, target, mean) {
 }
 
 /** One preset: the loaded model prepared for driving, and a create function. */
-async function loadPreset(url, physical) {
+async function loadPreset(url, physical, { useSheet = true, layer = 'both' } = {}) {
   const gltf = await new GLTFLoader().loadAsync(url);
   const template = gltf.scene;
   template.updateMatrixWorld(true);
@@ -212,13 +212,15 @@ async function loadPreset(url, physical) {
     root.add(model);
     const variant = outfit?.variant ?? {};
     const colours = outfit?.flat ?? kit;
-    const sheet = outfit && !outfit.flat && outfit.texture ? outfit : null;      // the team's kit sheet with this player's number (looks.js kitFor)
+    const sheet = useSheet && outfit && !outfit.flat && outfit.texture ? outfit : null;      // the team's kit sheet with this player's number (looks.js kitFor)
     const drop = [], add = [];
     const face = look?.face ?? null;
     const skin = face?.skin ?? look?.skin ?? null;      // with the face of the front view the rest of the skin takes its colour, so they meet without a seam
     const hairMesh = `Hair_${meshes[`Hair_${kit.hairStyle}`] ? kit.hairStyle : HAIR_STYLE}`;
     model.traverse((o) => {
       if (!o.isSkinnedMesh) return;
+      // view layers (helper view): 'skin' without garments, 'cloth' only the garments
+      if (layer === 'skin' ? o.name.startsWith('Garment_') : layer === 'cloth' && !o.name.startsWith('Garment_')) { drop.push(o); return; }
       if (physical && o.name.startsWith('Garment_') && o.name !== 'Garment_boots') withKnitUv(o.geometry);      // shared by all players; added once
       o.frustumCulled = false;
       o.castShadow = true;      // no receiveShadow: with the stage lights the figure shadowing itself gives a scaly pattern (shadow acne)
@@ -274,12 +276,21 @@ async function loadPreset(url, physical) {
  * teams: `meta.teams` of the scene, which preset each team wears (presets.ts); only those presets are loaded. physical (fx=1): knitted
  * fabric and physical skin (fabric.js); false: plain materials.
  */
-export async function loadTemplate({ presets, base, physical = true, teams = {} }) {
+export async function loadTemplate({ presets, base, physical = true, teams = {}, kit = true, layer = 'both' }) {
   const name = presets?.default;
   if (!presets?.built?.[name]) throw new Error(`template preset ${name} is not built`);
   // the presets this scene's teams wear (presets.ts): the own youth by default, the referee an adult, others as `teams.<team>.figure` says
   const names = scenePresets(teams, presets);
-  const loaded = new Map(await Promise.all(names.map(async (n) => [n, await loadPreset(`${base}${presets.built[n].file}`, physical)])));
+  const settings = { useSheet: kit, layer };
+  // a preset that cannot be loaded does not take the others with it: its teams wear the default preset (which must load)
+  const results = await Promise.all(names.map(async (n) => {
+    try { return [n, await loadPreset(`${base}${presets.built[n].file}`, physical, settings)]; } catch (err) {
+      if (n === name) throw err;
+      console.warn(`template preset ${n} not loaded, the default is used instead`, err);
+      return null;
+    }
+  }));
+  const loaded = new Map(results.filter(Boolean));
   /** As the factory of one preset, plus who: { team } of the figure, which chooses the preset. */
   function create(kit, number, seed, look, outfit, who = null) {
     return (loaded.get(presetFor(who?.team, teams, presets)) ?? loaded.get(name)).create(kit, number, seed, look, outfit);

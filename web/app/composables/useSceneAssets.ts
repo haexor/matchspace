@@ -61,7 +61,13 @@ export function useSceneAssets(match: string, options: SceneAssetOptions) {
     const settings = { kit: options.kit, layer: options.layer }
     if (options.figure === 'template') {
       const presets = await templatePresets()
-      if (presets) return loadTemplate({ presets, base: models, physical: options.fx ?? true, teams })
+      if (presets) {
+        try {
+          return await loadTemplate({ presets, base: models, physical: options.fx ?? true, teams, ...settings })
+        } catch (err) {
+          console.warn('template figure not loaded, the previous figure is used instead', err)
+        }
+      }
       warn('templateMissing')
     }
     return loadAvatars(`${models}player.glb`, settings)

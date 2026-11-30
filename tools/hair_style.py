@@ -63,6 +63,8 @@ def head_rows(mask):
     height = bottom - top
     width = mask.sum(axis=1)
     a, b = top + int(NECK_SEARCH[0] * height), top + int(NECK_SEARCH[1] * height)
+    if b <= a:
+        raise UnclearHair(f"person only {height} px high")
     neck = a + int(np.argmin(width[a:b]))
     if neck - top < MIN_HEAD:
         raise UnclearHair(f"head only {neck - top} px high")
@@ -172,12 +174,17 @@ def player_hair(model, ai_dir, player, debug=None):
         return default("no image-AI front view (skin sample)")
     try:
         image = cv2.imread(str(front))
+        if image is None:
+            raise UnclearHair("unreadable image")
         skin = face_skin(image, person_mask(model, image))
     except UnclearHair as err:
         return default(f"front view: {err}")
     reasons = []
     for view, path in views:
         image = cv2.imread(str(path))
+        if image is None:
+            reasons.append(f"{view} view: unreadable image")
+            continue
         try:
             found, pieces = measure(image, person_mask(model, image), skin, side=view != "back")
         except UnclearHair as err:

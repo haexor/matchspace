@@ -19,6 +19,10 @@ describe('presetFor', () => {
     expect(presetFor('referee', {}, { default: 'youth-14-male', built: { 'youth-14-male': { file: 'a' } } })).toBe('youth-14-male')
     expect(presetFor(undefined, {}, presets)).toBe('youth-14-male')
   })
+
+  it('ignores names that only exist on every object', () => {
+    for (const figure of ['constructor', 'toString', '__proto__']) expect(presetFor('own', { own: { figure } }, presets)).toBe('youth-14-male')
+  })
 })
 
 describe('scenePresets', () => {

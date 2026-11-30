@@ -243,6 +243,13 @@ def set_figure(scene_dir, team, preset):
     meta["teams"][team]["figure"] = preset
     atomic_write.write_json(meta_path, meta, trailing_newline=True, indent=2, ensure_ascii=False)
     print(f"{team}: wears the template preset {preset}")
+    listing = Path(__file__).resolve().parent.parent / "web" / "models" / "player" / "presets.json"
+    try:
+        built = json.loads(listing.read_text()).get("built", {})
+    except (OSError, ValueError):
+        built = {}
+    if preset not in built:
+        print(f"warning: {preset} is not built (tools/template_build.py {preset}); the viewer shows the default preset until it is", file=sys.stderr)
 
 
 def main(a):

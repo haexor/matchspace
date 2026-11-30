@@ -54,6 +54,7 @@ export function useThreeStage(
 
   function teardown() {
     disposed = true
+    delete document.documentElement.dataset.frameMs
     observer?.disconnect()
     renderer?.setAnimationLoop(null)
     for (const fn of disposers.splice(0).reverse()) fn()

@@ -49,6 +49,8 @@ class FrameLineTest(unittest.TestCase):
 
     def test_no_measurement(self):
         self.assertEqual(vs.frame_line(None), "frame time: not measured")
+        self.assertEqual(vs.frame_line(float("nan")), "frame time: not measured")
+        self.assertEqual(vs.frame_line(float("inf")), "frame time: not measured")
 
 
 class ServeTest(unittest.TestCase):

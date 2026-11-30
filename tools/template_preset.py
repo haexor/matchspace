@@ -5,6 +5,7 @@ describes a body by macro values between 0 and 1; `macros` converts a preset int
 25 years at 0.5 and 90 years at 1, linear in between.
 """
 import json
+import re
 from pathlib import Path
 
 PRESETS = Path(__file__).resolve().parent / "template_presets.json"
@@ -47,16 +48,32 @@ def load(path=PRESETS):
 def check(data):
     """Problems of a presets file as messages (empty when it is fine)."""
     problems = []
-    presets = data.get("presets") or {}
-    if data.get("default") not in presets:
+    if not isinstance(data, dict):
+        return ["the presets file is not an object"]
+    presets = data.get("presets")
+    if not isinstance(presets, dict) or not presets:
+        return ["presets must be a non-empty object"]
+    if not isinstance(data.get("default"), str) or data["default"] not in presets:
         problems.append(f"default {data.get('default')!r} is not a preset")
     for name, preset in presets.items():
+        if not re.fullmatch(r"[a-z0-9-]+", str(name)):
+            problems.append(f"{name}: preset names use a-z, 0-9 and - only")
+        if not isinstance(preset, dict):
+            problems.append(f"{name}: not an object")
+            continue
         try:
             macros(preset)
-        except (KeyError, ValueError) as err:
-            problems.append(f"{name}: {err}")
+        except (KeyError, ValueError, TypeError) as err:
+            problems.append(f"{name}: {err!r}" if isinstance(err, (KeyError, TypeError)) else f"{name}: {err}")
+        if "skin" not in preset:
+            problems.append(f"{name}: no skin")
+    for key in ("face", "boots", "source", "budgetMB"):
+        if key not in data:
+            problems.append(f"no {key}")
+    if not isinstance(data.get("hair"), dict):
+        problems.append("hair must be an object")
     for style in ("short", "medium", "long"):
-        if not str((data.get("hair") or {}).get(style, "")).endswith(".mhclo"):
+        if not str((data.get("hair") if isinstance(data.get("hair"), dict) else {}).get(style, "")).endswith(".mhclo"):
             problems.append(f"hair style {style} has no .mhclo asset")
     return problems
 
