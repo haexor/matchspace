@@ -67,6 +67,23 @@ def shirt_mask():
     return m.astype(bool)
 
 
+class NecklineTest(unittest.TestCase):
+    def shirt(self, collar_bottom):
+        """Front shirt 300 × 300: inside of the back collar dark at the top, the front collar rib, its seam at collar_bottom, the body below."""
+        img = np.full((300, 300, 3), (40, 40, 200), np.uint8)
+        img[5:25, 110:190] = (20, 20, 110)                     # inside of the back collar, seen through the opening
+        img[collar_bottom - 3:collar_bottom, 100:200] = (25, 25, 120)   # seam under the front collar
+        return img
+
+    def test_the_front_collar_lies_below_the_back_collar(self):
+        n = kit_sheet.front_neckline(self.shirt(48))
+        self.assertAlmostEqual(n["depth"], 48 / 300 - kit_sheet.COLLAR_BAND, delta=0.012)
+        self.assertEqual(n["half"], kit_sheet.NECK_HALF)
+
+    def test_a_plain_shirt_gives_none(self):
+        self.assertIsNone(kit_sheet.front_neckline(np.full((300, 300, 3), 120, np.uint8)))
+
+
 class ShirtShapeTest(unittest.TestCase):
     def test_body_edges_and_top_in_fractions(self):
         s = kit_sheet.shirt_shape(shirt_mask())

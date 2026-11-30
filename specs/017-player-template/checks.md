@@ -196,3 +196,18 @@ light spot at a shorts hem). Close-ups of the hips from behind, in front and the
 - Not done in this feature: skin normal and roughness maps (T020), the automatic penetration check (T032); owner acceptance (T052)
   and with it the removal of the previous figure (T053) are still to come. `graphify-out/` is git-ignored and refreshed on `main`
   after the merge (constitution: not on a feature worktree).
+
+## Neckline and patches on the shirt (2026-11-30)
+
+- Owner: the shirts still have patches, and the neckline looks double. The collar drawn in the kit sheet lay about 2 cm below the real
+  neckline: the mapping used one top height for the whole torso, the shoulder top of the mesh against the top of the sheet's silhouette in
+  its middle column, and that is the inside of the back collar seen through the neck opening, not the front neckline. Now
+  `tools/kit_sheet.py` measures the front neckline (the lowest strong change of brightness down the middle: own 0.143, opponent 0.113 of
+  the shirt height, `shape.neck`; tests in `tests/test_kit_sheet.py`) and the viewer maps the torso column by column: the top edge of
+  the mesh in each column (neckline, shoulders; front and back apart) meets the top edge of the sheet's shirt there, along a curve
+  through the neckline in front. Both sheets were put into the demo scene again (only `shape.neck` added; boxes and the rest unchanged).
+- The dark patches at the armpits: the underside of the sleeve is clamped to the edge of the drawn sleeve, where the sheet has the
+  sleeve's outline and shadow; the sleeve mapping now stays within 75 % of the sleeve's half width.
+- Close-ups (device scale 2) of own-6 and opponent-15 from the front and the side: one neckline with the collar rib at the edge, no
+  patches at the armpits. Open: the lower edge of the opponents' white collar rib is slightly ragged (the band is narrower than the
+  triangles there).

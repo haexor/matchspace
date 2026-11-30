@@ -148,6 +148,12 @@ const box = (g) => g.boundingBox ?? (g.computeBoundingBox(), g.boundingBox);
 // The sleeve of a shirt reaches at most this far below the shoulder joint (m, T-pose); below that everything is torso
 const ARMPIT_DROP = 0.12;
 
+// Share of the sleeve's half width of the sheet that the sleeve mapping uses (garmentUv)
+const SLEEVE_INSET = 0.75;
+
+// Columns across the torso in which garmentUv finds the top edge of a shirt (neckline, shoulders)
+const TOP_BINS = 64;
+
 // Height bands (m) in which sheetSides finds the middle of a garment
 const SIDE_BAND = 0.02;
 
@@ -202,16 +208,34 @@ export function garmentUv(name, geometry, kit, ctx) {
       const ax = (Math.abs(p.getX(t)) + Math.abs(p.getX(t + 1)) + Math.abs(p.getX(t + 2))) / 3, y = (p.getY(t) + p.getY(t + 1) + p.getY(t + 2)) / 3;
       inBody[t] = inBody[t + 1] = inBody[t + 2] = ax <= sx || y < armpit ? 1 : 0;
     }
+    // The top edge of the torso column by column (neckline and shoulders), front and back apart: it meets the top edge of the shirt in the
+    // sheet at that column. A single height for the whole torso put the collar drawn in the sheet a few centimetres below the real neckline
+    // (a double neckline): in the sheet the inside of the back collar shows through the neck opening and is the top of its middle.
+    const topOf = [new Float32Array(TOP_BINS).fill(-Infinity), new Float32Array(TOP_BINS).fill(-Infinity)];
+    const span = 1.6 * hemHalf, binOf = (x) => Math.min(TOP_BINS - 1, Math.max(0, Math.floor((x / span + 1) / 2 * TOP_BINS)));
+    for (let i = 0; i < n; i++) if (inBody[i] === 1) topOf[facing[i]][binOf(p.getX(i))] = Math.max(topOf[facing[i]][binOf(p.getX(i))], p.getY(i));
+    for (const tops of topOf) {      // columns without a point take their neighbour's
+      for (let k = 1; k < TOP_BINS; k++) if (!Number.isFinite(tops[k])) tops[k] = tops[k - 1];
+      for (let k = TOP_BINS - 2; k >= 0; k--) if (!Number.isFinite(tops[k])) tops[k] = tops[k + 1];
+    }
+    const neck = kit.shape.neck;      // front neckline in the sheet (tools/kit_sheet.py front_neckline): depth in the middle, half width
+    const sheetTop = (fx, front) => {
+      if (!front || !neck) return BODY[2];
+      const u = (fx - 0.5) / neck.half;
+      return Math.abs(u) < 1 ? Math.max(BODY[2], BODY[2] + ((neck.depth - 0.02) / 0.94 - BODY[2]) * (1 - u * u)) : BODY[2];
+    };
     for (let i = 0; i < n; i++) {
       const x = p.getX(i), y = p.getY(i), front = facing[i] === 1, r = front ? B.shirtFront : B.shirtBack;
       const side = x >= 0 ? 1 : -1;      // +x = left of the player: in front on the right of the image, at the back (view from behind) on the left of the image
       const imgSide = front ? side : -side;          // +1 = right half of the image
       if (inBody[i] === 1) {
-        const fy = BODY[2] + (yTop - y) / (yTop - yBot) * (1 - BODY[2]);
         // the flat shirt of the sheet narrows a little towards its hem; at full width the side seam would read the filled background and the
         // specks along the outline there (a dark staircase above the hem)
-        const taper = 0.96 - SHIRT_TAPER * Math.min(1, Math.max(0, (fy - 0.7) / 0.3)) ** 2;
+        const down = (yTop - y) / (yTop - yBot);
+        const taper = 0.96 - SHIRT_TAPER * Math.min(1, Math.max(0, (down - 0.7) / 0.3)) ** 2;
         const fx = 0.5 + imgSide * Math.min(1, Math.abs(x) / hemHalf) * taper * (BODY[1] - BODY[0]) / 2;
+        const top = sheetTop(fx, front), local = topOf[facing[i]][binOf(x)];
+        const fy = top + Math.min(1, Math.max(0, (local - y) / Math.max(local - yBot, 1e-6))) * (1 - top);
         put(i, ...at(r, fx, 0.02 + 0.94 * fy));
       } else {
         const a = Math.min(1.15, Math.max(0, (Math.abs(x) - sx) / length)), mirror = imgSide;
@@ -219,7 +243,9 @@ export function garmentUv(name, geometry, kit, ctx) {
         const dx = C[0] - S[0], dy = C[1] - S[1], len = Math.hypot(dx, dy);
         let px = dy / len, py = -dx / len;
         if (py > 0) { px = -px; py = -py; }      // perpendicular to the sleeve axis, upwards in the image
-        const ky = r[3] * (1 - BODY[2]) / (yTop - yBot), half = SLEEVE.w ? 0.3 * r[3] * (SLEEVE.w[0] + Math.min(1, a) * (SLEEVE.w[1] - SLEEVE.w[0])) : Infinity;
+        // half the sleeve width, a little inside it: at its very edge the sheet has the outline and shadow of the drawn sleeve, which the
+        // underside of the sleeve (clamped there) showed as dark patches at the armpit
+        const ky = r[3] * (1 - BODY[2]) / (yTop - yBot), half = SLEEVE.w ? SLEEVE_INSET * 0.3 * r[3] * (SLEEVE.w[0] + Math.min(1, a) * (SLEEVE.w[1] - SLEEVE.w[0])) : Infinity;
         const w = Math.max(-half, Math.min(half, (y - sy) * ky));      // the sleeve does not lie flat: points under the armpit would otherwise lie outside the sleeve area of the sheet
         put(i, S[0] + a * dx + w * px, S[1] + a * dy + w * py);
       }

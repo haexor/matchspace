@@ -83,6 +83,26 @@ def _run_around(rows, centre):
     return lo, hi
 
 
+NECK_ROWS = (0.06, 0.25)    # rows of the shirt rectangle (share of its height) searched for the lower edge of the front collar
+COLLAR_BAND = 0.03          # height of the collar rib above that edge (share of the rectangle height)
+NECK_HALF = 0.15            # half width of the neck opening (share of the rectangle width)
+
+
+def front_neckline(shirt):
+    """Depth of the front neckline in the middle of the front shirt (BGR crop of its rectangle), as a share of the height: the top of the collar
+    rib. Through the neck opening the inside of the back collar is seen and belongs to the silhouette, so the silhouette's top in the middle is
+    the back collar, not the front neckline; the front collar ends in the lowest strong change of brightness down the middle (its seam or
+    shadow). None when there is no such edge."""
+    h, w = shirt.shape[:2]
+    column = cv2.GaussianBlur(shirt[:, w // 2 - 3:w // 2 + 4].astype(np.float32).mean(axis=(1, 2)).reshape(-1, 1), (1, 5), 0).ravel()
+    a, b = int(NECK_ROWS[0] * h), int(NECK_ROWS[1] * h)
+    step = np.abs(column[a + 2:b] - column[a:b - 2])
+    if not len(step) or step.max() < 6:
+        return None
+    lowest = int(np.nonzero(step >= 0.4 * step.max())[0].max()) + a + 1
+    return {"depth": round(max(lowest / h - COLLAR_BAND, 0.0), 4), "half": NECK_HALF}
+
+
 def shirt_shape(mask):
     """Shape of the shirt on the sheet from its silhouette (bool, height × width of the shirt rectangle), everything as a share of the rectangle (x, y):
     body = [left edge, right edge, top edge of the torso] (mean over the rows 55 to 75 % of the height, or the centre column),
@@ -219,6 +239,9 @@ def to_scene(sheet_path, scene_dir, team):
     shape = shirt_shape(np.linalg.norm(sheet[y:y + h, x:x + w].astype(float) - background, axis=2) > 18)
     if shape is None:
         sys.exit(f"{sheet_path}: shirt shape not readable (no sleeve found); generate the sheet again (--redo)")
+    neck = front_neckline(sheet[y:y + h, x:x + w])
+    if neck:
+        shape["neck"] = neck
     for key in ("shortsFront", "shortsBack"):
         bx, by, bw, bh = boxes[key]
         shape[key] = shorts_shape(np.linalg.norm(sheet[by:by + bh, bx:bx + bw].astype(float) - background, axis=2) > 18)
