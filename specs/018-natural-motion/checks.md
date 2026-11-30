@@ -55,3 +55,24 @@ number is read and the entities do not match the scene (the tool refuses, as it 
 
 The smoothing halves the quick movement; the joint limits take the pelvis tilt down further (US3). A clean 12° dip within 0.2 s keeps
 about 80 % under the fixed filter: the real readings carry more of their quick movement between 3 and 6 Hz.
+
+## Smoothing by the quality of the reading (T014–T019)
+
+Tuned offline on the readings of `veo-szene-nah-ki` (chain: gaps bridged, turn limit, smoothing, joint limits; `keptQuick` mean over
+trunkLean, trunkTwist, pelvisTilt, shoulderTilt / jitter):
+
+| Smoothing | keptQuick | jitter (°) |
+|---|---|---|
+| fixed (3 Hz) | 0.40 | 0.02–0.03 |
+| RTS, jerk 100 / 150 | 0.50 | 0.03–0.06 |
+| RTS, jerk 300 / 450 | 0.71 | 0.07–0.16 |
+| RTS, jerk 1000 / 1500 | 0.82 | 0.19–0.41 |
+| RTS, jerk 1000 / 1500, low-pass 6 Hz (chosen) | 0.76 | 0.09–0.20 |
+
+Owner decision (spec, clarification 2026-11-30): kept share measured on 2–6 Hz with target 0.7, jitter bounded by visibility (0.3°,
+0.5 cm). Readings in a box covered 60 % or more by another player are not trusted (fixed smoothing there; 150 of 4076 readings).
+
+Rebuilt `veo-szene-nah-ki` (238 s): **keptQuick 0.73** (trunkLean 0.80, trunkPitch 0.83, trunkTwist 0.83, pelvisTilt 0.52, shoulderTilt
+0.75, sideShift 0.68); kept 0.83; jitter trunkLean 0.09°, trunkPitch 0.10°, trunkTwist 0.22°, pelvisTilt 0.12°, shoulderTilt 0.12°,
+sideShift 0.21 cm; violations 7 player frames (0.14 %), as before. SC-001, SC-002, SC-003 met for this step. `veo-szene-722` has no
+readings: its motion is unchanged by this step.
