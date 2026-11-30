@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { boxUv, knitNormals, stitchHeight } from './fabric.js'
+import { boxUv, knitNormals, stitchHeight } from './fabric'
 
 describe('stitchHeight', () => {
   it('is high on the legs of the V and low between the loops and in the groove of a row', () => {

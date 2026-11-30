@@ -301,6 +301,10 @@ export function shade(name, geometry) {
  *  The zones arise in the fragment shader from height and normal of the rest pose (per pixel, not per vertex: the mesh of the foot is coarse, colour changes per vertex came out jagged). */
 const LIGHT_BOOT = 0.63;   // linear luminance from which a boot counts as light and gets the dark sole (a light grey, #d0d0d0)
 
+/**
+ * @param {THREE.ColorRepresentation} colour
+ * @param {{ studs?: number, height?: number, laces?: number, footX?: number, laceWidth?: number, sole?: THREE.ColorRepresentation } | null} [zones]
+ */
 export function bootMaterial(colour, zones = null) {
   const upper = new THREE.Color(colour), luma = 0.2126 * upper.r + 0.7152 * upper.g + 0.0722 * upper.b;
   const light = luma > LIGHT_BOOT;

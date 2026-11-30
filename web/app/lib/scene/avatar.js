@@ -17,7 +17,7 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { PAD, partOf, reshape, dress } from './avatar-body.js';
 import { garmentBases, dressUp, smoothField, EDGE_SMOOTHING } from './garments.js';
 import { lookCoordinates, LOOK_GLSL, LOOK_VERTEX, LOOK_PASS, lookUniforms } from './avatar-look.js';
-import { BONE, curlFingers, measureSkull, poseDriver } from './pose-driver.js';
+import { BONE, curlFingers, measureSkull, poseDriver } from './pose-driver';
 import { numberTexture } from './props.js';
 
 const v1 = new THREE.Vector3();
@@ -78,6 +78,7 @@ function hugHead(hair, body) {
  * options.kit: clothing as separate shells is the default; false shows the old body texture instead of the kit sheet (garments.js).
  * @param {string} url
  * @param {{ kit?: boolean, layer?: 'both' | 'skin' | 'cloth' | null}} [options]
+ * @returns {Promise<import('./template').AvatarFactory>}
  */
 export async function loadAvatars(url, options = {}) {
   const KIT = options.kit ?? true;

@@ -28,7 +28,8 @@ nix develop --command pnpm -C web lint | typecheck | test | generate
   `UiTextarea`, `UiTimePicker`, `UiRadioGroupTile`, `UiDrawerModal`, `UiSidebarResizable`. Icons come from `@lucide/vue`.
   `ShadcnSlider` takes `v-model` as `number[]`.
 - Time-limited exception (spec FR-008): the nine scene modules `app/lib/scene/{stadium,props,ball-trail,contact-shadows,looks,
-  avatar,avatar-body,avatar-look,garments}.js` stay JavaScript and keep their code; do not restyle them.
+  avatar,avatar-body,avatar-look,garments}.js` stay JavaScript and keep their code except for import specifiers; do not restyle
+  them. Every other scene module, including new ones, is TypeScript.
 
 ## Frozen interfaces
 
