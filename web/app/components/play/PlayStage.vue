@@ -42,7 +42,7 @@ const HUD_INTERVAL = 0.1
 async function build(stage: Stage): Promise<FrameCallback> {
   let closed = false
   stage.onDispose(() => { closed = true }) // the page may unmount while the assets load: nothing is created afterwards
-  const { track, base, looks, avatars } = await props.assets.load()
+  const { track, base, looks, avatars } = await props.assets.load(stage.onDispose)
   const factory = await avatars
   if (closed) return () => undefined
   const roster = factory ? playerOptions(track) : []

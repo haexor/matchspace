@@ -43,7 +43,7 @@ async function build({ renderer, scene, camera, onDispose }: Stage): Promise<Fra
   const controls = new OrbitControls(camera, renderer.domElement)
   controls.enableDamping = true
 
-  const { track, looks, avatars } = await props.assets.load()
+  const { track, looks, avatars } = await props.assets.load(onDispose)
   const factory = await avatars
   const rows = factory ? squadLayout(track) : []
   emit('loaded', squadTeams(rows, track))
