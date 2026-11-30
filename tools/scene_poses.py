@@ -20,6 +20,7 @@ import body_colour  # noqa: E402
 import body_pose  # noqa: E402
 import foot_fit  # noqa: E402
 import foot_planting  # noqa: E402
+import motion_raw  # noqa: E402
 import overlap  # noqa: E402
 import ground_motion  # noqa: E402
 import pose_fit  # noqa: E402
@@ -58,6 +59,7 @@ class PoseResult:
     position_shift: float = 0.0   # sum of the mean shift of the path by the hip of the body model (m), over players
     position_players: int = 0
     body_bridged: int = 0      # player frames whose pose was bridged between two read frames (occluded)
+    raw: dict = field(default_factory=dict)   # ID -> raw body-model reading before smoothing and limits (tools/motion_raw.py), for the liveliness measurement
 
 
 GAP_SECONDS = 1.5   # s: gaps of the body-model pose (occluded player) up to this length are bridged between the neighbouring frames
@@ -97,6 +99,7 @@ def fit_poses(run, observed, smooth, joints, floor, game) -> PoseResult:
         print(f"Body model: {len(body_data['player'])} persons assigned to the paths, {moved} of them to a different path than the box; "
               f"{dropped} discarded (too far from every path, found twice or wrong shirt colour; shirt colour known for {len(reference)} teams)", flush=True)
     builds = body_build.measure(body_data) if body_data is not None else {}
+    covered = motion_raw.coverage(body_data) if body_data is not None else None
     nearest = np.minimum(np.round(np.arange(total) * ratio).astype(int), n - 1)
     for slot, entity in enumerate(slots):
         pos = xy[:, entity].copy()
@@ -152,8 +155,11 @@ def fit_poses(run, observed, smooth, joints, floor, game) -> PoseResult:
             result.grounded += int((down & present).sum())
         sam = seen_sam = np.zeros(total, bool)
         if body_data is not None:   # pose from the body model, where it has read the player (except on the ground: there the proven sequence)
-            seen_by_model = pose_limits.directions_of(body_pose.world_joints(body_data, e["id"], total, cam, veo_camera.rays, NAMES))
+            reading = motion_raw.readings(body_data, e["id"], total, cam, veo_camera.rays, NAMES, covered)
+            seen_by_model = reading["directions"]
             seen_sam = ~np.isnan(seen_by_model[:, 1, 0]) & present & ~down
+            if seen_sam.any():
+                result.raw[e["id"]] = {k: np.where(seen_sam.reshape((-1,) + (1,) * (v.ndim - 1)), v, np.nan) for k, v in reading.items()}
             seen_by_model, bridged = body_pose.fill_gaps(seen_by_model, present & ~down, int(GAP_SECONDS * OUT_FPS))   # occluded: bridge between the neighbours
             sam = seen_sam | bridged
             d[sam] = seen_by_model[sam]
