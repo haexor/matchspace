@@ -270,5 +270,19 @@
       "label": "Figures",
       "open": "Open {name} on its own"
     }
+  },
+  "compare": {
+    "title": "MatchSpace · Compare",
+    "heading": "Compare motion",
+    "player": "Figure",
+    "range": "Range {from}–{to} s",
+    "speed": "Speed",
+    "ghost": "Previous motion",
+    "play": "Play",
+    "pause": "Pause",
+    "time": "{time} s",
+    "noPrevious": "This scene has no previous motion; only the current one is shown.",
+    "legend": "Solid: current motion · see-through: previous",
+    "export": "Clip: tools/viewer_shot.py SCENE data/work/…/clip.mp4 --page compare --clip (stays local)"
   }
 }

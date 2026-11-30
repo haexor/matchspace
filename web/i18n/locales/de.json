@@ -270,5 +270,19 @@
       "label": "Figuren",
       "open": "{name} einzeln öffnen"
     }
+  },
+  "compare": {
+    "title": "MatchSpace · Vergleich",
+    "heading": "Bewegung vergleichen",
+    "player": "Figur",
+    "range": "Bereich {from}–{to} s",
+    "speed": "Tempo",
+    "ghost": "Vorherige Bewegung",
+    "play": "Abspielen",
+    "pause": "Anhalten",
+    "time": "{time} s",
+    "noPrevious": "Zu dieser Szene gibt es keine vorherige Bewegung; gezeigt wird nur die aktuelle.",
+    "legend": "Fest: aktuelle Bewegung · durchscheinend: vorherige",
+    "export": "Clip: tools/viewer_shot.py SZENE data/work/…/clip.mp4 --page compare --clip (bleibt lokal)"
   }
 }

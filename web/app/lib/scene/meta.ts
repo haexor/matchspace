@@ -86,6 +86,17 @@ export interface SceneMeta {
   // read by the scene modules (looks.js, stadium.js) and the page that shows the original video
   looks?: unknown
   reference?: unknown
+  /** tools/motion_update.py: version of the code that computed the motion and the folder of the previous one (page /compare). */
+  motion?: unknown
+}
+
+/** Folder of the previous motion next to the scene (`meta.motion.previous`, e.g. "motion.previous/"); null when there is none or the
+ *  value is not a plain folder name (it becomes part of a URL). */
+export function previousMotion(meta: SceneMeta): string | null {
+  const motion = meta.motion
+  if (!isRec(motion) || typeof motion.previous !== 'string') return null
+  const folder = motion.previous.replace(/\/$/, '')
+  return /^[A-Za-z0-9._-]+$/.test(folder) && folder !== '.' && folder !== '..' ? `${folder}/` : null
 }
 
 type Rec = Record<string, unknown>

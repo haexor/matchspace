@@ -1,0 +1,130 @@
+<script setup lang="ts">
+import { useWindowSize, watchDebounced } from '@vueuse/core'
+import type { LocationQueryRaw } from 'vue-router'
+import CompareStage from '~/components/compare/CompareStage.vue'
+import ReferenceVideo from '~/components/viewer/ReferenceVideo.vue'
+import { COMPARE_SPEEDS, parseCompareQuery } from '~/lib/query'
+import type { CompareSpeed } from '~/lib/query'
+import type { PlayerOption } from '~/lib/player/roster'
+import { parseReference, referenceHeight } from '~/lib/scene/reference'
+import type { Track } from '~/lib/scene/track'
+
+/** One player's current motion with the previous one as a ghost (tools/motion_update.py keeps it), in a loop over a range, slowed
+ *  down, next to the original video. The state lives in the query (router.replace, no reload). tools/viewer_shot.py --clip steps
+ *  the page through `window.__compare`. */
+const { t } = useI18n({ useScope: 'global' })
+const route = useRoute()
+const router = useRouter()
+const q = parseCompareQuery(route.query)
+useHead({ title: () => t('compare.title') })
+
+const assets = useSceneAssets(q.match, { allowFar: q.far, kit: q.kit, layer: 'both', figure: q.figure, fx: q.fx })
+const players = shallowRef<PlayerOption[]>([])
+const track = shallowRef<Track | null>(null)
+const hasPrevious = ref(true)
+const player = ref<string | null>(null)
+const frame = ref(0)
+const playing = ref(true)
+const speed = ref<CompareSpeed>(q.speed)
+const ghost = ref(q.ghost)
+const reference = useTemplateRef<InstanceType<typeof ReferenceVideo>>('reference')
+
+const fps = computed(() => track.value?.meta.fps ?? 25)
+const first = computed(() => Math.max(0, Math.round((q.from ?? 0) * fps.value)))
+const last = computed(() => {
+  const end = (track.value?.frames ?? 1) - 1
+  return Math.max(first.value, Math.min(end, q.to === null ? end : Math.round(q.to * fps.value)))
+})
+
+function onLoaded(list: PlayerOption[], loaded: Track, previous: boolean) {
+  players.value = list
+  track.value = loaded
+  hasPrevious.value = previous
+  player.value = list.find((p) => p.id === q.player)?.id ?? list[0]?.id ?? null
+  frame.value = first.value
+}
+
+// ---------- The original video ----------
+const referenceMeta = computed(() => (track.value ? parseReference(track.value.meta.reference) : null))
+const baseURL = useRuntimeConfig().app.baseURL
+const base = computed(() => (track.value ? `${baseURL}data/${q.match}/` : ''))
+const { height: windowHeight } = useWindowSize()
+const referenceBox = computed(() => (referenceMeta.value ? referenceHeight(windowHeight.value) : 0))
+watch([frame, playing, speed], () => reference.value?.sync(frame.value, playing.value, speed.value), { flush: 'post' })
+
+// ---------- Page hook for clips (tools/viewer_shot.py --clip) ----------
+onMounted(() => {
+  Object.assign(window, {
+    __compare: {
+      get frames() { return [first.value, last.value] },
+      setFrame(f: number) {
+        playing.value = false
+        frame.value = f
+      },
+    },
+  })
+})
+onBeforeUnmount(() => { Reflect.deleteProperty(window, '__compare') })
+
+// ---------- Controls ----------
+const playerOptions = computed(() => players.value.map((p) => ({ value: p.id, label: p.label })))
+const speedOptions = COMPARE_SPEEDS.map((s) => ({ value: String(s), label: `${s}×` }))
+const speedModel = computed({
+  get: () => String(speed.value),
+  set: (value: string) => { speed.value = COMPARE_SPEEDS.find((s) => String(s) === value) ?? speed.value },
+})
+const time = computed(() => (frame.value / fps.value).toFixed(2))
+const range = computed(() => ({ from: (first.value / fps.value).toFixed(1), to: (last.value / fps.value).toFixed(1) }))
+
+function writeQuery() {
+  const query: LocationQueryRaw = { ...route.query, speed: String(speed.value) }
+  if (player.value) query.player = player.value
+  if (ghost.value) delete query.ghost
+  else query.ghost = '0'
+  void router.replace({ query })
+}
+watchDebounced([player, speed, ghost], writeQuery, { debounce: 150 })
+</script>
+
+<template>
+  <main class="fixed inset-0 overflow-hidden bg-background text-sm">
+    <div class="absolute inset-x-0 top-0" :style="{ bottom: `${referenceBox}px` }">
+      <CompareStage
+        :assets="assets"
+        :player-id="player"
+        :frame="frame"
+        :first="first"
+        :last="last"
+        :playing="playing"
+        :speed="speed"
+        :ghost="ghost"
+        :fx="q.fx"
+        @loaded="onLoaded"
+        @frame="(f) => (frame = f)"
+      />
+    </div>
+    <ReferenceVideo
+      v-if="referenceMeta"
+      ref="reference"
+      class="absolute inset-x-0 bottom-0"
+      :style="{ height: `${referenceBox}px` }"
+      :src="`${base}${referenceMeta.file}`"
+      :reference="referenceMeta"
+    />
+    <header class="absolute inset-x-0 top-0 flex flex-wrap items-center gap-x-4 gap-y-2 bg-background/80 px-4 py-2 backdrop-blur-sm">
+      <b>{{ t('compare.heading') }}</b>
+      <UiSelect v-model="player" class="w-60" :label="t('compare.player')" :options="playerOptions" />
+      <ShadcnButton variant="outline" size="sm" @click="playing = !playing">{{ playing ? t('compare.pause') : t('compare.play') }}</ShadcnButton>
+      <div class="w-28"><UiSelect v-model="speedModel" class="w-28" :label="t('compare.speed')" :options="speedOptions" /></div>
+      <ShadcnLabel for="compare-ghost" class="flex items-center gap-2 text-muted-foreground">
+        <ShadcnSwitch id="compare-ghost" v-model="ghost" :disabled="!hasPrevious" />
+        {{ t('compare.ghost') }}
+      </ShadcnLabel>
+      <span class="text-muted-foreground">{{ t('compare.range', range) }} · {{ t('compare.time', { time }) }}</span>
+      <span class="ml-auto text-xs text-muted-foreground">{{ hasPrevious ? t('compare.legend') : t('compare.noPrevious') }}</span>
+    </header>
+    <div v-if="assets.canOpenAnyway.value" class="absolute inset-0 flex items-center justify-center">
+      <ShadcnButton variant="outline" @click="assets.openAnyway()">{{ t('scene.openAnyway') }}</ShadcnButton>
+    </div>
+  </main>
+</template>

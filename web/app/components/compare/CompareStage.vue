@@ -1,0 +1,145 @@
+<script setup lang="ts">
+import * as THREE from 'three'
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import { playerOptions } from '~/lib/player/roster'
+import type { PlayerOption } from '~/lib/player/roster'
+import { makeGhost } from '~/lib/scene/ghost'
+import { previousMotion } from '~/lib/scene/meta'
+import type { PlayerEntity } from '~/lib/scene/meta'
+import { loadTrack } from '~/lib/scene/track'
+import type { Track } from '~/lib/scene/track'
+import type { FrameCallback, Stage, StageStatus } from '~/composables/useThreeStage'
+
+/** One player with the current motion, the previous motion as a ghost on the same figure, playing a range in a loop. The stage keeps
+ *  the time while playing (and reports it with `frame`); paused, it shows the frame the page gives. */
+const props = defineProps<{
+  assets: ReturnType<typeof useSceneAssets>
+  playerId: string | null
+  /** Frame shown while paused (fractional frames are interpolated). */
+  frame: number
+  /** Range of the loop in frames, inclusive. */
+  first: number
+  last: number
+  playing: boolean
+  speed: number
+  ghost: boolean
+  fx: boolean
+}>()
+
+const emit = defineEmits<{
+  loaded: [players: PlayerOption[], track: Track, previous: boolean]
+  frame: [frame: number]
+  status: [status: StageStatus]
+}>()
+
+const host = ref<HTMLElement | null>(null)
+const { status } = useThreeStage(host, build, { camera: { fov: 32, near: 0.05, far: 80 }, shadowType: THREE.PCFShadowMap, fx: props.fx })
+watch(status, (s) => emit('status', s), { immediate: true })
+
+async function build({ renderer, scene, camera, onDispose }: Stage): Promise<FrameCallback> {
+  scene.background = new THREE.Color('#161c22')
+  scene.add(new THREE.HemisphereLight('#dfe9f5', '#27402a', 1.4))
+  const sun = new THREE.DirectionalLight('#fff3dd', 2.2)
+  sun.position.set(2.5, 4, 3)
+  sun.castShadow = true
+  scene.add(sun)
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(3, 64), new THREE.MeshStandardMaterial({ color: '#2d5a34', roughness: 1 }))
+  floor.rotation.x = -Math.PI / 2
+  floor.receiveShadow = true
+  scene.add(floor)
+  const grid = new THREE.PolarGridHelper(3, 8, 6, 64, '#4f7a55', '#3c6443')
+  grid.position.y = 0.002
+  scene.add(grid)
+  camera.position.set(0, 1.3, 4.2)
+  const controls = new OrbitControls(camera, renderer.domElement)
+  controls.target.set(0, 0.9, 0)
+  controls.enableDamping = true
+  const disposables: THREE.Material[] = []
+  onDispose(() => {
+    controls.dispose()
+    floor.geometry.dispose()
+    floor.material.dispose()
+    grid.dispose()
+    sun.shadow.dispose()
+    for (const m of disposables) m.dispose()
+  })
+
+  const { track, base, looks, avatars } = await props.assets.load()
+  const folder = previousMotion(track.meta)
+  const previous = folder
+    ? await loadTrack(`${base}${folder}`, (url, init) => fetch(url, init), { allowFar: true }).catch((cause) => {
+      console.warn('previous motion not loaded', cause)
+      return null
+    })
+    : null
+  const factory = await avatars
+  const roster = factory ? playerOptions(track) : []
+  emit('loaded', roster, track, previous !== null)
+  if (!factory || roster.length === 0) return () => controls.update()
+
+  const joints = Array.from({ length: track.joints.length }, () => new THREE.Vector3())
+  const ghostJoints = Array.from({ length: (previous ?? track).joints.length }, () => new THREE.Vector3())
+  const here = new THREE.Vector3(), there = new THREE.Vector3(), mid = new THREE.Vector3()
+  let current: ReturnType<typeof looks.avatarFor> | null = null
+  let ghost: ReturnType<typeof looks.avatarFor> | null = null
+  let shownId: string | null = null
+  let t = props.frame
+
+  function show(option: PlayerOption) {
+    for (const figure of [current, ghost]) if (figure) scene.remove(figure.root)
+    const entity = track.entities[option.entity] as PlayerEntity
+    current = looks.avatarFor(entity, factory)
+    scene.add(current.root)
+    ghost = null
+    if (previous) {
+      ghost = looks.avatarFor(entity, factory)
+      disposables.push(...makeGhost(ghost.root))
+      scene.add(ghost.root)
+    }
+    shownId = option.id
+  }
+
+  /** Both poses at frame f, placed around the current figure's hips; the ghost keeps its own path (offset to the current one). */
+  function pose(option: PlayerOption, f: number) {
+    if (!current) return
+    if (!track.sample(option.entity, f, here)) return
+    if (!track.samplePose(option.slot, f, { x: 0, z: 0 }, joints)) return
+    mid.addVectors(joints[track.jointIndex.lHip]!, joints[track.jointIndex.rHip]!).multiplyScalar(0.5)
+    for (const p of joints) {
+      p.x -= mid.x
+      p.z -= mid.z
+    }
+    current.setPose(joints, track.jointIndex)
+    if (!ghost || !previous) return
+    const seen = props.ghost && previous.sample(option.entity, f, there)
+      && previous.samplePose(option.slot, f, { x: there.x - here.x, z: there.z - here.z }, ghostJoints)
+    ghost.root.visible = Boolean(seen)
+    if (!seen) return
+    for (const p of ghostJoints) {
+      p.x -= mid.x
+      p.z -= mid.z
+    }
+    ghost.setPose(ghostJoints, previous.jointIndex)
+  }
+
+  return (dt) => {
+    const option = roster.find((o) => o.id === props.playerId)
+    if (option && shownId !== option.id) show(option)
+    if (props.playing) {
+      t += dt * track.meta.fps * props.speed
+      if (t > props.last || t < props.first) t = props.first
+      emit('frame', t)
+    } else {
+      t = props.frame
+    }
+    track.preload(Math.floor(t))
+    previous?.preload(Math.floor(t))
+    if (option) pose(option, t)
+    controls.update()
+  }
+}
+</script>
+
+<template>
+  <div ref="host" class="absolute inset-0" />
+</template>

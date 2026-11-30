@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseMatchQuery, parsePlayQuery, parsePlayerQuery, parseReviewQuery, parseSquadQuery } from './query'
+import { parseCompareQuery, parseMatchQuery, parsePlayQuery, parsePlayerQuery, parseReviewQuery, parseSquadQuery } from './query'
 
 describe('parseMatchQuery', () => {
   it('has the defaults of the previous viewer for an empty query', () => {
@@ -101,5 +101,23 @@ describe('parseReviewQuery', () => {
 
   it('has no spot by default', () => {
     expect(parseReviewQuery({}).spot).toBeNull()
+  })
+})
+
+describe('parseCompareQuery', () => {
+  it('has defaults: whole scene, quarter speed, ghost on', () => {
+    const q = parseCompareQuery({ match: 'veo-szene-nah-ki' })
+    expect(q).toMatchObject({ match: 'veo-szene-nah-ki', player: null, from: null, to: null, speed: 0.25, ghost: true, figure: 'template', fx: true })
+  })
+
+  it('reads range, speed, player and ghost', () => {
+    expect(parseCompareQuery({ player: 'own-6', from: '3.2', to: '4.4', speed: '0.5', ghost: '0' }))
+      .toMatchObject({ player: 'own-6', from: 3.2, to: 4.4, speed: 0.5, ghost: false })
+  })
+
+  it('falls back on invalid values', () => {
+    const q = parseCompareQuery({ from: '-1', to: 'x', speed: '3' })
+    expect(q).toMatchObject({ from: null, to: null, speed: 0.25 })
+    expect(parseCompareQuery({ from: '5', to: '4' }).to).toBeNull()
   })
 })
