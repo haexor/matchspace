@@ -11,6 +11,10 @@ this repository's flake. MPFB is installed into a Blender profile of its own und
 
 Writes OUT/template-PRESET.glb, OUT/presets.json (the presets file plus the built files) and OUT/LICENSE-template.txt. MPFB code is GPL and only runs
 here; the data and therefore the built figure are CC0.
+
+Each figure carries the fingerprint of its inputs (template_preset.fingerprint: preset, hair, face, boots, source pins and the build scripts) in
+the glTF `asset.extras.fingerprint`, so it stays with the file when the file is copied. presets.json lists only the figures whose fingerprint
+matches the current inputs; the others are named with the command that rebuilds them.
 """
 import argparse
 import atomic_write
@@ -134,11 +138,61 @@ def glb_json(path):
     return json.loads(raw[20:20 + length])
 
 
+def stamp(raw, fingerprint):
+    """A GLB file (bytes) with the fingerprint of its inputs in asset.extras.fingerprint: the JSON chunk rewritten (padded with spaces to
+    four bytes, as the format asks), the binary chunk unchanged."""
+    magic, version, _ = struct.unpack_from("<III", raw, 0)
+    length, kind = struct.unpack_from("<II", raw, 12)
+    if kind != 0x4E4F534A:
+        raise ValueError("no JSON chunk")
+    g = json.loads(raw[20:20 + length])
+    g.setdefault("asset", {}).setdefault("extras", {})["fingerprint"] = fingerprint
+    text = json.dumps(g, separators=(",", ":")).encode()
+    text += b" " * (-len(text) % 4)
+    rest = raw[20 + length:]
+    return struct.pack("<IIIII", magic, version, 20 + len(text) + len(rest), len(text), kind) + text + rest
+
+
 def describe(path):
-    """Meshes, bone names and size of a built figure."""
+    """Meshes, bone names, size and input fingerprint (None for a figure built before fingerprints existed) of a built figure."""
     g = glb_json(path)
     bones = [g["nodes"][j]["name"] for j in g["skins"][0]["joints"]] if g.get("skins") else []
-    return {"file": Path(path).name, "bytes": Path(path).stat().st_size, "meshes": sorted(n["name"] for n in g["nodes"] if "mesh" in n), "bones": bones}
+    return {"file": Path(path).name, "bytes": Path(path).stat().st_size, "meshes": sorted(n["name"] for n in g["nodes"] if "mesh" in n), "bones": bones,
+            "fingerprint": (g.get("asset", {}).get("extras") or {}).get("fingerprint")}
+
+
+def built_figures(out, data):
+    """The figures in OUT ({preset: {file, bytes, fingerprint}}) built from the current inputs, and the names of the stale ones."""
+    found = {}
+    for glb in sorted(Path(out).glob("template-*.glb")):
+        try:
+            info = describe(glb)
+        except (ValueError, KeyError, IndexError, struct.error, OSError) as err:      # a truncated file of another preset must not block this build
+            print(f"warning: {glb.name} is not a readable figure and is not listed ({err})", file=sys.stderr)
+            continue
+        found[glb.stem.removeprefix("template-")] = {"file": info["file"], "bytes": info["bytes"], "fingerprint": info["fingerprint"]}
+    current = {name: template_preset.current_fingerprint(data, name) for name in found if name in data["presets"]}
+    return template_preset.split_current(found, current)
+
+
+def publish_listing(out, data):
+    """presets.json with the figures built from the current inputs, once the default preset is one of them. Stale figures are named with
+    the command that rebuilds them; while the default preset is not current, no presets.json is left in OUT (the viewer then shows the
+    previous figure instead of listing stale ones as current). Returns the listed presets."""
+    built, stale = built_figures(out, data)
+    if stale:
+        print(f"warning: not listed, built from other inputs than the current ones (or before fingerprints existed): {', '.join(stale)}; "
+              f"rebuild with: {'; '.join(f'python3 tools/template_build.py {name}' for name in stale)}", file=sys.stderr)
+    if data["default"] in built:
+        write_outputs(out, data, built)
+    else:      # without the default preset the viewer rejects the catalogue; no catalogue keeps the previous figure as the fallback
+        listing = Path(out) / "presets.json"
+        if listing.exists():
+            listing.unlink()
+            print(f"note: removed {listing}: it listed figures without the current default preset", file=sys.stderr)
+        print(f"note: the default preset {data['default']} is not built from the current inputs; presets.json is not written (build it with "
+              f"python3 tools/template_build.py {data['default']})", file=sys.stderr)
+    return built
 
 
 def write_outputs(out, data, built):
@@ -172,15 +226,20 @@ def main():
         if not target.exists():
             raise SystemExit(f"{target} is not built yet")
         info = describe(target)
+        info["current"] = info["fingerprint"] is not None and info["fingerprint"] == template_preset.current_fingerprint(data, a.preset)
         print(json.dumps(info, indent=2))
         if not template_preset.within_budget([info["bytes"]], data["budgetMB"]):
             raise SystemExit(f"{target.name}: {info['bytes'] / 1e6:.1f} MB, over the budget of {data['budgetMB']} MB")
+        if not info["current"]:
+            raise SystemExit(f"{target.name} is stale: built from other inputs than the current ones (or before fingerprints existed); "
+                             f"rebuild with python3 tools/template_build.py {a.preset}")
         return
     work.mkdir(parents=True, exist_ok=True)
     out.mkdir(parents=True, exist_ok=True)
     mpfb, makehuman, assets = fetch_sources(data["source"])
     profile = prepare_profile(work, mpfb, makehuman, assets, data["source"]["mpfb"]["commit"])
     preset = data["presets"][a.preset]
+    built_from = template_preset.current_fingerprint(data, a.preset)      # the inputs as Blender will read them
     staged = work / f"{a.preset}.glb"              # built next to the log; the viewer's figure is replaced only by a finished build
     spec = {"name": a.preset, "macros": template_preset.macros(preset), "skin": preset["skin"], "hair": data["hair"], "face": data["face"], "boots": data["boots"],
             "output": str(staged), "tools": str(Path(__file__).resolve().parent)}
@@ -192,22 +251,12 @@ def main():
     log.write_text(run.stdout + run.stderr)
     if run.returncode != 0 or not staged.exists():
         raise SystemExit(f"Blender did not build {target.name}; log: {log}\n{(run.stdout + run.stderr)[-3000:]}")
+    staged.write_bytes(stamp(staged.read_bytes(), built_from))
     info = describe(staged)
     if not template_preset.within_budget([info["bytes"]], data["budgetMB"]):
         raise SystemExit(f"{target.name}: {info['bytes'] / 1e6:.1f} MB, over the budget of {data['budgetMB']} MB; the published figure is unchanged")
     atomic_write.write_bytes(target, staged.read_bytes())
-    built = {}
-    for glb in sorted(out.glob("template-*.glb")):
-        try:
-            sibling = describe(glb)
-        except (ValueError, KeyError, IndexError, struct.error, OSError) as err:      # a truncated file of another preset must not block this build
-            print(f"warning: {glb.name} is not a readable figure and is not listed ({err})", file=sys.stderr)
-            continue
-        built[glb.stem.removeprefix("template-")] = {"file": sibling["file"], "bytes": sibling["bytes"]}
-    if data["default"] in built:
-        write_outputs(out, data, built)
-    else:      # without the default preset the viewer rejects the catalogue; no catalogue keeps the previous figure as the fallback
-        print(f"note: the default preset {data['default']} is not built yet; presets.json is not written (build it with tools/template_build.py {data['default']})", file=sys.stderr)
+    publish_listing(out, data)
     print(f"{target}: {info['bytes'] / 1e6:.1f} MB, meshes {', '.join(info['meshes'])}, {len(info['bones'])} bones")
 
 

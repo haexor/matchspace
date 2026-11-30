@@ -3,12 +3,19 @@
 A preset names age and sex of a figure plus a few build values; tools/template_presets.json lists them together with the pinned sources. MakeHuman
 describes a body by macro values between 0 and 1; `macros` converts a preset into them. Age: MakeHuman puts 1 year at 0, 11 years at 0.1875,
 25 years at 0.5 and 90 years at 1, linear in between.
+
+A built figure carries the fingerprint of the inputs it was built from (`fingerprint`); a figure whose fingerprint differs from that of the
+current inputs is stale and is not listed (`split_current`).
 """
+import hashlib
 import json
 import re
 from pathlib import Path
 
-PRESETS = Path(__file__).resolve().parent / "template_presets.json"
+TOOLS = Path(__file__).resolve().parent
+PRESETS = TOOLS / "template_presets.json"
+# The scripts whose code shapes a built figure (template_build.py only fetches, runs and checks)
+FINGERPRINT_TOOLS = ("template_blender.py", "template_garments.py", "template_preset.py")
 AGE_POINTS = ((1.0, 0.0), (11.0, 0.1875), (25.0, 0.5), (90.0, 1.0))
 SEXES = {"male": 1.0, "female": 0.0}
 BUILD = ("muscle", "weight", "proportions")
@@ -86,3 +93,29 @@ def output_name(preset_name):
 def within_budget(sizes, budget_mb):
     """True when the files (bytes) together stay within the download budget in MB."""
     return sum(sizes) <= budget_mb * 1_000_000
+
+
+def fingerprint(data, preset_name, tools):
+    """Fingerprint (sha256, hex) of the inputs a figure is built from: its preset, the hair, face and boots assets, the source pins and the
+    contents of the build scripts (tools: {file name: bytes}). Other presets, the budget and the licence text do not enter it."""
+    inputs = {"preset": data["presets"][preset_name], "hair": data["hair"], "face": data["face"], "boots": data["boots"], "source": data["source"],
+              "tools": {name: hashlib.sha256(content).hexdigest() for name, content in tools.items()}}
+    return hashlib.sha256(json.dumps(inputs, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+
+def current_fingerprint(data, preset_name, folder=TOOLS):
+    """Fingerprint of a preset with the build scripts as they are now in `folder`."""
+    return fingerprint(data, preset_name, {name: (Path(folder) / name).read_bytes() for name in FINGERPRINT_TOOLS})
+
+
+def split_current(found, current):
+    """Built figures ({preset: {file, bytes, fingerprint}}) split by the fingerprints of the current inputs ({preset: fingerprint}): the
+    entries built from the current inputs, and the names of the others (sorted): built from other inputs, without a fingerprint (built
+    before fingerprints existed) or of a preset that is no longer defined."""
+    built, stale = {}, []
+    for name, entry in sorted(found.items()):
+        if entry.get("fingerprint") and entry["fingerprint"] == current.get(name):
+            built[name] = entry
+        else:
+            stale.append(name)
+    return built, stale

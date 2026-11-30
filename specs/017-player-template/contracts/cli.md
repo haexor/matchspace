@@ -14,7 +14,15 @@ python tools/template_build.py PRESET [--out web/models/player] [--work data/wor
 - Builds in `--work`, checks the file (readable, within the budget) and only then replaces `web/models/player/template-<PRESET>.glb`; a failed
   build leaves the published figure as it was. Writes `web/models/player/presets.json` (the presets file plus the built files; only once the
   default preset is built) and `web/models/player/LICENSE-template.txt` (sources, CC0; `LICENSE.txt` stays the notice of `player.glb`).
-- `--check`: prints size, meshes and bone names of the built figure and fails over the budget; writes nothing.
+- Fingerprint: before Blender starts, the build hashes its inputs (`template_preset.fingerprint`: the preset's entry, `hair`, `face`,
+  `boots`, `source`, and the contents of `tools/template_blender.py`, `tools/template_garments.py`, `tools/template_preset.py`) and
+  stamps the result into the GLB (`asset.extras.fingerprint`), so a copied figure keeps it.
+- The listing in `presets.json` holds only the figures in `--out` whose fingerprint equals that of the current inputs; figures built from
+  other inputs, without a fingerprint (built before fingerprints existed) or of a preset no longer defined are left out with a warning
+  naming them and `python3 tools/template_build.py <preset>` for each. When the default preset is not current, no `presets.json` is written
+  and a previous one is removed (it would list stale figures; the viewer shows the previous figure until the default is rebuilt).
+- `--check`: prints size, meshes, bone names, `fingerprint` and `current` (whether it matches the current inputs) of the built figure;
+  fails over the budget and when the figure is stale (naming the rebuild command); writes nothing.
 - Exit 1 with a clear message if a pinned source cannot be fetched or its hash differs.
 
 ## `tools/kit_atlas.py` (dropped)

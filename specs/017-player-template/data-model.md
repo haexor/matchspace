@@ -38,6 +38,21 @@
 
 Size limit: the GLB of one preset (with its textures) stays below 15 MB (FR-008); `template_build.py` refuses to publish a larger one.
 
+Fingerprint: `asset.extras.fingerprint` of the GLB is the sha256 (hex) of the build inputs (`tools/template_preset.py` `fingerprint`):
+the preset's entry, `hair`, `face`, `boots`, `source` and the contents of `template_blender.py`, `template_garments.py` and
+`template_preset.py`. A figure without it was built before fingerprints existed and counts as stale.
+
+## Listing of the built figures (`web/models/player/presets.json`, local)
+
+The presets file plus `built`:
+
+```json
+"built": { "youth-14-male": { "file": "template-youth-14-male.glb", "bytes": 7152360, "fingerprint": "<sha256 hex>" } }
+```
+
+- Only figures whose fingerprint equals that of the current inputs are listed; the file exists only while the default preset is current.
+  The viewer reads `default` and `built.<preset>.file` (`web/app/lib/scene/presets.ts`).
+
 ## Team kit sheet (`web/data/<scene>/kit/<team>.png`, local)
 
 - Imported by `tools/kit_sheet.py --scene`; registered in `meta.json` as `looks.kit.teams.<team> = { file, size, boxes, shape, sleeves }`. The viewer
