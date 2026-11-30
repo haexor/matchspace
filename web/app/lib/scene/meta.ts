@@ -11,6 +11,8 @@ export interface PitchMeta {
 export interface TeamMeta {
   name: string
   color: string
+  /** Body preset of the template figure this team wears (tools/kit_sheet.py --figure; lib/scene/presets.ts). */
+  figure?: string
   [key: string]: unknown
 }
 

@@ -1,0 +1,213 @@
+# Checks: feature 017
+
+Results of the image and measurement checks of the tasks, newest last. Screenshots show minors and stay local.
+
+## T014 – squad page with the previous figure (2026-11-29)
+
+- `tools/viewer_shot.py veo-szene-nah-ki … --page squad --query "turn=0&figure=legacy"` (front) and `side=back` (back),
+  1600×900, scene data from the main checkout (`--web`).
+- 20 of 20 figures of `veo-szene-nah-ki` shown (`meta.json`: 8 own, 11 opponent, 1 referee): rows own 6 + 2,
+  opponent 6 + 5, referee 1; number tags in team colours, `?` for unknown numbers; back view shows the printed back
+  numbers 5, 6, 15 (own) and 7, 15 (opponent).
+- Time to the ready signal (SC-001, software WebGL in the headless browser): 5.7 s cold, 2.4 s warm (target ≤ 10 s).
+- Click on a figure opens `/player?match=…&player=<id>&tpose=1` (picking against invisible cylinders; a drag of more
+  than 5 px counts as orbiting, not as a click).
+
+## T055 / T056 – owner findings (2026-11-29)
+
+- Sleeves: close-ups (`/player?…&tpose=1&turn=0&figure=legacy&cam=1.25,2.4,0|180`, scale 2) of referee-1001 (plain shirt)
+  and own-6 (kit sheet) show straight sleeve ends front and back after the fix; before, both zigzagged along the
+  triangles.
+- Head: forearm or hand inside the head (sphere 0.095 m + 0.04 m arm radius around the middle of the ears), frames
+  with more than 1 cm: referee-1001 6 → 0 (max 4.7 cm at frame 248). `pose_selfcontact.py` on the scene: frames with
+  an arm more than 3 cm in trunk or head 7 → 0. Frames 240 and 248: the hand rests on the back of the head.
+- Owner: the arm still passed through the drawn head (the pose fix works on the middle of the ears; the figure's skull and
+  hair are larger and the head is scaled for small players). After the viewer-side clearance, referee-1001 frame 248 from
+  four sides: arm and hand outside the head; the hand hovers a few cm above the hair (ellipsoid from the bounding box of
+  head and hair is generous) – to be tuned on the template figure.
+
+## T019–T024 – first template figure (2026-11-29)
+
+- `python3 tools/template_build.py youth-14-male`: 6.3 MB (budget 15 MB), meshes Body, Eyes, Eyebrows, Eyelashes,
+  Hair_short/medium/long, Garment_shirt/baseLayer/shorts/socks/boots/gloves, 53 bones including `Head`; 1.44 m in the
+  rest pose (the viewer scales to each player's leg length).
+- Blender renders (Cycles, soft light): smooth sleeve hem with rim, eyes with iris, no spikes at the boots (after
+  turning off "even thickness"); the light patch on the forehead in the first render was a hard sun shadow, the skin
+  textures are clean.
+- Viewer (`/squad`, `/player`, `/`): all 20 figures as template, base layer and boot colour per player, poses play.
+  Fixed: shadow acne (figures no longer receive shadows, as the previous figure), eyebrow colour.
+- Open: kit sheet on the garments (needs texture coordinates, US3), eyebrows still too dark, hairline of the short hair
+  cut hard by the alpha test, generated normal and roughness maps (T020), hair style and colour per player (US4).
+- Owner: the shirt hem zigzagged and the shirt sank into the cleft of the buttocks; shirt and shorts looked like one piece.
+  Causes: garments were a constant offset of the skin (they followed every hollow); the shorts lay 2 mm under the shirt
+  and poked through at the hem; the shirt had the thigh weights of the skin, so its hem rose with the thigh. Fixes in
+  `tools/template_garments.py`: outward-only smoothing (fabric spans hollows), 9 mm between shirt and shorts, flared
+  hems, the shirt hangs from pelvis and spine only, the waistband of the shorts from the pelvis (legs from the thighs,
+  blended just under the shirt hem), a shadow of the shirt hem on the shorts. own-6 frame 120 from behind: clean hem,
+  the raised thigh moves under the shirt.
+- Owner: shirt hem still frayed, a bump over the crotch, the cleft of the buttocks, the collar standing off the neck,
+  shorts looking like a skirt. The garments were still copies of the skin. Now (`tools/template_garments.py`): the shirt
+  is one piece whose lower part is moved onto a hanging profile (convex hull of horizontal slices, falling straight
+  down from chest, shoulder blades and buttocks, smoothed) and evened out on it; its hem lies just above the crotch; the
+  collar comes down to 4 mm from the neck. The shorts are one piece cut from the body with a real crotch, moved onto the
+  profile of the pelvis above the crotch and onto one profile per leg below it. Blender renders (front, back, side)
+  and viewer close-ups of own-6 and opponent-15: clean hem, no bump, no cleft, two separate trouser legs.
+  Open: the shorts stretch a lot behind a raised thigh (frame 120 of own-6).
+
+## T031 – kit sheet on the template garments (2026-11-29)
+
+- own-6 (red, number 6), opponent-7 and opponent-15 (green with white collar trim and sleeve stripes, white shorts, white
+  socks with the knitted cuff of the sheet, number 15 on the back); squad page: both teams in their kit.
+- Boots followed the toes of the foot (toe shoes); now the hull of slices across the foot (heel to toe), faded out at
+  the ankle. Open: a small crease at the toe tip.
+- The build tool now deletes the old figure first and stops when the Blender script fails (Blender ended with status 0
+  after a Python error, so a failed build had left the previous figure in place).
+
+## Football boots and hems (2026-11-29)
+
+- Owner: wants real football boots, not fabric over the feet. The boot is now the modelled sports shoe of the MakeHuman
+  asset pack (`shoes06`, CC0; its texture with stripes and logos is not used): its sock part cut off level above the
+  ankle, the sole pressed to 11 mm, 20 studs below it (weights of the nearest sole point), our own material with a thin
+  plate and laces across the instep. Its mask on the body (up the shin) is removed before the garments are cut, so the
+  socks reach into the boot.
+- Owner: the hems of shirt and shorts are not smooth, above all at the back. Measured in the built figure: the shirt hem
+  rose by 2.3 cm towards the sides and jumped by millimetres from point to point. Cause: the offset along the normals
+  also moved the points up and down (under the buttocks the normals point downwards). Where a hanging profile places a
+  point, it now keeps its height on the body: hem height spread 0.3 mm (shirt), 0 (shorts). An attempt to snap points
+  onto the cut (against sliver triangles) made it slightly worse and was removed.
+- Owner: the boots read more like sneakers than football boots; accepted for now. Likely causes: the sneaker last of
+  `shoes06` (round, high toe box, padded collar, thick upper). To revisit later: a lower, slimmer and more pointed upper
+  hugging the foot, no padded collar, a visible stud plate.
+- Owner (close-up, own team from behind): the edges of shorts and shirt are not perfect yet: the shirt hem bulges out
+  over the shorts, the shorts hems are slightly wavy, a light spot at the outer corner of a shorts hem. Deferred; the
+  owner wants to go on with the hair first.
+
+## T034–T036, T038 – hair per player (2026-11-29)
+
+- `tools/hair_style.py` on the demo scene (AI views of `lauf-auto/ki`): 18 of 19 players measured, 17 from the back view, own-1008
+  from the side view (back view: very short dark hair on dark skin, the crown did not separate from the skin); opponent-1011 has
+  no AI view (default `short`, reason written). Lengths 0.85–1.05 head heights: 17 × `short`, opponent-1007 `medium` (hair down to
+  the collar). Debug image of all heads checked by eye: hair mask, lowest hair and neck row fit every head.
+- A side view reads the length about 1.5 × shorter than the back view (median of the 17 players with both views); side lengths
+  are scaled by that factor.
+- `medium` was `short04` (slicked back, unlike any of the views); now `short03` (side fringe, down to the nape).
+- Viewer: hair colour from `looks.hair` (unchanged AI colour) by ratio to the typical colour of the hair texture; the skin tint
+  from `looks.skin` had never reached the template figure (it read `kit.skin`, which is not set) – fixed. Eyebrows: the hair colour
+  35 % towards the skin, only the alpha of their texture (it is almost black strands on white transparent pixels; a ratio tint
+  blew the edges up to white). Hair in two passes: opaque core (alpha ≥ 0.5) and blended strand ends.
+- Close-ups (front and back) of own-6, own-15, own-1008, opponent-1004, opponent-15, opponent-1007: brown, black, dark brown,
+  light brown hair; skin tones differ. Open: the fringe of `short02` still ends in a hard, ragged line on the forehead (geometry
+  of its cards); the eyes look reddish (iris and sclera).
+
+## T039–T041 – post-processing (2026-11-30)
+
+- `fx=1` (default) on all four 3D pages: multisampled scene target (4×, needed by the alpha to coverage of the hair), GTAO,
+  OutputPass, SMAA; `fx=0` renders directly as before. Match page from the follow camera: pitch lines and figure edges smoother,
+  colours unchanged. Player page: occlusion under the arms and at the sides of the shirt, subtle (intensity 0.85, radius 0.3 m).
+- The AO buffer at half resolution showed stair steps along the arms and single dark specks; now at full resolution.
+- Hair cards and number labels are left out of the occlusion's depth and normal pass (their whole quads would cast dark halos).
+- The composer's OutputPass also tone-maps the cleared background (the direct renderer does not): the dark blue-grey of the
+  player page turned almost black. The clear colour is pre-compensated (inverse of the low part of the neutral tone mapping);
+  same background with `fx=0` and `fx=1` now.
+- Open: frame time on the owner's laptop (T043; the headless software renderer here says nothing about it).
+
+## Sleeves (2026-11-30)
+
+- Owner: the shirt sleeves stand off the arm, as the collar did. The shirt kept its 2 cm distance up to the sleeve end; now it
+  comes down to 11 mm (outside the base layer: 6 mm plus 2 mm thickness) over the last 8 cm of the sleeve. Close-ups of own-6
+  (posed, front and back) and opponent-15 (T-pose, back): the sleeve ends lie on the arm.
+
+## T042 – physical skin and fabric (2026-11-30)
+
+- `fx=1`: shirt, shorts, socks, base layer and gloves are knitted fabric (`web/app/lib/scene/fabric.js`): a stitch relief as normal
+  map (made in the viewer, 2.5 mm stitches, on coordinates projected from the rest pose, so the kit sheet coordinates stay as they
+  are) and sheen; skin `MeshPhysicalMaterial` with a reddish sheen at grazing angles. `fx=0`: the plain materials as before.
+- First try: a white sheen over the kit-sheet shirts made the green shirt look milky, and the relief showed moiré at mid distance;
+  now a weak grey sheen on sheet garments and a flatter relief. Close-ups of own-6 and opponent-15 with `fx=0` and `fx=1`: same
+  colours, fine knit visible up close; squad page from afar: no moiré.
+
+## Eyes, hairline, eyebrows (2026-11-30)
+
+- Eyes looked reddish: the eye material came out of the export as blended (the inside of the eye socket showed through), and the
+  brown eye texture of MakeHuman has a red-brown iris and a pinkish white with veins. Now opaque; the iris gets a dark brown
+  (keeping its pattern) and the white is desaturated by 85 %. Same iris for every player (eye colour is not measured).
+- Fringe ended in a hard, brush-like line on the forehead: the opaque core of the hair began at alpha 0.5. Now 0.85, everything
+  below down to 0.02 is blended: the strand ends thin out into the forehead.
+- Eyebrows looked like painted bars with hard outlines (cut-out at alpha 0.15): now blended strands, alpha × 2.2, in the hair
+  colour 12 % towards the skin.
+- Face close-ups (device scale 2) of opponent-1004 and own-15 before and after.
+
+## Hems (2026-11-30)
+
+Owner: the edges of shorts and shirt are not right yet (back view: the shirt stands off over the shorts; slightly wavy hems; a
+light spot at a shorts hem). Close-ups of the hips from behind, in front and the side (own-6, opponent-15), measured in the build:
+
+- The hems looked rolled in over their last centimetre. The geometry was straight; the vertices along the hem shared their normal
+  with the downward cut edge of the fabric (normal z −0.7 on average), smooth shading rounded the edge. The rim faces of the
+  thickness are now flat with sharp edges to the outside.
+- The shirt widened by 1.2 cm towards the hem (flare); now 0.4 cm: it no longer stands off over the shorts.
+- Smoothing the hanging profiles pulled them in where the body widens fast (hips): the thigh came through the shorts at the hem
+  (a skin-coloured wedge). Profiles now stay at most 2 mm inside their unsmoothed form.
+- Points that kept their body height could fold over under the buttocks; heights are now evened out under the profile as well
+  (the open edges stay put). Folded faces counted in the build log: shirt, shorts 0.
+- A dark wedge with stepped edges above the shirt hem at both sides, red and green shirt alike: not geometry (normal and vertex
+  colour renders were clean) but the kit-sheet mapping. Triangles further out than the shoulder joint took the sleeve mapping,
+  and the hips of the shirt reach that far. Sleeves now only down to 12 cm below the shoulder joint. Also: front or back of the
+  sheet is chosen by the middle of the garment at each height instead of the triangle normal (straight side seam), and the
+  shading of the previous figure's hem rim is no longer applied to the template's garments.
+- The light spot at the front of a shorts hem is a small white mark the image AI drew into the kit sheet; kept (AI views are used
+  unchanged).
+- Open: gloves have 248 folded faces (only worn by players with gloves; not seen in this scene).
+
+## T044–T049 – face from the image-AI front view (2026-11-30)
+
+- MediaPipe 1.2.3 added to `.venv` with uv (five new packages, nothing replaced; numpy 2 stays); Face Landmarker model pinned by
+  sha256 in README.
+- Template: the head of the GLB rasterised from the front in Python (Blender's renderers crash headless here); 468 points found,
+  mapped to texture coordinates. Players: on the whole 1152 × 1536 view the face (about 110 px) was too small for the
+  landmarker; on a head crop (person mask, upscaled to 512 px) all 18 players with a front view gave 478 points, also on dark skin.
+  opponent-1011 has no front view (reason written).
+- The face lies rotated by 90° in the MakeHuman texture; the warp works in texture pixels, so it does not matter.
+- First run: the views have the fringe down to the brows and its shadow above them; painted on the forehead it gave a dark band,
+  and the template's eyebrows doubled those of the view. Now the face fades out from the upper edge of the brows to 22 % of the
+  way to the top of the forehead, the template's eyebrows are left out when a face is used, the mask edge is 8 % of the face width.
+- With a face, the rest of the skin takes the skin colour of the face (median of the cheeks of the view) instead of the video's,
+  so face and neck meet without a seam.
+- Close-ups (device scale 2, front) of own-6, opponent-15, own-1008, opponent-1004 next to their views: features in place, no
+  double features, no visible seam. Limits: the face of the view is about 110 px wide, so it is soft up close; its light is that
+  of the view (front light) on top of the viewer's.
+
+## T030, T037, T038, T043, T024, T050, T051 – presets per team, frame time, final checks (2026-11-30)
+
+- `adult-male` and `adult-female` built with the same command (5.7 and 5.8 MB). The viewer loads only the presets the scene's teams
+  wear (`web/app/lib/scene/presets.ts`): default for the teams, `adult-male` for the referee, `teams.<team>.figure` where the scene
+  names one (`tools/kit_sheet.py ... --scene SCENE --figure PRESET`, unknown preset → exit with the list). Shown on the opponents with
+  `adult-female` (a copy of the meta, restored afterwards): adult proportions, bust, longer legs; referee taller in `adult-male`. Not
+  tuned (FR-006a only asks for the proof): on both adult presets skin shows through the side of the shorts, the shirt is tight at
+  the bust of `adult-female` (31 folded faces).
+- Hair per player (T038): see the hair entry above; squad page pairs: own-15 (black hair) next to opponent-1004 (light brown),
+  own-1008 (dark skin) next to opponent-15 (light skin): they differ in hair and skin and not otherwise.
+- Frame time: every stage writes its mean over 5 s to `<html data-frame-ms>`, `viewer_shot.py --frame-time` prints it. Here only
+  software WebGL (llvmpipe): demo scene 2.1 s per frame with `fx=0`, 6.4 s with `fx=1`; says nothing about a GPU. The measurement
+  on the owner's laptop (SC-006, ≥ 30 fps) is open.
+- Playback of the demo scene at 2, 5 and 8 s (follow camera on own-6): no console errors, feet on the grass, no stray limbs.
+- All checks: `pnpm -C web lint`, `typecheck`, `test` (229), `generate`; `python -m unittest discover tests` (943). One network test
+  (review server) failed once with a broken pipe and passed on the next run.
+- Not done in this feature: skin normal and roughness maps (T020), the automatic penetration check (T032); owner acceptance (T052)
+  and with it the removal of the previous figure (T053) are still to come. `graphify-out/` is git-ignored and refreshed on `main`
+  after the merge (constitution: not on a feature worktree).
+
+## Neckline and patches on the shirt (2026-11-30)
+
+- Owner: the shirts still have patches, and the neckline looks double. The collar drawn in the kit sheet lay about 2 cm below the real
+  neckline: the mapping used one top height for the whole torso, the shoulder top of the mesh against the top of the sheet's silhouette in
+  its middle column, and that is the inside of the back collar seen through the neck opening, not the front neckline. Now
+  `tools/kit_sheet.py` measures the front neckline (the lowest strong change of brightness down the middle: own 0.143, opponent 0.113 of
+  the shirt height, `shape.neck`; tests in `tests/test_kit_sheet.py`) and the viewer maps the torso column by column: the top edge of
+  the mesh in each column (neckline, shoulders; front and back apart) meets the top edge of the sheet's shirt there, along a curve
+  through the neckline in front. Both sheets were put into the demo scene again (only `shape.neck` added; boxes and the rest unchanged).
+- The dark patches at the armpits: the underside of the sleeve is clamped to the edge of the drawn sleeve, where the sheet has the
+  sleeve's outline and shadow; the sleeve mapping now stays within 75 % of the sleeve's half width.
+- Close-ups (device scale 2) of own-6 and opponent-15 from the front and the side: one neckline with the collar rib at the edge, no
+  patches at the armpits. Open: the lower edge of the opponents' white collar rib is slightly ragged (the band is narrower than the
+  triangles there).

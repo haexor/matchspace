@@ -16,17 +16,25 @@ The viewer is a Nuxt 4 app in `web/` (static build; Node and pnpm come from the 
 the Python tools `viewer_shot.py`, `avatar_bake.py` and `review_server.py` need it. Texts are in `web/i18n/locales/{de,en}.json`:
 the browser language selects German or English (default German). More in `web/README.md`.
 
-Pages: `/` (match viewer), `/player` (single player), `/play` (play preview), `/review` (review tool, only behind
-`tools/review_server.py`).
+Pages: `/` (match viewer), `/player` (single player), `/squad` (every figure of a scene in the T-pose, one row per team, a click
+opens it on `/player`), `/play` (play preview), `/review` (review tool, only behind `tools/review_server.py`).
 
 URL parameters of `/`: `?match=game1` (folder under `web/data/`), `&t=600` (start time in
 seconds), `&mode=free|follow|fp`, `&player=own-9`, `&look=body|sticks|simple` (body model,
 stick skeleton or simple figure), `&zoom=0.5` (camera distance when following), `&orbit=90` and
 `&tilt=0.5` (direction and height of the follow camera), `&view=top`, `&ui=0` (without controls, for
 videos), `&labels=0` (without number tags and rings). Further parameters: `trail`, `ref`, `bake`, `kit`, `layer`, `far`.
-`/player` takes `match`, `player`, `frame`, `tpose`, `layer`, `kit`, `cam`; `/play` takes `match`, `player`, `kit`.
+`/player` takes `match`, `player`, `frame`, `tpose`, `turn=0` (turntable stands still), `layer`, `kit`, `cam`; `/squad` takes `match`,
+`turn=0`, `side=back`; `/play` takes `match`, `player`, `kit`. On all of them `figure=legacy` shows the previous body model instead of
+the template figure, and `fx=0` renders without ambient occlusion, edge smoothing and the physical skin and fabric (for comparison and
+slow machines). The page writes its mean frame time to `<html data-frame-ms>` (`viewer_shot.py --frame-time`).
 
-The body model is located at `web/models/player/player.glb` (source and licence in `LICENSE.txt` next to it); if it is missing, the viewer shows stick skeletons.
+The figures are the template figure (`web/models/player/template-<preset>.glb`, built with `tools/template_build.py PRESET` from
+MakeHuman/MPFB data, CC0; presets with age, sex and build in `tools/template_presets.json`). A team wears the default preset (the own
+youth team), the referee `adult-male`, any team the preset `teams.<team>.figure` of the scene names (`tools/kit_sheet.py ... --scene
+SCENE --figure PRESET`). Hair style and colour, skin colour and the face come per player from the image-AI views (see below). While no
+template is built, the viewer falls back, with a warning, to the previous body model `web/models/player/player.glb` (source and
+licence in `LICENSE.txt` next to it); if that is missing too, it shows stick skeletons.
 It supplies only the shape. The appearance comes from the video: If a match has a `looks.png` (see
 `veo_looks.py` below), each figure wears the colours its player has in the video (shirt, shorts, socks,
 boots, skin, hair). Without it, the kit is one colour per body region; the default is the
@@ -317,6 +325,13 @@ its own browser (`playwright install chromium`) and the graphics of the machine.
   `photo_ai.py` has an image AI (default GPT Image 2.5 via OpenRouter, Meta Muse as a fallback; comparison in `photo_ai_bench.py`) generate a straight view from crop,
   colours and number (the front view gets the back view as a reference), `looks_from_photo.py` lays the views over the joint points
   onto trunk, head, legs and arms of the avatar. `kit_sheet.py` has a sheet drawn per team with shirt (front, back, without number), shorts and socks individually on a neutral background (about 0.04 to 0.08 USD per sheet), `kit_player.py` reads per player base layer and boot colour from the video texture; `web/app/lib/scene/garments.js` uses these to put on own clothing shells by default (`?kit=0` shows the old body texture). The face is a plausible substitute, not a likeness. The images go to a third-party service (youth players): decide deliberately.
+- Template figure (feature 017, `tools/template_build.py PRESET`; MakeHuman/MPFB in Blender, CC0): one body per preset with
+  face, hair styles and modelled garments. Per player from the image-AI views: `hair_style.py SCENE --ai-dir AI_DIR` measures hair
+  length and colour (`looks.hair`), `face_atlas.py SCENE --ai-dir AI_DIR` lays the face of the front view onto the template's skin
+  texture by facial landmarks (`faces/<player>.png`, `looks.face`). `face_atlas.py` needs MediaPipe and its Face Landmarker model:
+  `uv pip install --python .venv/bin/python mediapipe==1.2.3` and
+  `curl -L -o models/face_landmarker.task https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task`
+  (sha256 `64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff`; MediaPipe and the model are Apache-2.0).
 - Controlling a player (preview): `/play?match=SCENE&player=own-6` (http://127.0.0.1:8765), W A S D, Shift, Space, E. Values per player in `web/app/lib/play/profile.ts`, rating from the paths with `tools/player_rating.py`; see `docs/play/README.md`.
 - Intermediate results are stored next to the detections: `*.det.json.keypoints.npz` (joint points per box),
   `*.det.json.virtual.npz` (search for players without a box) and `*.det.json.players.npz` (joint points,

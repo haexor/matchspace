@@ -1,0 +1,240 @@
+// Drives a body model from the joint positions of the data (part of web/avatar.js and web/template.js): the rest pose of the model, the
+// fitting of bone lengths to the player, the rotation of each bone per frame and keeping the arms out of the drawn head.
+import * as THREE from 'three';
+import { clearArm, skullFromPoints } from './head-clearance';
+
+// name in the program -> bone of the model
+export const BONE = { Hips: 'pelvis', Spine: 'spine_01', Spine1: 'spine_02', Spine2: 'spine_03', Neck: 'neck_01', Head: 'Head',
+  LeftShoulder: 'clavicle_l', LeftArm: 'upperarm_l', LeftForeArm: 'lowerarm_l', LeftHand: 'hand_l',
+  RightShoulder: 'clavicle_r', RightArm: 'upperarm_r', RightForeArm: 'lowerarm_r', RightHand: 'hand_r',
+  LeftUpLeg: 'thigh_l', LeftLeg: 'calf_l', LeftFoot: 'foot_l', LeftToeBase: 'ball_l',
+  RightUpLeg: 'thigh_r', RightLeg: 'calf_r', RightFoot: 'foot_r', RightToeBase: 'ball_r' };
+const DRIVEN = Object.keys(BONE);
+const PARENT = { Hips: null, Spine: 'Hips', Spine1: 'Spine', Spine2: 'Spine1', Neck: 'Spine2', Head: 'Neck',
+  LeftShoulder: 'Spine2', LeftArm: 'LeftShoulder', LeftForeArm: 'LeftArm', LeftHand: 'LeftForeArm',
+  RightShoulder: 'Spine2', RightArm: 'RightShoulder', RightForeArm: 'RightArm', RightHand: 'RightForeArm',
+  LeftUpLeg: 'Hips', LeftLeg: 'LeftUpLeg', LeftFoot: 'LeftLeg', LeftToeBase: 'LeftFoot',
+  RightUpLeg: 'Hips', RightLeg: 'RightUpLeg', RightFoot: 'RightLeg', RightToeBase: 'RightFoot' };
+const FINGERS = ['index', 'middle', 'ring', 'pinky'];
+const CURL = [0.35, 0.8, 1.2];  // curl of the three finger segments relative to the flat hand (radians, cumulative)
+const ARM_RADIUS = { upper: 0.05, fore: 0.04 };   // m: thickness of upper arm with sleeve and of forearm and hand, for keeping them out of the head
+
+const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), v4 = new THREE.Vector3();
+const basis = new THREE.Matrix4(), q1 = new THREE.Quaternion();
+const FORWARD = new THREE.Vector3(0, 0, 1), BACK = new THREE.Vector3(0, 0, -1);
+
+/** Rotation that puts the model axes (x left, y up, z forward) onto a body part. keep: 'left' or 'up' stays exact. */
+function frame(left, up, keep, out) {
+  if (keep === 'left') {
+    v1.copy(left).normalize();
+    v2.copy(up).addScaledVector(v1, -up.dot(v1)).normalize();
+  } else {
+    v2.copy(up).normalize();
+    v1.copy(left).addScaledVector(v2, -left.dot(v2)).normalize();
+  }
+  v3.crossVectors(v1, v2);
+  return out.setFromRotationMatrix(basis.makeBasis(v1, v2, v3));
+}
+
+/** out = shortest rotation that takes the co-rotated rest direction to target, after the rotation of the predecessor. */
+function swing(parentDelta, restDir, target, out) {
+  v1.copy(restDir).applyQuaternion(parentDelta);
+  return out.setFromUnitVectors(v1, target).multiply(parentDelta);
+}
+
+/** Rotates delta about axis until the model axis ref points in the direction bend (bend plane of knee or elbow). */
+function twist(delta, axis, ref, joint, a, b) {
+  v2.addVectors(a, b).multiplyScalar(0.5).subVectors(joint, v2);  // where the joint sticks out of the straight line
+  v2.addScaledVector(axis, -v2.dot(axis));
+  const bend = v2.length();
+  if (bend < 0.02) return;
+  v2.divideScalar(bend);
+  v1.copy(ref).applyQuaternion(delta);
+  v1.addScaledVector(axis, -v1.dot(axis)).normalize();
+  const angle = Math.atan2(v3.crossVectors(v1, v2).dot(axis), v1.dot(v2));
+  const w = Math.min(1, (bend - 0.02) / 0.06);
+  delta.premultiply(q1.setFromAxisAngle(axis, angle * w * w * (3 - 2 * w)));
+}
+
+/** Skull and hair of the model as an ellipsoid in the space of the head bone (head-clearance.ts), from the points that belong to the head. */
+export function measureSkull(template, body, hairs) {
+  template.updateMatrixWorld(true);
+  const head = template.getObjectByName(BONE.Head), points = [], p = new THREE.Vector3();
+  const add = (mesh, keep) => {
+    const position = mesh.geometry.attributes.position;
+    for (let i = 0; i < position.count; i++) if (keep(i)) points.push(head.worldToLocal(p.fromBufferAttribute(position, i).applyMatrix4(mesh.matrixWorld).clone()));
+  };
+  const index = body.geometry.attributes.skinIndex, weight = body.geometry.attributes.skinWeight, headBone = body.skeleton.bones.indexOf(body.skeleton.getBoneByName(BONE.Head));
+  add(body, (i) => { let best = 0; for (let k = 1; k < 4; k++) if (weight.getComponent(i, k) > weight.getComponent(i, best)) best = k; return index.getComponent(i, best) === headBone; });
+  for (const h of hairs) add(h, () => true);
+  return skullFromPoints(points);
+}
+
+/** Relaxed hands: fingers slightly bent instead of stretched as in the rest pose (changes the rest pose of `template`). */
+export function curlFingers(template) {
+  for (const s of ['l', 'r']) {
+    const at = (name) => template.getObjectByName(`${name}_${s}`).getWorldPosition(new THREE.Vector3());
+    const hand = at('hand'), palm = new THREE.Vector3().crossVectors(at('index_01').sub(hand), at('pinky_01').sub(hand)).normalize();
+    if (palm.dot(new THREE.Vector3(-Math.sign(hand.x), -1, 0)) < 0) palm.negate();   // palm faces the body
+    for (const finger of FINGERS) {
+      const joints = [1, 2, 3].map((i) => template.getObjectByName(`${finger}_0${i}_${s}`));
+      if (joints.some((b) => !b)) continue;
+      const along = joints[1].getWorldPosition(new THREE.Vector3()).sub(joints[0].getWorldPosition(new THREE.Vector3())).normalize();
+      const bend = new THREE.Vector3().crossVectors(along, palm).normalize();
+      let parentWorld = joints[0].parent.getWorldQuaternion(new THREE.Quaternion());
+      const restWorld = joints.map((b) => b.getWorldQuaternion(new THREE.Quaternion()));
+      joints.forEach((bone, i) => {
+        const world = new THREE.Quaternion().setFromAxisAngle(bend, CURL[i]).multiply(restWorld[i]);
+        bone.quaternion.copy(parentWorld).invert().multiply(world);
+        parentWorld = world;
+      });
+    }
+  }
+  template.updateMatrixWorld(true);
+}
+
+/**
+ * Rest pose of `template` (its bones named as BONE) and the driver of a copy of it. attach(model, root, { skull, headScale }): `model` is a
+ * SkeletonUtils.clone of the template inside `root`; `skull` from measureSkull or null; `headScale(k)` the scale of the head bone for a player
+ * k times the size of the model. Returns { setPose(P, J) }: P joint positions (THREE.Vector3, world coordinates), J name -> index.
+ */
+export function poseDriver(template) {
+  const rest = {};
+  for (const name of DRIVEN) {
+    const bone = template.getObjectByName(BONE[name]);
+    rest[name] = { q: bone.getWorldQuaternion(new THREE.Quaternion()), p: bone.getWorldPosition(new THREE.Vector3()), local: bone.position.clone() };
+  }
+  for (const name of DRIVEN) rest[name].inverse = rest[name].q.clone().invert();
+  const hipsParent = template.getObjectByName(BONE.Hips).parent;
+  const hipsParentQ = hipsParent.getWorldQuaternion(new THREE.Quaternion());
+  const hipsParentInverse = hipsParent.matrixWorld.clone().invert();
+  const dir = (a, b) => rest[b].p.clone().sub(rest[a].p).normalize();
+  const restDir = {};
+  for (const side of ['Left', 'Right']) {
+    restDir[side + 'UpLeg'] = dir(side + 'UpLeg', side + 'Leg');
+    restDir[side + 'Leg'] = dir(side + 'Leg', side + 'Foot');
+    restDir[side + 'Arm'] = dir(side + 'Arm', side + 'ForeArm');
+    restDir[side + 'ForeArm'] = dir(side + 'ForeArm', side + 'Hand');
+    restDir[side + 'Foot'] = dir(side + 'Foot', side + 'ToeBase').setY(0).normalize();
+  }
+  const restLeg = rest.LeftLeg.p.distanceTo(rest.LeftUpLeg.p) + rest.LeftFoot.p.distanceTo(rest.LeftLeg.p);
+  const hipMid = rest.LeftUpLeg.p.clone().add(rest.RightUpLeg.p).multiplyScalar(0.5);
+  const hipDrop = hipMid.clone().sub(rest.Hips.p);                       // from the pelvis bone to the middle of the hip joints
+  const shoulderY = (rest.LeftArm.p.y + rest.RightArm.p.y) / 2, shoulderHalf = Math.abs(rest.LeftArm.p.x - rest.RightArm.p.x) / 2;
+  // The "neck" point of the data lies above the shoulder line (shoulders slope by about 18°); the neck bone of the model is a bit higher still.
+  const neckLift = rest.Neck.p.y - (shoulderY + 0.31 * shoulderHalf);
+  const restSpine = rest.Neck.p.y - rest.Hips.p.y;
+
+  return {
+    rest, restDir, shoulderY, shoulderHalf,
+    attach(model, root, { skull = null, headScale = () => 1 } = {}) {
+    const bones = {};
+    for (const name of DRIVEN) bones[name] = model.getObjectByName(BONE[name]);
+    const delta = Object.fromEntries(DRIVEN.map((n) => [n, new THREE.Quaternion()]));
+    const world = Object.fromEntries(DRIVEN.map((n) => [n, new THREE.Quaternion()]));
+    const hipsQ = new THREE.Quaternion(), chestQ = new THREE.Quaternion(), headQ = new THREE.Quaternion();
+    const left = new THREE.Vector3(), up = new THREE.Vector3(), target = new THREE.Vector3(), origin = new THREE.Vector3();
+    let k = 1, fitted = false;
+
+    // Once per player: set size and bone lengths of the model to those of the player.
+    function fit(P, J) {
+      const len = (a, b) => P[J[a]].distanceTo(P[J[b]]);
+      const thighLength = len('lHip', 'lKnee'), shank = len('lKnee', 'lAnkle');
+      k = (thighLength + shank) / restLeg;
+      root.scale.setScalar(k);
+      bones.Head.scale.setScalar(headScale(k));
+      const half = len('lHip', 'rHip') / 2, shoulder = Math.min(shoulderHalf + 0.03, Math.max(shoulderHalf - 0.03, len('lShoulder', 'rShoulder') / 2 / k));
+      for (const [side, sign] of [['Left', 1], ['Right', -1]]) {
+        v1.subVectors(rest[side + 'UpLeg'].p, rest.Hips.p).setX(sign * half / k);
+        bones[side + 'UpLeg'].position.copy(v1).applyQuaternion(rest.Hips.inverse);
+        v1.subVectors(rest[side + 'Arm'].p, rest[side + 'Shoulder'].p);
+        v1.x += sign * shoulder - rest[side + 'Arm'].p.x;
+        bones[side + 'Arm'].position.copy(v1).applyQuaternion(rest[side + 'Shoulder'].inverse);
+        bones[side + 'Leg'].position.copy(rest[side + 'Leg'].local).setLength(thighLength / k);
+        bones[side + 'Foot'].position.copy(rest[side + 'Foot'].local).setLength(shank / k);
+        bones[side + 'ForeArm'].position.copy(rest[side + 'ForeArm'].local).setLength(len('lShoulder', 'lElbow') / k);
+        bones[side + 'Hand'].position.copy(rest[side + 'Hand'].local).setLength(len('lElbow', 'lWrist') / k);
+      }
+      // Spine: from the pelvis bone to the neck bone
+      const spine = (len('pelvis', 'neck') / k + hipDrop.y + neckLift) / restSpine;
+      for (const n of ['Spine', 'Spine1', 'Spine2', 'Neck']) bones[n].position.copy(rest[n].local).multiplyScalar(spine);
+      fitted = true;
+    }
+
+    /** P: joint positions (THREE.Vector3, world coordinates), J: name -> index. */
+    function setPose(P, J) {
+      if (!fitted) fit(P, J);
+      up.subVectors(P[J.neck], P[J.pelvis]);
+      frame(left.subVectors(P[J.lHip], P[J.rHip]), up, 'left', hipsQ);
+      frame(left.subVectors(P[J.lShoulder], P[J.rShoulder]), up, 'up', chestQ);
+      up.subVectors(P[J.head], P[J.neck]);
+      target.subVectors(P[J.nose], P[J.head]);
+      frame(left.crossVectors(up, target), up, 'up', headQ);
+
+      delta.Hips.copy(hipsQ);
+      delta.Spine.copy(hipsQ).slerp(chestQ, 1 / 3);
+      delta.Spine1.copy(hipsQ).slerp(chestQ, 2 / 3);
+      delta.Spine2.copy(chestQ);
+      delta.Neck.copy(chestQ).slerp(headQ, 0.5);
+      delta.Head.copy(headQ);
+      for (const [side, s] of [['Left', 'l'], ['Right', 'r']]) {
+        const hip = P[J[s + 'Hip']], knee = P[J[s + 'Knee']], ankle = P[J[s + 'Ankle']];
+        target.subVectors(knee, hip).normalize();
+        swing(hipsQ, restDir[side + 'UpLeg'], target, delta[side + 'UpLeg']);
+        twist(delta[side + 'UpLeg'], v4.copy(target), FORWARD, knee, hip, ankle);
+        target.subVectors(ankle, knee).normalize();
+        swing(delta[side + 'UpLeg'], restDir[side + 'Leg'], target, delta[side + 'Leg']);
+        target.subVectors(P[J[s + 'Toe']], P[J[s + 'Heel']]).normalize();
+        swing(delta[side + 'Leg'], restDir[side + 'Foot'], target, delta[side + 'Foot']);
+        delta[side + 'ToeBase'].copy(delta[side + 'Foot']);
+
+        const shoulder = P[J[s + 'Shoulder']], elbow = P[J[s + 'Elbow']], wrist = P[J[s + 'Wrist']];
+        delta[side + 'Shoulder'].copy(chestQ);
+        target.subVectors(elbow, shoulder).normalize();
+        swing(chestQ, restDir[side + 'Arm'], target, delta[side + 'Arm']);
+        twist(delta[side + 'Arm'], v4.copy(target), BACK, elbow, shoulder, wrist);
+        target.subVectors(wrist, elbow).normalize();
+        swing(delta[side + 'Arm'], restDir[side + 'ForeArm'], target, delta[side + 'ForeArm']);
+        delta[side + 'Hand'].copy(delta[side + 'ForeArm']);
+      }
+      for (const name of DRIVEN) {
+        world[name].multiplyQuaternions(delta[name], rest[name].q);
+        const parent = PARENT[name];
+        bones[name].quaternion.copy(parent ? world[parent] : hipsParentQ).invert().multiply(world[name]);
+      }
+      // Set the pelvis so that the hip joints of the model lie on those of the player
+      origin.addVectors(P[J.lHip], P[J.rHip]).multiplyScalar(0.5);
+      origin.sub(v1.copy(hipDrop).multiplyScalar(k).applyQuaternion(delta.Hips));
+      bones.Hips.position.copy(origin).divideScalar(k).applyMatrix4(hipsParentInverse);
+      if (skull) clearHead();
+    }
+
+    // Arms out of the head as drawn (the pose data only knows the middle of the ears): positions in the space of the data (root without its own
+    // placement, times k), the skull in the space of the head bone.
+    const toHead = (q) => bones.Head.worldToLocal(root.localToWorld(q.clone().divideScalar(k)));
+    const fromHead = (q) => root.worldToLocal(bones.Head.localToWorld(q.clone())).multiplyScalar(k);
+    const atBone = (bone) => root.worldToLocal(bone.getWorldPosition(new THREE.Vector3())).multiplyScalar(k);
+    function clearHead() {
+      root.updateWorldMatrix(true, true);
+      const perMetre = toHead(v1.set(1, 0, 0)).distanceTo(toHead(v2.set(0, 0, 0)));
+      for (const side of ['Left', 'Right']) {
+        const arm = { shoulder: atBone(bones[side + 'Arm']), elbow: atBone(bones[side + 'ForeArm']), wrist: atBone(bones[side + 'Hand']) };
+        const fixed = clearArm(arm, skull, { upper: ARM_RADIUS.upper * perMetre, fore: ARM_RADIUS.fore * perMetre }, toHead, fromHead);
+        if (!fixed) continue;
+        target.subVectors(fixed.elbow, arm.shoulder).normalize();
+        swing(chestQ, restDir[side + 'Arm'], target, delta[side + 'Arm']);
+        twist(delta[side + 'Arm'], v4.copy(target), BACK, fixed.elbow, arm.shoulder, fixed.wrist);
+        target.subVectors(fixed.wrist, fixed.elbow).normalize();
+        swing(delta[side + 'Arm'], restDir[side + 'ForeArm'], target, delta[side + 'ForeArm']);
+        delta[side + 'Hand'].copy(delta[side + 'ForeArm']);
+        for (const name of [side + 'Arm', side + 'ForeArm', side + 'Hand']) {
+          world[name].multiplyQuaternions(delta[name], rest[name].q);
+          bones[name].quaternion.copy(world[PARENT[name]]).invert().multiply(world[name]);
+        }
+        root.updateWorldMatrix(true, true);
+      }
+    }
+      return { setPose };
+    },
+  };
+}

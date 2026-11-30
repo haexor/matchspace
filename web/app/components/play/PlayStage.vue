@@ -12,6 +12,8 @@ const props = defineProps<{
   assets: ReturnType<typeof useSceneAssets>
   /** Selected player id (the first one when it is null or unknown). */
   playerId: string | null
+  /** fx=0 of the address: no post-processing (read when the stage is built). */
+  fx: boolean
 }>()
 
 const emit = defineEmits<{
@@ -22,7 +24,7 @@ const emit = defineEmits<{
 
 const { t } = useI18n({ useScope: 'global' })
 const host = ref<HTMLElement | null>(null)
-const { status } = useThreeStage(host, build, { camera: { fov: 50, near: 0.1, far: 2000 } })
+const { status } = useThreeStage(host, build, { camera: { fov: 50, near: 0.1, far: 2000 }, fx: props.fx })
 watch(status, (s) => emit('status', s), { immediate: true })
 
 const figure = shallowRef<Figure | null>(null)

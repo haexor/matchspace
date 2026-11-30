@@ -60,6 +60,33 @@ class SelfContactTest(unittest.TestCase):
         self.assertLess(sc.penetration(fixed).max(), 0.01)
         self.assertGreater(fixed[:, I["rWrist"], 1].min(), -0.02)         # not pushed forwards through the belly
 
+    def test_forearm_through_the_head_is_moved_out_and_bone_lengths_stay(self):
+        p = standing()
+        p[:, I["rElbow"]] = (-0.20, 0.02, 1.62)        # arm raised beside the head
+        p[:, I["rWrist"]] = (0.04, 0.02, 1.70)         # hand through the skull to the other ear
+        self.assertGreater(sc.penetration(p)[:, 1].min(), 0.05)
+        fixed = sc.keep_arms_out(p)
+        self.assertLess(sc.penetration(fixed).max(), 0.01)
+        np.testing.assert_allclose(np.linalg.norm(fixed[:, I["rElbow"]] - fixed[:, I["rWrist"]], axis=-1),
+                                   np.linalg.norm(p[:, I["rElbow"]] - p[:, I["rWrist"]], axis=-1), atol=1e-6)
+        np.testing.assert_allclose(np.linalg.norm(fixed[:, I["rShoulder"]] - fixed[:, I["rElbow"]], axis=-1),
+                                   np.linalg.norm(p[:, I["rShoulder"]] - p[:, I["rElbow"]], axis=-1), atol=1e-6)
+
+    def test_an_upper_arm_through_the_head_is_detected_and_moved_out(self):
+        p = standing()
+        p[:, I["rElbow"]] = (0.06, 0.0, 1.83)          # the upper arm runs through the skull, elbow and forearm lie outside it
+        p[:, I["rWrist"]] = (0.23, 0.0, 2.02)
+        self.assertGreater(sc.penetration(p)[:, 1].min(), 0.01)
+        fixed = sc.keep_arms_out(p)
+        self.assertLess(sc.penetration(fixed).max(), 0.01)
+
+    def test_a_hand_resting_on_the_head_stays(self):
+        p = standing()
+        p[:, I["rElbow"]] = (-0.26, 0.0, 1.62)
+        p[:, I["rWrist"]] = (-0.10, 0.0, 1.80)         # on the crown, 0.2 m from the middle of the ears
+        self.assertLess(sc.penetration(p).max(), 0.01)
+        np.testing.assert_allclose(sc.keep_arms_out(p), p)
+
     def test_missing_frames_stay_missing(self):
         p = hands_in_belly(4)
         p[1] = np.nan

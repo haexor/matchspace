@@ -16,7 +16,7 @@ const router = useRouter()
 const q = parsePlayerQuery(route.query)
 useHead({ title: () => t('player.title') })
 
-const options = reactive({ allowFar: q.far, kit: q.kit, layer: q.layer })
+const options = reactive({ allowFar: q.far, kit: q.kit, layer: q.layer, figure: q.figure, fx: q.fx })
 const assets = useSceneAssets(q.match, options)
 
 const players = shallowRef<PlayerOption[]>([])
@@ -24,7 +24,7 @@ const frames = ref(0)
 const player = ref<string | null>(null) // set once the scene is loaded and the requested id is known to have poses
 const frame = ref(0)
 const tpose = ref(q.tpose)
-const turn = ref(true)
+const turn = ref(q.turn)
 const wire = ref(false)
 
 const stageStatus = ref<StageStatus>('loading')
@@ -56,24 +56,29 @@ const status = computed(() => {
 function writeQuery() {
   if (player.value === null) return
   const query: LocationQueryRaw = { ...route.query, player: player.value, frame: String(frame.value), layer: options.layer }
+  if (turn.value) delete query.turn
+  else query.turn = '0'
   if (tpose.value) query.tpose = '1'
   else delete query.tpose
   if (options.kit) delete query.kit
   else query.kit = '0'
+  if (options.figure === 'legacy') query.figure = 'legacy'
+  else delete query.figure
   void router.replace({ query })
 }
-watchDebounced([player, frame, tpose, () => options.layer, () => options.kit], writeQuery, { debounce: 150 })
+watchDebounced([player, frame, tpose, turn, () => options.layer, () => options.kit], writeQuery, { debounce: 150 })
 </script>
 
 <template>
   <main class="fixed inset-0 overflow-hidden bg-background">
     <PlayerStage
-      :key="`${options.layer}-${options.kit}`"
+      :key="`${options.layer}-${options.kit}-${options.figure}`"
       :assets="assets"
       :player-id="player"
       :frame="frame"
       :tpose="tpose"
       :turn="turn"
+      :fx="q.fx"
       :wire="wire"
       :cam="q.cam"
       @loaded="onLoaded"
@@ -93,6 +98,7 @@ watchDebounced([player, frame, tpose, () => options.layer, () => options.kit], w
       :frames="frames"
       :match="q.match"
       :status="status"
+      :figure="options.figure"
     />
     <div v-if="assets.canOpenAnyway.value" class="absolute inset-0 flex items-center justify-center">
       <ShadcnButton variant="outline" @click="assets.openAnyway()">{{ t('scene.openAnyway') }}</ShadcnButton>

@@ -1,5 +1,7 @@
 import * as THREE from 'three'
 import { SceneLoadError } from '~/lib/scene/track'
+import { createPostfx, postfxOptions } from '~/lib/scene/postfx'
+import { createFrameMeter } from '~/lib/scene/frame-meter'
 
 export type StageStatus = 'loading' | 'ready' | 'error'
 
@@ -22,6 +24,8 @@ export interface StageOptions {
   camera?: { fov?: number, near?: number, far?: number }
   shadowType?: THREE.ShadowMapType
   toneMappingExposure?: number
+  /** fx=1 of the address: ambient occlusion and edge smoothing (lib/scene/postfx.ts); false renders directly. */
+  fx?: boolean
 }
 
 /**
@@ -50,6 +54,7 @@ export function useThreeStage(
 
   function teardown() {
     disposed = true
+    delete document.documentElement.dataset.frameMs
     observer?.disconnect()
     renderer?.setAnimationLoop(null)
     for (const fn of disposers.splice(0).reverse()) fn()
@@ -86,6 +91,12 @@ export function useThreeStage(
     observer.observe(el)
     resize()
 
+    const fx = postfxOptions(options.fx ?? false)
+    const postfx = fx ? createPostfx(r, scene, camera, fx) : null
+    if (postfx) {
+      resizers.unshift((width, height) => postfx.setSize(width, height))
+      disposers.push(() => postfx.dispose())
+    }
     const frame = await build({
       renderer: r,
       scene,
@@ -96,11 +107,15 @@ export function useThreeStage(
     })
     if (disposed) return
     let last = performance.now()
+    const meter = createFrameMeter()
     r.setAnimationLoop((now: number) => {
+      const mean = meter.tick(now)
+      if (mean !== null) document.documentElement.dataset.frameMs = mean.toFixed(1)      // tools/viewer_shot.py --frame-time
       const dt = Math.max(0, (now - last) / 1000)
       last = now
       frame(dt, now)
-      r.render(scene, camera)
+      if (postfx) postfx.render()
+      else r.render(scene, camera)
     })
     status.value = 'ready'
   }

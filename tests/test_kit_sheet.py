@@ -67,6 +67,23 @@ def shirt_mask():
     return m.astype(bool)
 
 
+class NecklineTest(unittest.TestCase):
+    def shirt(self, collar_bottom):
+        """Front shirt 300 × 300: inside of the back collar dark at the top, the front collar rib, its seam at collar_bottom, the body below."""
+        img = np.full((300, 300, 3), (40, 40, 200), np.uint8)
+        img[5:25, 110:190] = (20, 20, 110)                     # inside of the back collar, seen through the opening
+        img[collar_bottom - 3:collar_bottom, 100:200] = (25, 25, 120)   # seam under the front collar
+        return img
+
+    def test_the_front_collar_lies_below_the_back_collar(self):
+        n = kit_sheet.front_neckline(self.shirt(48))
+        self.assertAlmostEqual(n["depth"], 48 / 300 - kit_sheet.COLLAR_BAND, delta=0.012)
+        self.assertEqual(n["half"], kit_sheet.NECK_HALF)
+
+    def test_a_plain_shirt_gives_none(self):
+        self.assertIsNone(kit_sheet.front_neckline(np.full((300, 300, 3), 120, np.uint8)))
+
+
 class ShirtShapeTest(unittest.TestCase):
     def test_body_edges_and_top_in_fractions(self):
         s = kit_sheet.shirt_shape(shirt_mask())
@@ -154,6 +171,71 @@ class ToSceneTest(unittest.TestCase):
             self.assertEqual(set(team["boxes"]), {"shirtFront", "shirtBack", "shortsFront", "shortsBack", "sockL", "sockR"})
             self.assertIn("sleeveW", team["shape"])
             self.assertTrue((scene / "kit" / "own.png").exists())
+
+
+
+class FigureTest(unittest.TestCase):
+    def scene(self, tmp):
+        import json
+        from pathlib import Path
+        scene = Path(tmp) / "scene"
+        scene.mkdir()
+        (scene / "meta.json").write_text(json.dumps({"teams": {"own": {"name": "Wir", "color": "#d7263d"}}}))
+        return scene
+
+    def test_the_preset_is_entered_for_the_team(self):
+        import json
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            scene = self.scene(tmp)
+            kit_sheet.set_figure(scene, "own", "adult-female")
+            self.assertEqual(json.loads((scene / "meta.json").read_text())["teams"]["own"]["figure"], "adult-female")
+
+    def test_an_unknown_preset_or_team_stops_with_the_known_ones(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            scene = self.scene(tmp)
+            with self.assertRaises(SystemExit) as stop:
+                kit_sheet.set_figure(scene, "own", "youth-10-male")
+            self.assertIn("youth-14-male", str(stop.exception))
+            with self.assertRaises(SystemExit) as stop:
+                kit_sheet.set_figure(scene, "guests", "adult-male")
+            self.assertIn("own", str(stop.exception))
+
+    def args(self, tmp, scene, figure, team="own"):
+        import argparse
+        return argparse.Namespace(team=team, scene=str(scene), figure=figure, output=str(tmp) + "/kit")
+
+    def test_figure_without_scene_stops(self):
+        import argparse
+        with self.assertRaises(SystemExit) as stop:
+            kit_sheet.main(argparse.Namespace(team="own", scene=None, figure="adult-male", output="x"))
+        self.assertIn("--figure needs --scene", str(stop.exception))
+
+    def test_preset_only_run_enters_the_preset_without_importing_a_kit(self):
+        import json
+        import tempfile
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as tmp:
+            scene = self.scene(tmp)
+            with mock.patch.object(kit_sheet, "to_scene") as imported:
+                self.assertIsNone(kit_sheet.main(self.args(tmp, scene, "adult-female")))
+            imported.assert_not_called()
+            self.assertEqual(json.loads((scene / "meta.json").read_text())["teams"]["own"]["figure"], "adult-female")
+
+    def test_a_refused_kit_sheet_leaves_the_preset_unchanged(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as tmp:
+            scene = self.scene(tmp)
+            (Path(tmp) / "kit").mkdir()
+            (Path(tmp) / "kit" / "own_kit.png").write_bytes(b"")
+            with mock.patch.object(kit_sheet, "to_scene", side_effect=SystemExit("wrong garment count")):
+                with self.assertRaises(SystemExit):
+                    kit_sheet.main(self.args(tmp, scene, "adult-female"))
+            self.assertNotIn("figure", json.loads((scene / "meta.json").read_text())["teams"]["own"])
 
 
 class SpeckTest(unittest.TestCase):

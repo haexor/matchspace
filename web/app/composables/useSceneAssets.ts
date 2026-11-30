@@ -1,9 +1,11 @@
 import { toast } from 'vue-sonner'
 import { loadAvatars } from '~/lib/scene/avatar'
 import { createLooks } from '~/lib/scene/looks'
+import { loadTemplate } from '~/lib/scene/template'
+import type { SceneTeams } from '~/lib/scene/presets'
 import { SceneLoadError, loadTrack, sceneBase } from '~/lib/scene/track'
 import type { Track } from '~/lib/scene/track'
-import type { Layer } from '~/lib/query'
+import type { Figure, Layer } from '~/lib/query'
 
 export type AvatarFactory = Awaited<ReturnType<typeof loadAvatars>>
 export type Looks = ReturnType<typeof createLooks>
@@ -14,6 +16,10 @@ export interface SceneAssetOptions {
   /** Clothing as shells from the kit sheet (false: the old body texture). */
   kit: boolean
   layer: Layer
+  /** Body model: the built template (falls back to the previous model, with a warning, while it is missing) or the previous one. */
+  figure: Figure
+  /** fx=0 of the address: plain materials instead of the physical skin and fabric of the template figure. */
+  fx?: boolean
 }
 
 export interface SceneAssets {
@@ -43,6 +49,30 @@ export function useSceneAssets(match: string, options: SceneAssetOptions) {
 
   const warn = (key: string, params: Record<string, string | number> = {}) => toast.error(t(`scene.warning.${key}`, params), { id: `scene-warning-${key}` })
 
+  const models = `${baseURL}models/player/`
+
+  /** The template presets (tools/template_build.py writes them next to the models); null when they are not built. */
+  async function templatePresets(): Promise<unknown> {
+    const response = await fetch(`${models}presets.json`, { cache: 'no-cache' }).catch(() => null)
+    return response?.ok ? response.json() : null
+  }
+
+  async function loadFigure(teams: SceneTeams) {
+    const settings = { kit: options.kit, layer: options.layer }
+    if (options.figure === 'template') {
+      const presets = await templatePresets()
+      if (presets) {
+        try {
+          return await loadTemplate({ presets, base: models, physical: options.fx ?? true, teams, ...settings })
+        } catch (err) {
+          console.warn('template figure not loaded, the previous figure is used instead', err)
+        }
+      }
+      warn('templateMissing')
+    }
+    return loadAvatars(`${models}player.glb`, settings)
+  }
+
   async function load(): Promise<SceneAssets> {
     try {
       const base = sceneBase(baseURL, match)
@@ -52,7 +82,7 @@ export function useSceneAssets(match: string, options: SceneAssetOptions) {
       })
       const looks = createLooks(track.meta, base, (code) => warn(code))
       const avatars = track.poses
-        ? Promise.all([loadAvatars(`${baseURL}models/player/player.glb`, { kit: options.kit, layer: options.layer }), looks.loadLooks()])
+        ? Promise.all([loadFigure(track.meta.teams ?? {}), looks.loadLooks()])
           .then(([factory]): AvatarFactory | null => factory)
           .catch((cause) => {
             console.error('the body model or the looks could not be loaded', cause) // the toast names no reason

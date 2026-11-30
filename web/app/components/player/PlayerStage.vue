@@ -19,6 +19,8 @@ const props = defineProps<{
   turn: boolean
   wire: boolean
   cam: CameraShot | null
+  /** fx=0 of the address: no post-processing (read when the stage is built). */
+  fx: boolean
 }>()
 
 const emit = defineEmits<{
@@ -29,7 +31,7 @@ const emit = defineEmits<{
 }>()
 
 const host = ref<HTMLElement | null>(null)
-const { status } = useThreeStage(host, build, { camera: { fov: 32, near: 0.05, far: 50 }, shadowType: THREE.PCFShadowMap })
+const { status } = useThreeStage(host, build, { camera: { fov: 32, near: 0.05, far: 50 }, shadowType: THREE.PCFShadowMap, fx: props.fx })
 watch(status, (s) => emit('status', s), { immediate: true })
 
 function setWireframe(root: THREE.Object3D, on: boolean) {

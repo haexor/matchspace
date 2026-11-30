@@ -1,0 +1,138 @@
+<script setup lang="ts">
+import * as THREE from 'three'
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import { numberSprite } from '~/lib/scene/props'
+import { squadExtent, squadLayout } from '~/lib/squad/layout'
+import type { SquadFigure } from '~/lib/squad/layout'
+import type { PlayerEntity } from '~/lib/scene/meta'
+import type { Side } from '~/lib/query'
+import type { FrameCallback, Stage, StageStatus } from '~/composables/useThreeStage'
+
+/** Every figure of a scene in the T-pose, one row per team, on turntables; a click on a figure emits its id. The figure
+ *  model is read when the stage is built, so the page keys this component on it. */
+const props = defineProps<{
+  assets: ReturnType<typeof useSceneAssets>
+  turn: boolean
+  side: Side
+  /** fx=0 of the address: no post-processing (read when the stage is built). */
+  fx: boolean
+}>()
+
+const emit = defineEmits<{
+  loaded: [count: number]
+  pick: [id: string]
+  status: [status: StageStatus]
+}>()
+
+const host = ref<HTMLElement | null>(null)
+const { status } = useThreeStage(host, build, { camera: { fov: 38, near: 0.1, far: 200 }, shadowType: THREE.PCFShadowMap, fx: props.fx })
+watch(status, (s) => emit('status', s), { immediate: true })
+
+const TURN_SPEED = 0.5 // radians per second
+const ELEVATION = THREE.MathUtils.degToRad(24) // camera angle above the floor
+const CLICK_SLOP = 5 // pixels the pointer may move between down and up and still count as a click (not an orbit drag)
+
+async function build({ renderer, scene, camera, onDispose }: Stage): Promise<FrameCallback> {
+  scene.background = new THREE.Color('#161c22')
+  scene.add(new THREE.HemisphereLight('#dfe9f5', '#27402a', 1.4))
+  const sun = new THREE.DirectionalLight('#fff3dd', 2.2)
+  sun.castShadow = true
+  scene.add(sun, sun.target)
+  const controls = new OrbitControls(camera, renderer.domElement)
+  controls.enableDamping = true
+
+  const { track, looks, avatars } = await props.assets.load()
+  const factory = await avatars
+  const rows = factory ? squadLayout(track) : []
+  const count = rows.reduce((n, r) => n + r.figures.length, 0)
+  emit('loaded', count)
+
+  const { halfWidth, depth } = squadExtent(rows)
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(2 * halfWidth + 2, depth + 3), new THREE.MeshStandardMaterial({ color: '#2d5a34', roughness: 1 }))
+  floor.rotation.x = -Math.PI / 2
+  floor.position.z = -depth / 2
+  floor.receiveShadow = true
+  scene.add(floor)
+  sun.position.set(halfWidth * 0.4, 8, 6)
+  sun.target.position.set(0, 0, -depth / 2)
+  Object.assign(sun.shadow.camera, { left: -halfWidth - 1, right: halfWidth + 1, top: depth / 2 + 3, bottom: -depth / 2 - 3, far: 30 })
+  sun.shadow.mapSize.set(2048, 2048)
+  sun.shadow.camera.updateProjectionMatrix()
+  // from above at ELEVATION, moved back until the feet of the front row, the heads of the back row and the outer hands are in view
+  controls.target.set(0, 0.8, -depth / 2)
+  const corners = [[-halfWidth, 0, 0.6], [halfWidth, 0, 0.6], [-halfWidth, 2.2, -depth], [halfWidth, 2.2, -depth], [-halfWidth, 1.5, 0], [halfWidth, 1.5, 0]]
+    .map(([x, y, z]) => new THREE.Vector3(x, y, z))
+  const p = new THREE.Vector3()
+  for (let distance = 3; distance < 80; distance += 0.25) {
+    camera.position.set(0, 0.8 + distance * Math.sin(ELEVATION), -depth / 2 + distance * Math.cos(ELEVATION))
+    camera.lookAt(controls.target)
+    camera.updateMatrixWorld(true)
+    if (corners.every((c) => { p.copy(c).project(camera); return Math.abs(p.x) < 0.96 && p.y > -0.94 && p.y < 0.82 })) break
+  }
+
+  const figures: Array<{ figure: SquadFigure, root: THREE.Object3D }> = []
+  const hits: THREE.Object3D[] = []
+  const hitGeometry = new THREE.CylinderGeometry(0.45, 0.45, 1.9, 12)
+  const hitMaterial = new THREE.MeshBasicMaterial({ visible: false })
+  for (const row of rows) {
+    for (const figure of row.figures) {
+      const entity = track.entities[figure.entity] as PlayerEntity
+      const avatar = looks.avatarFor(entity, factory!)
+      avatar.root.position.set(figure.x, 0, figure.z)
+      scene.add(avatar.root)
+      figures.push({ figure, root: avatar.root })
+      const tag = numberSprite(figure.label.length > 3 ? '?' : figure.label, track.meta.teams[figure.team]?.color ?? '#555')
+      tag.scale.setScalar(0.32)
+      tag.position.set(figure.x, 2.05, figure.z)
+      scene.add(tag)
+      const hit = new THREE.Mesh(hitGeometry, hitMaterial)
+      hit.position.set(figure.x, 0.95, figure.z)
+      hit.userData.squadId = figure.id
+      scene.add(hit)
+      hits.push(hit)
+    }
+  }
+
+  const ray = new THREE.Raycaster()
+  const pointer = new THREE.Vector2()
+  let down: { x: number, y: number } | null = null
+  const canvas = renderer.domElement
+  const onDown = (e: PointerEvent) => (down = { x: e.clientX, y: e.clientY })
+  const onUp = (e: PointerEvent) => {
+    if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > CLICK_SLOP) return
+    const box = canvas.getBoundingClientRect()
+    pointer.set(((e.clientX - box.left) / box.width) * 2 - 1, -((e.clientY - box.top) / box.height) * 2 + 1)
+    ray.setFromCamera(pointer, camera)
+    const id = ray.intersectObjects(hits, false)[0]?.object.userData.squadId
+    if (typeof id === 'string') emit('pick', id)
+  }
+  canvas.addEventListener('pointerdown', onDown)
+  canvas.addEventListener('pointerup', onUp)
+  onDispose(() => {
+    canvas.removeEventListener('pointerdown', onDown)
+    canvas.removeEventListener('pointerup', onUp)
+    controls.dispose()
+    floor.geometry.dispose()
+    floor.material.dispose()
+    hitGeometry.dispose()
+    hitMaterial.dispose()
+    sun.shadow.dispose()
+  })
+
+  let turning = props.turn
+  return (dt) => {
+    if (props.turn) {
+      for (const f of figures) f.root.rotation.y += dt * TURN_SPEED
+    } else {
+      const facing = props.side === 'back' ? Math.PI : 0
+      if (turning || figures[0]?.root.rotation.y !== facing) for (const f of figures) f.root.rotation.y = facing
+    }
+    turning = props.turn
+    controls.update()
+  }
+}
+</script>
+
+<template>
+  <div ref="host" class="absolute inset-0" />
+</template>

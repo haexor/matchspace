@@ -1,7 +1,7 @@
 # MatchSpace web app
 
 Nuxt 4 single-page app (`ssr: false`, static `generate`) with `@nuxtjs/i18n` (German default, English) and the UI layer
-`@haex-space/ui`. Routes: `/` (match viewer), `/player`, `/play`, `/review`. The scene data live in `data/<scene>` and the
+`@haex-space/ui`. Routes: `/` (match viewer), `/player`, `/play`, `/squad` (every figure of a scene in the T-pose), `/review`. The scene data live in `data/<scene>` and the
 models in `models/`; both stay next to the app, are git-ignored and are never copied into the build.
 
 ```bash
@@ -39,7 +39,8 @@ Each parser takes `route.query` and never throws (missing/invalid gives the defa
 ```ts
 parseMatchQuery(q): MatchQuery   // match='game1', far, player|null, kit, t|null (seconds), mode, look, zoom=1, orbit=0, tilt=1,
                                  // topView, ui, labels, trail, reference (ref=0 -> false), bake (any value), layer
-parsePlayerQuery(q): PlayerQuery // match, far, player|null, kit, frame|null (null: middle of the scene), tpose, layer, cam|null
+parsePlayerQuery(q): PlayerQuery // match, far, player|null, kit, figure, fx, frame|null (null: middle of the scene), tpose, turn, layer, cam|null
+parseSquadQuery(q): SquadQuery   // match, far, kit, figure, fx, turn, side ('front' | 'back')
 parsePlayQuery(q): PlayQuery     // match, far, player|null, kit
 parseReviewQuery(q): ReviewQuery // spot|null (1-based; the page checks the upper bound)
 type CameraMode = 'free' | 'follow' | 'fp'; type LookMode = 'body' | 'sticks' | 'simple'; type Layer = 'both' | 'skin' | 'cloth'
@@ -88,7 +89,7 @@ createLooks(meta, base, onWarning?: (code: 'looksMissing' | 'kitMissing' | 'back
 ### `useThreeStage(host, build, options?)`
 
 ```ts
-useThreeStage(host: Ref<HTMLElement | null>, build: (stage: Stage) => Promise<FrameCallback>, options?: { camera?: { fov, near, far }, shadowType?, toneMappingExposure? })
+useThreeStage(host: Ref<HTMLElement | null>, build: (stage: Stage) => Promise<FrameCallback>, options?: { camera?: { fov, near, far }, shadowType?, toneMappingExposure?, fx? })
   -> { status: Ref<'loading' | 'ready' | 'error'>, error: ShallowRef<unknown> }
 type Stage = { renderer, scene, camera, host, onDispose(fn), onResize(fn(width, height)) }
 type FrameCallback = (dt: number /* s, unclamped */, now: number /* ms */) => void   // the stage renders after it
@@ -100,8 +101,10 @@ objects with `stage.onDispose`. The stage mirrors `status` to `<html data-viewer
 releases the WebGL context on unmount, and rethrows non-`SceneLoadError` errors to Vue's handler. The shadow type is
 `PCFSoftShadowMap` unless you pass another (the `/player` page used the three.js default `PCFShadowMap`). Page workers wire
 `window.__bake = { avatars, ENTITIES, setTime, frames }` themselves when `query.bake`.
+With `fx: true` (the page's `q.fx`) the stage renders through `lib/scene/postfx.ts` (multisampling, GTAO, OutputPass, SMAA); without it
+the renderer draws directly. Every stage writes its mean frame time over 5 s to `<html data-frame-ms>`.
 
-### `useSceneAssets(match, { allowFar, kit, layer })`
+### `useSceneAssets(match, { allowFar, kit, layer, figure, fx })`
 
 ```ts
 const assets = useSceneAssets(q.match, { allowFar: q.far, kit: q.kit, layer: q.layer })   // in setup (uses i18n, route, runtime config)
@@ -113,6 +116,8 @@ assets.openAnyway(): void                                        // reloads the 
 `load()` toasts `scene.error.<code>` (fixed id) for a `SceneLoadError` and rethrows it; texture and pose-chunk problems toast
 `scene.warning.*`. `avatars` is `null` without poses or after a `scene.warning.modelMissing` toast; `/` can draw skeletons meanwhile,
 `/player` and `/play` await it. Warning: the old `/player` and `/play` failed hard without the model; now they must handle `null`.
+`figure: 'template'` (default) loads the template presets the scene's teams wear (`lib/scene/presets.ts`) and falls back to the previous
+model with `scene.warning.templateMissing` while none is built; `fx: false` gives the template plain instead of physical materials.
 
 ## i18n namespaces
 

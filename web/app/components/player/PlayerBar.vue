@@ -1,14 +1,16 @@
 <script setup lang="ts">
-import type { Layer } from '~/lib/query'
+import type { Figure, Layer } from '~/lib/query'
 import type { PlayerOption } from '~/lib/player/roster'
 
 /** The controls of the single-player page: figure, pose frame, turntable, rest pose, kit, layer and texture grid. */
+const route = useRoute()
 const props = defineProps<{
   players: PlayerOption[]
   frames: number
   match: string
   /** The look status line (standing state, not the outcome of an action). */
   status: string
+  figure: Figure
 }>()
 
 const playerId = defineModel<string | null>('playerId', { required: true })
@@ -47,6 +49,9 @@ const switches = computed(() => [
     <div class="w-56"><UiSelect v-model="layerModel" class="w-56" :label="t('player.layer.label')" :options="layerOptions" />
     <NuxtLink :to="{ path: '/play', query: { match, player: playerId ?? undefined } }" class="text-primary hover:underline">
       {{ t('player.play.link') }}
+    </NuxtLink>
+    <NuxtLink :to="{ path: '/squad', query: { match, figure: figure === 'legacy' ? 'legacy' : undefined, far: route.query.far, fx: route.query.fx } }" class="text-primary hover:underline">
+      {{ t('player.squad.link') }}
     </NuxtLink>
     <span class="ml-auto text-xs text-muted-foreground">{{ status }}</span>
   </div></header>

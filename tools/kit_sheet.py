@@ -9,6 +9,7 @@ the pieces separately on a neutral background: shirt front and back (without num
 Usage (key OPENROUTER_API_KEY from the environment or .env in the project folder):
     python tools/kit_sheet.py TEAM AI_DIR TEAMS.json --reference PLAYER --output FOLDER [--model M] [--max-cost 0.5] [--redo] [--dry-run]
     python tools/kit_sheet.py TEAM AI_DIR TEAMS.json --reference PLAYER --output FOLDER --scene web/data/SCENE     # put an existing sheet into the scene
+    ... --scene web/data/SCENE --figure adult-female     # also: the body preset of the template figure this team wears (tools/template_presets.json)
 AI_DIR is the folder of photo_ai.py (PLAYER/back.png, front.png, left.png, right.png), TEAMS.json the same file as there (colours per team).
 Writes FOLDER/TEAM_kit.png and records cost in FOLDER/costs.jsonl; a second call with the same input costs nothing (--redo forces a new one).
 """
@@ -80,6 +81,26 @@ def _run_around(rows, centre):
     while hi + 1 in have:
         hi += 1
     return lo, hi
+
+
+NECK_ROWS = (0.06, 0.25)    # rows of the shirt rectangle (share of its height) searched for the lower edge of the front collar
+COLLAR_BAND = 0.03          # height of the collar rib above that edge (share of the rectangle height)
+NECK_HALF = 0.15            # half width of the neck opening (share of the rectangle width)
+
+
+def front_neckline(shirt):
+    """Depth of the front neckline in the middle of the front shirt (BGR crop of its rectangle), as a share of the height: the top of the collar
+    rib. Through the neck opening the inside of the back collar is seen and belongs to the silhouette, so the silhouette's top in the middle is
+    the back collar, not the front neckline; the front collar ends in the lowest strong change of brightness down the middle (its seam or
+    shadow). None when there is no such edge."""
+    h, w = shirt.shape[:2]
+    column = cv2.GaussianBlur(shirt[:, w // 2 - 3:w // 2 + 4].astype(np.float32).mean(axis=(1, 2)).reshape(-1, 1), (1, 5), 0).ravel()
+    a, b = int(NECK_ROWS[0] * h), int(NECK_ROWS[1] * h)
+    step = np.abs(column[a + 2:b] - column[a:b - 2])
+    if not len(step) or step.max() < 6:
+        return None
+    lowest = int(np.nonzero(step >= 0.4 * step.max())[0].max()) + a + 1
+    return {"depth": round(max(lowest / h - COLLAR_BAND, 0.0), 4), "half": NECK_HALF}
 
 
 def shirt_shape(mask):
@@ -218,6 +239,9 @@ def to_scene(sheet_path, scene_dir, team):
     shape = shirt_shape(np.linalg.norm(sheet[y:y + h, x:x + w].astype(float) - background, axis=2) > 18)
     if shape is None:
         sys.exit(f"{sheet_path}: shirt shape not readable (no sleeve found); generate the sheet again (--redo)")
+    neck = front_neckline(sheet[y:y + h, x:x + w])
+    if neck:
+        shape["neck"] = neck
     for key in ("shortsFront", "shortsBack"):
         bx, by, bw, bh = boxes[key]
         shape[key] = shorts_shape(np.linalg.norm(sheet[by:by + bh, bx:bx + bw].astype(float) - background, axis=2) > 18)
@@ -229,9 +253,48 @@ def to_scene(sheet_path, scene_dir, team):
     print(f"{team}: kit sheet in {scene_dir / 'kit'}, {len(boxes)} rectangles in meta.json")
 
 
+def check_preset(preset):
+    """Exits listing the presets when `preset` is unknown."""
+    import template_preset
+    known = template_preset.load()["presets"]
+    if preset not in known:
+        sys.exit(f"unknown preset {preset}; presets: {', '.join(known)}")
+
+
+def set_figure(scene_dir, team, preset):
+    """Enter the body preset of the template figure for a team (teams.TEAM.figure in meta.json); exits listing the presets when it is unknown."""
+    check_preset(preset)
+    meta_path = Path(scene_dir) / "meta.json"
+    meta = json.loads(meta_path.read_text())
+    if team not in meta.get("teams", {}):
+        sys.exit(f"{meta_path}: no team {team}; teams: {', '.join(meta.get('teams', {}))}")
+    meta["teams"][team]["figure"] = preset
+    atomic_write.write_json(meta_path, meta, trailing_newline=True, indent=2, ensure_ascii=False)
+    print(f"{team}: wears the template preset {preset}")
+    listing = Path(__file__).resolve().parent.parent / "web" / "models" / "player" / "presets.json"
+    try:
+        built = json.loads(listing.read_text()).get("built", {})
+    except (OSError, ValueError):
+        built = {}
+    if preset not in built:
+        print(f"warning: {preset} is not built (tools/template_build.py {preset}); the viewer shows the default preset until it is", file=sys.stderr)
+
+
 def main(a):
     out = Path(a.output) / f"{a.team}_kit.png"
+    figure = getattr(a, "figure", None)      # callers that build the arguments themselves may leave it out
+    if figure and not a.scene:
+        sys.exit("--figure needs --scene")
     if a.scene:
+        if figure:
+            check_preset(figure)
+            if not out.exists():      # preset only: nothing to import
+                set_figure(a.scene, a.team, figure)
+                print(f"kit not imported: {out} does not exist")
+                return None
+            result = to_scene(out, a.scene, a.team)      # a kit sheet that is refused leaves the scene unchanged, preset included
+            set_figure(a.scene, a.team, figure)
+            return result
         return to_scene(out, a.scene, a.team)
     folder = Path(a.output)
     folder.mkdir(parents=True, exist_ok=True)
@@ -279,4 +342,5 @@ if __name__ == "__main__":
     ap.add_argument("--redo", action="store_true")
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--scene", help="scene folder (web/data/SCENE): put an existing sheet there and enter rectangles in meta.json, without calling the AI")
+    ap.add_argument("--figure", help="with --scene: body preset of the template figure this team wears (age, sex; tools/template_presets.json)")
     main(ap.parse_args())

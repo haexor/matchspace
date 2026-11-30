@@ -28,7 +28,7 @@ const frame = ref(0)
 const view = reactive<MatchState>({ playing: false, mode: q.mode, selected: -1, look: q.look, speed: 1 })
 const showReference = ref(true)
 
-const assets = useSceneAssets(q.match, { allowFar: q.far, kit: q.kit, layer: q.layer })
+const assets = useSceneAssets(q.match, { allowFar: q.far, kit: q.kit, layer: q.layer, figure: q.figure, fx: q.fx })
 const { canOpenAnyway, openAnyway } = assets
 /** Directory url of the scene data (known once it is loaded). */
 const base = ref('')
@@ -61,7 +61,7 @@ const { status } = useThreeStage(host, async (stage) => {
   // tools/avatar_bake.py reads the figures' meshes per frame
   if (q.bake) Object.assign(window, { __bake: { avatars: matchScene.avatars, ENTITIES: loaded.track.entities, setTime: matchScene.setTime, frames: loaded.track.frames } })
   return (dt) => matchScene.update(dt)
-})
+}, { fx: q.fx })
 onBeforeUnmount(() => { Reflect.deleteProperty(window, '__bake') })
 
 // ---------- The original video ----------

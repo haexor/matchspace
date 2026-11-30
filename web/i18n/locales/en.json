@@ -35,7 +35,8 @@
       "looksMissing": "Video texture not loaded, showing team colours.",
       "kitMissing": "Kit sheet not loaded.",
       "backPatchMissing": "Back patch not loaded.",
-      "poseChunk": "Body pose for section {chunk} not loaded, the players appear there without a pose."
+      "poseChunk": "Body pose for section {chunk} not loaded, the players appear there without a pose.",
+      "templateMissing": "Template figure not built yet (tools/template_build.py), showing the previous figure."
     }
   },
   "viewer": {
@@ -126,6 +127,9 @@
       "tpose": "{status} · rest pose (T)",
       "poseLoading": "Loading pose … (or not detected in this frame)",
       "noFigures": "No figures available (no body poses, or the body model is missing)."
+    },
+    "squad": {
+      "link": "Squad"
     }
   },
   "play": {
@@ -248,5 +252,19 @@
     "box": {
       "estimated": "{letter} (estimated)"
     }
+  },
+  "squad": {
+    "title": "MatchSpace · Squad",
+    "heading": "Squad",
+    "scene": "Scene",
+    "turn": "Turntables",
+    "back": "From behind",
+    "figure": {
+      "label": "Figure",
+      "template": "Template",
+      "legacy": "Previous"
+    },
+    "empty": "No figures with a pose in this scene.",
+    "count": "{count} figure · click opens it on its own | {count} figures · click opens one on its own"
   }
 }
