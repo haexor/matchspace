@@ -53,7 +53,7 @@ class FileTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             mr.write(tmp, ["a", "b"], {"a": self.reading(4, 0.5)}, 4, NAMES, 25, 1480.0)
             data = mr.load(tmp)
-        self.assertEqual(set(data), {"ids", "directions", "bones", "height_px", "occluded", "pelvis_offset", "fps", "start"})
+        self.assertEqual(set(data), {"ids", "directions", "bones", "height_px", "occluded", "pelvis_offset", "ground", "fps", "start"})
         self.assertEqual(data["directions"].shape, (4, 2, 20, 3))
         self.assertEqual(data["directions"].dtype, np.float32)
         self.assertEqual(list(data["ids"]), ["a", "b"])

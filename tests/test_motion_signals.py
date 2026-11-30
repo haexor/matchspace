@@ -41,6 +41,15 @@ class SeriesTest(unittest.TestCase):
         np.testing.assert_allclose(s["pelvisTilt"], [0, 10, -10], atol=1e-6)
         np.testing.assert_allclose(s["sideShift"], [0, 5, -5], atol=1e-6)
 
+    def test_path_side_is_the_place_across_the_heading(self):
+        T = 40
+        place = np.column_stack([10.0 + np.zeros(T), 0.2 * np.arange(T)])   # running along +y far from the origin
+        place[20, 0] -= 0.2                                                  # a quick step to the left (-x)
+        s = ms.series(standing(T), np.zeros((T, 3)), place)
+        self.assertAlmostEqual(s["pathSide"][20], 20 * 12 / 13, places=6)
+        self.assertAlmostEqual(s["pathSide"][5], 0.0, places=9)               # the run itself and the place far out do not count
+        self.assertTrue(np.isnan(ms.series(standing(T), np.zeros((T, 3)))["pathSide"]).all())
+
     def test_missing_frames_stay_missing(self):
         d = standing(4)
         d[2] = np.nan

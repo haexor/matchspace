@@ -37,16 +37,18 @@ NO_RAW = "no raw readings; rebuild the motion with tools/motion_update.py"
 
 
 def shown(folder):
-    """Shown motion of a scene folder: ids, directions (F, P, 20, 3), pelvis offsets (F, P, 3), fps; NaN where the player is missing."""
-    meta, _, _, present, joints = check_motion.load(folder)
+    """Shown motion of a scene folder: meta, ids, directions (F, P, 20, 3), pelvis offsets (F, P, 3), places on the pitch (F, P, 2); NaN where the
+    player is missing."""
+    meta, _, pos, present, joints = check_motion.load(folder)
     if joints is None:
-        return meta, [], None, None
+        return meta, [], None, None, None
     values, names, slots, _ = joints
     values = np.where(present[:, slots][:, :, None, None], values.astype(float), np.nan)[:, :, :20]
     F, P = values.shape[:2]
     d = pose_limits.directions_of(values.reshape(F * P, 20, 3)).reshape(F, P, 20, 3)
     offset = np.stack([ms.pelvis_offset(values[:, p]) for p in range(P)], axis=1)
-    return meta, [meta["entities"][s]["id"] for s in slots], d, offset
+    place = np.where(present[:, slots][..., None], pos[:, slots, :2], np.nan)
+    return meta, [meta["entities"][s]["id"] for s in slots], d, offset, place
 
 
 def r(x, digits=3):
@@ -55,7 +57,7 @@ def r(x, digits=3):
 
 def measure(folder, raw: dict) -> dict:
     """Report of one motion (folder with meta.json, poses/, tracks.bin) against the raw readings."""
-    meta, ids, d, offset = shown(folder)
+    meta, ids, d, offset, place = shown(folder)
     fps = float(meta["fps"])
     raw_ids = [str(i) for i in raw["ids"]]
     players, candidates = {}, []
@@ -63,7 +65,8 @@ def measure(folder, raw: dict) -> dict:
         present = ~np.isnan(d[:, p, 1, 0])
         if not present.any():
             continue
-        show = ms.series(d[:, p], offset[:, p])
+        heading = ms.heading_left(d[:, p])   # the shown heading for both: the reading's own hips are noisier
+        show = ms.series(d[:, p], offset[:, p], place[:, p], heading)
         k = raw_ids.index(pid) if pid in raw_ids else None
         read = ~np.isnan(raw["directions"][:, k, 1, 0]) if k is not None else np.zeros(len(present), bool)
         share = float((read & present).sum() / present.sum())
@@ -71,7 +74,8 @@ def measure(folder, raw: dict) -> dict:
             players[pid] = {"measured": False, "reason": "no body readings" if share == 0 else f"body readings in {share:.0%} of the frames",
                             "parts": {part: {"jitter": r(ms.jitter(show[part], fps)), "unit": ms.UNITS[part]} for part in ms.PARTS}}
             continue
-        measured = ms.series(raw["directions"][:, k].astype(float), raw["pelvis_offset"][:, k].astype(float))
+        ground = raw["ground"][:, k].astype(float) if "ground" in raw else None
+        measured = ms.series(raw["directions"][:, k].astype(float), raw["pelvis_offset"][:, k].astype(float), ground, heading)
         parts = {}
         for part in ms.PARTS:
             c = ms.compare(measured[part], show[part], fps)

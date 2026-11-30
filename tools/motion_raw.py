@@ -3,7 +3,7 @@
 
 The pose step (tools/scene_poses.py) keeps, per player, what the body model read before any smoothing or limit: bone directions in
 world axes, the player's height in the image, how much of the box another player covers, and the pelvis relative to the middle of
-the ankles. The scene output writes them to `motion/raw.npz` (local, next to the poses); tools/motion_report.py compares them with the
+the ankles, and the ground point its feet give (the player's place on the pitch as read). The scene output writes them to `motion/raw.npz` (local, next to the poses); tools/motion_report.py compares them with the
 motion the viewer plays. File layout: specs/018-natural-motion/data-model.md. Tests: tests/test_motion_raw.py.
 """
 from pathlib import Path
@@ -55,16 +55,19 @@ def write(out_dir, ids: list, raw: dict, total: int, bones: list, fps: float, st
     height = np.full((total, P), np.nan, np.float32)
     occluded = np.full((total, P), np.nan, np.float32)
     offset = np.full((total, P, 3), np.nan, np.float32)
+    ground = np.full((total, P, 2), np.nan, np.float32)
     for p, pid in enumerate(ids):
         if pid in raw:
             directions[:, p] = raw[pid]["directions"]
             height[:, p] = raw[pid]["height_px"]
             occluded[:, p] = raw[pid]["occluded"]
             offset[:, p] = raw[pid]["pelvis_offset"]
+            if "ground" in raw[pid]:
+                ground[:, p] = raw[pid]["ground"]
     path = Path(out_dir) / FILE
     path.parent.mkdir(parents=True, exist_ok=True)
     atomic_write.save_npz(path, ids=np.array(ids), directions=directions, bones=np.array(bones), height_px=height, occluded=occluded,
-                          pelvis_offset=offset, fps=np.float32(fps), start=np.float64(start))
+                          pelvis_offset=offset, ground=ground, fps=np.float32(fps), start=np.float64(start))
 
 
 def merge(out_dir, merged: list) -> None:
@@ -80,8 +83,9 @@ def merge(out_dir, merged: list) -> None:
             continue
         k, a = ids.index(kept), ids.index(absorbed)
         empty = np.isnan(data["directions"][:, k, 1, 0])   # no neck direction: not read
-        for key in ("directions", "height_px", "occluded", "pelvis_offset"):
-            data[key][empty, k] = data[key][empty, a]
+        for key in ("directions", "height_px", "occluded", "pelvis_offset", "ground"):
+            if key in data:
+                data[key][empty, k] = data[key][empty, a]
     atomic_write.save_npz(path, **data)
 
 

@@ -177,6 +177,8 @@ def fit_poses(run, observed, smooth, joints, floor, game) -> PoseResult:
             seen_at = body_pose.position_from_feet(body_data, e["id"], total, cam, veo_camera.rays, pose_limits.build(d, lengths), NAMES)
             before = pos.copy()
             pos = body_pose.refine_position(pos, seen_at, seen_sam)
+            if e["id"] in result.raw:   # ground point the model's feet give, for measuring weight shifts in the path
+                result.raw[e["id"]]["ground"] = np.where(seen_sam[:, None], seen_at, np.nan)
             result.position_shift += float(np.nanmean(np.linalg.norm(pos - before, axis=1)[seen_sam]))
             result.position_players += 1
         for a, b in segments(present, 6):

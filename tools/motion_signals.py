@@ -10,6 +10,8 @@ or limit) with the motion the viewer plays. Both are turned into the same angle 
   pelvisTilt    hip line against the horizontal (deg)
   shoulderTilt  shoulder line against the horizontal (deg)
   sideShift     pelvis across the heading relative to the middle of the ankles (cm): the weight over one foot
+  pathSide      the player's place on the pitch across the heading after removing its 0.5 s running mean (cm): a sidestep or a shift of the
+                whole body
 
 Movement of the human body lies in the band BAND (Hz); what is faster is jitter. `kept` is the least-squares gain of the shown series
 onto the raw one in the band (1: the figure makes all of the measured movement, 0.5: half of it), `correlation` whether it makes it at
@@ -31,8 +33,8 @@ BAND = (0.5, 6.0)          # Hz: human body movement (trunk, pelvis, shoulders t
 QUICK = (2.0, 6.0)         # Hz: the quick part of it (feints, a dropped shoulder within 0.2 s); slow movement dominates BAND
 MIN_SEGMENT = 25           # frames: shorter stretches are not filtered (the band filter needs about a second)
 MAX_GAP = 3                # frames: shorter gaps in a reading are bridged in a straight line before filtering
-PARTS = ("trunkLean", "trunkPitch", "trunkTwist", "pelvisTilt", "shoulderTilt", "sideShift")
-UNITS = {p: "cm" if p == "sideShift" else "deg" for p in PARTS}
+PARTS = ("trunkLean", "trunkPitch", "trunkTwist", "pelvisTilt", "shoulderTilt", "sideShift", "pathSide")
+UNITS = {p: "cm" if p in ("sideShift", "pathSide") else "deg" for p in PARTS}
 SCENE_PARTS = ("trunkLean", "trunkTwist", "pelvisTilt", "shoulderTilt")   # the mean of SC-001: trunk, pelvis, shoulders
 DEG = 180 / math.pi
 Z = np.array([0.0, 0.0, 1.0])
@@ -43,8 +45,9 @@ def pelvis_offset(joints):
     return joints[:, I["pelvis"]] - (joints[:, I["lAnkle"]] + joints[:, I["rAnkle"]]) / 2
 
 
-def series(d, offset):
-    """Body-part series {part: (T,)} from bone directions (T, 20, 3) and pelvis offsets (T, 3); NaN where d is NaN."""
+def series(d, offset, place=None, heading=None):
+    """Body-part series {part: (T,)} from bone directions (T, 20, 3) and pelvis offsets (T, 3); NaN where d is NaN.
+    place (T, 2): the player's place on the pitch; heading (T, 3): the left direction to measure it across (default: from d's hips)."""
     with np.errstate(invalid="ignore"):
         hips = d[:, I["lHip"]] - d[:, I["rHip"]]
         left = unit(hips * [1, 1, 0])
@@ -62,10 +65,32 @@ def series(d, offset):
             "shoulderTilt": np.arcsin(np.clip(shoulders[:, 2], -1, 1)) * DEG,
             "sideShift": (offset * left).sum(-1) * 100,
         }
+        across = left if heading is None else heading
+        out["pathSide"] = (local(place) * across[:, :2]).sum(-1) * 100 if place is not None else np.full(len(d), np.nan)
     gone = np.isnan(d[:, I["neck"], 0]) | np.isnan(d[:, I["lHip"], 0])
-    for v in out.values():
-        v[gone] = np.nan
+    for k, v in out.items():
+        if k != "pathSide" or heading is None:
+            v[gone] = np.nan
     return out
+
+
+PATH_MEAN = 13   # frames (0.5 s at 25 fps): the run itself, removed from the place before it is measured across the heading
+
+
+def local(place, window=PATH_MEAN):
+    """Place (T, 2) minus its centred running mean over `window` frames (NaN-aware): only the quick deviation from the run is left."""
+    place = np.asarray(place, float)
+    ok = ~np.isnan(place[:, 0])
+    k = np.ones(window)
+    total = np.stack([np.convolve(np.where(ok, place[:, i], 0.0), k, "same") for i in range(2)], axis=1)
+    count = np.convolve(ok.astype(float), k, "same")[:, None]
+    with np.errstate(invalid="ignore", divide="ignore"):
+        return np.where(ok[:, None] & (count > window / 2), place - total / count, np.nan)
+
+
+def heading_left(d):
+    """Left direction across the heading (T, 3), horizontal, from the hip line of directions d (T, 20, 3)."""
+    return unit((d[:, I["lHip"]] - d[:, I["rHip"]]) * [1, 1, 0])
 
 
 def bridge(x, max_gap=MAX_GAP):
