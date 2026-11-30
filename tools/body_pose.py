@@ -196,6 +196,8 @@ def position_from_feet(body: dict, entity_id: str, total: int, cam, rays, joints
 
 PATH_JERK = 1000.0   # m/s^3: how quickly a sideways push may change (motion model of the quick part, tools/motion_smoothing.py)
 PATH_SIGMA = 0.07    # m: noise of the ground point from the model's feet at full quality (about 5 cm RMS above 6 Hz in the close scene)
+PATH_COVER = 0.3     # share of the box covered by another player from which the read feet do not move the path quickly (in a duel the feet
+                     # of both mix, and two quick shifts against each other end in the minimum distance of tools/body_contact.py)
 
 
 def quick_sideways(pos: np.ndarray, seen: np.ndarray, quality: np.ndarray, left: np.ndarray, fps: float, sigma=SMOOTH_FRAMES) -> np.ndarray:
