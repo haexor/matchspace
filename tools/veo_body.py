@@ -15,8 +15,8 @@ SCENE_DIR is the finished scene (paths of the players); VIDEO the scene section 
 
 Output (npz), one row per person and frame:
     ids (E,)     identifiers of the figures (meta.entities)  player (n,)  index into it      frame (n,)  scene frame      lens (n,)  0 left, 1 right
-    box (n, 4)   pixels of the lens                     kp3d (n, 70, 3)  MHR70 in metres, camera coordinates of the crop
-    kp2d (n, 70, 2)  pixels of the lens                 cam_t (n, 3)  shift of the model into the crop   focal (n,)  focal length in pixels
+    box (n, 4)   pixels of the lens                     kp3d (n, 70, 3)  MHR70 in metres, axes of the model camera (pinhole over the lens image)
+    kp2d (n, 70, 2)  pixels of the lens                 cam_t (n, 3)  shift of the model in its camera    focal (n,)  its focal length in pixels
 """
 import argparse
 import os

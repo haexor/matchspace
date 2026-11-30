@@ -1,9 +1,13 @@
 """Pose from the body model (tools/veo_body.py) into our 20-joint skeleton and into world directions (helper module).
 
-veo_body.py delivers 70 points (MHR70) per person and frame in the camera coordinates of their crop: x to the right, y downwards, z in the viewing direction. Here:
+veo_body.py delivers 70 points (MHR70) per person and frame in the coordinates of the model's own camera: a pinhole camera over the
+whole lens image (focal length `focal`, principal point in the image centre), x to the right, y downwards, z along its optical axis. Here:
  1. Selection and averaging of the points onto our 20 joints (to_skeleton),
- 2. Rotation from the crop into the world (camera_axes): the axes of the crop are the true viewing directions through the centre and
-    the neighbouring pixels; so the rotation is also correct with the lens distortion at the image edge,
+ 2. Rotation into the world: first from the model's camera into the axes the model sees the crop with (model_axes: its own viewing
+    direction through the centre of the box, up to 25 degrees off the optical axis at the image edge), then from the crop into the world
+    (camera_axes): the axes of the crop are the true viewing directions through the centre and the neighbouring pixels; so the rotation
+    is also correct with the lens distortion at the image edge. Without the first step a player off the image centre leans by that
+    angle (sideways and forwards) and faces the wrong way,
  3. Bone directions (pose_limits.directions_of) for the existing chain of smoothing, limits and ground. The bone lengths and the position
     on the pitch do not come from the model but from the measured body height and the path: the model only delivers how the body stands.
 """
@@ -44,6 +48,24 @@ def camera_axes(centre_ray, right_ray, down_ray) -> np.ndarray:
     return np.stack([x, y, z], axis=1)
 
 
+def principal_point(kp3d, kp2d, cam_t, focal) -> np.ndarray:
+    """Principal point (2,) of the model's camera of one reading: where its 3D points (shifted by cam_t) project with the focal length
+    onto its 2D points (the model projects them exactly so; the image centre of the lens image)."""
+    p = np.asarray(kp3d, float) + np.asarray(cam_t, float)
+    return np.median(np.asarray(kp2d, float) - focal * p[:, :2] / p[:, 2:3], axis=0)
+
+
+def model_axes(body: dict, r: int, centre) -> np.ndarray:
+    """Axes (3, 3) of the crop around `centre` (pixels) in the model's camera of row r (columns x, y, z as camera_axes). Identity for
+    readings without the model's camera (kp2d, cam_t, focal): those are taken as given in the axes of the crop."""
+    if not all(k in body for k in ("kp2d", "cam_t", "focal")):
+        return np.eye(3)
+    f = float(body["focal"][r])
+    pp = principal_point(body["kp3d"][r], body["kp2d"][r], body["cam_t"][r], f)
+    ray = [np.array([*(np.asarray(p, float) - pp) / f, 1.0]) for p in (centre, centre + [PIXEL_STEP, 0], centre + [0, PIXEL_STEP])]
+    return camera_axes(*ray)
+
+
 def world_joints(body: dict, entity_id: str, total: int, cam, rays, names: list, lens_names=("left", "right")) -> np.ndarray:
     """Joints (total, 20, 3) relative to the pelvis in world axes (x, y pitch, z up); NaN where no person was read.
     body: content of veo_body.py with additionally ids (player per row by index); rays(cam, lens, pixel) -> directions (veo_camera.rays)."""
@@ -58,7 +80,7 @@ def world_joints(body: dict, entity_id: str, total: int, cam, rays, names: list,
         x0, y0, x1, y1 = body["box"][r]
         c = np.array([(x0 + x1) / 2, (y0 + y1) / 2])
         d = rays(cam, lens, [c, c + [PIXEL_STEP, 0], c + [0, PIXEL_STEP]])
-        R = camera_axes(d[0], d[1], d[2])
+        R = camera_axes(d[0], d[1], d[2]) @ model_axes(body, r, c).T
         joints = to_skeleton(body["kp3d"][r][None], names)[0]
         out[f] = (joints - joints[names.index("pelvis")]) @ R.T
     return out
