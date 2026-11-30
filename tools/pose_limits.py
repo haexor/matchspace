@@ -48,6 +48,10 @@ BY_QUALITY = {"neck": (15, 1000.0, 0.035, 15 * math.pi / 180), "Hip": (15, 1000.
               "Shoulder": (20, 1500.0, 0.045, 20 * math.pi / 180)}
 MAX_LEAN = 35 * DEG
 SHOULDER_DROOP = 18 * DEG   # shoulder joints lie slightly below the base of the neck
+DROOP_RANGE = (SHOULDER_DROOP - 25 * DEG, SHOULDER_DROOP + 12 * DEG)   # shoulders raised (shrug) up to 25°, lowered up to 12° from the rest
+# The skeleton keeps the base of the neck -> shoulder joint length fixed, so raising a shoulder widens the shoulders (a real shrug narrows them
+# slightly): around the player's usual droop the shoulder width may change by at most this share (the drawn shoulder line is a bone of fixed length).
+SHRUG_WIDTH = 0.025
 MAX_PELVIS_TILT = 20 * DEG  # the hip line may tilt this far against the plane square to the trunk (standing on one leg, hip drop in a feint: 5-15°)
 # Body proportions as a share of the "chain" leg (hip-knee-ankle) plus trunk (hip line to shoulder line). The chain is what
 # can be measured most reliably from the detected keypoints; the shares are measured on the keypoints of all
@@ -142,8 +146,15 @@ def limit_directions(d, max_lean=MAX_LEAN):
     line = np.cos(tilt) * (np.cos(twist) * left + np.sin(twist) * fwd) + np.sin(tilt) * up
     flat = unit(line - dot(line, up) * up)
     chest = np.cross(flat, up)
+    chest_up = unit(up - dot(up, line) * line)   # up of the shoulder girdle: square to the shoulder line
+    read = {side: np.clip(np.arcsin(np.clip(-dot(unit(x[:, I[side + "Shoulder"]]), chest_up), -1, 1)), *DROOP_RANGE) for side in "lr"}
+    usual = float(np.clip(np.nanmedian(np.concatenate([read["l"], read["r"]])), *DROOP_RANGE))
+    lowest = math.acos(min(1.0, math.cos(usual) * (1 + SHRUG_WIDTH)))
+    highest = math.acos(math.cos(usual) * (1 - SHRUG_WIDTH))
     for side, sign in (("l", 1.0), ("r", -1.0)):
-        x[:, I[side + "Shoulder"]] = unit(math.cos(SHOULDER_DROOP) * sign * line - math.sin(SHOULDER_DROOP) * up)
+        # how far the shoulder joint hangs below the base of the neck, as read (a shrug raises it), within the human range and the fixed length
+        droop = np.clip(read[side], lowest, highest)
+        x[:, I[side + "Shoulder"]] = unit(np.cos(droop) * sign * line - np.sin(droop) * chest_up)
         elbow, wrist = I[side + "Elbow"], I[side + "Wrist"]
         x[:, elbow], x[:, wrist] = limit_arm(x[:, elbow], x[:, wrist], sign * flat, chest, up)
     head = clamp_cone(x[:, I["head"]], up, 45 * DEG)

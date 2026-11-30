@@ -48,5 +48,48 @@ class PelvisTiltTest(unittest.TestCase):
         self.assertAlmostEqual(abs(float(tilt[0])), 15.0, delta=0.5)   # level hips under a trunk leaning 15° = 15° against the trunk
 
 
+
+def shoulders(d, droop_l, droop_r):
+    """Shoulder joints hanging droop degrees below the base of the neck (upright trunk, shoulder line along x)."""
+    d = d.copy()
+    for side, sign, deg in (("l", -1.0, droop_l), ("r", 1.0, droop_r)):
+        r = np.radians(deg)
+        d[:, I[side + "Shoulder"]] = (sign * np.cos(r), 0, -np.sin(r))
+    return d
+
+
+def droop(d, side):
+    return float(np.degrees(np.arcsin(-d[0, I[side + "Shoulder"], 2])))
+
+
+class ShoulderLiftTest(unittest.TestCase):
+    def test_a_shrug_is_kept_within_the_fixed_shoulder_width(self):
+        d = shoulders(with_legs(standing(5)), 18.0, 18.0)
+        d[4:] = shoulders(d[4:], 14.0, 14.0)                         # one frame with both shoulders raised by 4°
+        out = pl.limit_directions(d)
+        self.assertAlmostEqual(droop(out[4:], "l"), 14.0, places=4)
+        width = np.abs(out[:, I["lShoulder"], 0] - out[:, I["rShoulder"], 0])
+        self.assertLessEqual(width.max() / np.median(width) - 1, pl.SHRUG_WIDTH + 1e-9)
+
+    def test_rest_droop_is_unchanged(self):
+        out = pl.limit_directions(shoulders(with_legs(standing(1)), 18.0, 18.0))
+        self.assertAlmostEqual(droop(out, "l"), 18.0, places=4)
+
+    def test_lift_and_drop_beyond_the_range_are_capped(self):
+        d = shoulders(with_legs(standing(5)), 18.0, 18.0)
+        d[3:4] = shoulders(d[3:4], -30.0, -30.0)
+        d[4:] = shoulders(d[4:], 50.0, 50.0)
+        out = pl.limit_directions(d)
+        width = np.abs(out[:, I["lShoulder"], 0] - out[:, I["rShoulder"], 0])
+        self.assertAlmostEqual(width[3] / width[0] - 1, pl.SHRUG_WIDTH, places=6)
+        self.assertAlmostEqual(1 - width[4] / width[0], pl.SHRUG_WIDTH, places=6)
+
+    def test_one_raised_shoulder_tilts_the_line_without_extra_lift(self):
+        out = pl.limit_directions(shoulders(with_legs(standing(1)), 8.0, 28.0))
+        line = out[0, I["lShoulder"]] - out[0, I["rShoulder"]]
+        self.assertGreater(line[2], 0.05)                                         # left side higher
+        self.assertAlmostEqual(droop(out, "l") + droop(out, "r"), 36.0, delta=1.0)
+
+
 if __name__ == "__main__":
     unittest.main()

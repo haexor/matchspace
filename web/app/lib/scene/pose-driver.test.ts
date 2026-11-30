@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { frame } from './pose-driver';
+import { clavicleLift, frame } from './pose-driver';
 
 const X = new THREE.Vector3(1, 0, 0);
 
@@ -16,5 +16,24 @@ describe('frame', () => {
     const line = new THREE.Vector3(Math.cos(0.2), Math.sin(0.2), 0);
     const q = frame(line, new THREE.Vector3(0, 1, 0), 'up', new THREE.Quaternion());
     expect(X.clone().applyQuaternion(q).y).toBeCloseTo(0, 6);
+  });
+});
+
+describe('clavicleLift', () => {
+  const neck = new THREE.Vector3(0, 1.5, 0), up = new THREE.Vector3(0, 1, 0);
+  const at = (deg: number) => neck.clone().add(new THREE.Vector3(Math.cos(deg * Math.PI / 180), -Math.sin(deg * Math.PI / 180), 0).multiplyScalar(0.2));
+
+  it('is zero for the rest droop of 18°', () => {
+    expect(clavicleLift(neck, at(18), up)).toBeCloseTo(0, 6);
+  });
+
+  it('raises the shoulder for a shrug and lowers it for a drop', () => {
+    expect(clavicleLift(neck, at(5), up)).toBeCloseTo(13 * Math.PI / 180, 6);
+    expect(clavicleLift(neck, at(25), up)).toBeCloseTo(-7 * Math.PI / 180, 6);
+  });
+
+  it('stays within the human range', () => {
+    expect(clavicleLift(neck, at(-40), up)).toBeCloseTo(25 * Math.PI / 180, 6);
+    expect(clavicleLift(neck, at(60), up)).toBeCloseTo(-12 * Math.PI / 180, 6);
   });
 });

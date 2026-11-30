@@ -51,6 +51,16 @@ export interface PoseDriver {
 }
 
 const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), v4 = new THREE.Vector3()
+const REST_DROOP = 18 * Math.PI / 180   // how far the data's shoulder joints hang below the base of the neck at rest (tools/pose_limits.py)
+const LIFT = [-12 * Math.PI / 180, 25 * Math.PI / 180] as const   // clavicle lowered / raised at most (as the data's range)
+const Y = new THREE.Vector3(0, 1, 0), lifted = new THREE.Quaternion()
+
+/** Lift of the clavicle (radians, positive = shoulder raised) from the data's shoulder joint below the neck, against the chest's up. */
+export function clavicleLift(neck: THREE.Vector3, shoulder: THREE.Vector3, chestUp: THREE.Vector3): number {
+  const d = shoulder.clone().sub(neck).normalize()
+  const droop = Math.asin(Math.max(-1, Math.min(1, -d.dot(chestUp))))
+  return Math.max(LIFT[0], Math.min(LIFT[1], REST_DROOP - droop))
+}
 const basis = new THREE.Matrix4(), q1 = new THREE.Quaternion()
 const FORWARD = new THREE.Vector3(0, 0, 1), BACK = new THREE.Vector3(0, 0, -1)
 
@@ -225,9 +235,11 @@ export function poseDriver(template: THREE.Object3D): PoseDriver {
           delta[side + 'ToeBase']!.copy(delta[side + 'Foot']!)
 
           const shoulder = at(P, J, s + 'Shoulder'), elbow = at(P, J, s + 'Elbow'), wrist = at(P, J, s + 'Wrist')
-          delta[side + 'Shoulder']!.copy(chestQ)
+          // clavicle raised or lowered about the chest's forward axis as the data's shoulder joint (a shrug lifts the arm's root)
+          const lift = clavicleLift(at(P, J, 'neck'), shoulder, v4.copy(Y).applyQuaternion(chestQ))
+          delta[side + 'Shoulder']!.copy(chestQ).multiply(lifted.setFromAxisAngle(FORWARD, side === 'Left' ? lift : -lift))
           target.subVectors(elbow, shoulder).normalize()
-          swing(chestQ, restDir[side + 'Arm']!, target, delta[side + 'Arm']!)
+          swing(delta[side + 'Shoulder']!, restDir[side + 'Arm']!, target, delta[side + 'Arm']!)
           twist(delta[side + 'Arm']!, v4.copy(target), BACK, elbow, shoulder, wrist)
           target.subVectors(wrist, elbow).normalize()
           swing(delta[side + 'Arm']!, restDir[side + 'ForeArm']!, target, delta[side + 'ForeArm']!)
@@ -259,7 +271,7 @@ export function poseDriver(template: THREE.Object3D): PoseDriver {
           const fixed = clearArm(arm, skull, { upper: ARM_RADIUS.upper * perMetre, fore: ARM_RADIUS.fore * perMetre }, toHead, fromHead)
           if (!fixed) continue
           target.subVectors(fixed.elbow, arm.shoulder).normalize()
-          swing(chestQ, restDir[side + 'Arm']!, target, delta[side + 'Arm']!)
+          swing(delta[side + 'Shoulder']!, restDir[side + 'Arm']!, target, delta[side + 'Arm']!)
           twist(delta[side + 'Arm']!, v4.copy(target), BACK, fixed.elbow, arm.shoulder, fixed.wrist)
           target.subVectors(fixed.wrist, fixed.elbow).normalize()
           swing(delta[side + 'Arm']!, restDir[side + 'ForeArm']!, target, delta[side + 'ForeArm']!)
