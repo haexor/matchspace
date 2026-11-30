@@ -119,7 +119,7 @@ Results of the image and measurement checks of the tasks, newest last. Screensho
 
 ## T042 – physical skin and fabric (2026-11-30)
 
-- `fx=1`: shirt, shorts, socks, base layer and gloves are knitted fabric (`web/app/lib/scene/fabric.js`): a stitch relief as normal
+- `fx=1`: shirt, shorts, socks, base layer and gloves are knitted fabric (`web/app/lib/scene/fabric.ts`): a stitch relief as normal
   map (made in the viewer, 2.5 mm stitches, on coordinates projected from the rest pose, so the kit sheet coordinates stay as they
   are) and sheen; skin `MeshPhysicalMaterial` with a reddish sheen at grazing angles. `fx=0`: the plain materials as before.
 - First try: a white sheen over the kit-sheet shirts made the green shirt look milky, and the relief showed moiré at mid distance;

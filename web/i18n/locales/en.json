@@ -265,6 +265,10 @@
       "legacy": "Previous"
     },
     "empty": "No figures with a pose in this scene.",
-    "count": "{count} figure · click opens it on its own | {count} figures · click opens one on its own"
+    "count": "{count} figure · click opens it on its own | {count} figures · click opens one on its own",
+    "list": {
+      "label": "Figures",
+      "open": "Open {name} on its own"
+    }
   }
 }

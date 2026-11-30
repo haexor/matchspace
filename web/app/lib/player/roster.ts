@@ -24,7 +24,8 @@ export function playerOptions(track: Pick<Track, 'entities' | 'playerSlots' | 'm
   return options
 }
 
-function playerLabel(e: PlayerEntity, team: string): string {
+/** `own-6 · 6 (Team name)`: how a player is named in lists. */
+export function playerLabel(e: PlayerEntity, team: string): string {
   return `${e.id}${e.number ? ` · ${e.number}` : ''} (${team})`
 }
 

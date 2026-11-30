@@ -181,11 +181,11 @@ def main():
     mpfb, makehuman, assets = fetch_sources(data["source"])
     profile = prepare_profile(work, mpfb, makehuman, assets, data["source"]["mpfb"]["commit"])
     preset = data["presets"][a.preset]
+    staged = work / f"{a.preset}.glb"              # built next to the log; the viewer's figure is replaced only by a finished build
     spec = {"name": a.preset, "macros": template_preset.macros(preset), "skin": preset["skin"], "hair": data["hair"], "face": data["face"], "boots": data["boots"],
             "output": str(staged), "tools": str(Path(__file__).resolve().parent)}
     spec_file = work / f"{a.preset}.json"
     spec_file.write_text(json.dumps(spec, indent=2))
-    staged = work / f"{a.preset}.glb"              # built next to the log; the viewer's figure is replaced only by a finished build
     staged.unlink(missing_ok=True)
     run = blender(["-b", "--python-exit-code", "1", "--python", str(BLENDER_SCRIPT), "--", str(spec_file)], profile, check=False)
     log = work / f"{a.preset}.log"

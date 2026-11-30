@@ -8,6 +8,7 @@ import { createLighting } from '~/lib/scene/lighting'
 import type { PlayerEntity } from '~/lib/scene/meta'
 import { ballTexture } from '~/lib/scene/props'
 import { buildStadium } from '~/lib/scene/stadium'
+import type { Avatar } from '~/lib/scene/template'
 import type { Track } from '~/lib/scene/track'
 import { readControls } from './keys'
 import { BALL_RADIUS, createBall, createMover, stepBall, stepMover } from './movement'
@@ -73,7 +74,8 @@ export function createPlayScene(stage: Stage, track: Track, base: string, looks:
   })
 
   const joints = Array.from({ length: track.joints.length }, () => new THREE.Vector3())
-  let avatar: ReturnType<Looks['avatarFor']> | null = null
+  let avatar: Avatar | null = null
+  onDispose(() => avatar?.dispose())
   let physics: Physics = physicsOf({})
   let mover = createMover(START.x, START.z, START.heading)
   const ball = createBall(2, 0)
@@ -87,9 +89,10 @@ export function createPlayScene(stage: Stage, track: Track, base: string, looks:
   function select(option: PlayerOption): Figure {
     const entity = track.entities[option.entity]
     if (!entity || entity.kind !== 'player') throw new Error(`play: ${option.id} is not a player`)
-    if (avatar) scene.remove(avatar.root)
-    avatar = looks.avatarFor(entity, factory)
-    scene.add(avatar.root)
+    avatar?.dispose()
+    const created: Avatar = looks.avatarFor(entity, factory)
+    avatar = created
+    scene.add(created.root)
     const ratings = ratingsOf(entity)
     physics = physicsOf(ratings)
     mover = createMover(START.x, START.z, START.heading)

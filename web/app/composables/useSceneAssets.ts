@@ -2,12 +2,13 @@ import { toast } from 'vue-sonner'
 import { loadAvatars } from '~/lib/scene/avatar'
 import { createLooks } from '~/lib/scene/looks'
 import { loadTemplate } from '~/lib/scene/template'
-import type { SceneTeams } from '~/lib/scene/presets'
+import type { AvatarFactory } from '~/lib/scene/template'
+import type { PresetListing, SceneTeams } from '~/lib/scene/presets'
 import { SceneLoadError, loadTrack, sceneBase } from '~/lib/scene/track'
 import type { Track } from '~/lib/scene/track'
 import type { Figure, Layer } from '~/lib/query'
 
-export type AvatarFactory = Awaited<ReturnType<typeof loadAvatars>>
+export type { AvatarFactory }
 export type Looks = ReturnType<typeof createLooks>
 
 export interface SceneAssetOptions {
@@ -52,12 +53,12 @@ export function useSceneAssets(match: string, options: SceneAssetOptions) {
   const models = `${baseURL}models/player/`
 
   /** The template presets (tools/template_build.py writes them next to the models); null when they are not built. */
-  async function templatePresets(): Promise<unknown> {
+  async function templatePresets(): Promise<PresetListing | null> {
     const response = await fetch(`${models}presets.json`, { cache: 'no-cache' }).catch(() => null)
-    return response?.ok ? response.json() : null
+    return response?.ok ? response.json() : null // loadTemplate refuses a listing whose default preset is not built
   }
 
-  async function loadFigure(teams: SceneTeams) {
+  async function loadFigure(teams: SceneTeams): Promise<AvatarFactory> {
     const settings = { kit: options.kit, layer: options.layer }
     if (options.figure === 'template') {
       const presets = await templatePresets()

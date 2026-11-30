@@ -1,5 +1,6 @@
 // Where the figures of the squad page stand: the teams one after the other (own team first, then the opponent, then everyone
 // else), each sorted by shirt number, figures without a number last by id, in rows of at most `perRow` figures.
+import { playerLabel } from '~/lib/player/roster'
 import type { PlayerEntity } from '~/lib/scene/meta'
 import type { Track } from '~/lib/scene/track'
 
@@ -75,4 +76,27 @@ export function squadLayout(track: Pick<Track, 'entities' | 'playerSlots' | 'pos
 export function squadExtent(rows: readonly SquadRow[], spacing = SPACING): { halfWidth: number, depth: number } {
   const widest = Math.max(0, ...rows.map((r) => r.figures.length))
   return { halfWidth: Math.max(0, (widest - 1) / 2) * spacing.x + spacing.x / 2, depth: Math.max(0, rows.length - 1) * spacing.z }
+}
+
+/** One team of the figure list, the keyboard and screen-reader way to the figures the canvas shows. */
+export interface SquadTeam {
+  team: string
+  /** Team name of the scene, otherwise its key. */
+  name: string
+  /** In the order of the rows; `label` as the tag above the figure, `name` as the player page lists it (roster.ts playerLabel). */
+  figures: Array<{ id: string, label: string, name: string }>
+}
+
+/** The rows grouped by team for the figure list. */
+export function squadTeams(rows: readonly SquadRow[], track: Pick<Track, 'entities' | 'meta'>): SquadTeam[] {
+  const teams: SquadTeam[] = []
+  for (const row of rows) {
+    let entry = teams.at(-1)
+    if (entry?.team !== row.team) {
+      entry = { team: row.team, name: track.meta.teams[row.team]?.name ?? row.team, figures: [] }
+      teams.push(entry)
+    }
+    for (const f of row.figures) entry.figures.push({ id: f.id, label: f.label, name: playerLabel(track.entities[f.entity] as PlayerEntity, entry.name) })
+  }
+  return teams
 }
