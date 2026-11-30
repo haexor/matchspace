@@ -241,3 +241,11 @@ light spot at a shorts hem). Close-ups of the hips from behind, in front and the
   `adult-male`) and match page at 5 s load and show every figure. opponent-15 in `adult-female` with long sleeves (a local copy of the
   meta): the sleeves and cuffs sit as on the youth; the forearm hanging at the hip cuts into the side of the shirt, and skin shows at the
   side of the shorts, as noted before for the adult presets (not tuned; T032 penetration check still open).
+
+## Header of the single-player page (2026-11-30)
+
+- `/player?match=veo-szene-nah-ki&player=opponent-15` at 1000×800: the layer select sat in an unclosed `w-56` box that also held both
+  links and the status line, so "Steuern (W A S D) →" broke before its arrow onto "Kader" and the status ran down a 220 px column.
+  The box is closed after the select, the links stay together on one line, and the status fills the rest of its row (at least 240 px,
+  otherwise a row of its own). Checked at 400×800, 1000×800 and 1600×900: no overlap; at 1600 everything but the links and the status
+  fits one row, at 400 each control takes a row and the status wraps in full width.
