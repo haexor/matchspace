@@ -1,11 +1,12 @@
 // The template figure (tools/template_build.py): one body built from MakeHuman data per body preset, with face, hair styles and garments as meshes
-// of their own. Same interface as the previous figure (avatar.js): a factory whose create(kit, number, seed, look, outfit, who) returns { root, setPose }.
+// of their own. Same interface as the previous figure (avatar.js): a factory whose create(kit, number, seed, look, outfit, who) returns { root, setPose, dispose }.
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js'
 import type { Layer } from '~/lib/query'
 import { fabricMaterial, skinMaterial, withKnitUv } from './fabric'
 import { bootMaterial, garmentUv } from './garments.js'
+import { disposeFigure } from './figure-dispose'
 import { curlFingers, measureSkull, poseDriver } from './pose-driver'
 import type { SetPose } from './pose-driver'
 import { numberTexture } from './props.js'
@@ -61,10 +62,11 @@ export interface AvatarWho {
   team?: string
 }
 
-/** One figure: its root in the scene and the pose of a frame. */
+/** One figure: its root in the scene, the pose of a frame, and dispose (takes it out of the scene and releases what it made for itself). */
 export interface Avatar {
   root: THREE.Group
   setPose: SetPose
+  dispose: () => void
 }
 
 /** Creates figures (template and previous figure alike; the previous one ignores `who`). */
@@ -113,19 +115,35 @@ function meanColour(texture: THREE.Texture | null | undefined, minAlpha = 0): TH
 }
 
 const faceLoader = new THREE.TextureLoader()
+// ponytail: face textures stay for the whole session (one image per player of the scenes opened); a page that cycles through many scenes would
+// need an eviction here
+const faceTextures = new Map<string, Promise<THREE.Texture>>()
+/** The face image at `url`, loaded once and shared by every figure that shows it (figures never dispose it); a failed load is tried again. */
+export function faceTexture(url: string): Promise<THREE.Texture> {
+  let texture = faceTextures.get(url)
+  if (!texture) {
+    texture = faceLoader.loadAsync(url).then((t) => {
+      t.flipY = false // texture coordinates of glTF count from the top, as the rectangle does
+      t.colorSpace = THREE.SRGBColorSpace
+      t.needsUpdate = true
+      return t
+    })
+    faceTextures.set(url, texture)
+    texture.catch(() => faceTextures.delete(url))
+  }
+  return texture
+}
+
 /**
  * The player's face (tools/face_atlas.py) over the skin texture: inside its rectangle the face image replaces the tinted skin by its alpha
  * (the colours of the front view stay as they are); until it has loaded the skin shows alone.
  */
 function withFace(material: THREE.Material, face: AvatarFace): void {
   const uniforms = { faceMap: { value: null as THREE.Texture | null }, faceRect: { value: face.rect }, faceOn: { value: 0 } }
-  faceLoader.load(face.url, (texture) => {
-    texture.flipY = false // texture coordinates of glTF count from the top, as the rectangle does
-    texture.colorSpace = THREE.SRGBColorSpace
-    texture.needsUpdate = true
+  faceTexture(face.url).then((texture) => {
     uniforms.faceMap.value = texture
     uniforms.faceOn.value = 1
-  })
+  }, (err) => console.warn(`face texture ${face.url} not loaded, the skin shows alone`, err))
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms)
     shader.fragmentShader = shader.fragmentShader
@@ -193,6 +211,7 @@ async function loadPreset(url: string, physical: boolean, { useSheet = true, lay
   template.traverse((o) => { if (isSkinned(o)) meshes[o.name] = o })
   const body = meshes.Body
   if (!body) throw new Error(`${url}: no Body mesh`)
+  const shared = new Set<THREE.Material>(Object.values(meshes).map((m) => m.material)) // every figure of this preset uses them
   for (const m of Object.values(meshes)) {
     const material = m.material
     if (m === body || m.name.startsWith('Garment_')) {
@@ -253,10 +272,11 @@ async function loadPreset(url: string, physical: boolean, { useSheet = true, lay
   const SHEET: Record<string, string> = { Garment_shirt: 'shirt', Garment_shorts: 'shorts', Garment_socks: 'socks' }
 
   /** The shirt with the number printed on the back (shader on the rest position: the shirt has no texture coordinates yet). */
-  function shirtMaterial(colour: THREE.ColorRepresentation, number: number | null) {
+  function shirtMaterial(colour: THREE.ColorRepresentation, number: number | null, textures: THREE.Texture[]) {
     const material = cloth(colour)
     if (number == null) return material
     const map = numberTexture(String(number))
+    textures.push(map)
     material.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, { numberMap: { value: map }, numberPlate: { value: plate } })
       shader.vertexShader = shader.vertexShader
@@ -289,6 +309,7 @@ async function loadPreset(url: string, physical: boolean, { useSheet = true, lay
     const colours = outfit?.flat ?? kit
     const sheet = useSheet && outfit && !outfit.flat && outfit.texture ? outfit : null // the team's kit sheet with this player's number (looks.js kitFor)
     const drop: THREE.Object3D[] = [], add: Array<[THREE.Object3D, THREE.Object3D]> = []
+    const textures: THREE.Texture[] = [] // made for this figure (the kit sheet belongs to looks.js, the face to faceTexture)
     const face = look?.face ?? null
     const skin = face?.skin ?? look?.skin ?? null // with the face of the front view the rest of the skin takes its colour, so they meet without a seam
     const hairMesh = `Hair_${meshes[`Hair_${kit.hairStyle}`] ? kit.hairStyle : HAIR_STYLE}`
@@ -322,7 +343,7 @@ async function loadPreset(url: string, physical: boolean, { useSheet = true, lay
         o.geometry = onSheet(SHEET[o.name]!, o.geometry, sheet)
         o.material = physical ? fabricMaterial({ map: sheet.texture, vertexColors: true }) : new THREE.MeshStandardMaterial({ map: sheet.texture, vertexColors: true, roughness: 0.85, metalness: 0 })
       } else if (o.name === 'Garment_shirt') {
-        o.material = shirtMaterial(colours.shirt, look?.printKept ? null : number)
+        o.material = shirtMaterial(colours.shirt, look?.printKept ? null : number, textures)
       } else if (o.name === 'Garment_shorts') {
         o.material = cloth(colours.shorts)
         o.material.vertexColors = Boolean(o.geometry.attributes.color) // shadow of the shirt hem (tools/template_garments.py)
@@ -341,7 +362,8 @@ async function loadPreset(url: string, physical: boolean, { useSheet = true, lay
     for (const o of drop) o.removeFromParent()
     for (const [parent, o] of add) parent.add(o)
     const { setPose } = driver.attach(model, root, { skull })
-    return { root, setPose }
+    // the garment geometries on a kit sheet are shared by the players of a team (onSheet) and stay with the preset
+    return { root, setPose, dispose: () => disposeFigure(root, { shared, textures }) }
   }
   return { create }
 }

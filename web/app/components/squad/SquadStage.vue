@@ -5,6 +5,7 @@ import { numberSprite } from '~/lib/scene/props'
 import { squadExtent, squadLayout } from '~/lib/squad/layout'
 import type { SquadFigure } from '~/lib/squad/layout'
 import type { PlayerEntity } from '~/lib/scene/meta'
+import type { Avatar } from '~/lib/scene/template'
 import type { Side } from '~/lib/query'
 import type { FrameCallback, Stage, StageStatus } from '~/composables/useThreeStage'
 
@@ -70,17 +71,17 @@ async function build({ renderer, scene, camera, onDispose }: Stage): Promise<Fra
     if (corners.every((c) => { p.copy(c).project(camera); return Math.abs(p.x) < 0.96 && p.y > -0.94 && p.y < 0.82 })) break
   }
 
-  const figures: Array<{ figure: SquadFigure, root: THREE.Object3D }> = []
+  const figures: Array<{ figure: SquadFigure, avatar: Avatar }> = []
   const hits: THREE.Object3D[] = []
   const hitGeometry = new THREE.CylinderGeometry(0.45, 0.45, 1.9, 12)
   const hitMaterial = new THREE.MeshBasicMaterial({ visible: false })
   for (const row of rows) {
     for (const figure of row.figures) {
       const entity = track.entities[figure.entity] as PlayerEntity
-      const avatar = looks.avatarFor(entity, factory!)
+      const avatar: Avatar = looks.avatarFor(entity, factory!)
       avatar.root.position.set(figure.x, 0, figure.z)
       scene.add(avatar.root)
-      figures.push({ figure, root: avatar.root })
+      figures.push({ figure, avatar })
       const tag = numberSprite(figure.label.length > 3 ? '?' : figure.label, track.meta.teams[figure.team]?.color ?? '#555')
       tag.scale.setScalar(0.32)
       tag.position.set(figure.x, 2.05, figure.z)
@@ -117,15 +118,16 @@ async function build({ renderer, scene, camera, onDispose }: Stage): Promise<Fra
     hitGeometry.dispose()
     hitMaterial.dispose()
     sun.shadow.dispose()
+    for (const f of figures) f.avatar.dispose()
   })
 
   let turning = props.turn
   return (dt) => {
     if (props.turn) {
-      for (const f of figures) f.root.rotation.y += dt * TURN_SPEED
+      for (const f of figures) f.avatar.root.rotation.y += dt * TURN_SPEED
     } else {
       const facing = props.side === 'back' ? Math.PI : 0
-      if (turning || figures[0]?.root.rotation.y !== facing) for (const f of figures) f.root.rotation.y = facing
+      if (turning || figures[0]?.avatar.root.rotation.y !== facing) for (const f of figures) f.avatar.root.rotation.y = facing
     }
     turning = props.turn
     controls.update()

@@ -6,6 +6,7 @@ import { playerOptions } from '~/lib/player/roster'
 import type { PlayerOption } from '~/lib/player/roster'
 import type { LookSource } from '~/lib/player/status'
 import type { PlayerEntity } from '~/lib/scene/meta'
+import type { Avatar } from '~/lib/scene/template'
 import type { FrameCallback, Stage, StageStatus } from '~/composables/useThreeStage'
 
 /** One figure on a turntable with its video texture, posed from a frame of the scene. Layer and kit are read when the
@@ -79,24 +80,27 @@ async function build({ renderer, scene, camera, onDispose }: Stage): Promise<Fra
 
   const joints = Array.from({ length: track.joints.length }, () => new THREE.Vector3())
   const mid = new THREE.Vector3()
-  let avatar: ReturnType<typeof looks.avatarFor> | null = null
+  let avatar: Avatar | null = null
   let shown: { id: string, tpose: boolean } | null = null
   let wired = false
   let missing = false
 
+  onDispose(() => avatar?.dispose())
+
   function show(option: PlayerOption, tpose: boolean) {
-    if (avatar) scene.remove(avatar.root)
+    avatar?.dispose()
     const entity = track.entities[option.entity] as PlayerEntity
-    avatar = looks.avatarFor(entity, factory)
-    scene.add(avatar.root)
-    setWireframe(avatar.root, wired)
+    const created: Avatar = looks.avatarFor(entity, factory)
+    avatar = created
+    scene.add(created.root)
+    setWireframe(created.root, wired)
     shown = { id: option.id, tpose }
     const look = looks.lookOf(entity)
     emit('figure', option.id, look ? (look.printKept ? 'videoAndPhoto' : 'video') : 'none')
   }
 
   /** Pose of the frame, centred on the middle of the hip (turntable); the height stays as in the data. */
-  function pose(slot: number, frame: number, figure: NonNullable<typeof avatar>) {
+  function pose(slot: number, frame: number, figure: Avatar) {
     const ok = track.samplePose(slot, frame, { x: 0, z: 0 }, joints)
     if (ok) {
       mid.addVectors(joints[track.jointIndex.lHip]!, joints[track.jointIndex.rHip]!).multiplyScalar(0.5)

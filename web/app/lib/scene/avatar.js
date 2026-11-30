@@ -17,6 +17,7 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { PAD, partOf, reshape, dress } from './avatar-body.js';
 import { garmentBases, dressUp, smoothField, EDGE_SMOOTHING } from './garments.js';
 import { lookCoordinates, LOOK_GLSL, LOOK_VERTEX, LOOK_PASS, lookUniforms } from './avatar-look.js';
+import { disposeFigure } from './figure-dispose';
 import { BONE, curlFingers, measureSkull, poseDriver } from './pose-driver';
 import { numberTexture } from './props.js';
 
@@ -92,6 +93,7 @@ export async function loadAvatars(url, options = {}) {
   const body = all.find((m) => m.geometry.attributes.position.count > 4000 && !m.name.startsWith('Hair_'));
   const brows = all.find((m) => m.name.startsWith('Eyebrows')), eyes = all.find((m) => m.name.startsWith('Eyes'));
   reshape(template, all);
+  const templateMaterials = all.map((m) => m.material);      // shared by every figure, as are the template's geometries and textures
 
   const driver = poseDriver(template);
   const { rest, restDir, shoulderY, shoulderHalf } = driver;
@@ -150,9 +152,11 @@ export async function loadAvatars(url, options = {}) {
   const blank = new THREE.DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1);
   blank.needsUpdate = true;
   // Body: skin and equipment coloured according to the fields; the shirt number is printed onto the shirt.
-  function bodyMaterial(kit, number, look) {
+  function bodyMaterial(kit, number, look, textures) {
     const material = new THREE.MeshStandardMaterial({ roughness: 0.78, metalness: 0 });
-    const uniforms = { numberMap: { value: number === null ? blank : numberTexture(String(number)) }, plate: { value: number === null ? new THREE.Vector4(1, 0, 1, 0) : plate },
+    const numberMap = number === null ? blank : numberTexture(String(number));
+    if (number !== null) textures.push(numberMap);
+    const uniforms = { numberMap: { value: numberMap }, plate: { value: number === null ? new THREE.Vector4(1, 0, 1, 0) : plate },
       kitSkin: { value: kit.skin ?? SKIN }, kitShirt: { value: kit.shirt }, kitShorts: { value: kit.shorts }, kitSock: { value: kit.socks }, kitBoot: { value: BOOT },
       backMap: { value: look?.back?.map ?? blank }, backCell: { value: look?.back?.cell ?? new THREE.Vector4(0, 0, 1, 1) }, backY: { value: look?.back?.y ?? 0 }, backSize: { value: look?.back?.size ?? new THREE.Vector2(1, 1) },
       lookSkin: { value: look?.skin ?? kit.skin ?? SKIN },
@@ -234,6 +238,7 @@ export async function loadAvatars(url, options = {}) {
     const pick = hash(seed);
     const style = HAIR_STYLES[pick % HAIR_STYLES.length], hairColour = kit.hair ?? HAIR_COLOURS[(pick >>> 8) % HAIR_COLOURS.length];
     const drop = [];
+    const textures = [], geometries = [];      // made for this figure (hair materials are cached per colour and shared)
     model.traverse((o) => {
       if (!o.isSkinnedMesh) return;
       o.frustumCulled = false;
@@ -248,7 +253,7 @@ export async function loadAvatars(url, options = {}) {
         o.castShadow = false;
         o.visible = !look?.photo;
       } else {
-        o.material = bodyMaterial(kit, look?.printKept ? null : (number ?? null), look);   // the video texture carries the real print: no second number on top
+        o.material = bodyMaterial(kit, look?.printKept ? null : (number ?? null), look, textures);   // the video texture carries the real print: no second number on top
       }
     });
     for (const o of drop) o.removeFromParent();
@@ -256,8 +261,10 @@ export async function loadAvatars(url, options = {}) {
       let bodyMesh = null;
       model.traverse((o) => { if (o.isSkinnedMesh && o.name === body.name) bodyMesh = o; });
       if (LAYER !== 'skin') for (const m of dressUp(kitBases, bodyMesh, outfit)) {
+        geometries.push(m.geometry);
         if (m.name === 'Kit_shirt' && outfit.flat && number != null) {
           const numberMap = numberTexture(String(number));
+          textures.push(numberMap);
           m.material.onBeforeCompile = (shader) => {
             Object.assign(shader.uniforms, { flatNumberMap: { value: numberMap }, flatNumberPlate: { value: plate } });
             shader.vertexShader = shader.vertexShader
@@ -280,7 +287,8 @@ export async function loadAvatars(url, options = {}) {
     }
     if (LAYER === 'cloth') model.traverse((o) => { if (o.isSkinnedMesh && /^(Hair_|Eyebrows|Eyes)/.test(o.name)) o.visible = false; });
     const { setPose } = driver.attach(model, root, { skull, headScale: (k) => Math.min(1.2, Math.max(1.04, Math.pow(1 / k, 0.75))) });   // the model has the head of an adult: smaller players get a proportionally larger head
-    return { root, setPose };
+    const dispose = () => disposeFigure(root, { shared: new Set([...templateMaterials, ...hairMaterials.values()]), textures, geometries });
+    return { root, setPose, dispose };
   }
   return { create };
 }

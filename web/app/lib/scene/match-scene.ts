@@ -180,7 +180,7 @@ export function createMatchScene(stage: Stage, track: Track, options: MatchScene
     controls.dispose()
     actors.dispose()
     skeletons?.dispose()
-    for (const avatar of avatars.values()) avatar.root.removeFromParent()
+    for (const avatar of avatars.values()) avatar.dispose()
     marker.removeFromParent()
     marker.geometry.dispose()
     marker.material.dispose()
