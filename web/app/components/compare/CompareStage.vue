@@ -64,7 +64,7 @@ async function build({ renderer, scene, camera, onDispose }: Stage): Promise<Fra
     for (const m of disposables) m.dispose()
   })
 
-  const { track, base, looks, avatars } = await props.assets.load()
+  const { track, base, looks, avatars } = await props.assets.load(onDispose)
   const folder = previousMotion(track.meta)
   const previous = folder
     ? await loadTrack(`${base}${folder}`, (url, init) => fetch(url, init), { allowFar: true }).catch((cause) => {
