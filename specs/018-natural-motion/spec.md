@@ -33,6 +33,10 @@ steps that make it safe but also flatten it (found in the current chain):
 - Q: Should players and moments without body readings (motion from running patterns) become livelier too? → A: Yes, but nothing
   invented: the running patterns get natural follow-through of arms, trunk and hips that depends on speed and curve; feints are shown only
   where they are measured.
+- Q: The baseline keeps 76 % of the measured movement in the whole band (slow lean and turning dominate it) but only 40 % of its quick
+  part (2-6 Hz) where the feints are, and keeping more of the quick part raises the jitter slightly above today's tiny level (0.04-0.15°).
+  How are the targets set? → A: The kept share is measured on the quick part (2-6 Hz) with the target of at least 70 %; jitter may rise
+  as long as it stays invisible: at most 0.3° for trunk, pelvis and shoulders and 0.5 cm sideways.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -197,10 +201,11 @@ video file can be written for the same range.
 
 ### Measurable Outcomes
 
-- **SC-001**: In the demo scene, the share of measured trunk, pelvis and shoulder movement (in the range of human body movement) that the
-  viewer shows rises to at least 70 % on average over the players with readings (today's value is measured first and recorded).
-- **SC-002**: The jitter (movement faster than a human body part can turn back and forth) in the shown motion stays at most at today's
-  level in both test scenes.
+- **SC-001**: In the demo scene, the share of the quick part (2-6 Hz) of the measured trunk, pelvis and shoulder movement that the viewer
+  shows rises to at least 70 % on average over the players with readings (baseline 40 %; the whole band 0.5-6 Hz was already at 76 %).
+- **SC-002**: The jitter (movement faster than a human body part can turn back and forth, above 6 Hz) in the shown motion stays invisible
+  in both test scenes: at most 0.3° RMS for trunk lean, twist, pelvis and shoulder tilt and at most 0.5 cm RMS for the sideways shift
+  (baseline 0.04-0.15° and 0.2 cm).
 - **SC-003**: The motion check reports no more rule violations than before in both test scenes (today 0.2 % in the close scene).
 - **SC-004**: For the five largest feint candidates of the demo scene, the owner judges in the comparison view that the figure's movement
   matches the video in direction and timing in at least four of the five.
