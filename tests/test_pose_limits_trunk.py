@@ -65,9 +65,9 @@ def droop(d, side):
 class ShoulderLiftTest(unittest.TestCase):
     def test_a_shrug_is_kept_within_the_fixed_shoulder_width(self):
         d = shoulders(with_legs(standing(5)), 18.0, 18.0)
-        d[4:] = shoulders(d[4:], 14.0, 14.0)                         # one frame with both shoulders raised by 4°
+        d[4:] = shoulders(d[4:], 16.0, 16.0)                         # one frame with both shoulders raised by 2°
         out = pl.limit_directions(d, freedom=np.ones(len(d)))
-        self.assertAlmostEqual(droop(out[4:], "l"), 14.0, places=4)
+        self.assertAlmostEqual(droop(out[4:], "l"), 16.0, places=4)
         width = np.abs(out[:, I["lShoulder"], 0] - out[:, I["rShoulder"], 0])
         self.assertLessEqual(width.max() / np.median(width) - 1, pl.SHRUG_WIDTH + 1e-9)
 

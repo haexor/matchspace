@@ -50,8 +50,9 @@ MAX_LEAN = 35 * DEG
 SHOULDER_DROOP = 18 * DEG   # shoulder joints lie slightly below the base of the neck
 DROOP_RANGE = (SHOULDER_DROOP - 25 * DEG, SHOULDER_DROOP + 12 * DEG)   # shoulders raised (shrug) up to 25°, lowered up to 12° from the rest
 # The skeleton keeps the base of the neck -> shoulder joint length fixed, so raising a shoulder widens the shoulders (a real shrug narrows them
-# slightly): around the player's usual droop the shoulder width may change by at most this share (the drawn shoulder line is a bone of fixed length).
-SHRUG_WIDTH = 0.025
+# slightly): against the rest droop (frames without a reading hang at it) the shoulder width may change by at most this share, so that
+# the drawn shoulder line stays a bone of fixed length within the 3 % of tools/check_motion.py whatever the player's mix of frames.
+SHRUG_WIDTH = 0.015
 MAX_PELVIS_TILT = 20 * DEG  # the hip line may tilt this far against the plane square to the trunk (standing on one leg, hip drop in a feint: 5-15°)
 # Body proportions as a share of the "chain" leg (hip-knee-ankle) plus trunk (hip line to shoulder line). The chain is what
 # can be measured most reliably from the detected keypoints; the shares are measured on the keypoints of all
@@ -152,10 +153,8 @@ def limit_directions(d, max_lean=MAX_LEAN, freedom=None):
     chest = np.cross(flat, up)
     chest_up = unit(up - dot(up, line) * line)   # up of the shoulder girdle: square to the shoulder line
     read = {side: np.clip(np.arcsin(np.clip(-dot(unit(x[:, I[side + "Shoulder"]]), chest_up), -1, 1)), *DROOP_RANGE) for side in "lr"}
-    both = np.concatenate([read["l"][free[:, 0] > 0], read["r"][free[:, 0] > 0]])
-    usual = float(np.clip(np.nanmedian(both), *DROOP_RANGE)) if len(both) else SHOULDER_DROOP
-    lowest = math.acos(min(1.0, math.cos(usual) * (1 + SHRUG_WIDTH)))
-    highest = math.acos(math.cos(usual) * (1 - SHRUG_WIDTH))
+    lowest = math.acos(min(1.0, math.cos(SHOULDER_DROOP) * (1 + SHRUG_WIDTH)))
+    highest = math.acos(math.cos(SHOULDER_DROOP) * (1 - SHRUG_WIDTH))
     for side, sign in (("l", 1.0), ("r", -1.0)):
         # how far the shoulder joint hangs below the base of the neck, as read (a shrug raises it), within the human range and the fixed length
         droop = free * np.clip(read[side], lowest, highest) + (1 - free) * SHOULDER_DROOP
