@@ -116,3 +116,12 @@ Results of the image and measurement checks of the tasks, newest last. Screensho
 - Owner: the shirt sleeves stand off the arm, as the collar did. The shirt kept its 2 cm distance up to the sleeve end; now it
   comes down to 11 mm (outside the base layer: 6 mm plus 2 mm thickness) over the last 8 cm of the sleeve. Close-ups of own-6
   (posed, front and back) and opponent-15 (T-pose, back): the sleeve ends lie on the arm.
+
+## T042 – physical skin and fabric (2026-11-30)
+
+- `fx=1`: shirt, shorts, socks, base layer and gloves are knitted fabric (`web/app/lib/scene/fabric.js`): a stitch relief as normal
+  map (made in the viewer, 2.5 mm stitches, on coordinates projected from the rest pose, so the kit sheet coordinates stay as they
+  are) and sheen; skin `MeshPhysicalMaterial` with a reddish sheen at grazing angles. `fx=0`: the plain materials as before.
+- First try: a white sheen over the kit-sheet shirts made the green shirt look milky, and the relief showed moiré at mid distance;
+  now a weak grey sheen on sheet garments and a flatter relief. Close-ups of own-6 and opponent-15 with `fx=0` and `fx=1`: same
+  colours, fine knit visible up close; squad page from afar: no moiré.

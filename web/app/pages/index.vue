@@ -28,7 +28,7 @@ const frame = ref(0)
 const view = reactive<MatchState>({ playing: false, mode: q.mode, selected: -1, look: q.look, speed: 1 })
 const showReference = ref(true)
 
-const assets = useSceneAssets(q.match, { allowFar: q.far, kit: q.kit, layer: q.layer, figure: q.figure })
+const assets = useSceneAssets(q.match, { allowFar: q.far, kit: q.kit, layer: q.layer, figure: q.figure, fx: q.fx })
 const { canOpenAnyway, openAnyway } = assets
 /** Directory url of the scene data (known once it is loaded). */
 const base = ref('')

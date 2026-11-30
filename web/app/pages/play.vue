@@ -9,7 +9,7 @@ import type { StageStatus } from '~/composables/useThreeStage'
 const { t } = useI18n({ useScope: 'global' })
 const q = parsePlayQuery(useRoute().query)
 useHead({ title: () => t('play.title') })
-const assets = useSceneAssets(q.match, { allowFar: q.far, kit: q.kit, layer: 'both', figure: q.figure })
+const assets = useSceneAssets(q.match, { allowFar: q.far, kit: q.kit, layer: 'both', figure: q.figure, fx: q.fx })
 
 const players = shallowRef<PlayerOption[]>([])
 const player = ref<string | null>(q.player)

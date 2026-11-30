@@ -13,7 +13,7 @@ const router = useRouter()
 const q = parseSquadQuery(route.query)
 useHead({ title: () => t('squad.title') })
 
-const options = reactive({ allowFar: q.far, kit: q.kit, layer: 'both' as const, figure: q.figure })
+const options = reactive({ allowFar: q.far, kit: q.kit, layer: 'both' as const, figure: q.figure, fx: q.fx })
 const assets = useSceneAssets(q.match, options)
 const turn = ref(q.turn)
 const back = ref(q.side === 'back')

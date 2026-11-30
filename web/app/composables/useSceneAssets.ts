@@ -17,6 +17,8 @@ export interface SceneAssetOptions {
   layer: Layer
   /** Body model: the built template (falls back to the previous model, with a warning, while it is missing) or the previous one. */
   figure: Figure
+  /** fx=0 of the address: plain materials instead of the physical skin and fabric of the template figure. */
+  fx?: boolean
 }
 
 export interface SceneAssets {
@@ -58,7 +60,7 @@ export function useSceneAssets(match: string, options: SceneAssetOptions) {
     const settings = { kit: options.kit, layer: options.layer }
     if (options.figure === 'template') {
       const presets = await templatePresets()
-      if (presets) return loadTemplate({ presets, base: models })
+      if (presets) return loadTemplate({ presets, base: models, physical: options.fx ?? true })
       warn('templateMissing')
     }
     return loadAvatars(`${models}player.glb`, settings)

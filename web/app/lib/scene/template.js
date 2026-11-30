@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import { fabricMaterial, skinMaterial, withKnitUv } from './fabric.js';
 import { bootMaterial, garmentUv, shade } from './garments.js';
 import { curlFingers, measureSkull, poseDriver } from './pose-driver.js';
 import { numberTexture } from './props.js';
@@ -57,7 +58,7 @@ function tint(material, target, mean) {
 }
 
 /** One preset: the loaded model prepared for driving, and a create function. */
-async function loadPreset(url) {
+async function loadPreset(url, physical) {
   const gltf = await new GLTFLoader().loadAsync(url);
   const template = gltf.scene;
   template.updateMatrixWorld(true);
@@ -86,7 +87,8 @@ async function loadPreset(url) {
   const { rest } = driver;
   const plate = new THREE.Vector4(NUMBER.halfWidth, rest.Hips.p.y + NUMBER.centre * (rest.LeftArm.p.y - rest.Hips.p.y), NUMBER.halfHeight, 1);
 
-  const cloth = (colour) => new THREE.MeshStandardMaterial({ color: colour, roughness: 0.85, metalness: 0 });
+  // physical (fx=1): knitted fabric with stitch relief and sheen (fabric.js); otherwise plain cloth
+  const cloth = (colour) => (physical ? fabricMaterial({ color: colour }) : new THREE.MeshStandardMaterial({ color: colour, roughness: 0.85, metalness: 0 }));
   // Where the kit sheet lies on the garments (garments.js): the sleeve from the shoulder joint over half the upper arm, as tools/template_garments.py cuts it
   const sleeve = {};
   for (const [side, s] of [['Left', 'l'], ['Right', 'r']]) {
@@ -108,6 +110,7 @@ async function loadPreset(url) {
       const g = source.index ? source.toNonIndexed() : source.clone();
       g.setAttribute('uv', new THREE.BufferAttribute(garmentUv(name, g, kit, sheetCtx), 2));
       if (!g.attributes.color) g.setAttribute('color', new THREE.BufferAttribute(shade(name, g), 3));
+      if (physical) withKnitUv(g);
       byLayout.set(name, g);
     }
     return byLayout.get(name);
@@ -155,6 +158,7 @@ async function loadPreset(url) {
     const hairMesh = `Hair_${meshes[`Hair_${kit.hairStyle}`] ? kit.hairStyle : HAIR_STYLE}`;
     model.traverse((o) => {
       if (!o.isSkinnedMesh) return;
+      if (physical && o.name.startsWith('Garment_') && o.name !== 'Garment_boots') withKnitUv(o.geometry);      // shared by all players; added once
       o.frustumCulled = false;
       o.castShadow = true;      // no receiveShadow: with the stage lights the figure shadowing itself gives a scaly pattern (shadow acne)
       if (o.name.startsWith('Hair_')) {
@@ -172,11 +176,11 @@ async function loadPreset(url) {
         if (kit.hair) browColour(o.material, kit.hair.clone().lerp(skin ?? skinMean, BROW_TO_SKIN));
         o.castShadow = false;
       } else if (o.name === 'Body') {
-        o.material = o.material.clone();
+        o.material = physical ? skinMaterial(o.material) : o.material.clone();
         tint(o.material, skin, skinMean);
       } else if (sheet && SHEET[o.name]) {
         o.geometry = onSheet(SHEET[o.name], o.geometry, sheet);
-        o.material = new THREE.MeshStandardMaterial({ map: sheet.texture, vertexColors: true, roughness: 0.85, metalness: 0 });
+        o.material = physical ? fabricMaterial({ map: sheet.texture, vertexColors: true }) : new THREE.MeshStandardMaterial({ map: sheet.texture, vertexColors: true, roughness: 0.85, metalness: 0 });
       } else if (o.name === 'Garment_shirt') {
         o.material = shirtMaterial(colours.shirt, look?.printKept ? null : number);
       } else if (o.name === 'Garment_shorts') {
@@ -204,11 +208,12 @@ async function loadPreset(url) {
 
 /**
  * Factory of the template figure: presets (web/models/player/presets.json, written by tools/template_build.py) and the folder of the models.
- * Only the default preset is used so far; the per-team preset follows with the adaptation per player.
+ * Only the default preset is used so far; the per-team preset follows with the adaptation per player. physical (fx=1): knitted fabric and
+ * physical skin (fabric.js); false: plain materials.
  */
-export async function loadTemplate({ presets, base }) {
+export async function loadTemplate({ presets, base, physical = true }) {
   const name = presets?.default;
   const built = presets?.built?.[name];
   if (!built) throw new Error(`template preset ${name} is not built`);
-  return loadPreset(`${base}${built.file}`);
+  return loadPreset(`${base}${built.file}`, physical);
 }
