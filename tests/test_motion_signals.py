@@ -1,0 +1,97 @@
+import math
+import unittest
+
+import numpy as np
+
+from tests import helpers  # noqa: F401  (makes tools/ importable)
+import motion_signals as ms
+from synth_poses import I
+
+FPS = 25
+
+
+def standing(T):
+    """Bone directions (T, 20, 3) of an upright player facing +y (left = -x)."""
+    d = np.zeros((T, 20, 3))
+    d[:, I["neck"]] = (0, 0, 1)
+    d[:, I["lHip"]], d[:, I["rHip"]] = (-1, 0, 0), (1, 0, 0)
+    d[:, I["lShoulder"]], d[:, I["rShoulder"]] = (-0.95, 0, -0.31), (0.95, 0, -0.31)
+    return d
+
+
+def tilt_pelvis(d, deg):
+    """Hip line tilted by deg per frame (left hip up for positive values)."""
+    out = d.copy()
+    r = np.radians(deg)
+    out[:, I["lHip"]] = np.stack([-np.cos(r), np.zeros_like(r), np.sin(r)], axis=1)
+    out[:, I["rHip"]] = -out[:, I["lHip"]]
+    return out
+
+
+class SeriesTest(unittest.TestCase):
+    def test_upright_player_has_zero_angles(self):
+        s = ms.series(standing(10), np.zeros((10, 3)))
+        for part in ("trunkLean", "trunkPitch", "trunkTwist", "pelvisTilt", "shoulderTilt", "sideShift"):
+            np.testing.assert_allclose(s[part], 0, atol=1e-9, err_msg=part)
+
+    def test_pelvis_tilt_and_side_shift_have_their_sign_and_unit(self):
+        d = tilt_pelvis(standing(3), np.array([0.0, 10.0, -10.0]))
+        offset = np.array([[0, 0, 0], [-0.05, 0, 0], [0.05, 0, 0]])   # left is -x
+        s = ms.series(d, offset)
+        np.testing.assert_allclose(s["pelvisTilt"], [0, 10, -10], atol=1e-6)
+        np.testing.assert_allclose(s["sideShift"], [0, 5, -5], atol=1e-6)
+
+    def test_missing_frames_stay_missing(self):
+        d = standing(4)
+        d[2] = np.nan
+        s = ms.series(d, np.zeros((4, 3)))
+        self.assertTrue(np.isnan(s["trunkLean"][2]))
+        self.assertFalse(np.isnan(s["trunkLean"][1]))
+
+
+class CompareTest(unittest.TestCase):
+    t = np.arange(200) / FPS
+    raw = 8 * np.sin(2 * math.pi * 2 * t)
+
+    def test_identical_motion_is_kept_completely(self):
+        c = ms.compare(self.raw, self.raw.copy(), FPS)
+        self.assertAlmostEqual(c["kept"], 1.0, places=6)
+        self.assertAlmostEqual(c["correlation"], 1.0, places=6)
+
+    def test_half_the_amplitude_keeps_half(self):
+        self.assertAlmostEqual(ms.compare(self.raw, self.raw / 2, FPS)["kept"], 0.5, places=6)
+
+    def test_a_late_copy_correlates_less(self):
+        late = np.roll(self.raw, 3)
+        self.assertLess(ms.compare(self.raw, late, FPS)["correlation"], 0.9)
+
+    def test_fast_noise_counts_as_jitter_only(self):
+        noise = 2 * np.sin(2 * math.pi * 11 * self.t)
+        c = ms.compare(self.raw, self.raw + noise, FPS)
+        self.assertGreater(c["kept"], 0.9)
+        self.assertGreater(c["jitter"], 0.8)
+        self.assertLess(ms.compare(self.raw, self.raw, FPS)["jitter"], 0.1)
+
+    def test_short_gaps_are_bridged_long_ones_split(self):
+        raw = self.raw.copy()
+        raw[50:52] = np.nan
+        self.assertEqual(ms.compare(raw, self.raw, FPS)["frames"], 200)
+        raw[100:140] = np.nan
+        c = ms.compare(raw, self.raw, FPS)
+        self.assertLess(c["frames"], 200)
+        self.assertAlmostEqual(c["kept"], 1.0, places=2)
+
+    def test_no_overlap_gives_no_number(self):
+        c = ms.compare(np.full(200, np.nan), self.raw, FPS)
+        self.assertIsNone(c["kept"])
+        self.assertIsNone(c["correlation"])
+
+    def test_speed_is_the_change_over_a_fifth_of_a_second(self):
+        x = np.where(np.arange(100) < 50, 0.0, 10.0)
+        v = ms.speed(x, FPS)
+        self.assertGreater(np.nanmax(v), 5)
+        self.assertTrue(abs(int(np.nanargmax(v)) - 50) <= 2)
+
+
+if __name__ == "__main__":
+    unittest.main()
