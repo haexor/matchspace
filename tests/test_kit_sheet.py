@@ -47,6 +47,12 @@ class SleevesTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             kit_sheet.sleeves_of({"sleeves": "three-quarter"})
 
+    def test_explicit_empty_values_are_refused_only_missing_or_null_default(self):
+        self.assertEqual(kit_sheet.sleeves_of({"sleeves": None}), "short")
+        for value in (False, "", 0):
+            with self.assertRaises(ValueError):
+                kit_sheet.sleeves_of({"sleeves": value})
+
 
 def sheet_with_items():
     """Sheet (1024 × 1024, light grey background) with six pieces: two per row, left and right."""
@@ -131,6 +137,13 @@ class ShirtShapeTest(unittest.TestCase):
         self.assertAlmostEqual(s["sleeveW"][0], 0.22, delta=0.05)      # sleeve width at the root perpendicular to the axis: rows 12 to 90 times the cosine of the sleeve angle
         self.assertLess(s["sleeveW"][1], s["sleeveW"][0])              # shorter at the cuff than at the root
         self.assertAlmostEqual(s["sleeveS"][1], 51 / 280, delta=0.06)
+
+    def test_a_stripe_in_the_background_colour_does_not_narrow_the_torso(self):
+        m = shirt_mask()
+        m[154:210, 145:155] = False                                    # enclosed in the torso: a pattern, not the edge of the shirt
+        s = kit_sheet.shirt_shape(m)
+        self.assertAlmostEqual(s["body"][0], 70 / 300, delta=0.01)
+        self.assertAlmostEqual(s["body"][1], 230 / 300, delta=0.01)
 
     def test_a_long_sleeve_spread_out_reaches_far_beyond_the_torso(self):
         # the layout the prompt asks for: long sleeves stretched out sideways at a gentle slant; the torso is still read where it is

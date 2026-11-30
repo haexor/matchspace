@@ -35,7 +35,9 @@ SLEEVES = ("short", "long")
 
 def sleeves_of(team):
     """Sleeve length of a team's shirt from its facts (`sleeves` in TEAMS.json): short unless it says long."""
-    value = (team or {}).get("sleeves") or "short"
+    value = (team or {}).get("sleeves")
+    if value is None:
+        return "short"
     if value not in SLEEVES:
         raise ValueError(f"sleeves must be one of {SLEEVES}, not {value!r}")
     return value
@@ -117,6 +119,15 @@ def front_neckline(shirt):
     return {"depth": round(max(lowest / h - COLLAR_BAND, 0.0), 4), "half": NECK_HALF}
 
 
+def _fill_holes(mask):
+    """The silhouette with the background regions that do not touch its surroundings filled (a pattern with background-coloured stripes)."""
+    h, w = mask.shape
+    padded = np.ones((h + 2, w + 2), np.uint8)      # background is 1, the frame around the sheet too
+    padded[1:-1, 1:-1] = ~mask
+    cv2.floodFill(padded, np.zeros((h + 4, w + 4), np.uint8), (0, 0), 2)      # the background around the shirt becomes 2; what stays 1 is enclosed
+    return mask | (padded[1:-1, 1:-1] == 1)
+
+
 def shirt_shape(mask):
     """Shape of the shirt on the sheet from its silhouette (bool, height × width of the shirt rectangle), everything as a share of the rectangle (x, y):
     body = [left edge, right edge, top edge of the torso] (median over the rows 55 to 75 % of the height, or the centre column),
@@ -124,7 +135,9 @@ def shirt_shape(mask):
     sleeveW = width of the sleeve perpendicular to the axis (share of the rectangle height) at the root and at the cuff (the viewer uses it to keep the mapping inside the sleeve area). None if the shirt has no sleeve."""
     h, w = mask.shape
     # per row the run of the silhouette through the middle: the cuffs of long sleeves can reach down into these rows beside the torso
-    runs = [_run_around(np.nonzero(mask[r])[0], w / 2) for r in range(int(0.55 * h), int(0.75 * h)) if mask[r].any()]
+    # (enclosed holes, e.g. a background-coloured stripe of the pattern, do not split the torso: they are filled first)
+    solid = _fill_holes(mask)
+    runs = [_run_around(np.nonzero(solid[r])[0], w / 2) for r in range(int(0.55 * h), int(0.75 * h)) if solid[r].any()]
     left = float(np.median([lo for lo, _ in runs])) / w
     right = float(np.median([hi for _, hi in runs])) / w
     col = np.nonzero(mask[:, w // 2])[0]
