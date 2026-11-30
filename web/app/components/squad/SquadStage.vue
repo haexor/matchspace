@@ -74,6 +74,7 @@ async function build({ renderer, scene, camera, onDispose }: Stage): Promise<Fra
 
   const figures: Array<{ figure: SquadFigure, avatar: Avatar }> = []
   const hits: THREE.Object3D[] = []
+  const tags: THREE.Sprite[] = []
   const hitGeometry = new THREE.CylinderGeometry(0.45, 0.45, 1.9, 12)
   const hitMaterial = new THREE.MeshBasicMaterial({ visible: false })
   for (const row of rows) {
@@ -87,6 +88,7 @@ async function build({ renderer, scene, camera, onDispose }: Stage): Promise<Fra
       tag.scale.setScalar(0.32)
       tag.position.set(figure.x, 2.05, figure.z)
       scene.add(tag)
+      tags.push(tag)
       const hit = new THREE.Mesh(hitGeometry, hitMaterial)
       hit.position.set(figure.x, 0.95, figure.z)
       hit.userData.squadId = figure.id
@@ -120,6 +122,10 @@ async function build({ renderer, scene, camera, onDispose }: Stage): Promise<Fra
     hitMaterial.dispose()
     sun.shadow.dispose()
     for (const f of figures) f.avatar.dispose()
+    for (const tag of tags) { // each tag drew its own number texture (props.js numberSprite); the sprite geometry is three's shared one
+      tag.material.map?.dispose()
+      tag.material.dispose()
+    }
   })
 
   let turning = props.turn
