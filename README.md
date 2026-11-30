@@ -16,17 +16,25 @@ The viewer is a Nuxt 4 app in `web/` (static build; Node and pnpm come from the 
 the Python tools `viewer_shot.py`, `avatar_bake.py` and `review_server.py` need it. Texts are in `web/i18n/locales/{de,en}.json`:
 the browser language selects German or English (default German). More in `web/README.md`.
 
-Pages: `/` (match viewer), `/player` (single player), `/play` (play preview), `/review` (review tool, only behind
-`tools/review_server.py`).
+Pages: `/` (match viewer), `/player` (single player), `/squad` (every figure of a scene in the T-pose, one row per team, a click
+opens it on `/player`), `/play` (play preview), `/review` (review tool, only behind `tools/review_server.py`).
 
 URL parameters of `/`: `?match=game1` (folder under `web/data/`), `&t=600` (start time in
 seconds), `&mode=free|follow|fp`, `&player=own-9`, `&look=body|sticks|simple` (body model,
 stick skeleton or simple figure), `&zoom=0.5` (camera distance when following), `&orbit=90` and
 `&tilt=0.5` (direction and height of the follow camera), `&view=top`, `&ui=0` (without controls, for
 videos), `&labels=0` (without number tags and rings). Further parameters: `trail`, `ref`, `bake`, `kit`, `layer`, `far`.
-`/player` takes `match`, `player`, `frame`, `tpose`, `layer`, `kit`, `cam`; `/play` takes `match`, `player`, `kit`.
+`/player` takes `match`, `player`, `frame`, `tpose`, `turn=0` (turntable stands still), `layer`, `kit`, `cam`; `/squad` takes `match`,
+`turn=0`, `side=back`; `/play` takes `match`, `player`, `kit`. On all of them `figure=legacy` shows the previous body model instead of
+the template figure, and `fx=0` renders without ambient occlusion, edge smoothing and the physical skin and fabric (for comparison and
+slow machines). The page writes its mean frame time to `<html data-frame-ms>` (`viewer_shot.py --frame-time`).
 
-The body model is located at `web/models/player/player.glb` (source and licence in `LICENSE.txt` next to it); if it is missing, the viewer shows stick skeletons.
+The figures are the template figure (`web/models/player/template-<preset>.glb`, built with `tools/template_build.py PRESET` from
+MakeHuman/MPFB data, CC0; presets with age, sex and build in `tools/template_presets.json`). A team wears the default preset (the own
+youth team), the referee `adult-male`, any team the preset `teams.<team>.figure` of the scene names (`tools/kit_sheet.py ... --scene
+SCENE --figure PRESET`). Hair style and colour, skin colour and the face come per player from the image-AI views (see below). While no
+template is built, the viewer falls back, with a warning, to the previous body model `web/models/player/player.glb` (source and
+licence in `LICENSE.txt` next to it); if that is missing too, it shows stick skeletons.
 It supplies only the shape. The appearance comes from the video: If a match has a `looks.png` (see
 `veo_looks.py` below), each figure wears the colours its player has in the video (shirt, shorts, socks,
 boots, skin, hair). Without it, the kit is one colour per body region; the default is the

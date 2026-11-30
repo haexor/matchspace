@@ -176,3 +176,23 @@ light spot at a shorts hem). Close-ups of the hips from behind, in front and the
 - Close-ups (device scale 2, front) of own-6, opponent-15, own-1008, opponent-1004 next to their views: features in place, no
   double features, no visible seam. Limits: the face of the view is about 110 px wide, so it is soft up close; its light is that
   of the view (front light) on top of the viewer's.
+
+## T030, T037, T038, T043, T024, T050, T051 – presets per team, frame time, final checks (2026-11-30)
+
+- `adult-male` and `adult-female` built with the same command (5.7 and 5.8 MB). The viewer loads only the presets the scene's teams
+  wear (`web/app/lib/scene/presets.ts`): default for the teams, `adult-male` for the referee, `teams.<team>.figure` where the scene
+  names one (`tools/kit_sheet.py ... --scene SCENE --figure PRESET`, unknown preset → exit with the list). Shown on the opponents with
+  `adult-female` (a copy of the meta, restored afterwards): adult proportions, bust, longer legs; referee taller in `adult-male`. Not
+  tuned (FR-006a only asks for the proof): on both adult presets skin shows through the side of the shorts, the shirt is tight at
+  the bust of `adult-female` (31 folded faces).
+- Hair per player (T038): see the hair entry above; squad page pairs: own-15 (black hair) next to opponent-1004 (light brown),
+  own-1008 (dark skin) next to opponent-15 (light skin): they differ in hair and skin and not otherwise.
+- Frame time: every stage writes its mean over 5 s to `<html data-frame-ms>`, `viewer_shot.py --frame-time` prints it. Here only
+  software WebGL (llvmpipe): demo scene 2.1 s per frame with `fx=0`, 6.4 s with `fx=1`; says nothing about a GPU. The measurement
+  on the owner's laptop (SC-006, ≥ 30 fps) is open.
+- Playback of the demo scene at 2, 5 and 8 s (follow camera on own-6): no console errors, feet on the grass, no stray limbs.
+- All checks: `pnpm -C web lint`, `typecheck`, `test` (229), `generate`; `python -m unittest discover tests` (943). One network test
+  (review server) failed once with a broken pipe and passed on the next run.
+- Not done in this feature: skin normal and roughness maps (T020), the automatic penetration check (T032); owner acceptance (T052)
+  and with it the removal of the previous figure (T053) are still to come. `graphify-out/` is git-ignored and refreshed on `main`
+  after the merge (constitution: not on a feature worktree).

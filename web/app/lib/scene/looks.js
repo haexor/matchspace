@@ -126,7 +126,7 @@ export function createLooks(meta, base, onWarning = () => {}) {
     if (hair?.colour) kit.hair = new THREE.Color().setRGB(hair.colour[0] / 255, hair.colour[1] / 255, hair.colour[2] / 255, THREE.SRGBColorSpace);
     else if (look) kit.hair = hairOf(look);
     if (hair?.style) kit.hairStyle = hair.style;
-    return factory.create(kit, entity.label ? null : entity.number, entity.id, look, outfitOf(entity));
+    return factory.create(kit, entity.label ? null : entity.number, entity.id, look, outfitOf(entity), { team: entity.team });      // the template chooses its preset by team
   }
 
   return { loadLooks, lookOf, hairOf, kitOf, outfitOf, avatarFor };

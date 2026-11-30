@@ -2,6 +2,7 @@ import { toast } from 'vue-sonner'
 import { loadAvatars } from '~/lib/scene/avatar'
 import { createLooks } from '~/lib/scene/looks'
 import { loadTemplate } from '~/lib/scene/template'
+import type { SceneTeams } from '~/lib/scene/presets'
 import { SceneLoadError, loadTrack, sceneBase } from '~/lib/scene/track'
 import type { Track } from '~/lib/scene/track'
 import type { Figure, Layer } from '~/lib/query'
@@ -56,11 +57,11 @@ export function useSceneAssets(match: string, options: SceneAssetOptions) {
     return response?.ok ? response.json() : null
   }
 
-  async function loadFigure() {
+  async function loadFigure(teams: SceneTeams) {
     const settings = { kit: options.kit, layer: options.layer }
     if (options.figure === 'template') {
       const presets = await templatePresets()
-      if (presets) return loadTemplate({ presets, base: models, physical: options.fx ?? true })
+      if (presets) return loadTemplate({ presets, base: models, physical: options.fx ?? true, teams })
       warn('templateMissing')
     }
     return loadAvatars(`${models}player.glb`, settings)
@@ -75,7 +76,7 @@ export function useSceneAssets(match: string, options: SceneAssetOptions) {
       })
       const looks = createLooks(track.meta, base, (code) => warn(code))
       const avatars = track.poses
-        ? Promise.all([loadFigure(), looks.loadLooks()])
+        ? Promise.all([loadFigure(track.meta.teams ?? {}), looks.loadLooks()])
           .then(([factory]): AvatarFactory | null => factory)
           .catch((cause) => {
             console.error('the body model or the looks could not be loaded', cause) // the toast names no reason

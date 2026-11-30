@@ -43,6 +43,14 @@ class UrlTest(unittest.TestCase):
         self.assertEqual(url, "http://127.0.0.1:8000/squad?match=scene&turn=0&side=back")
 
 
+class FrameLineTest(unittest.TestCase):
+    def test_milliseconds_and_frames_per_second(self):
+        self.assertEqual(vs.frame_line(20.0), "frame time: 20.0 ms (50 fps)")
+
+    def test_no_measurement(self):
+        self.assertEqual(vs.frame_line(None), "frame time: not measured")
+
+
 class ServeTest(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()

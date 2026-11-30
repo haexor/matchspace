@@ -156,6 +156,36 @@ class ToSceneTest(unittest.TestCase):
             self.assertTrue((scene / "kit" / "own.png").exists())
 
 
+
+class FigureTest(unittest.TestCase):
+    def scene(self, tmp):
+        import json
+        from pathlib import Path
+        scene = Path(tmp) / "scene"
+        scene.mkdir()
+        (scene / "meta.json").write_text(json.dumps({"teams": {"own": {"name": "Wir", "color": "#d7263d"}}}))
+        return scene
+
+    def test_the_preset_is_entered_for_the_team(self):
+        import json
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            scene = self.scene(tmp)
+            kit_sheet.set_figure(scene, "own", "adult-female")
+            self.assertEqual(json.loads((scene / "meta.json").read_text())["teams"]["own"]["figure"], "adult-female")
+
+    def test_an_unknown_preset_or_team_stops_with_the_known_ones(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            scene = self.scene(tmp)
+            with self.assertRaises(SystemExit) as stop:
+                kit_sheet.set_figure(scene, "own", "youth-10-male")
+            self.assertIn("youth-14-male", str(stop.exception))
+            with self.assertRaises(SystemExit) as stop:
+                kit_sheet.set_figure(scene, "guests", "adult-male")
+            self.assertIn("own", str(stop.exception))
+
+
 class SpeckTest(unittest.TestCase):
     def sheet(self):
         img = np.full((1024, 1024, 3), 217, np.uint8)

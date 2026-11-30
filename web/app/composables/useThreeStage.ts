@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { SceneLoadError } from '~/lib/scene/track'
 import { createPostfx, postfxOptions } from '~/lib/scene/postfx'
+import { createFrameMeter } from '~/lib/scene/frame-meter'
 
 export type StageStatus = 'loading' | 'ready' | 'error'
 
@@ -105,7 +106,10 @@ export function useThreeStage(
     })
     if (disposed) return
     let last = performance.now()
+    const meter = createFrameMeter()
     r.setAnimationLoop((now: number) => {
+      const mean = meter.tick(now)
+      if (mean !== null) document.documentElement.dataset.frameMs = mean.toFixed(1)      // tools/viewer_shot.py --frame-time
       const dt = Math.max(0, (now - last) / 1000)
       last = now
       frame(dt, now)

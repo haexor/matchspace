@@ -99,6 +99,25 @@ def serve(web=None, build=None):
     return server
 
 
+FRAME_MS = "document.documentElement.dataset.frameMs"
+
+
+def read_frame_time(page, timeout=20000):
+    """Mean frame time (ms) the page reports after its first full window, or None."""
+    try:
+        page.wait_for_function(f"Boolean({FRAME_MS})", timeout=timeout)
+        return float(page.evaluate(FRAME_MS))
+    except Exception:   # noqa: BLE001 - no measurement is a message, not an abort
+        return None
+
+
+def frame_line(ms):
+    """Report line of a frame time measurement."""
+    if ms is None or ms <= 0:
+        return "frame time: not measured"
+    return f"frame time: {ms:.1f} ms ({1000 / ms:.0f} fps)"
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("scene")
@@ -116,6 +135,7 @@ def main():
     ap.add_argument("--query", default="", help="further query parameters, for example \"turn=0&side=back\"")
     ap.add_argument("--web", help="web folder that serves /data/ and /models/ (default: web/ of this checkout)")
     ap.add_argument("--scale", type=float, default=1.0, help="device pixel ratio of the screenshot (3 for close-ups)")
+    ap.add_argument("--frame-time", action="store_true", help="also print the mean frame time the page measures (<html data-frame-ms>, 5 s windows)")
     a = ap.parse_args()
     from playwright.sync_api import sync_playwright
     server = serve(a.web)
@@ -142,9 +162,13 @@ def main():
                 page.wait_for_timeout(120)
             page.wait_for_timeout(1500)
         page.screenshot(path=a.output)
+        if a.frame_time:
+            frame_ms = read_frame_time(page)
         browser.close()
     server.shutdown()
     print(f"-> {a.output}")
+    if a.frame_time:
+        print(frame_line(frame_ms))
     for line in problems[:10]:
         print(line)
     if problems:

@@ -9,6 +9,7 @@ the pieces separately on a neutral background: shirt front and back (without num
 Usage (key OPENROUTER_API_KEY from the environment or .env in the project folder):
     python tools/kit_sheet.py TEAM AI_DIR TEAMS.json --reference PLAYER --output FOLDER [--model M] [--max-cost 0.5] [--redo] [--dry-run]
     python tools/kit_sheet.py TEAM AI_DIR TEAMS.json --reference PLAYER --output FOLDER --scene web/data/SCENE     # put an existing sheet into the scene
+    ... --scene web/data/SCENE --figure adult-female     # also: the body preset of the template figure this team wears (tools/template_presets.json)
 AI_DIR is the folder of photo_ai.py (PLAYER/back.png, front.png, left.png, right.png), TEAMS.json the same file as there (colours per team).
 Writes FOLDER/TEAM_kit.png and records cost in FOLDER/costs.jsonl; a second call with the same input costs nothing (--redo forces a new one).
 """
@@ -229,9 +230,31 @@ def to_scene(sheet_path, scene_dir, team):
     print(f"{team}: kit sheet in {scene_dir / 'kit'}, {len(boxes)} rectangles in meta.json")
 
 
+def set_figure(scene_dir, team, preset):
+    """Enter the body preset of the template figure for a team (teams.TEAM.figure in meta.json); exits listing the presets when it is unknown."""
+    import template_preset
+    known = template_preset.load()["presets"]
+    if preset not in known:
+        sys.exit(f"unknown preset {preset}; presets: {', '.join(known)}")
+    meta_path = Path(scene_dir) / "meta.json"
+    meta = json.loads(meta_path.read_text())
+    if team not in meta.get("teams", {}):
+        sys.exit(f"{meta_path}: no team {team}; teams: {', '.join(meta.get('teams', {}))}")
+    meta["teams"][team]["figure"] = preset
+    atomic_write.write_json(meta_path, meta, trailing_newline=True, indent=2, ensure_ascii=False)
+    print(f"{team}: wears the template preset {preset}")
+
+
 def main(a):
     out = Path(a.output) / f"{a.team}_kit.png"
+    figure = getattr(a, "figure", None)      # callers that build the arguments themselves may leave it out
+    if figure and not a.scene:
+        sys.exit("--figure needs --scene")
     if a.scene:
+        if figure:
+            set_figure(a.scene, a.team, figure)
+            if not out.exists():
+                return None
         return to_scene(out, a.scene, a.team)
     folder = Path(a.output)
     folder.mkdir(parents=True, exist_ok=True)
@@ -279,4 +302,5 @@ if __name__ == "__main__":
     ap.add_argument("--redo", action="store_true")
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--scene", help="scene folder (web/data/SCENE): put an existing sheet there and enter rectangles in meta.json, without calling the AI")
+    ap.add_argument("--figure", help="with --scene: body preset of the template figure this team wears (age, sex; tools/template_presets.json)")
     main(ap.parse_args())

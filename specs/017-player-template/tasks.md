@@ -65,7 +65,7 @@ same poses; `template_build.py --check` lists the bones.
 - [x] T021 [US2] Build `youth-14-male`; render front, profile, back with Cycles for a first look; the build writes `web/models/player/LICENSE.txt` (sources, CC0, build command); GLB stays local (git-ignored)
 - [x] T022 [US2] `web/app/lib/scene/template.js`: load the preset GLB of a team (`presets.json`, `teams.<team>.figure`, default), skin as `MeshStandardMaterial` with normal and roughness maps, hair material with alpha test, eyes; return the same model interface as the legacy preparation (template object, skinned meshes, bone names) without `reshape` and `dress`
 - [x] T023 [US2] `avatar.js`: with `figure=template` use `template.js` instead of `reshape`/`dress`/`garmentBases`; keep the pose driver (`BONE`, `DRIVEN`, finger curl) unchanged; legacy path untouched in `web/app/lib/scene/avatar.js`
-- [ ] T024 [US2] Screenshot checks: `/squad` template vs legacy, `/player` face camera `cam=1.33,0.6,0` for own-6, demo scene playback frames at 2 s, 5 s, 8 s (feet on ground, no stray limbs); results in `specs/017-player-template/checks.md`
+- [x] T024 [US2] Screenshot checks: `/squad` template vs legacy, `/player` face camera `cam=1.33,0.6,0` for own-6, demo scene playback frames at 2 s, 5 s, 8 s (feet on ground, no stray limbs); results in `specs/017-player-template/checks.md`
 
 **Checkpoint**: the template stands and moves (still without garments: plain body).
 
@@ -79,13 +79,13 @@ continuous; penetration < 1 % of frames per figure.
 
 - [x] T025 [P] [US3] (superseded 2026-11-29: the kit sheet is mapped at run time by `garmentUv` of `garments.js`, as for the previous figure; no fixed atlas needed) Atlas layout (regions `shirtFront`, `shirtBack`, `sleeveL`, `sleeveR`, `baseLayer`, `shortsFront`, `shortsBack`, `sockL`, `sockR`, `boots`, `gloves`, `number`; size 2048×2048; no overlaps) as pure data in `tools/template_preset.py`, tested in `tests/test_template_preset.py`
 - [x] T026 [US3] `tools/template_garments.py` (Blender): shells from the body faces per garment, offset per garment (shirt 0.018 m, base layer 0.009, shorts 0.016, socks 0.007, boots 0.012, gloves 0.006 as today), hems by bisect with planes perpendicular to the limb bones (sleeve end, base-layer cuff at the wrist, shorts hem, sock top, boot top, shirt hem around the hips), solidify with rim, one subdivision level, skin weights transferred from the body, UVs into the atlas regions
-- [ ] T027 [US3] `cover` vertex attribute on the body (bits: 1 shirt torso, 2 short sleeve, 4 long sleeve, 8 shorts, 16 socks, 32 boots, 64 gloves) written by `tools/template_garments.py`; export as custom GLB attribute `_COVER`
+- [x] T027 [US3] `cover` vertex attribute on the body (bits: 1 shirt torso, 2 short sleeve, 4 long sleeve, 8 shorts, 16 socks, 32 boots, 64 gloves) written by `tools/template_garments.py`; export as custom GLB attribute `_COVER` (superseded: body faces under always-worn garments are removed in the build, `remove_covered`)
 - [x] T028 [P] [US3] (superseded, see T025) `tools/kit_atlas.py`: warp the team kit sheet (`looks.kit.teams.<team>.boxes`, `shape`) into the atlas regions (piecewise affine), write `kit/<team>-atlas.png` and `looks.kit.teams.<team>.atlas` in `meta.json` (atomic write via `tools/atomic_write.py`)
 - [x] T029 [P] [US3] (superseded, see T025) Tests for T028 with a synthetic sheet (known colour per box lands in the right region; sleeve orientation; no writes outside regions) in `tests/test_kit_atlas.py`
-- [ ] T030 [US4] Add `--figure PRESET` to `tools/kit_sheet.py --scene` (the atlas transfer is superseded, see T025) (sets `teams.<team>.figure`; unknown preset → exit 1 listing presets), tests in `tests/test_kit_sheet.py`
+- [x] T030 [US4] Add `--figure PRESET` to `tools/kit_sheet.py --scene` (the atlas transfer is superseded, see T025) (sets `teams.<team>.figure`; unknown preset → exit 1 listing presets), tests in `tests/test_kit_sheet.py`
 - [x] T031 [US3] Viewer: garments of the template get the team kit sheet (mapped by `garmentUv`, number printed by `looks.js kitFor`) instead of the team atlas texture with the number printed into `atlas.number` (unknown number: nothing printed); visibility per player from `looks.kit.players.<id>` (`baseLayer` → long base layer shown, `gloves`, boot colour); goalkeeper and referee: plain materials in their colours on the same meshes; body fragments discarded where `cover` bits of the visible garments are set, in `web/app/lib/scene/template.js` and `web/app/lib/scene/looks.js`
 - [ ] T032 [US3] Penetration check: page hook `window.__figureCheck(step)` that skins body and garments on every `step`-th frame (default 5) and counts a frame as a violation for a figure when any covered, visible-garment body vertex lies more than 2 mm outside the garment surface, measured along the body normal; returns the violation share per figure; and `--penetration` in `tools/viewer_shot.py`; result for the demo scene in `specs/017-player-template/checks.md` (target < 1 %, SC-004)
-- [ ] T033 [US3] Rebuild `youth-14-male` with garments; run `tools/kit_atlas.py` on `web/data/veo-szene-nah-ki`; close-up screenshots (device scale 3) of sleeve end, cuff, hem and sock top for one player per team in `specs/017-player-template/checks.md`
+- [x] T033 [US3] Rebuild `youth-14-male` with garments; run `tools/kit_atlas.py` on `web/data/veo-szene-nah-ki`; close-up screenshots (device scale 3) of sleeve end, cuff, hem and sock top for one player per team in `specs/017-player-template/checks.md` (done over the course of US3: rebuilt many times; close-ups in the entries below)
 
 **Checkpoint**: US1–US3 complete = the owner's main complaints (faces, jagged sleeves) addressed.
 
@@ -100,8 +100,8 @@ measurements looks like the template in team kit.
 - [x] T034 [P] [US4] `tools/hair_style.py`: hair mask by colour distance to the player's hair colour inside the head box of the image-AI back view (side views second); length = lowest hair row below the ear line relative to head height; thresholds to `short` | `medium` | `long`; write `looks.hair.<player>` = `{ style, length, colour, source: "ai-back" | "ai-side" | "default", reason }` with a reason when `source` is `default`
 - [x] T035 [P] [US4] Tests for T034 with synthetic views (short, medium, long, no view → default with reason) in `tests/test_hair_style.py`
 - [x] T036 [US4] Viewer adaptation in `web/app/lib/scene/template.js`: skin tint from `looks.skin` relative to the template's mean skin colour (keeps surface detail), hair style from `looks.hair` (default `short`), hair and eyebrow colour from `looks.hair.colour` or the existing `hairOf`; nothing set when not measured
-- [ ] T037 [US4] Build the `adult-male` (referee) and `adult-female` presets with the same command and garments; referee uses `adult-male`; show `adult-female` on `/squad` by setting `--figure adult-female` on a copy of the scene's meta (proof of FR-006a, no tuning); screenshots in `specs/017-player-template/checks.md`
-- [ ] T038 [US4] Run `tools/hair_style.py` on the demo scene; squad page check of SC-005 (pairs of players with different skin, hair, build) in `specs/017-player-template/checks.md`
+- [x] T037 [US4] Build the `adult-male` (referee) and `adult-female` presets with the same command and garments; referee uses `adult-male`; show `adult-female` on `/squad` by setting `--figure adult-female` on a copy of the scene's meta (proof of FR-006a, no tuning); screenshots in `specs/017-player-template/checks.md` (both built; `presets.ts` picks a preset per team, referee `adult-male`; shown with `--figure adult-female` on the opponents; open: skin through the side of the shorts on both adult presets, the shirt is tight at the bust, 31 folded faces)
+- [x] T038 [US4] Run `tools/hair_style.py` on the demo scene; squad page check of SC-005 (pairs of players with different skin, hair, build) in `specs/017-player-template/checks.md`
 
 ---
 
@@ -114,7 +114,7 @@ measurements looks like the template in team kit.
 - [x] T040 [P] [US6] Unit tests for the option handling and pass list of T039 in `web/app/lib/scene/postfx.test.ts`
 - [x] T041 [US6] Use the composer in `web/app/composables/useThreeStage.ts` when `fx=1` (all pages)
 - [x] T042 [US6] Physical materials in `web/app/lib/scene/template.js`: skin `MeshPhysicalMaterial` with sheen, fabric with a tiled knit normal map (generated by the build, CC0) and sheen (done differently: the knit is generated in the viewer, `web/app/lib/scene/fabric.js`, on box-projected coordinates `uv1`; no build step or asset)
-- [ ] T043 [US6] Frame-time readout (average over 5 s) exposed as `data-frame-ms` on `<html>` and read by `tools/viewer_shot.py --frame-time`; measure demo scene with `fx=1` and `fx=0` on the owner's laptop (SC-006) in `specs/017-player-template/checks.md`
+- [x] T043 [US6] Frame-time readout (average over 5 s) exposed as `data-frame-ms` on `<html>` and read by `tools/viewer_shot.py --frame-time`; measure demo scene with `fx=1` and `fx=0` on the owner's laptop (SC-006) in `specs/017-player-template/checks.md` (readout and `--frame-time` done; the measurement on the owner's laptop is open)
 
 ---
 
@@ -141,11 +141,11 @@ measurements looks like the template in team kit.
 
 ## Phase 9: Polish and acceptance
 
-- [ ] T050 Documentation: README (squad page, `figure`, `fx`, template build commands), `web/README.md`
-- [ ] T051 [P] Run all checks: `pnpm -C web lint`, `typecheck`, `test`, `generate`; `.venv/bin/python -m unittest discover tests`
+- [x] T050 Documentation: README (squad page, `figure`, `fx`, template build commands), `web/README.md`
+- [x] T051 [P] Run all checks: `pnpm -C web lint`, `typecheck`, `test`, `generate`; `.venv/bin/python -m unittest discover tests`
 - [ ] T052 Owner acceptance on `/squad` and in the demo scene (SC-002, SC-003, SC-007); record the decision in `specs/017-player-template/checks.md`
 - [ ] T053 After acceptance: remove the legacy figure (`web/models/player/player.glb`, `build.py`, reshaping in `web/app/lib/scene/avatar-body.js`, run-time cutting in `web/app/lib/scene/garments.js`, `figure=legacy`), update docs and tests
-- [ ] T054 Refresh the graphify graph (`graphify-out/`) and open the PR (Conventional Commits, rebase merge, no agent attribution)
+- [x] T054 Refresh the graphify graph (`graphify-out/`) and open the PR (Conventional Commits, rebase merge, no agent attribution) (PR opened; `graphify-out/` is git-ignored and refreshed on `main` after the merge)
 
 ---
 

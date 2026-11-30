@@ -7,6 +7,7 @@ import { fabricMaterial, skinMaterial, withKnitUv } from './fabric.js';
 import { bootMaterial, garmentUv } from './garments.js';
 import { curlFingers, measureSkull, poseDriver } from './pose-driver.js';
 import { numberTexture } from './props.js';
+import { presetFor, scenePresets } from './presets';
 
 const HAIR_STYLE = 'short';      // without a measured style (looks.hair, tools/hair_style.py)
 const SKIN_SAMPLE = 64;          // the mean colour of a texture is measured on an image this many pixels wide
@@ -270,12 +271,18 @@ async function loadPreset(url, physical) {
 
 /**
  * Factory of the template figure: presets (web/models/player/presets.json, written by tools/template_build.py) and the folder of the models.
- * Only the default preset is used so far; the per-team preset follows with the adaptation per player. physical (fx=1): knitted fabric and
- * physical skin (fabric.js); false: plain materials.
+ * teams: `meta.teams` of the scene, which preset each team wears (presets.ts); only those presets are loaded. physical (fx=1): knitted
+ * fabric and physical skin (fabric.js); false: plain materials.
  */
-export async function loadTemplate({ presets, base, physical = true }) {
+export async function loadTemplate({ presets, base, physical = true, teams = {} }) {
   const name = presets?.default;
-  const built = presets?.built?.[name];
-  if (!built) throw new Error(`template preset ${name} is not built`);
-  return loadPreset(`${base}${built.file}`, physical);
+  if (!presets?.built?.[name]) throw new Error(`template preset ${name} is not built`);
+  // the presets this scene's teams wear (presets.ts): the own youth by default, the referee an adult, others as `teams.<team>.figure` says
+  const names = scenePresets(teams, presets);
+  const loaded = new Map(await Promise.all(names.map(async (n) => [n, await loadPreset(`${base}${presets.built[n].file}`, physical)])));
+  /** As the factory of one preset, plus who: { team } of the figure, which chooses the preset. */
+  function create(kit, number, seed, look, outfit, who = null) {
+    return (loaded.get(presetFor(who?.team, teams, presets)) ?? loaded.get(name)).create(kit, number, seed, look, outfit);
+  }
+  return { create };
 }
