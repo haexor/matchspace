@@ -52,7 +52,7 @@ DROOP_RANGE = (SHOULDER_DROOP - 25 * DEG, SHOULDER_DROOP + 12 * DEG)   # shoulde
 # The skeleton keeps the base of the neck -> shoulder joint length fixed, so raising a shoulder widens the shoulders (a real shrug narrows them
 # slightly): against the rest droop (frames without a reading hang at it) the shoulder width may change by at most this share, so that
 # the drawn shoulder line stays a bone of fixed length within the 3 % of tools/check_motion.py whatever the player's mix of frames.
-SHRUG_WIDTH = 0.015
+SHRUG_WIDTH = 0.012   # both ends together stay below 2.5 %, whichever the player usually uses
 MAX_PELVIS_TILT = 20 * DEG  # the hip line may tilt this far against the plane square to the trunk (standing on one leg, hip drop in a feint: 5-15°)
 # Body proportions as a share of the "chain" leg (hip-knee-ankle) plus trunk (hip line to shoulder line). The chain is what
 # can be measured most reliably from the detected keypoints; the shares are measured on the keypoints of all
