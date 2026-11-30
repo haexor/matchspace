@@ -265,6 +265,10 @@
       "legacy": "Bisherige"
     },
     "empty": "Keine Figuren mit Haltung in dieser Szene.",
-    "count": "{count} Figur · Klick öffnet sie einzeln | {count} Figuren · Klick öffnet eine einzeln"
+    "count": "{count} Figur · Klick öffnet sie einzeln | {count} Figuren · Klick öffnet eine einzeln",
+    "list": {
+      "label": "Figuren",
+      "open": "{name} einzeln öffnen"
+    }
   }
 }

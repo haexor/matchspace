@@ -2,15 +2,16 @@
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { numberSprite } from '~/lib/scene/props'
-import { squadExtent, squadLayout } from '~/lib/squad/layout'
-import type { SquadFigure } from '~/lib/squad/layout'
+import { squadExtent, squadLayout, squadTeams } from '~/lib/squad/layout'
+import type { SquadFigure, SquadTeam } from '~/lib/squad/layout'
 import type { PlayerEntity } from '~/lib/scene/meta'
 import type { Avatar } from '~/lib/scene/template'
 import type { Side } from '~/lib/query'
 import type { FrameCallback, Stage, StageStatus } from '~/composables/useThreeStage'
 
-/** Every figure of a scene in the T-pose, one row per team, on turntables; a click on a figure emits its id. The figure
- *  model is read when the stage is built, so the page keys this component on it. */
+/** Every figure of a scene in the T-pose, one row per team, on turntables; a click on a figure emits its id. `loaded`
+ *  hands the page the figures grouped by team for its list. The figure model is read when the stage is built, so the page
+ *  keys this component on it. */
 const props = defineProps<{
   assets: ReturnType<typeof useSceneAssets>
   turn: boolean
@@ -20,7 +21,7 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  loaded: [count: number]
+  loaded: [teams: SquadTeam[]]
   pick: [id: string]
   status: [status: StageStatus]
 }>()
@@ -45,8 +46,7 @@ async function build({ renderer, scene, camera, onDispose }: Stage): Promise<Fra
   const { track, looks, avatars } = await props.assets.load()
   const factory = await avatars
   const rows = factory ? squadLayout(track) : []
-  const count = rows.reduce((n, r) => n + r.figures.length, 0)
-  emit('loaded', count)
+  emit('loaded', squadTeams(rows, track))
 
   const { halfWidth, depth } = squadExtent(rows)
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(2 * halfWidth + 2, depth + 3), new THREE.MeshStandardMaterial({ color: '#2d5a34', roughness: 1 }))
@@ -60,6 +60,7 @@ async function build({ renderer, scene, camera, onDispose }: Stage): Promise<Fra
   sun.shadow.mapSize.set(2048, 2048)
   sun.shadow.camera.updateProjectionMatrix()
   // from above at ELEVATION, moved back until the feet of the front row, the heads of the back row and the outer hands are in view
+  // between the bar at the top and the figure list at the bottom of the page
   controls.target.set(0, 0.8, -depth / 2)
   const corners = [[-halfWidth, 0, 0.6], [halfWidth, 0, 0.6], [-halfWidth, 2.2, -depth], [halfWidth, 2.2, -depth], [-halfWidth, 1.5, 0], [halfWidth, 1.5, 0]]
     .map(([x, y, z]) => new THREE.Vector3(x, y, z))
@@ -68,7 +69,7 @@ async function build({ renderer, scene, camera, onDispose }: Stage): Promise<Fra
     camera.position.set(0, 0.8 + distance * Math.sin(ELEVATION), -depth / 2 + distance * Math.cos(ELEVATION))
     camera.lookAt(controls.target)
     camera.updateMatrixWorld(true)
-    if (corners.every((c) => { p.copy(c).project(camera); return Math.abs(p.x) < 0.96 && p.y > -0.94 && p.y < 0.82 })) break
+    if (corners.every((c) => { p.copy(c).project(camera); return Math.abs(p.x) < 0.96 && p.y > -0.84 && p.y < 0.82 })) break
   }
 
   const figures: Array<{ figure: SquadFigure, avatar: Avatar }> = []

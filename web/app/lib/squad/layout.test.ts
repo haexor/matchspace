@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { SPACING, squadExtent, squadLayout } from './layout'
+import { SPACING, squadExtent, squadLayout, squadTeams } from './layout'
 import type { Entity } from '~/lib/scene/meta'
 
 function track(entities: Entity[], withPoses = true) {
@@ -58,5 +58,16 @@ describe('squadExtent', () => {
     const rows = squadLayout(track([player('a', 'own', 1), player('b', 'own', 2), player('c', 'opponent', 3)]))
     expect(squadExtent(rows)).toEqual({ halfWidth: SPACING.x, depth: SPACING.z })
     expect(squadExtent([])).toEqual({ halfWidth: SPACING.x / 2, depth: 0 })
+  })
+})
+
+describe('squadTeams', () => {
+  it('groups the rows by team in their order, named as the player page names them', () => {
+    const entities = [...Array.from({ length: 7 }, (_, i) => player(`own-${i + 1}`, 'own', i + 1)), player('referee-1001', 'referee')]
+    const rows = squadLayout(track(entities), SPACING, 6)
+    const teams = squadTeams(rows, { entities, meta: { teams: { own: { name: 'Wir', color: '#c00' } } } as never })
+    expect(teams.map((t) => [t.team, t.name, t.figures.length])).toEqual([['own', 'Wir', 7], ['referee', 'referee', 1]])
+    expect(teams[0]!.figures[6]).toEqual({ id: 'own-7', label: '7', name: 'own-7 · 7 (Wir)' })
+    expect(teams[1]!.figures[0]).toEqual({ id: 'referee-1001', label: 'referee-1001', name: 'referee-1001 (referee)' })
   })
 })
