@@ -21,6 +21,7 @@ import body_pose  # noqa: E402
 import foot_fit  # noqa: E402
 import foot_planting  # noqa: E402
 import motion_raw  # noqa: E402
+import motion_signals  # noqa: E402
 import motion_smoothing  # noqa: E402
 import overlap  # noqa: E402
 import ground_motion  # noqa: E402
@@ -177,6 +178,9 @@ def fit_poses(run, observed, smooth, joints, floor, game) -> PoseResult:
             seen_at = body_pose.position_from_feet(body_data, e["id"], total, cam, veo_camera.rays, pose_limits.build(d, lengths), NAMES)
             before = pos.copy()
             pos = body_pose.refine_position(pos, seen_at, seen_sam)
+            if trust is not None:   # weight shifts and sidesteps: the quick sideways part of the read ground point, by its quality
+                left = motion_signals.heading_left(d)[:, :2]
+                pos = pos + body_pose.quick_sideways(pos, np.where(seen_sam[:, None], seen_at, np.nan), trust, left, OUT_FPS)
             if e["id"] in result.raw:   # ground point the model's feet give, for measuring weight shifts in the path
                 result.raw[e["id"]]["ground"] = np.where(seen_sam[:, None], seen_at, np.nan)
             result.position_shift += float(np.nanmean(np.linalg.norm(pos - before, axis=1)[seen_sam]))

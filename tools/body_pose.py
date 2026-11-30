@@ -9,7 +9,7 @@ veo_body.py delivers 70 points (MHR70) per person and frame in the camera coordi
 """
 import numpy as np
 
-from scene_util import unit
+from scene_util import segments, unit
 
 # MHR70-Indizes (sam_3d_body/metadata/mhr70.py)
 NOSE, L_EAR, R_EAR, L_SHOULDER, R_SHOULDER, L_ELBOW, R_ELBOW, L_HIP, R_HIP = 0, 3, 4, 5, 6, 7, 8, 9, 10
@@ -191,6 +191,31 @@ def position_from_feet(body: dict, entity_id: str, total: int, cam, rays, joints
             votes.append(eye[:2] + t * d[:2] - rel[:2])
         if votes:
             out[f] = np.mean(votes, axis=0)
+    return out
+
+
+PATH_JERK = 1000.0   # m/s^3: how quickly a sideways push may change (motion model of the quick part, tools/motion_smoothing.py)
+PATH_SIGMA = 0.07    # m: noise of the ground point from the model's feet at full quality (about 5 cm RMS above 6 Hz in the close scene)
+
+
+def quick_sideways(pos: np.ndarray, seen: np.ndarray, quality: np.ndarray, left: np.ndarray, fps: float, sigma=SMOOTH_FRAMES) -> np.ndarray:
+    """The quick part of the sideways difference between the read ground points `seen` and the path `pos` (both (T, 2)): a weight shift or
+    sidestep in a feint. Across the heading (`left`, (T, 2) unit vectors) the difference is smoothed by the quality of each reading
+    (tools/motion_smoothing.py), minus its slow part (that one refine_position already takes); along the heading nothing is added (the
+    run stays calm). Returns the shift (T, 2); zero where nothing was read."""
+    import motion_smoothing
+    from scipy.ndimage import gaussian_filter1d
+    out = np.zeros_like(pos)
+    across = ((seen - pos) * left).sum(axis=1)
+    q = np.where(np.isnan(across), 0.0, np.nan_to_num(quality))
+    for a, b in segments(~np.isnan(pos[:, 0]), 3):
+        if (q[a:b] > 0).sum() < 3:
+            continue
+        smooth = motion_smoothing.rts_smooth(np.where(q[a:b] > 0, across[a:b], np.nan), q[a:b], fps, PATH_JERK, PATH_SIGMA)
+        ok = ~np.isnan(smooth)
+        filled = np.where(ok, smooth, 0.0)
+        quick = np.where(ok, filled - gaussian_filter1d(filled, sigma, mode="nearest"), 0.0)
+        out[a:b] = quick[:, None] * left[a:b]
     return out
 
 
