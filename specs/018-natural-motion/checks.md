@@ -76,3 +76,14 @@ Rebuilt `veo-szene-nah-ki` (238 s): **keptQuick 0.73** (trunkLean 0.80, trunkPit
 0.75, sideShift 0.68); kept 0.83; jitter trunkLean 0.09°, trunkPitch 0.10°, trunkTwist 0.22°, pelvisTilt 0.12°, shoulderTilt 0.12°,
 sideShift 0.21 cm; violations 7 player frames (0.14 %), as before. SC-001, SC-002, SC-003 met for this step. `veo-szene-722` has no
 readings: its motion is unchanged by this step.
+
+## Pelvis tilt of its own, chest along the shoulder line (T021, T026 first part)
+
+- `limit_directions` keeps the hip line's tilt against the trunk up to ±20° (before: forced square). Viewer: the chest frame keeps the
+  shoulder line (before: the trunk axis), so a dropped shoulder tilts the chest and the spine bends between pelvis and chest; the hips
+  frame already kept the hip line.
+- Rebuilt `veo-szene-nah-ki` (236 s): **keptQuick 0.82** (trunkLean 0.84, trunkPitch 0.83, trunkTwist 0.85, pelvisTilt 0.84 (was 0.52),
+  shoulderTilt 0.75, sideShift 0.69); kept 0.94; jitter unchanged (≤ 0.23°, 0.20 cm).
+- Violations 8 player frames (0.16 %) against 7 (0.14 %): the extra one is own-1005 in the first two frames after it appears (frame 20,
+  35 and 33 cm beside the feet for the 30 cm rule, averaged over 0.6 s at the start of the track). In the previous motion these frames
+  were not judged at all (no foot on the grass); it is an edge of the rule's averaging, not a new lean. Recorded, not tuned away.

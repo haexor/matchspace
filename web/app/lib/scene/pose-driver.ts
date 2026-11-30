@@ -55,7 +55,7 @@ const basis = new THREE.Matrix4(), q1 = new THREE.Quaternion()
 const FORWARD = new THREE.Vector3(0, 0, 1), BACK = new THREE.Vector3(0, 0, -1)
 
 /** Rotation that puts the model axes (x left, y up, z forward) onto a body part. keep: 'left' or 'up' stays exact. */
-function frame(left: THREE.Vector3, up: THREE.Vector3, keep: 'left' | 'up', out: THREE.Quaternion): THREE.Quaternion {
+export function frame(left: THREE.Vector3, up: THREE.Vector3, keep: 'left' | 'up', out: THREE.Quaternion): THREE.Quaternion {
   if (keep === 'left') {
     v1.copy(left).normalize()
     v2.copy(up).addScaledVector(v1, -up.dot(v1)).normalize()
@@ -201,7 +201,8 @@ export function poseDriver(template: THREE.Object3D): PoseDriver {
         if (!fitted) fit(P, J)
         up.subVectors(at(P, J, 'neck'), at(P, J, 'pelvis'))
         frame(left.subVectors(at(P, J, 'lHip'), at(P, J, 'rHip')), up, 'left', hipsQ)
-        frame(left.subVectors(at(P, J, 'lShoulder'), at(P, J, 'rShoulder')), up, 'up', chestQ)
+        // chest along the shoulder line: a dropped or raised shoulder tilts the chest against the pelvis, the spine bends between them
+        frame(left.subVectors(at(P, J, 'lShoulder'), at(P, J, 'rShoulder')), up, 'left', chestQ)
         up.subVectors(at(P, J, 'head'), at(P, J, 'neck'))
         target.subVectors(at(P, J, 'nose'), at(P, J, 'head'))
         frame(left.crossVectors(up, target), up, 'up', headQ)

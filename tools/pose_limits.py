@@ -48,6 +48,7 @@ BY_QUALITY = {"neck": (15, 1000.0, 0.035, 15 * math.pi / 180), "Hip": (15, 1000.
               "Shoulder": (20, 1500.0, 0.045, 20 * math.pi / 180)}
 MAX_LEAN = 35 * DEG
 SHOULDER_DROOP = 18 * DEG   # shoulder joints lie slightly below the base of the neck
+MAX_PELVIS_TILT = 20 * DEG  # the hip line may tilt this far against the plane square to the trunk (standing on one leg, hip drop in a feint: 5-15°)
 # Body proportions as a share of the "chain" leg (hip-knee-ankle) plus trunk (hip line to shoulder line). The chain is what
 # can be measured most reliably from the detected keypoints; the shares are measured on the keypoints of all
 # players in a scene (spread between players about 0.01) and fit common body proportions
@@ -109,6 +110,8 @@ def limit_arm(u, w, out, chest, up):
 def limit_directions(d, max_lean=MAX_LEAN):
     """Joint limits for bone directions of the 20-joint skeleton (T, 20, 3); NaN rows are kept.
 
+    The hip line keeps a tilt of its own against the trunk up to MAX_PELVIS_TILT (hip drop); the legs are limited in the trunk's frame.
+
     Last step before building the figure: smoothing over time can violate limits again
     (thigh and trunk are each smoothed on their own). max_lean: number or per frame (T,)."""
     out = d.copy()
@@ -121,10 +124,12 @@ def limit_directions(d, max_lean=MAX_LEAN):
     target = clamp_cone(up, np.broadcast_to([0, 0, 1.0], up.shape), lean)
     x = rotate_to(x, up[:, None], target[:, None])
     up = target
-    left = x[:, I["lHip"]] - x[:, I["rHip"]]
-    left = unit(left - dot(left, up) * up)
+    hips = unit(x[:, I["lHip"]] - x[:, I["rHip"]])
+    left = unit(hips - dot(hips, up) * up)
     fwd = np.cross(left, up)
-    x[:, I["lHip"]], x[:, I["rHip"]] = left, -left
+    tilt = np.clip(np.arcsin(np.clip(dot(hips, up), -1, 1)), -MAX_PELVIS_TILT, MAX_PELVIS_TILT)   # pelvis tilt of its own, within the human range
+    line = np.cos(tilt) * left + np.sin(tilt) * up
+    x[:, I["lHip"]], x[:, I["rHip"]] = line, -line
     for side, away in (("l", left), ("r", -left)):
         knee, ankle = I[side + "Knee"], I[side + "Ankle"]
         t2, s2 = limit_leg(x[:, knee], x[:, ankle], left, up, fwd, away)
