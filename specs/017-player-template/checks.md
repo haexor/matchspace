@@ -125,3 +125,14 @@ Results of the image and measurement checks of the tasks, newest last. Screensho
 - First try: a white sheen over the kit-sheet shirts made the green shirt look milky, and the relief showed moiré at mid distance;
   now a weak grey sheen on sheet garments and a flatter relief. Close-ups of own-6 and opponent-15 with `fx=0` and `fx=1`: same
   colours, fine knit visible up close; squad page from afar: no moiré.
+
+## Eyes, hairline, eyebrows (2026-11-30)
+
+- Eyes looked reddish: the eye material came out of the export as blended (the inside of the eye socket showed through), and the
+  brown eye texture of MakeHuman has a red-brown iris and a pinkish white with veins. Now opaque; the iris gets a dark brown
+  (keeping its pattern) and the white is desaturated by 85 %. Same iris for every player (eye colour is not measured).
+- Fringe ended in a hard, brush-like line on the forehead: the opaque core of the hair began at alpha 0.5. Now 0.85, everything
+  below down to 0.02 is blended: the strand ends thin out into the forehead.
+- Eyebrows looked like painted bars with hard outlines (cut-out at alpha 0.15): now blended strands, alpha × 2.2, in the hair
+  colour 12 % towards the skin.
+- Face close-ups (device scale 2) of opponent-1004 and own-15 before and after.

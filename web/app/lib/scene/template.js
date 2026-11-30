@@ -10,10 +10,14 @@ import { numberTexture } from './props.js';
 
 const HAIR_STYLE = 'short';      // without a measured style (looks.hair, tools/hair_style.py)
 const SKIN_SAMPLE = 64;          // the mean colour of a texture is measured on an image this many pixels wide
-const BROW_TO_SKIN = 0.35;
+const BROW_TO_SKIN = 0.12;       // eyebrows: the hair colour this far towards the skin (fine blended strands, a little lighter than the hair)
+const BROW_ALPHA = 2.2;          // the strands of the eyebrow texture are thin and faint once blended: their alpha times this
 // Hair in two passes: the dense core (alpha above HAIR_CORE) opaque with depth, then the thin strand ends and the hairline blended over it
 // (alpha from HAIR_EDGE up), so the hair does not end in a hard cut-out edge
-const HAIR_CORE = 0.5, HAIR_EDGE = 0.04;       // eyebrows: the hair colour this far towards the skin (lighter than the hair, otherwise the gaze looks grim)
+const HAIR_CORE = 0.85, HAIR_EDGE = 0.02;
+// Eyes: the brown eye texture of MakeHuman has a red-brown iris and a pinkish white with veins; the iris gets this colour (sRGB), keeping its
+// pattern, the white is desaturated by EYE_WHITE
+const IRIS = new THREE.Color(0x4a2f1c), EYE_WHITE = 0.85;
 // Shirt number on the back: half width, height of the centre above the hips as a share of hips to shoulders, half height (m, rest pose)
 const NUMBER = { halfWidth: 0.11, centre: 0.55, halfHeight: 0.11 };
 
@@ -39,6 +43,24 @@ function meanColour(texture, minAlpha = 0) {
   return new THREE.Color().setRGB(channel(0), channel(1), channel(2), THREE.SRGBColorSpace);
 }
 
+/** Eyes: opaque (exported as blended, the inside of the eye socket showed through), iris recoloured, white desaturated. */
+function eyeMaterial(material, iris = IRIS) {
+  Object.assign(material, { transparent: false, depthWrite: true, alphaTest: 0 });
+  const lum = 0.2126 * iris.r + 0.7152 * iris.g + 0.0722 * iris.b;
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, { uIris: { value: iris.clone().multiplyScalar(1 / Math.max(lum, 1e-3)) }, uWhite: { value: EYE_WHITE } });
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform vec3 uIris;\nuniform float uWhite;')
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        float eyeLum = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+        float eyeSat = max(max(diffuseColor.r, diffuseColor.g), diffuseColor.b) - min(min(diffuseColor.r, diffuseColor.g), diffuseColor.b);
+        float irisMask = smoothstep(0.04, 0.12, eyeSat) * (1.0 - smoothstep(0.25, 0.45, eyeLum));
+        vec3 white = mix(diffuseColor.rgb, vec3(eyeLum), uWhite);
+        diffuseColor.rgb = mix(white, uIris * eyeLum, irisMask);`);
+  };
+  material.customProgramCacheKey = () => 'matchspace-template-eyes';
+}
+
 /**
  * Eyebrows in one colour: their texture is almost black strands on white transparent pixels, so a tint by ratio would blow the edges up to
  * white; only its alpha (the shape of the brows) is used.
@@ -46,7 +68,7 @@ function meanColour(texture, minAlpha = 0) {
 function browColour(material, colour) {
   material.color.copy(colour);
   material.onBeforeCompile = (shader) => {
-    shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', '#ifdef USE_MAP\n  diffuseColor.a *= texture2D(map, vMapUv).a;\n#endif');
+    shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', `#ifdef USE_MAP\n  diffuseColor.a *= min(1.0, texture2D(map, vMapUv).a * ${BROW_ALPHA.toFixed(2)});\n#endif`);
   };
   material.customProgramCacheKey = () => 'matchspace-template-brows';
 }
@@ -71,6 +93,10 @@ async function loadPreset(url, physical) {
     if (m === body || m.name.startsWith('Garment_')) {
       material.transparent = false;      // the exporter marks the skin as blended; it is opaque
       material.depthWrite = true;
+    } else if (m.name === 'Eyebrows') {
+      // fine strands on the skin: blended, so they thin out at the ends instead of ending in the hard outline of a cut-out
+      Object.assign(material, { transparent: true, depthWrite: false, alphaTest: 0.01, alphaToCoverage: false, side: THREE.DoubleSide });
+      m.renderOrder = 1;
     } else if (/^(Hair_|Eyebrows|Eyelashes)/.test(m.name)) {
       material.transparent = false;      // hair cards: cut-out with alpha to coverage instead of sorting
       material.alphaTest = m.name === 'Eyebrows' || m.name === 'Eyelashes' ? 0.15 : HAIR_CORE;
@@ -78,6 +104,7 @@ async function loadPreset(url, physical) {
       material.side = THREE.DoubleSide;
     }
   }
+  if (meshes.Eyes) eyeMaterial(meshes.Eyes.material);
   const driver = poseDriver(template);
   curlFingers(template);
   const skull = measureSkull(template, body, Object.values(meshes).filter((m) => m.name.startsWith('Hair_')));
