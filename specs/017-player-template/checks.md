@@ -136,3 +136,25 @@ Results of the image and measurement checks of the tasks, newest last. Screensho
 - Eyebrows looked like painted bars with hard outlines (cut-out at alpha 0.15): now blended strands, alpha × 2.2, in the hair
   colour 12 % towards the skin.
 - Face close-ups (device scale 2) of opponent-1004 and own-15 before and after.
+
+## Hems (2026-11-30)
+
+Owner: the edges of shorts and shirt are not right yet (back view: the shirt stands off over the shorts; slightly wavy hems; a
+light spot at a shorts hem). Close-ups of the hips from behind, in front and the side (own-6, opponent-15), measured in the build:
+
+- The hems looked rolled in over their last centimetre. The geometry was straight; the vertices along the hem shared their normal
+  with the downward cut edge of the fabric (normal z −0.7 on average), smooth shading rounded the edge. The rim faces of the
+  thickness are now flat with sharp edges to the outside.
+- The shirt widened by 1.2 cm towards the hem (flare); now 0.4 cm: it no longer stands off over the shorts.
+- Smoothing the hanging profiles pulled them in where the body widens fast (hips): the thigh came through the shorts at the hem
+  (a skin-coloured wedge). Profiles now stay at most 2 mm inside their unsmoothed form.
+- Points that kept their body height could fold over under the buttocks; heights are now evened out under the profile as well
+  (the open edges stay put). Folded faces counted in the build log: shirt, shorts 0.
+- A dark wedge with stepped edges above the shirt hem at both sides, red and green shirt alike: not geometry (normal and vertex
+  colour renders were clean) but the kit-sheet mapping. Triangles further out than the shoulder joint took the sleeve mapping,
+  and the hips of the shirt reach that far. Sleeves now only down to 12 cm below the shoulder joint. Also: front or back of the
+  sheet is chosen by the middle of the garment at each height instead of the triangle normal (straight side seam), and the
+  shading of the previous figure's hem rim is no longer applied to the template's garments.
+- The light spot at the front of a shorts hem is a small white mark the image AI drew into the kit sheet; kept (AI views are used
+  unchanged).
+- Open: gloves have 248 folded faces (only worn by players with gloves; not seen in this scene).

@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { fabricMaterial, skinMaterial, withKnitUv } from './fabric.js';
-import { bootMaterial, garmentUv, shade } from './garments.js';
+import { bootMaterial, garmentUv } from './garments.js';
 import { curlFingers, measureSkull, poseDriver } from './pose-driver.js';
 import { numberTexture } from './props.js';
 
@@ -136,7 +136,9 @@ async function loadPreset(url, physical) {
     if (!byLayout.has(name)) {
       const g = source.index ? source.toNonIndexed() : source.clone();
       g.setAttribute('uv', new THREE.BufferAttribute(garmentUv(name, g, kit, sheetCtx), 2));
-      if (!g.attributes.color) g.setAttribute('color', new THREE.BufferAttribute(shade(name, g), 3));
+      // no shade() of the previous figure: it darkens the bottom rim of the shirt per vertex, which the long triangles at the sides of these
+      // garments drew up into dark wedges; the hems are real here and the shadow of the shirt on the shorts comes from the build
+      if (!g.attributes.color) g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(1), 3));
       if (physical) withKnitUv(g);
       byLayout.set(name, g);
     }

@@ -145,6 +145,37 @@ export function garmentBases(body, ctx) {
 const box = (g) => g.boundingBox ?? (g.computeBoundingBox(), g.boundingBox);
 
 /** Texture coordinates of a shell from the position in the rest pose and the rectangles of the kit sheet (pixels, `kit.boxes`, image size `kit.size`). Front/back per triangle by the normal. */
+// The sleeve of a shirt reaches at most this far below the shoulder joint (m, T-pose); below that everything is torso
+const ARMPIT_DROP = 0.12;
+
+// Height bands (m) in which sheetSides finds the middle of a garment
+const SIDE_BAND = 0.02;
+
+/**
+ * Per vertex of a non-indexed garment: 1 where its triangle takes the front of the kit sheet, 0 the back. A triangle lies in front when its
+ * centre is in front of the middle of the garment at its height (centre between the front- and backmost point of that height band). Front
+ * and back of the sheet differ a little in light; deciding by the triangle's normal let the seam zigzag where the side of a garment is
+ * uneven (a staircase above the hem); the middle plane gives a straight seam along the side.
+ */
+export function sheetSides(p, nrm, band = SIDE_BAND) {
+  const n = p.count, facing = new Uint8Array(n);
+  let yMin = Infinity, yMax = -Infinity;
+  for (let i = 0; i < n; i++) { yMin = Math.min(yMin, p.getY(i)); yMax = Math.max(yMax, p.getY(i)); }
+  const bins = Math.max(1, Math.ceil((yMax - yMin) / band) + 1), lo = new Float32Array(bins).fill(Infinity), hi = new Float32Array(bins).fill(-Infinity);
+  const bin = (y) => Math.min(bins - 1, Math.floor((y - yMin) / band));
+  for (let i = 0; i < n; i++) { const k = bin(p.getY(i)); lo[k] = Math.min(lo[k], p.getZ(i)); hi[k] = Math.max(hi[k], p.getZ(i)); }
+  for (let t = 0; t + 2 < n; t += 3) {
+    const y = (p.getY(t) + p.getY(t + 1) + p.getY(t + 2)) / 3, z = (p.getZ(t) + p.getZ(t + 1) + p.getZ(t + 2)) / 3, k = bin(y);
+    const mid = Number.isFinite(lo[k]) ? (lo[k] + hi[k]) / 2 : 0;
+    const front = Math.abs(z - mid) > 1e-4 ? z > mid : nrm.getZ(t) + nrm.getZ(t + 1) + nrm.getZ(t + 2) >= 0;
+    facing[t] = facing[t + 1] = facing[t + 2] = front ? 1 : 0;
+  }
+  return facing;
+}
+
+// How much narrower the torso is read at the hem than at the chest (share of its width), see garmentUv
+const SHIRT_TAPER = 0.08;
+
 export function garmentUv(name, geometry, kit, ctx) {
   const p = geometry.attributes.position, nrm = geometry.attributes.normal, n = p.count, uv = new Float32Array(n * 2);
   const [W, H] = kit.size, B = kit.boxes, b = box(geometry);
@@ -152,8 +183,7 @@ export function garmentUv(name, geometry, kit, ctx) {
   const at = (r, fx, fy) => [r[0] + fx * r[2], r[1] + fy * r[3]];
   // Front or back of the sheet is chosen per triangle (geometry is not indexed): otherwise a triangle at the side seam
   // with one front and one back corner would stretch the whole sheet and a stripe would be pulled across the shirt.
-  const facing = new Uint8Array(n);
-  for (let t = 0; t + 2 < n; t += 3) facing[t] = facing[t + 1] = facing[t + 2] = nrm.getZ(t) + nrm.getZ(t + 1) + nrm.getZ(t + 2) >= 0 ? 1 : 0;
+  const facing = sheetSides(p, nrm);
   if (name === 'shirt') {
     const sx = Math.abs(ctx.sleeve.l.from.x), length = ctx.sleeve.l.length, sy = ctx.sleeve.l.from.y;
     let hemHalf = 0.1, yTop = -1e9, yBot = 1e9;
@@ -165,13 +195,23 @@ export function garmentUv(name, geometry, kit, ctx) {
     const SLEEVE = { s: kit.shape.sleeveS, c: kit.shape.sleeveC, w: kit.shape.sleeveW };      // sleeve in the kit sheet (share of the shirt rectangle, measured in tools/kit_sheet.py): base and cuff of the left sleeve (image side left)
     const BODY = kit.shape.body;                                         // torso in the kit sheet: left and right edge, top edge (share)
     const inBody = new Uint8Array(n);      // torso or sleeve mapping per triangle (by the centre): a triangle at the sleeve seam with both mappings would stretch parts of the sheet and pull light slivers across the shoulder
-    for (let t = 0; t + 2 < n; t += 3) inBody[t] = inBody[t + 1] = inBody[t + 2] = (Math.abs(p.getX(t)) + Math.abs(p.getX(t + 1)) + Math.abs(p.getX(t + 2))) / 3 <= sx ? 1 : 0;
+    // sleeves only start below the shoulder down to the armpit: lower down, the hips of a shirt with its distance from the body can reach as far
+    // out as the shoulder joint, and triangles there took the sleeve mapping (dark wedges above the hem at the sides)
+    const armpit = sy - ARMPIT_DROP;
+    for (let t = 0; t + 2 < n; t += 3) {
+      const ax = (Math.abs(p.getX(t)) + Math.abs(p.getX(t + 1)) + Math.abs(p.getX(t + 2))) / 3, y = (p.getY(t) + p.getY(t + 1) + p.getY(t + 2)) / 3;
+      inBody[t] = inBody[t + 1] = inBody[t + 2] = ax <= sx || y < armpit ? 1 : 0;
+    }
     for (let i = 0; i < n; i++) {
       const x = p.getX(i), y = p.getY(i), front = facing[i] === 1, r = front ? B.shirtFront : B.shirtBack;
       const side = x >= 0 ? 1 : -1;      // +x = left of the player: in front on the right of the image, at the back (view from behind) on the left of the image
       const imgSide = front ? side : -side;          // +1 = right half of the image
       if (inBody[i] === 1) {
-        const fx = 0.5 + imgSide * Math.min(1, Math.abs(x) / hemHalf) * 0.96 * (BODY[1] - BODY[0]) / 2, fy = BODY[2] + (yTop - y) / (yTop - yBot) * (1 - BODY[2]);
+        const fy = BODY[2] + (yTop - y) / (yTop - yBot) * (1 - BODY[2]);
+        // the flat shirt of the sheet narrows a little towards its hem; at full width the side seam would read the filled background and the
+        // specks along the outline there (a dark staircase above the hem)
+        const taper = 0.96 - SHIRT_TAPER * Math.min(1, Math.max(0, (fy - 0.7) / 0.3)) ** 2;
+        const fx = 0.5 + imgSide * Math.min(1, Math.abs(x) / hemHalf) * taper * (BODY[1] - BODY[0]) / 2;
         put(i, ...at(r, fx, 0.02 + 0.94 * fy));
       } else {
         const a = Math.min(1.15, Math.max(0, (Math.abs(x) - sx) / length)), mirror = imgSide;

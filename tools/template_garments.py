@@ -18,7 +18,7 @@ DRAPE = {}
 # Hems that stand off a little at the bottom, as real shirts and shorts do (height of the flare above the hem and distance at the hem, m).
 FLARE = {}
 # The lower shirt hangs like a tube: from TUBE_TOP below the shoulder joint down to the hem, built from horizontal slices of the body (m, counts).
-TUBE = {"top": 0.12, "blend": 0.1, "step": 0.008, "angles": 128, "flare": 0.012, "flareHeight": 0.06, "smoothAround": 8, "smoothAlong": 60}
+TUBE = {"top": 0.12, "blend": 0.1, "step": 0.008, "angles": 128, "flare": 0.004, "flareHeight": 0.06, "smoothAround": 8, "smoothAlong": 60}
 THICKNESS = {"shirt": 0.003, "baseLayer": 0.002, "shorts": 0.003, "socks": 0.002, "boots": 0.004, "gloves": 0.0015}
 # The collar: over this height below the neckline the shirt comes down to this distance from the neck (m).
 COLLAR = (0.05, 0.004)
@@ -28,6 +28,9 @@ SLEEVE = (0.08, 0.011)
 # Shorts: the pelvis profile holds fully from the first height above the crotch, not at all from the second; the leg profiles hold fully from the
 # first height below the crotch (m).
 SHORTS_CROTCH = (0.03, 0.08)
+# A hanging profile stays at most this far inside its unsmoothed form (m), lifted back in this many rounds (hanging_profile).
+PROFILE_SLACK = 0.002
+PROFILE_LIFT = 30
 # Body faces deeper than this under a garment that every figure wears are removed (m of field value).
 COVER_MARGIN = 0.03
 ALWAYS = ("shirt", "shorts", "socks", "boots")
@@ -242,6 +245,31 @@ def hem_hold(name, pos, profile, L):
     return np.ones(len(pos))                                               # the shorts lie on their profiles everywhere but in the crotch
 
 
+def face_normals(pts, faces):
+    """Normal of each face from its first three corners (not normalised)."""
+    tri = np.array([f[:3] for f in faces])
+    return np.cross(pts[tri[:, 1]] - pts[tri[:, 0]], pts[tri[:, 2]] - pts[tri[:, 0]])
+
+
+def flipped(before, after, faces):
+    """Faces whose orientation turned over between two point sets (folds: holes in the garment, its inside shows through)."""
+    return (face_normals(before, faces) * face_normals(after, faces)).sum(axis=1) < 0
+
+
+def boundary_vertices(count, faces):
+    """Vertices on an open edge of the mesh (hem, collar, sleeve ends)."""
+    edges = {}
+    for f in faces:
+        for k in range(len(f)):
+            key = tuple(sorted((f[k], f[(k + 1) % len(f)])))
+            edges[key] = edges.get(key, 0) + 1
+    out = np.zeros(count, bool)
+    for (a, b), uses in edges.items():
+        if uses == 1:
+            out[a] = out[b] = True
+    return out
+
+
 def relax_on_profile(pts, faces, profile, passes=160):
     """Even out the points that onto_profile squeezed together (the walls of hollows land on a short arc of the profile, their triangles
     give creases in the light): move them in their horizontal plane towards the mean of their neighbours, keep the height, put them back onto
@@ -250,12 +278,16 @@ def relax_on_profile(pts, faces, profile, passes=160):
     a, b = neighbours(len(pts), faces)
     degree = np.maximum(np.bincount(a, minlength=len(pts)), 1).astype(float)
     w = np.interp(pts[:, 2], zs[::-1], blend[::-1]) * (pts[:, 2] < zs[0])
+    # heights too, except on the open edges (the hem stays level): points that kept the height they had on the body fold over where the body
+    # turns inwards and up again (the fold under the buttocks), which leaves holes
+    wz = w * ~boundary_vertices(len(pts), faces)
     p = pts.copy()
     for _ in range(passes):
         mean = np.zeros_like(p)
         np.add.at(mean, a, p[b])
         mean /= degree[:, None]
         p[:, :2] += (0.5 * w)[:, None] * (mean[:, :2] - p[:, :2])
+        p[:, 2] += 0.5 * wz * (mean[:, 2] - p[:, 2])
         p = onto_profile(p, profile)
     return p
 
@@ -287,11 +319,19 @@ def hanging_profile(pos, tri, keep, top, bottom, pad, hang=True, flare=True):
     for _ in range(TUBE["smoothAlong"]):
         centres[1:-1] = 0.25 * centres[:-2] + 0.5 * centres[1:-1] + 0.25 * centres[2:]
     radius = (np.maximum.accumulate(np.array(hull), axis=0) if hang else np.array(hull)) + pad   # hang: falls straight down from bulges
+    floor = radius - PROFILE_SLACK
     for _ in range(TUBE["smoothAround"]):
         radius = 0.25 * np.roll(radius, 1, axis=1) + 0.5 * radius + 0.25 * np.roll(radius, -1, axis=1)
     for _ in range(TUBE["smoothAlong"]):
         radius[1:-1] = 0.25 * radius[:-2] + 0.5 * radius[1:-1] + 0.25 * radius[2:]
         radius[-1] = radius[-2]
+    # smoothing pulls the profile in where the body widens fast (the hips): the shorts came through the shirt and the thigh through the
+    # shorts there. It never goes more than PROFILE_SLACK inside the unsmoothed profile; a few rounds of lifting and smoothing keep it smooth
+    for _ in range(PROFILE_LIFT):
+        radius = np.maximum(radius, floor)
+        radius = 0.25 * np.roll(radius, 1, axis=1) + 0.5 * radius + 0.25 * np.roll(radius, -1, axis=1)
+        radius[1:-1] = 0.25 * radius[:-2] + 0.5 * radius[1:-1] + 0.25 * radius[2:]
+    radius = np.maximum(radius, floor)
     if flare:
         t = np.clip((bottom + TUBE["flareHeight"] - zs) / TUBE["flareHeight"], 0.0, 1.0)
         radius += (TUBE["flare"] * t * t * (3 - 2 * t))[:, None]
@@ -429,6 +469,8 @@ def make_garment(name, pos, nor, faces, body, rig, L, extra=None, profile=None):
         pts = relax_on_profile(onto_profile(pts, profile), faces, profile)
     if name == "shorts" and profile is not None:
         pts = shape_shorts(pts, faces, profile[0], profile[1], L)
+    if len(faces):
+        print(f"{name}: {flipped(pos, pts, faces).sum()} of {len(faces)} faces turned over")
     if extra is not None:
         faces = list(faces) + [[len(pts) + i for i in f] for f in extra[1]]
         pts = np.concatenate([pts, extra[0]])
@@ -456,7 +498,10 @@ def make_garment(name, pos, nor, faces, body, rig, L, extra=None, profile=None):
     solid.use_rim = True
     solid.use_even_offset = False      # "even thickness" shoots spikes out of the narrow triangles between the toes
     solid.thickness_clamp = 1.0
+    solid.material_offset_rim = 1      # marks the rim faces (the cut edge of the fabric) for sharp_rim
+    mesh.materials.append(material)     # second slot, same material: only there to mark the rim
     bpy.ops.object.modifier_apply(modifier=solid.name)
+    sharp_rim(mesh)
     transfer = obj.modifiers.new("weights", "DATA_TRANSFER")
     transfer.object = body
     transfer.use_vert_data = True
@@ -475,6 +520,29 @@ def make_garment(name, pos, nor, faces, body, rig, L, extra=None, profile=None):
     arm = obj.modifiers.new("armature", "ARMATURE")
     arm.object = rig
     return obj
+
+
+def sharp_rim(mesh):
+    """The cut edge of the fabric (the rim faces of the solidify modifier, material slot 1) is flat and meets the outside at sharp edges.
+    Smooth shading had averaged the downward normal of the rim into the last centimetre of the outside: the hem looked rolled in."""
+    indices = np.zeros(len(mesh.polygons), np.int32)
+    mesh.polygons.foreach_get("material_index", indices)
+    rim = indices == 1
+    edge_faces = {}
+    for poly in mesh.polygons:
+        for key in poly.edge_keys:
+            edge_faces.setdefault(key, []).append(poly.index)
+    sharp = mesh.attributes.get("sharp_edge") or mesh.attributes.new("sharp_edge", "BOOLEAN", "EDGE")
+    flags = np.zeros(len(mesh.edges), bool)
+    for edge in mesh.edges:
+        faces = edge_faces.get(edge.key, [])
+        flags[edge.index] = len({bool(rim[f]) for f in faces}) > 1
+    sharp.data.foreach_set("value", flags)
+    for poly in mesh.polygons:
+        if rim[poly.index]:
+            poly.use_smooth = False
+        poly.material_index = 0
+    mesh.materials.pop(index=1)
 
 
 # The shirt hangs from the trunk: what the body gives to the legs goes to the pelvis, otherwise the hem rises with the thigh like a one-piece suit.
