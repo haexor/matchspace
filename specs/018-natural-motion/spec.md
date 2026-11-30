@@ -23,7 +23,16 @@ steps that make it safe but also flatten it (found in the current chain):
 
 ## Clarifications
 
-_None yet._
+### Session 2026-11-30
+
+- Q: Should the body model also be run on all video frames (today about one in six is never read)? → A: Measure first: reuse the
+  existing readings; read the missing frames only where the measurement shows that quick feints are lost for lack of frames, and then
+  first for the two test scenes.
+- Q: How should the comparison of old and new motion look? → A: Overlaid: one figure with the previous motion as a translucent ghost on
+  top, the video next to it.
+- Q: Should players and moments without body readings (motion from running patterns) become livelier too? → A: Yes, but nothing
+  invented: the running patterns get natural follow-through of arms, trunk and hips that depends on speed and curve; feints are shown only
+  where they are measured.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -112,8 +121,8 @@ measured in the video (direction and timing), while the path of a player running
 
 ### User Story 5 - Compare old and new motion (Priority: P3)
 
-The owner chooses a player and a time range and sees the motion before and after this feature next to each other (or overlaid), in slow
-motion, together with the video at the same time; and can export it as a short video to judge or share.
+The owner chooses a player and a time range and sees the new motion with the previous one overlaid as a translucent ghost on the same
+figure, in slow motion, next to the video at the same time; and can export it as a short video to judge or share.
 
 **Why this priority**: Judging motion needs moving pictures, not stills; the comparison makes each step of the work reviewable.
 
@@ -123,7 +132,8 @@ video file can be written for the same range.
 **Acceptance Scenarios**:
 
 1. **Given** a scene with a previous and a current motion, **When** the owner opens the comparison for a player and time range, **Then**
-   both versions play in sync with the video frame, adjustable speed down to a quarter.
+   the figure plays the new motion with the previous one as a ghost on top, in sync with the video frame, adjustable speed down to a
+   quarter.
 2. **Given** a scene without a previous motion, **Then** the comparison says so and shows the current motion only.
 3. **Given** a chosen range, **When** the owner exports it, **Then** a short video of the comparison is written (local, not shared).
 
@@ -134,7 +144,8 @@ video file can be written for the same range.
 - Two players in a duel overlapping in the image: readings can swap or merge; no feint may be invented from a swap.
 - Falling and lying players (fouls): their motion must keep working as today (falls are not feints).
 - Goalkeeper dives and jumps: out of scope for this feature; they must not get worse.
-- Gaps without readings (filled-in motion): stays as today, and the transitions to measured motion must not jump.
+- Gaps without readings (filled-in motion): gets the natural follow-through of the running patterns (FR-013a) but no invented feints, and
+  the transitions to measured motion must not jump.
 - Very quick genuine movements (a few frames) next to single-frame misreadings: the first must survive, the second must not.
 
 ## Requirements *(mandatory)*
@@ -157,13 +168,18 @@ video file can be written for the same range.
   lift when the reading shows it.
 - **FR-009**: The path of the body over the ground MUST show measured quick sideways weight shifts while a steady run stays as calm as
   today.
-- **FR-010**: The body model MAY be read on more of the video frames than today when that makes quick movements measurable; the scene
-  frame rate of the viewer stays as it is.
+- **FR-010**: The existing body readings are reused. The body model MUST be read on the missing video frames only where the liveliness
+  measurement shows that quick movements are lost for lack of frames, and then first for the two test scenes; the time it takes is
+  reported. The scene frame rate of the viewer stays as it is.
 - **FR-011**: A scene MUST keep its previous motion next to the new one until the owner has accepted the change, so both can be compared.
-- **FR-012**: The comparison view MUST play the previous motion, the new motion and the video in sync for a chosen player and time range,
-  at speeds down to a quarter, and MUST be able to write a short local video of it.
+- **FR-012**: The comparison view MUST show the new motion with the previous motion overlaid as a translucent ghost on the same figure,
+  next to the video, in sync for a chosen player and time range, at speeds down to a quarter, and MUST be able to write a short local video
+  of it.
 - **FR-013**: Falls, lying players and filled-in gaps MUST behave as today or better; no feint may be produced where the readings of two
   players swap.
+- **FR-013a**: Motion from running patterns (players or moments without body readings) MUST get natural follow-through of arms, trunk and
+  hips that depends on speed and curvature of the path (arm swing, trunk bounce and lean into curves, weight shift at a change of
+  direction); it MUST NOT show feints or other movements that were not measured.
 - **FR-014**: All information MUST come from the video (own measurement); external tracking data may at most serve as a second opinion,
   no metadata.
 - **FR-015**: Texts of the comparison view MUST be available in German and English.
@@ -195,8 +211,8 @@ video file can be written for the same range.
 
 ## Assumptions
 
-- The body model (SAM 3D Body) stays the source of the pose; its existing readings are reused, a new run on more video frames is an option
-  weighed by the measurement (FR-010), not a precondition.
+- The body model (SAM 3D Body) stays the source of the pose; its existing readings are reused, a new run on the missing video frames only
+  follows when the measurement shows it is needed (FR-010).
 - "The range of human body movement" is taken as up to about 6 turns back and forth per second for trunk, pelvis and shoulders; faster
   changes count as jitter. The plan fixes the exact bands.
 - The two test scenes are the demo scene (`veo-szene-nah-ki`) and the foul scene (`veo-szene-722`); other scenes follow without tuning.

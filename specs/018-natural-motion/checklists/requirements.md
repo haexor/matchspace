@@ -35,5 +35,5 @@
   complaint is about those effects; it names no code. The body model's name appears only in Assumptions (it is a given of the project).
 - SC-001 and SC-002 depend on a baseline measured first (User Story 1); the plan fixes the frequency bands behind "range of human body
   movement" and "jitter".
-- Open for `/speckit-clarify`: whether the body model is run again on all video frames (cost: GPU time), and the form of the comparison
-  view (side by side or overlaid).
+- Clarified 2026-11-30: measure first before reading more video frames; comparison overlaid as a ghost; running patterns get natural
+  follow-through without invented feints.
