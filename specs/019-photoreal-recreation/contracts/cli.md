@@ -95,8 +95,10 @@ python tools/face_video.py web/data/SCENE CAMERA.json CLIP.mp4 DET.json [--debug
 
 ## Changed tools
 
-- `tools/team_text.py … --number`: also measures the number print per team and writes `looks.kit.teams.<team>.number` and the origin
-  `numberPrint` into each scene folder given with `--scene`.
+- `tools/team_text.py … --number`: also measures the number print per team (`tools/number_print.py`: per back the pixels far from its
+  own fabric colour, averaged over the team's aligned backs; the band of rows standing out is the print) and writes
+  `looks.kit.teams.<team>.number` and the origin `numberPrint` (measured, team-stack; not for goalkeepers or kits of their own) into
+  each scene folder given with `--scene`. A team without a print that stands out writes nothing (viewer defaults, origin default).
 - `tools/kit_sheet.py --check SHEET.png`: flatness and speck report per garment area; exit 1 when a garment fails (the sheet then needs a
   new generation). The prompt gains the line asking for a flat, evenly lit garment without folds, shading or labels (changes the cache
   checksum: existing sheets stay valid until `--redo`). Collar and shoulder work: see the `kit-collar-and-patches` branch.
