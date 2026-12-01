@@ -51,8 +51,9 @@ the player's first posed frame of the scene (as the viewer played from the start
 and skinned like the renderer; a frame fails for a figure when a body vertex that one of its garments covers at rest lies more than 2 mm
 outside every garment covering it, along the body normal. Writes the result (per figure: fit frame, checked frames, failing frames,
 share, deepest point with frame, garment, vertex and bone, frames without a pose, frames not loaded) to the JSON file and prints one line
-per figure and the verdict. Expected: every figure below 1 % of its frames (on the 50 frames of the demo scene at step 5: none); exit
-status 1 otherwise, and 3 when the check is incomplete (a pose chunk could not be loaded, or a figure has no checked frame). Look at the
+per figure and the verdict. Acceptance target: every figure below 1 % of its frames. The current demo misses this target at step 5:
+referee-1001 and own-15 fail, so the command exits with status 1; status 3 means the check is incomplete (a pose chunk could not be
+loaded, or a figure has no checked frame). Look at the
 deepest frame of a figure with `--page player --query "player=ID&frame=F&turn=0&cam=…"`, where `ID` is the figure's `id` in the JSON,
 before tuning anything: hands and forearms entering the shirt and garments through garments (sock through boot) are not measured.
 

@@ -147,8 +147,8 @@ export async function loadTrack(base: string, fetchFn: Fetcher, options: TrackOp
 
   // chunk number -> Int16Array | null (loading) | false (missing)
   const chunkCache = new Map<number, Int16Array | null | false>()
-  // chunk number -> the fetch in flight (removed once it has settled)
-  const inFlight = new Map<number, Promise<void>>()
+  // chunk number -> the fetch in flight and its outcome (removed once it has settled)
+  const inFlight = new Map<number, Promise<'loaded' | 'failed'>>()
 
   async function fetchChunk(p: PosesMeta, c: number): Promise<Int16Array> {
     const file = p.path.replace('{chunk}', String(c).padStart(3, '0'))
@@ -178,8 +178,10 @@ export async function loadTrack(base: string, fetchFn: Fetcher, options: TrackOp
       const state = poseState(frame)
       if (state !== 'pending') return state
       poseChunk(frame)
-      // settles after the cache entry is set; another chunk arriving meanwhile may have dropped it again: then load it once more
-      await inFlight.get(chunkOf(frame))
+      // Another chunk may evict a successful result before this continuation runs; reload that one. Preserve this fetch's failure
+      // outcome even if another chunk evicts its cache marker before we resume, so a failed request cannot retry forever.
+      const outcome = await inFlight.get(chunkOf(frame))
+      if (outcome === 'failed') return outcome
     }
   }
 
@@ -193,10 +195,12 @@ export async function loadTrack(base: string, fetchFn: Fetcher, options: TrackOp
       .then((chunk) => {
         chunkCache.set(c, chunk)
         for (const key of chunkCache.keys()) if (Math.abs(key - c) > 4) chunkCache.delete(key)
+        return 'loaded' as const
       })
       .catch((cause: unknown) => {
         chunkCache.set(c, false)
         options.onWarning?.({ code: 'poseChunk', chunk: c, cause })
+        return 'failed' as const
       })
       .finally(() => inFlight.delete(c))
     inFlight.set(c, fetching)
