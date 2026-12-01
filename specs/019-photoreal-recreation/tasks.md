@@ -183,12 +183,12 @@ unreadable faces neutral in the measured tone, marked default (SC-007).
 
 ### Tests for User Story 4
 
-- [ ] T061 [P] [US4] Tests in `tests/test_face_video.py`: frames with nose direction against the viewing ray < 45° and head ≥ 12 px wide; skin = median Lab of the lower two thirds of the head without hair; shape = head width/height; hairline = share from the crown; split halves that disagree beyond their noise → value `null`; no usable face → `source: default` with reason
+- [x] T061 [P] [US4] Tests in `tests/test_face_video.py`: frames with nose direction against the viewing ray < 45° and head ≥ 12 px wide; skin = median Lab of the lower two thirds of the head without hair; shape = head width/height; hairline = share from the crown; split halves that disagree beyond their noise → value `null`; no usable face → `source: default` with reason
 - [ ] T062 [P] [US4] Tests in `web/app/lib/scene/face.test.ts` and `web/app/lib/query.test.ts`: `face=ai|video` (default `ai`); with `video` no image-AI face texture is loaded, skin tinted with the video skin, head scaled across by the shape (±6 % at most), hair moved by the hairline (±1 cm at most); unreadable face → template face in the measured skin (or the team's median skin)
 
 ### Implementation for User Story 4
 
-- [ ] T063 [US4] Implement `tools/face_video.py` (< 300 lines) per contracts/cli.md: writes `looks.faceVideo.<player> = { skin, shape, hairline, frames, source, reason }` and origins `faceSkin`, `faceShape`, `hairline`
+- [x] T063 [US4] Implement `tools/face_video.py` (< 300 lines) per contracts/cli.md: writes `looks.faceVideo.<player> = { skin, shape, hairline, frames, source, reason }` and origins `faceSkin`, `faceShape`, `hairline`
 - [ ] T064 [US4] Face layers in `web/app/lib/scene/face.ts` and their use in `web/app/lib/scene/template.ts` (no new responsibility in `template.ts`), `face` passed through `useSceneAssets` so `/`, `/player` and `/squad` show the same layer
 - [ ] T065 [US4] Switch "image-AI face detail" in `web/app/components/squad/SquadBar.vue` (`squad.face` in de and en), query `face` on `/squad`
 - [ ] T066 [US4] Owner decision 3 (video-only face: template's generic eyes, brows and lips marked default, or a featureless face); then run `face_video.py` on the demo scene, check both layers with `viewer_shot.py --page squad` (images under `data/work/`), record in `checks.md` (SC-007)

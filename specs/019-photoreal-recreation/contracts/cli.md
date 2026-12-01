@@ -88,7 +88,7 @@ python tools/looks_calibrate.py SCENE [--rounds 2] [--attributes skin,hair,boots
 ## `tools/face_video.py` (new, US4)
 
 ```
-python tools/face_video.py web/data/SCENE CAMERA.json CLIP.mp4 DET.json [--debug DEBUG.jpg]
+python tools/face_video.py web/data/SCENE CAMERA.json CLIP.mp4 DET.json [--every 2] [--dry-run]
 ```
 
 - Writes `looks.faceVideo.<player>` and the origins `faceSkin`, `faceShape`, `hairline`; players without a usable face get `source:

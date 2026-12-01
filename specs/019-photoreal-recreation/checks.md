@@ -122,3 +122,9 @@ SC-001's 600 s (two regions, each about as long as the single one before); camer
 - `light_estimate.py --dry-run --every 10` on the demo scene (32 s): 475 player shadows in 25 frames, all round contact shadows, none
   elongated: `source: default`, `sun: null`, reason "no shadows found: overcast" (as the research probe expected); contact-shadow
   core contrast 0.56; no goal shadow. Not written yet: the measurements against the baseline run one after another (T060 after T048).
+
+## US4: faces from the video
+
+- `face_video.py --dry-run` on the demo scene (first version, before the hairline bound): 7 of 20 figures with at least 6 frontal frames
+  (7-44 frames), head shape 0.67-0.86, video skin as seen in shade; 13 default ("no usable face" 8, "too few frontal frames" 5). One
+  hairline of 0.715 (below the eyes, a forehead in shade) led to the bound 0.05-0.45 per frame. Not written yet (owner decision 3, T066).
