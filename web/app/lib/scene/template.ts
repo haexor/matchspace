@@ -193,8 +193,8 @@ interface PresetSettings {
   faces: FaceTextures
 }
 
-/** One preset: the loaded model prepared for driving, and a create function. */
-async function loadPreset(url: string, physical: boolean, { useSheet = true, layer = 'both', faces }: PresetSettings) {
+/** One preset (`name`, for the figures' `root.userData.preset`): the loaded model prepared for driving, and a create function. */
+async function loadPreset(name: string, url: string, physical: boolean, { useSheet = true, layer = 'both', faces }: PresetSettings) {
   const gltf = await new GLTFLoader().loadAsync(url)
   const template = gltf.scene
   template.updateMatrixWorld(true)
@@ -299,6 +299,7 @@ async function loadPreset(url: string, physical: boolean, { useSheet = true, lay
    */
   function create(kit: AvatarKit, number: number | null, _seed?: string | number, look: AvatarLook | null = null, outfit: AvatarOutfit | null = null): Avatar {
     const root = new THREE.Group()
+    root.userData.preset = name // read by the penetration check (figure-check.ts)
     const model = SkeletonUtils.clone(template)
     root.add(model)
     const variant = outfit?.variant ?? {}
@@ -388,7 +389,7 @@ export async function loadTemplate({ presets, base, physical = true, teams = {},
   const settings = { useSheet: kit, layer, faces }
   // a preset that cannot be loaded does not take the others with it: its teams wear the default preset (which must load)
   const results = await Promise.all(names.map(async (n) => {
-    try { return [n, await loadPreset(`${base}${built[n]!.file}`, physical, settings)] as const } catch (err) {
+    try { return [n, await loadPreset(n, `${base}${built[n]!.file}`, physical, settings)] as const } catch (err) {
       if (n === name) throw err
       console.warn(`template preset ${n} not loaded, the default is used instead`, err)
       return null
