@@ -52,6 +52,42 @@
     "eyebrows": "eyebrow001.mhclo",
     "eyelashes": "eyelashes01.mhclo"
   },
+  "standardFaces": {
+    "oval": {
+      "head-oval": 0.6,
+      "nose-scale-vert-incr": 0.2,
+      "mouth-scale-horiz-decr": 0.15
+    },
+    "round": {
+      "head-round": 0.6,
+      "l-cheek-volume-incr": 0.3,
+      "r-cheek-volume-incr": 0.3,
+      "chin-height-decr": 0.2
+    },
+    "square": {
+      "head-square": 0.6,
+      "chin-width-incr": 0.3,
+      "mouth-scale-horiz-incr": 0.15
+    },
+    "long": {
+      "head-rectangular": 0.5,
+      "head-scale-vert-incr": 0.2,
+      "chin-height-incr": 0.3,
+      "nose-scale-vert-incr": 0.3
+    },
+    "heart": {
+      "head-invertedtriangular": 0.5,
+      "chin-width-decr": 0.3,
+      "chin-prominent-incr": 0.2,
+      "nose-point-width-decr": 0.2
+    },
+    "broad": {
+      "head-scale-horiz-incr": 0.3,
+      "l-cheek-bones-incr": 0.4,
+      "r-cheek-bones-incr": 0.4,
+      "chin-width-incr": 0.2
+    }
+  },
   "budgetMB": 15,
   "source": {
     "mpfb": {

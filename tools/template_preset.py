@@ -15,7 +15,7 @@ from pathlib import Path
 TOOLS = Path(__file__).resolve().parent
 PRESETS = TOOLS / "template_presets.json"
 # The scripts whose code shapes a built figure (template_build.py only fetches, runs and checks)
-FINGERPRINT_TOOLS = ("template_blender.py", "template_garments.py", "template_preset.py")
+FINGERPRINT_TOOLS = ("template_blender.py", "template_faces.py", "template_garments.py", "template_preset.py")
 AGE_POINTS = ((1.0, 0.0), (11.0, 0.1875), (25.0, 0.5), (90.0, 1.0))
 SEXES = {"male": 1.0, "female": 0.0}
 BUILD = ("muscle", "weight", "proportions")
@@ -99,6 +99,7 @@ def fingerprint(data, preset_name, tools):
     """Fingerprint (sha256, hex) of the inputs a figure is built from: its preset, the hair, face and boots assets, the source pins and the
     contents of the build scripts (tools: {file name: bytes}). Other presets, the budget and the licence text do not enter it."""
     inputs = {"preset": data["presets"][preset_name], "hair": data["hair"], "face": data["face"], "boots": data["boots"], "source": data["source"],
+              "standardFaces": data.get("standardFaces") or {},
               "tools": {name: hashlib.sha256(content).hexdigest() for name, content in tools.items()}}
     return hashlib.sha256(json.dumps(inputs, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
