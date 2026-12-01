@@ -4,7 +4,8 @@
 // Every player of the scene gets a figure of their own, made by the same factory and looks as the viewer's (preset, kit sheet, sleeve
 // length, base layer, gloves, boots) but not added to the scene. On every `step`-th frame each figure takes the frame's pose through the
 // same setPose as the viewer, and its body and garments are skinned on the CPU with three's own SkinnedMesh.applyBoneTransform, which is
-// the vertex shader's skinning. Then, per figure and frame:
+// the vertex shader's skinning. Before that each figure is fitted (size and bone lengths) on the player's first posed frame of the scene, as
+// the viewer fits it played from the start, so the fit does not change with `step` (figure-frames.ts). Then, per figure and frame:
 //
 // - Checked are the body vertices that a garment the figure wears covers in the rest pose: the ray outwards along the vertex normal meets
 //   that garment within COVER_REACH, or the vertex pokes through it already at rest (penetration.ts restCover). The build removes the body
@@ -23,8 +24,9 @@
 import * as THREE from 'three'
 import type { AvatarFactory, Looks } from '~/composables/useSceneAssets'
 import type { Track } from './track'
-import { TARGET, TOLERANCE, buildGrid, centroids, combine, corner, inPart, measureAlongNormal, passes, restCover, summarise, trianglesNear } from './penetration'
-import type { FigureSummary, FrameRecord, Measure, Reach, RestCover, RestGarment } from './penetration'
+import { runFrames } from './figure-frames'
+import { TARGET, TOLERANCE, buildGrid, centroids, combine, corner, incomplete, inPart, measureAlongNormal, restCover, summarise, trianglesNear, verdict } from './penetration'
+import type { FigureSummary, FrameRecord, Incomplete, Measure, Reach, RestCover, RestGarment, CheckVerdict } from './penetration'
 
 /** m in the rest pose: a garment further out along the normal than this does not cover a body vertex; a vertex through a garment by up to
  *  `in` counts as covered (and so as a violation in every frame). */
@@ -45,6 +47,14 @@ export interface FigureReport extends FigureSummary {
   garments: string[]
   /** Covered body vertices per garment (rest pose). */
   covered: Record<string, number>
+  /** Frame whose pose fitted size and bone lengths: the player's first posed frame of the scene; null when never posed. */
+  fitFrame: number | null
+  /** Sampled frames without a position or pose for the player in the data (not checked, as the viewer does not pose them either). */
+  noPose: number
+  /** Sampled frames whose pose chunk could not be loaded (not checked). */
+  unloaded: number
+  /** Why the figure was not fully checked, null when it was. */
+  incomplete: Incomplete | null
 }
 
 export interface FigureCheckResult {
@@ -54,7 +64,12 @@ export interface FigureCheckResult {
   tolerance: number
   target: number
   seconds: number
+  /** 'incomplete' when a figure was not fully checked (penetration.ts verdict). */
+  verdict: CheckVerdict
+  /** verdict === 'pass'. */
   pass: boolean
+  /** Pose chunks that could not be loaded. */
+  failedChunks: number[]
   figures: FigureReport[]
 }
 
@@ -208,12 +223,12 @@ function measureFigure(s: Subject, frame: number): FrameRecord {
 
 /**
  * Runs the check over the scene: every `step`-th frame, every player with a pose in it. `factory` and `looks` are the page's (useSceneAssets),
- * so each figure is built as the viewer builds it; the figures are disposed afterwards. Bone lengths are fitted on each player's earliest
- * displayed posed frame, before sampling, as in the viewer played from the start.
+ * so each figure is built as the viewer builds it; the figures are disposed afterwards. Each figure is fitted on its first posed frame of
+ * the scene, as in the viewer played from the start, whatever `step` is (figure-frames.ts). A pose chunk that cannot be loaded makes the
+ * result incomplete, never a pass.
  */
 export async function figureCheck(track: Track, looks: Looks, factory: AvatarFactory, step = 5): Promise<FigureCheckResult> {
   const began = performance.now()
-  if (!track.poses) throw new Error('figure check: scene has no pose data')
   step = Math.max(1, Math.floor(step))
   const subjects: Subject[] = []
   try {
@@ -223,35 +238,19 @@ export async function figureCheck(track: Track, looks: Looks, factory: AvatarFac
       subjects.push(prepare(i, entity.id, entity.team, slot, looks.avatarFor(entity, factory)))
     }
     const joints = track.joints.map(() => new THREE.Vector3()), ground = new THREE.Vector3()
-    const fitted = new Set<number>()
-    // Fit each figure from its first displayed pose, regardless of the requested measurement interval.
-    for (let f = 0; f < track.frames && fitted.size < subjects.length; f++) {
-      const loadError = await track.loadPoses(f)
-      if (loadError !== null) throw new Error(`figure check: failed to load pose chunk for frame ${f}`, { cause: loadError })
-      for (const s of subjects) {
-        if (fitted.has(s.entity) || !track.sample(s.entity, f, ground) || !track.samplePose(s.slot, f, ground, joints)) continue
-        s.setPose(joints, track.jointIndex)
-        fitted.add(s.entity)
-      }
-    }
-    const frames: number[] = []
-    for (let f = 0; f < track.frames; f += step) frames.push(f)
-    for (const f of frames) {
-      const loadError = await track.loadPoses(f)
-      if (loadError !== null) throw new Error(`figure check: failed to load pose chunk for frame ${f}`, { cause: loadError })
-      for (const s of subjects) {
-        // as the match scene: position on the ground, then the pose relative to it; a player without either is not drawn posed
-        if (!track.sample(s.entity, f, ground) || !track.samplePose(s.slot, f, ground, joints)) continue
-        s.setPose(joints, track.jointIndex)
-        s.records.push(measureFigure(s, f))
-      }
-      await new Promise((resolve) => setTimeout(resolve)) // let the page breathe between frames
-    }
-    const figures = subjects.map((s): FigureReport => ({
-      id: s.id, team: s.team, preset: s.preset, garments: s.garments.map((g) => g.mesh.name),
-      covered: Object.fromEntries(s.garments.map((g) => [g.mesh.name, g.cover.vertices.length])), ...summarise(s.records),
-    }))
-    return { step, frames: frames.length, tolerance: TOLERANCE, target: TARGET, seconds: (performance.now() - began) / 1000, pass: passes(figures), figures }
+    // as the match scene: position on the ground, then the pose relative to it; a player without either is not drawn posed
+    const run = await runFrames(track, subjects, step, joints, ground, (k, f) => { const s = subjects[k]!; s.records.push(measureFigure(s, f)) },
+      () => new Promise((resolve) => setTimeout(resolve))) // let the page breathe between frames
+    const figures = subjects.map((s, k): FigureReport => {
+      const { fitFrame, noPose, unloaded, fitUncertain } = run.figures[k]!
+      const summary = summarise(s.records)
+      return { id: s.id, team: s.team, preset: s.preset, garments: s.garments.map((g) => g.mesh.name),
+        covered: Object.fromEntries(s.garments.map((g) => [g.mesh.name, g.cover.vertices.length])), ...summary,
+        fitFrame, noPose, unloaded, incomplete: incomplete({ frames: summary.frames, unloaded, fitUncertain }) }
+    })
+    const result = verdict(figures)
+    return { step, frames: run.frames.length, tolerance: TOLERANCE, target: TARGET, seconds: (performance.now() - began) / 1000, verdict: result,
+      pass: result === 'pass', failedChunks: run.failedChunks, figures }
   } finally {
     for (const s of subjects) s.dispose()
   }
