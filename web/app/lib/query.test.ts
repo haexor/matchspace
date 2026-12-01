@@ -6,19 +6,19 @@ describe('parseMatchQuery', () => {
     expect(parseMatchQuery({})).toEqual({
       match: 'game1', far: false, player: null, kit: true, figure: 'template', fx: true,
       t: null, mode: 'free', look: 'body', zoom: 1, orbit: 0, tilt: 1,
-      topView: false, ui: true, labels: true, trail: true, reference: true, bake: false, layer: 'both',
+      topView: false, ui: true, labels: true, trail: true, reference: true, bake: false, check: false, layer: 'both',
     })
   })
 
   it('reads every parameter', () => {
     const q = parseMatchQuery({
       match: 'veo-1', t: '12.5', mode: 'fp', player: 'own-6', look: 'sticks', zoom: '0.5', orbit: '90', tilt: '2',
-      view: 'top', ui: '0', labels: '0', trail: '0', ref: '0', bake: '1', kit: '0', layer: 'skin', far: '1', figure: 'legacy', fx: '0',
+      view: 'top', ui: '0', labels: '0', trail: '0', ref: '0', bake: '1', check: '1', kit: '0', layer: 'skin', far: '1', figure: 'legacy', fx: '0',
     })
     expect(q).toEqual({
       match: 'veo-1', far: true, player: 'own-6', kit: false, figure: 'legacy', fx: false,
       t: 12.5, mode: 'fp', look: 'sticks', zoom: 0.5, orbit: 90, tilt: 2,
-      topView: true, ui: false, labels: false, trail: false, reference: false, bake: true, layer: 'skin',
+      topView: true, ui: false, labels: false, trail: false, reference: false, bake: true, check: true, layer: 'skin',
     })
   })
 
@@ -34,8 +34,8 @@ describe('parseMatchQuery', () => {
   })
 
   it('falls back for values outside the allowed ones', () => {
-    const q = parseMatchQuery({ mode: 'orbit', look: 'wire', layer: 'x', view: 'side', ui: '1', far: 'yes', match: '', figure: 'old', fx: 'no' })
-    expect([q.mode, q.look, q.layer, q.topView, q.ui, q.far, q.match, q.figure, q.fx]).toEqual(['free', 'body', 'both', false, true, false, 'game1', 'template', true])
+    const q = parseMatchQuery({ mode: 'orbit', look: 'wire', layer: 'x', view: 'side', ui: '1', far: 'yes', match: '', figure: 'old', fx: 'no', check: 'yes' })
+    expect([q.mode, q.look, q.layer, q.topView, q.ui, q.far, q.match, q.figure, q.fx, q.check]).toEqual(['free', 'body', 'both', false, true, false, 'game1', 'template', true, false])
   })
 
   it('takes the first of a repeated parameter and treats a bare parameter as given without a value', () => {

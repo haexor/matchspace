@@ -93,6 +93,8 @@ export interface MatchQuery extends SceneQuery {
   reference: boolean
   /** bake=1 (any value): expose window.__bake for tools/avatar_bake.py. */
   bake: boolean
+  /** check=1: expose window.__figureCheck, the garment penetration check (tools/viewer_shot.py --penetration). */
+  check: boolean
   layer: Layer
 }
 
@@ -111,6 +113,7 @@ export function parseMatchQuery(q: RawQuery): MatchQuery {
     trail: text(q, 'trail') !== '0',
     reference: text(q, 'ref') !== '0',
     bake: has(q, 'bake'),
+    check: text(q, 'check') === '1',
     layer: choice(q, 'layer', LAYERS, 'both'),
   }
 }

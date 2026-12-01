@@ -5,6 +5,7 @@ import ReferenceVideo from '~/components/viewer/ReferenceVideo.vue'
 import TransportBar from '~/components/viewer/TransportBar.vue'
 import { parseMatchQuery } from '~/lib/query'
 import { createMatchScene } from '~/lib/scene/match-scene'
+import { figureCheck } from '~/lib/scene/figure-check'
 import type { MatchScene } from '~/lib/scene/match-scene'
 import { keyAction } from '~/lib/scene/match-keys'
 import { isCameraMode, isLookMode, parseSpeed, playerChoices } from '~/lib/scene/match-options'
@@ -60,9 +61,22 @@ const { status } = useThreeStage(host, async (stage) => {
   scene.value = matchScene
   // tools/avatar_bake.py reads the figures' meshes per frame
   if (q.bake) Object.assign(window, { __bake: { avatars: matchScene.avatars, ENTITIES: loaded.track.entities, setTime: matchScene.setTime, frames: loaded.track.frames } })
+  // tools/viewer_shot.py --penetration: the garment penetration check on figures of their own, built as the scene builds them
+  if (q.check) {
+    Object.assign(window, {
+      __figureCheck: async (step = 5) => {
+        const factory = await loaded.avatars
+        if (!factory) throw new Error('figure check: the scene has no body model')
+        return figureCheck(loaded.track, loaded.looks, factory, step)
+      },
+    })
+  }
   return (dt) => matchScene.update(dt)
 }, { fx: q.fx })
-onBeforeUnmount(() => { Reflect.deleteProperty(window, '__bake') })
+onBeforeUnmount(() => {
+  Reflect.deleteProperty(window, '__bake')
+  Reflect.deleteProperty(window, '__figureCheck')
+})
 
 // ---------- The original video ----------
 const referenceMeta = computed(() => (q.ui && q.reference && track.value ? parseReference(track.value.meta.reference) : null))
