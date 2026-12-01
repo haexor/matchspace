@@ -42,7 +42,17 @@ Expected: `kit/<team>.png` per team; `looks.hair` for every player with views.
 
 ## 5. Garment penetration (SC-004)
 
-Not implemented yet (T032): the automatic penetration check. Until then penetration is judged on the close-up screenshots (step 4).
+```sh
+nix develop --command .venv/bin/python tools/viewer_shot.py veo-szene-nah-ki /tmp/match.png --no-ui --penetration /tmp/penetration.json [--step 5]
+```
+
+Opens the match viewer with `check=1` and runs `window.__figureCheck(step)`: every figure, built as the viewer builds it, is posed on
+every `step`-th frame and skinned like the renderer; a frame fails for a figure when a body vertex that one of its garments covers at
+rest lies more than 2 mm outside every garment covering it, along the body normal. Writes the result (per figure: checked frames,
+failing frames, share, deepest point with frame, garment, vertex and bone) to the JSON file and prints one line per figure and the
+verdict. Expected: every figure below 1 % of its frames (on the 50 frames of the demo scene at step 5: none); exit status 1 otherwise. Look at
+the deepest frame with `--page player --query "frame=F&turn=0&cam=…"` before tuning anything: hands and forearms entering the shirt and
+garments through garments (sock through boot) are not measured.
 
 ## 6. Face stage 2 (US5)
 
