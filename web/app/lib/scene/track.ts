@@ -65,8 +65,8 @@ export interface Track {
   samplePose: (slot: number, t: number, root: { x: number, z: number }, out: Point[]) => boolean
   /** Start loading the pose chunk that holds `frame` (no effect without poses or when loaded). */
   preload: (frame: number) => void
-  /** Loads the pose chunk that holds `frame` and settles once it has arrived or failed (at once without poses or when loaded). */
-  loadPoses: (frame: number) => Promise<void>
+  /** Loads the pose chunk that holds `frame`; null means it loaded, otherwise the load error. A loaded chunk may mark a player's pose missing. */
+  loadPoses: (frame: number) => Promise<unknown | null>
   clockParts: (frame: number) => ClockParts
 }
 
@@ -135,6 +135,7 @@ export async function loadTrack(base: string, fetchFn: Fetcher, options: TrackOp
 
   // chunk number -> Int16Array | null (loading) | false (missing)
   const chunkCache = new Map<number, Int16Array | null | false>()
+  const chunkFailures = new Map<number, unknown>()
   // chunk number -> the fetch in flight (removed once it has settled)
   const inFlight = new Map<number, Promise<void>>()
 
@@ -161,6 +162,7 @@ export async function loadTrack(base: string, fetchFn: Fetcher, options: TrackOp
       })
       .catch((cause: unknown) => {
         chunkCache.set(c, false)
+        chunkFailures.set(c, cause)
         options.onWarning?.({ code: 'poseChunk', chunk: c, cause })
       })
       .finally(() => inFlight.delete(c))
@@ -234,8 +236,12 @@ export async function loadTrack(base: string, fetchFn: Fetcher, options: TrackOp
     samplePose,
     preload: (frame) => { poseChunk(frame) },
     loadPoses(frame) {
+      if (!poses) return Promise.resolve(new Error('scene has no pose data'))
+      const c = Math.floor(frame / poses.chunkFrames)
+      if (c < 0 || c >= poses.chunks) return Promise.resolve(new Error(`pose frame ${frame} is outside the scene`))
       poseChunk(frame)
-      return inFlight.get(poses ? Math.floor(frame / poses.chunkFrames) : -1) ?? Promise.resolve()
+      const fetching = inFlight.get(c)
+      return fetching ? fetching.then(() => chunkFailures.get(c) ?? null) : Promise.resolve(chunkFailures.get(c) ?? null)
     },
     clockParts,
   }
