@@ -59,7 +59,7 @@ export function buildStadium({ renderer, scene, meta, base, groundLight }) {
           float inside = min(min(clamp(edge.x, 0.0, 1.0), clamp(edge.y, 0.0, 1.0)), min(clamp(edge.z, 0.0, 1.0), clamp(edge.w, 0.0, 1.0)));
           diffuseColor.rgb = mix(surround, diffuseColor.rgb, smoothstep(0.0, 1.0, inside));
           float fine = texture2D(detailMap, gm / 1.9).r, coarse = texture2D(detailMap, gm / 23.0 + 0.37).r;
-          diffuseColor.rgb *= (0.3 + 0.7 * fine / 0.8) * (0.7 + 0.3 * coarse / 0.8);`);
+          diffuseColor.rgb *= (0.51875 + 0.4375 * fine) * (0.7 + 0.3 * coarse / 0.8);      // fine grain at half the former swing, same mean (019 T059: the turf was 1.19x as contrasty as the video)`);
     };
     return material;
   }
