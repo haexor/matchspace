@@ -154,3 +154,10 @@ SC-001's 600 s (two regions, each about as long as the single one before); camer
   shapes take the nearest face, the 13 unmeasured ones are spread over all six (a first version gave nine opponents the same face via
   the team median). Close-ups (`data/work/faces019/`, generic template faces, no player): eyes and brows sit on the morphed faces;
   the light forehead patch of the MakeHuman skin texture (017) is still visible.
+- Penetration check (FR-011, step 5, all presets rebuilt with the standard faces and skin maps): 17 of 20 figures pass; the three that
+  fail are the known ones: referee-1001 (adult-male shorts, 50/50, 5.5 mm, 017 T057), own-15 (base layer on the forearm, 3/50, 6.1 mm)
+  and opponent-1011 (boots, 1/50, 2.2 mm). The face morphs add none.
+- Report `--against baseline` after skin maps, the two skins restored, standard faces, girth list, number print and quality levels
+  (948 s, 7.9 min per lens): ΔE all 18.98 → 16.91, hair 13.09, shirt 12.12, shorts 16.21, skin 21.56, socks 22.61; overlap 0.463;
+  position 0.551 m; camera 1.08 px; worse: none. Largest single change own-1008 shirt at frame 212 (+17.5); the pitch is unchanged
+  (ΔE 4.41, contrast ratio 1.19, stripes 0.98).
