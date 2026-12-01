@@ -27,10 +27,56 @@ export interface Lighting {
   skyDome: THREE.Mesh | null
   /** The scene has a backdrop from the video. */
   overcast: boolean
+  /** The light as measured (tools/light_estimate.py) or today's default, and its colour grade. */
+  light: SceneLight
   dispose: () => void
 }
 
-export function createLighting(scene: THREE.Scene, meta: Pick<SceneMeta, 'pitch'>, options: LightingOptions): Lighting {
+/** The scene's measured light (tools/light_estimate.py, `meta.light`) as the viewer uses it. */
+export interface SceneLight {
+  /** measured: a sun found in the players' shadows; default: today's lighting (no block, an invalid one, or overcast). */
+  source: 'measured' | 'default'
+  /** From the ground to the sun, Three coordinates (pitch x → x, pitch y → −z, up → y); null for default. */
+  sunDir: THREE.Vector3 | null
+  /** Share of the sky in the ground irradiance (shadow contrast), 0..1; null for default. */
+  skyShare: number | null
+  /** Colour grade after the output pass (postfx.ts), or null. */
+  grade: { matrix: number[][], offset: number[] } | null
+}
+
+const DEFAULT_LIGHT: SceneLight = { source: 'default', sunDir: null, skyShare: null, grade: null }
+
+function isGrade(g: unknown): g is SceneLight['grade'] {
+  if (!g || typeof g !== 'object') return false
+  const { matrix, offset } = g as Record<string, unknown>
+  const row = (r: unknown) => Array.isArray(r) && r.length === 3 && r.every((v) => Number.isFinite(v))
+  return Array.isArray(matrix) && matrix.length === 3 && matrix.every(row) && row(offset)
+}
+
+/** `meta.light` checked against data-model "Light estimate": azimuth in [0, 360), elevation in (0, 90), share in [0, 1]. Anything
+ *  else, and a block without a sun (overcast), keeps today's lighting (default); a valid grade is kept either way. */
+export function parseLight(raw: unknown): SceneLight {
+  if (!raw || typeof raw !== 'object') return DEFAULT_LIGHT
+  const l = raw as Record<string, unknown>
+  const grade = isGrade(l.grade) ? l.grade : null
+  const sun = l.sun as Record<string, unknown> | null | undefined
+  const share = (l.ambient as Record<string, unknown> | undefined)?.share
+  const az = sun?.azimuthDeg, el = sun?.elevationDeg
+  if (l.source !== 'measured' || typeof az !== 'number' || typeof el !== 'number' || typeof share !== 'number'
+    || !(az >= 0 && az < 360) || !(el > 0 && el < 90) || !(share >= 0 && share <= 1)) return { ...DEFAULT_LIGHT, grade }
+  const a = THREE.MathUtils.degToRad(az), e = THREE.MathUtils.degToRad(el)
+  return { source: 'measured', sunDir: new THREE.Vector3(Math.cos(a) * Math.cos(e), Math.sin(e), -Math.sin(a) * Math.cos(e)), skyShare: share, grade }
+}
+
+/** Intensities of sky and sun for a measured light that keep today's ground irradiance (the pitch photo keeps its video colours):
+ *  sky = share · E, sun = (1 − share) · E / sin e, with E = today's sky + sun · sin e. */
+export function measuredIntensities(today: { hemi: number, sun: number, sunUp: number }, light: SceneLight): { hemi: number, sun: number } {
+  if (light.source !== 'measured' || !light.sunDir || light.skyShare === null) return { hemi: today.hemi, sun: today.sun }
+  const total = today.hemi + today.sun * today.sunUp
+  return { hemi: light.skyShare * total, sun: (1 - light.skyShare) * total / Math.max(light.sunDir.y, 0.05) }
+}
+
+export function createLighting(scene: THREE.Scene, meta: Pick<SceneMeta, 'pitch' | 'light'>, options: LightingOptions): Lighting {
   // Sky as a gradient, haze in the distance. With a backdrop from the video the horizon colour comes from there.
   const backdrop = meta.pitch.backdrop ?? null
   const horizon = new THREE.Color(backdrop?.sky ?? '#d5e2ee')
@@ -60,9 +106,10 @@ export function createLighting(scene: THREE.Scene, meta: Pick<SceneMeta, 'pitch'
   }
 
   const overcast = !!backdrop
-  const hemiIntensity = overcast ? 3.6 : 2.5
-  const sunIntensity = overcast ? 0.8 : 2.7
-  const sunDir = new THREE.Vector3(-0.42, 0.8, 0.43).normalize()
+  const light = parseLight(meta.light)
+  const todayDir = new THREE.Vector3(-0.42, 0.8, 0.43).normalize()
+  const { hemi: hemiIntensity, sun: sunIntensity } = measuredIntensities({ hemi: overcast ? 3.6 : 2.5, sun: overcast ? 0.8 : 2.7, sunUp: todayDir.y }, light)
+  const sunDir = light.sunDir?.clone() ?? todayDir
   const hemi = new THREE.HemisphereLight(0xeaf2ff, 0x6f7f58, hemiIntensity)
   scene.add(hemi)
   const sun = new THREE.DirectionalLight(0xfff3e0, sunIntensity)
@@ -87,6 +134,7 @@ export function createLighting(scene: THREE.Scene, meta: Pick<SceneMeta, 'pitch'
     groundLight,
     skyDome,
     overcast,
+    light,
     dispose() {
       sun.shadow.dispose()
       if (skyDome) {

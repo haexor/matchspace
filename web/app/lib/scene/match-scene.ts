@@ -80,6 +80,7 @@ export function createMatchScene(stage: Stage, track: Track, options: MatchScene
   // ---------- Light, pitch, figures ----------
   const shadowMap = Math.min(renderer.capabilities.maxTextureSize, window.innerWidth < 800 ? 2048 : 4096)
   const lighting = createLighting(scene, track.meta, { fog: { near: 70, far: 420 }, skyDome: true, shadow: { mapSize: shadowMap, far: 400 } })
+  stage.setGrade?.(lighting.light.grade) // the colour grade fitted against the video (tools/light_grade.py), if the scene has one
   const fitShadow = createShadowFit(lighting, shadowMap)
   const { backdropWalls } = buildStadium({ renderer, scene, meta: track.meta, base: options.base, groundLight: lighting.groundLight })
 

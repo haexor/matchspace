@@ -15,11 +15,11 @@ describe('postfxOptions', () => {
 
 describe('passPlan', () => {
   it('renders, shades, maps tones and smooths edges in this order', () => {
-    expect(passPlan(DEFAULT_POSTFX)).toEqual(['render', 'ao', 'output', 'smaa'])
+    expect(passPlan(DEFAULT_POSTFX)).toEqual(['render', 'ao', 'output', 'grade', 'smaa'])
   })
 
   it('leaves out what is switched off', () => {
-    expect(passPlan({ ...DEFAULT_POSTFX, ao: false, smaa: false })).toEqual(['render', 'output'])
+    expect(passPlan({ ...DEFAULT_POSTFX, ao: false, smaa: false })).toEqual(['render', 'output', 'grade'])
   })
 })
 

@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { SceneLoadError } from '~/lib/scene/track'
 import { createPostfx, postfxOptions } from '~/lib/scene/postfx'
+import type { Grade } from '~/lib/scene/postfx'
 import { createFrameMeter } from '~/lib/scene/frame-meter'
 
 export type StageStatus = 'loading' | 'ready' | 'error'
@@ -15,6 +16,8 @@ export interface Stage {
   onDispose: (fn: () => void) => void
   /** Run `fn(width, height)` after the host changed its size (the renderer and camera are updated before). */
   onResize: (fn: (width: number, height: number) => void) => void
+  /** The scene's colour grade after the output pass (fx=1 only; without post-processing nothing happens). */
+  setGrade: (grade: Grade | null) => void
 }
 
 /** Called once per animation frame before the scene is rendered: `dt` in seconds since the last frame, `now` in ms. */
@@ -104,6 +107,7 @@ export function useThreeStage(
       host: el,
       onDispose: (fn) => (disposed ? fn() : disposers.push(fn)),
       onResize: (fn) => resizers.push(fn),
+      setGrade: (grade) => postfx?.setGrade(grade),
     })
     if (disposed) return
     let last = performance.now()
