@@ -52,6 +52,8 @@ SKIN_HUE = (40.0, 85.0)     # hue angle h_ab (°) of human skin in daylight; sat
 SKIN_CHROMA = (6.0, 45.0)   # chroma C*ab of skin; a red shirt is more saturated
 SKIN_L = 15.0               # L* below which a pixel is shadow, not measurable skin
 HAIR_A = -2.0               # hair is never green: a* below this is grass at the head's edge
+TINT_HUE = (35.0, 75.0)     # hue angle of a whole skin tint (narrower than for single pixels: light to dark skin lies at 45-70°)
+TINT_CHROMA = (10.0, 45.0)  # chroma of a whole skin tint (a grey-beige of 12 at hue 80° is no skin)
 SLEEVE_DE = 15.0     # ΔE00 from the shirt below which a forearm pixel is a sleeve
 SOURCE = "video-calibration"   # data-model source token
 
@@ -192,14 +194,30 @@ def set_tint(looks, attr, pid, rgb):
         looks["kit"]["players"][pid]["boots"] = "#{:02x}{:02x}{:02x}".format(*rgb)
 
 
+def plausible(attr, rgb) -> bool:
+    """Whether a tint can be the attribute at all: skin of skin colour (TINT_HUE, TINT_CHROMA, SKIN_L), hair not green (HAIR_A); boots
+    any colour. A step that leaves the range is a measurement that went wrong (pixels of grass or kit), not the player."""
+    if attr == "boots":
+        return True
+    lab = cv2.cvtColor(np.float32([[np.clip(rgb, 0, 255)]]) / 255.0, cv2.COLOR_RGB2Lab)[0, 0]
+    if attr == "hair":
+        return bool(lab[1] > HAIR_A)
+    chroma, hue = float(np.hypot(lab[1], lab[2])), float(np.degrees(np.arctan2(lab[2], lab[1])))
+    return bool(lab[0] > SKIN_L and TINT_CHROMA[0] < chroma < TINT_CHROMA[1] and TINT_HUE[0] < hue < TINT_HUE[1])
+
+
 def apply_steps(meta, steps) -> list:
-    """Multiplies each tint by its step (linear RGB); returns [(player, attribute, old, new)]."""
+    """Multiplies each tint by its step (linear RGB); returns [(player, attribute, old, new)]. A result that is not plausible for the
+    attribute keeps the old tint."""
     changed = []
     for (pid, attr), s in steps.items():
         old = get_tint(meta["looks"], attr, pid)
         if old is None or s is None:
             continue
         new = linear_to_srgb(srgb_to_linear(old) * s)
+        if not plausible(attr, new):
+            print(f"{pid} {attr}: {old} -> {[int(round(v)) for v in new]} is not plausible, kept", flush=True)
+            continue
         set_tint(meta["looks"], attr, pid, new)
         changed.append((pid, attr, old, get_tint(meta["looks"], attr, pid)))
     return changed
