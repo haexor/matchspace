@@ -98,6 +98,23 @@ SC-001's 600 s (two regions, each about as long as the single one before); camer
   black kits: shirt ΔE about 40 → 2-3. A report run with a viewer build older than its sources measured the old viewer: the report now
   refuses such a build.
 
+### US2: skin, hair and boots calibrated against the video (T044, 2026-12-01)
+
+- First run unusable (opponents' skin turned green): the render's thin skin regions fall on kit or grass in the video (overlap 0.46).
+  meta.json restored from its backup. The video side is now found by the person's keypoints (forearms, top of the head, below the
+  ankles); skin pixels must have skin colour and differ from the shirt (sleeves), hair pixels must not be green.
+- Run with 20 calibration frames, 2 rounds (on battery: about 70 min; plugged in the second round took about 10 min): 23 tints changed,
+  boots of 13 players, hair of 9, skin of 2. Skin is rarely measurable: most players wear long sleeves (1 November).
+- The two skin results were not plausible (opponent-1007 yellow-green [142, 148, 80], own-15 grey-beige [123, 110, 92]): restored to their
+  previous values; the calibration now keeps a tint that leaves the attribute's colour range (skin hue 35-75°, chroma 10-45; hair not
+  green). The report below still contains them.
+- Report `--against baseline` (with the two wrong skins; 1059 s, slowed by builds running in parallel): ΔE all 18.98 → 16.87 (before
+  calibration 17.10), hair 15.17 → 13.16, shirt 17.93 → 11.94, shorts 16.99 → 16.70, skin 21.16 → 21.14, socks 22.48 → 22.75; overlap
+  0.462 → 0.466; position and camera unchanged (0.553 m, 1.08 px); worse: none; largest single drop opponent-7 shorts at frame 88 (+4.5).
+- Skin stays the largest ΔE: the report compares the render's skin region pixel by pixel with the video, and with an overlap of 0.47
+  thin forearms and knees land on kit and grass there as they did in the first calibration. That part of the skin ΔE is overlap, not
+  tint; it falls with better positions and poses, not with colour.
+
 ## Owner decisions (plan "Owner decisions needed")
 
 | # | Question | Answer |
