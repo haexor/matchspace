@@ -146,7 +146,9 @@ SC-001's 600 s (two regions, each about as long as the single one before); camer
   saturated), offset within ±0.03. Not applied: a grade matches every pixel to the video, the image-AI faces and kit sheets included,
   which the owner rule keeps unchanged. Kept as `light.gradeCandidate`; `--apply-grade` applies it. **Owner question**: apply it?
 - T059: the report measured the turf 1.19 times as contrasty as the video; the fine grain of `stadium.js` now swings half as much at
-  the same mean (measured in the next report).
+  the same mean. Report after the rebase onto main (light block written, grade not applied, turf changed; 930 s): pitch ΔE 4.41 →
+  2.90, contrast ratio 1.19 → 1.16, stripes 0.98; ΔE all 16.90, players unchanged; worse: none. With the pitch now below the grade
+  threshold (3.0), the grade candidate fitted before the turf change is likely not needed any more.
 
 ## US4: faces from the video
 
