@@ -388,11 +388,12 @@ export function garmentUv(name, geometry, kit, ctx) {
       const fx = (x - xs[0]) / Math.max(1e-6, xs[1] - xs[0]);
       let tube = r === B.sockL ? [0.5, 0.98] : [0.02, 0.5];      // the leg of the flat sock lies on the right in the left sock sheet, on the left in the right one (mirrored pair), the foot next to it
       const fy = (b.max.y - p.getY(i)) / (b.max.y - b.min.y), edge = kit.shape[r === B.sockL ? 'sockL' : 'sockR'];
-      if (edge) {      // the measured outline of the leg at this height (tools/kit_sheet.py sock_shape), a little inside it
-        const q = Math.min(edge.length - 1, Math.max(0, fy * edge.length - 0.5)), k = Math.min(edge.length - 2, Math.floor(q)), t = q - k;
+      const row = SOCK_TOP + (SOCK_FOOT - SOCK_TOP) * fy;      // the row of the sheet this vertex reads
+      if (edge) {      // the measured outline of the leg at that row (tools/kit_sheet.py sock_shape measures the top SOCK_FOOT of the rectangle), a little inside it
+        const q = Math.min(edge.length - 1, Math.max(0, (row / SOCK_FOOT) * edge.length - 0.5)), k = Math.min(edge.length - 2, Math.floor(q)), t = q - k;
         tube = [edge[k][0] + t * (edge[k + 1][0] - edge[k][0]) + SOCK_INSET, edge[k][1] + t * (edge[k + 1][1] - edge[k][1]) - SOCK_INSET];
       }
-      put(i, ...at(r, tube[0] + fx * (tube[1] - tube[0]), SOCK_TOP + (SOCK_FOOT - SOCK_TOP) * fy));
+      put(i, ...at(r, tube[0] + fx * (tube[1] - tube[0]), row));
     }
   }
   return uv;

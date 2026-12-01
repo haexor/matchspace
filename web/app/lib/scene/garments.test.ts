@@ -162,4 +162,18 @@ describe('garmentUv of socks', () => {
       expect(x).toBeLessThanOrEqual(0.6 - 0.03 + 1e-6)
     }
   })
+
+  it('looks the outline up at the sheet row that is read, so a tapering leg stays inside it', () => {
+    const geometry = new THREE.CylinderGeometry(0.05, 0.05, 0.3, 16, 8, true).translate(-0.1, 0.25, 0).toNonIndexed()
+    // the left edge of the leg moves right by 0.4 of the rectangle width down the 62 % of the rectangle that the outline covers
+    const outline = Array.from({ length: 8 }, (_, k) => [0.1 + 0.4 * ((k + 0.5) / 8), 0.9] as [number, number])
+    const kit = { size: [1000, 1000], boxes: { sockL: [0, 0, 100, 300], sockR: [200, 0, 100, 300] }, shape: { ...SHAPE, sockL: outline } }
+    const uv = garmentUv('socks', geometry, kit, CTX)
+    for (let i = 0; i < uv.length / 2; i++) {
+      const x = (uv[i * 2]! * 1000) / 100, y = (uv[i * 2 + 1]! * 1000) / 300      // column and row as shares of the sock rectangle
+      if (y < 0.62 * 0.5 / 8 || y > 0.62 * 7.5 / 8) continue      // beyond the first and last measured row the outline is held, not extrapolated
+      const left = 0.1 + 0.4 * (y / 0.62)
+      expect(x).toBeGreaterThanOrEqual(left + 0.03 - 1e-4)      // inside the outline by the inset (0.03) at this very row
+    }
+  })
 })
