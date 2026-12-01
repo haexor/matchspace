@@ -90,7 +90,9 @@ SC-001's 600 s (two regions, each about as long as the single one before); camer
   and own-15 fail as before (017 T057).
 - `keeper_role.py`: three people in black, ΔE 28-33 from both teams: opponent-1002 (in front of the left goal) and opponent-1008 (in
   front of the right goal) goalkeepers; opponent-1011 beside the pitch (y ≈ 28 m), the goalkeeper role the scene's build had given
-  it removed. opponent-1008 is tracked as opponent while keeping the other goal: team left unchanged (owner).
+  it removed. Both goalkeepers were tracked as opponent. Owner (2026-12-01): each goalkeeper belongs to their team. The team defending
+  a goal is the one whose outfield player stands nearest to it (offside rule): left goal own in 250 of 250 frames, right goal opponent
+  in 250 of 250. `keeper_role.py` now sets opponent-1002 (left goal) to team own; opponent-1008 stays opponent. Ids unchanged.
 - Report `--against baseline` (viewer rebuilt; 1008 s, 8.4 min per lens): ΔE all 18.98 → 17.10, shirt 17.93 → 12.11, shorts 16.99 →
   16.21, skin 21.16 → 21.60, hair 15.17 → 15.04, socks 22.48 → 22.60; overlap 0.462 → 0.463; position unchanged; worse: none. The three
   black kits: shirt ΔE about 40 → 2-3. A report run with a viewer build older than its sources measured the old viewer: the report now
