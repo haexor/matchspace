@@ -116,3 +116,9 @@ SC-001's 600 s (two regions, each about as long as the single one before); camer
   all pass (blotch 0.93-2.03, specks 0). Limits: blotch ≤ 3.0 (spread of the local mean L*), specks ≤ 2 per 10 000 px. A first speck
   rule counted the edges of the white collar and cuff trims (3.5 per 10 000 px); a speck now has to lie inside the plain fabric. No
   sheet fails, so no paid regeneration is needed for blotches (decision 5 only for long sleeves, if any).
+
+## US3: light
+
+- `light_estimate.py --dry-run --every 10` on the demo scene (32 s): 475 player shadows in 25 frames, all round contact shadows, none
+  elongated: `source: default`, `sun: null`, reason "no shadows found: overcast" (as the research probe expected); contact-shadow
+  core contrast 0.56; no goal shadow. Not written yet: the measurements against the baseline run one after another (T060 after T048).
