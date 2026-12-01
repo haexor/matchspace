@@ -284,7 +284,44 @@
       "average": "average",
       "broad": "broad"
     },
-    "face": "Face from the video only"
+    "face": "Face from the video only",
+    "origins": {
+      "button": "Origins",
+      "title": "Where the attributes come from",
+      "summary": "Scene: {measured} % measured · {ai} % image AI · {default} % default",
+      "figure": "Figure",
+      "scene": "Scene",
+      "unrecorded": "not recorded",
+      "origin": {
+        "measured": "measured",
+        "image-ai": "image AI",
+        "default": "default"
+      },
+      "attribute": {
+        "height": "Height",
+        "proportions": "Proportions",
+        "girth": "Build",
+        "hairStyle": "Hair style",
+        "hairColour": "Hair colour",
+        "skin": "Skin",
+        "shirt": "Shirt",
+        "shorts": "Shorts",
+        "socks": "Socks",
+        "sleeves": "Sleeves",
+        "baseLayer": "Base layer",
+        "gloves": "Gloves",
+        "boots": "Boots",
+        "number": "Number",
+        "numberPrint": "Number print",
+        "lettering": "Lettering",
+        "faceSkin": "Face skin",
+        "faceShape": "Head shape",
+        "hairline": "Hairline",
+        "faceDetail": "Facial features",
+        "light": "Light",
+        "pitch": "Pitch"
+      }
+    }
   },
   "compare": {
     "title": "MatchSpace · Compare",

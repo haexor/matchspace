@@ -6,6 +6,7 @@ import { numberSprite } from '~/lib/scene/props'
 import { squadExtent, squadLayout, squadTeams } from '~/lib/squad/layout'
 import type { SquadFigure, SquadTeam } from '~/lib/squad/layout'
 import type { PlayerEntity } from '~/lib/scene/meta'
+import type { Track } from '~/lib/scene/track'
 import type { Avatar } from '~/lib/scene/template'
 import type { Side } from '~/lib/query'
 import type { FrameCallback, Stage, StageStatus } from '~/composables/useThreeStage'
@@ -24,7 +25,7 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  loaded: [teams: SquadTeam[]]
+  loaded: [teams: SquadTeam[], track: Pick<Track, 'entities' | 'meta'>]
   pick: [id: string]
   status: [status: StageStatus]
 }>()
@@ -49,7 +50,7 @@ async function build({ renderer, scene, camera, onDispose }: Stage): Promise<Fra
   const { track, looks, avatars } = await props.assets.load(onDispose)
   const factory = await avatars
   const rows = factory ? squadLayout(track) : []
-  emit('loaded', squadTeams(rows, track))
+  emit('loaded', squadTeams(rows, track), track)
 
   const { halfWidth, depth } = squadExtent(rows)
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(2 * halfWidth + 2, depth + 3), new THREE.MeshStandardMaterial({ color: '#2d5a34', roughness: 1 }))

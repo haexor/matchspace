@@ -213,7 +213,7 @@ figure, each attribute with its origin (SC-006).
 ### Implementation for User Story 5
 
 - [x] T068 [US5] Implement `tools/provenance.py --derive [--dry-run]` and `--summary`
-- [ ] T069 [US5] Implement the origins sheet `web/app/components/squad/SquadOrigins.vue` (`ShadcnSheet`): scene summary, figure select (`UiSelect`), attributes with value (height in m, girth class, colour swatches) and origin badge, `default`/`unrecorded` shown as such; button in `SquadBar.vue`; query `origins=1`; texts `squad.origins.*` in de and en
+- [x] T069 [US5] Implement the origins sheet `web/app/components/squad/SquadOrigins.vue` (`ShadcnSheet`): scene summary, figure select (`UiSelect`), attributes with value (height in m, girth class, colour swatches) and origin badge, `default`/`unrecorded` shown as such; button in `SquadBar.vue`; query `origins=1`; texts `squad.origins.*` in de and en
 - [ ] T070 [US5] Run `--derive` and `--summary` on the demo scene, open `/squad?match=veo-szene-nah-ki&origins=1` (screenshot under `data/work/`), check that the report's `summary.origins` equals the page's shares; record in `checks.md`
 
 **Checkpoint**: all user stories work on their own.
