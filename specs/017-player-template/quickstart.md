@@ -17,6 +17,7 @@ Unit tests: `nix develop --command pnpm -C web test` (squad layout, query parsin
 ```sh
 python tools/template_build.py youth-14-male
 python tools/template_build.py youth-14-male --check     # size budget, meshes, bones
+python tools/template_build.py adult-male               # the referee of the demo scene
 python tools/template_build.py adult-female             # configurability proof (FR-006a)
 .venv/bin/python -m unittest tests.test_template_preset tests.test_kit_sheet
 ```

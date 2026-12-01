@@ -326,11 +326,11 @@ light spot at a shorts hem). Close-ups of the hips from behind, in front and the
   floor, none below 2 cm; 3 mm still left 2.1–2.5 mm in one frame each of four adult-male figures in the all-adult scene). The boots look as before
   in the close-up (T-pose, referee-1001), the studs and the sole are untouched.
 - Demo scene (`youth-14-male` and `adult-male` rebuilt from the changed `template_garments.py`, all three presets rebuilt): **verdict PASS, 0 of 20
-  figures at or above 1 %.** Step 5: no figure has a body vertex outside its garments in any sampled frame. Step 1 (250 frames, 135 s): 0 failing
+  figures at or above 1 %.** Step 5: no figure has a checked body vertex (one the rest-pose coverage rule includes) outside its garments in any sampled frame. Step 1 (250 frames, 135 s): 0 failing
   frames for every figure; the only vertices outside any garment are opponent-15 (0.75 mm) and opponent-1008 (1.59 mm) at the sock (below the
   2 mm tolerance); before: 1.05–1.85 mm at the boots. Before T057: referee-1001 50 of 50 frames (5.5 mm), own-15 3 of 50 (6.1 mm).
 - All teams in adult presets (the local scene copy of T032, `own` in `adult-male`, `opponent` in `adult-female`): before 20 of 20 figures failing
-  (adult-female 16.0–18.4 mm, adult-male 5.2–6.0 mm at the side of the shorts, own-15 elbow 5.7 mm); step 5 now PASS, 0 of 20, no body vertex
+  (adult-female 16.0–18.4 mm, adult-male 5.2–6.0 mm at the side of the shorts, own-15 elbow 5.7 mm); step 5 now PASS, 0 of 20, no checked body vertex
   outside any garment of any figure (deepest of the step-5 run with `BOOT_INFLATE` 0.003: 2.5 mm at the boots, which led to 0.005). Step 1
   (250 frames): PASS, 0 of 20 at or above 1 %, but not clean: opponent-15 (`adult-female`) has 2 of 250 frames (0.8 %) with 3.2 mm outside at the
   boot (vertex 4963, frame 11 and one more); every other figure stays below 1 mm (boots, own-15's base layer 0.97 mm). Left as is: it is below the
