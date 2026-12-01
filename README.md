@@ -380,6 +380,31 @@ its own browser (`playwright install chromium`) and the graphics of the machine.
   `web/models/Xbot.glb`; they come from the three.js examples and originally from Mixamo (Adobe);
   the terms for passing them on have not been checked.
 
+## How close is the scene to the video (feature 019)
+
+The fidelity report renders a scene with the real viewer from the video's lens and measures it against the raw clip at chosen moments
+(position, overlap, colour per body region, pitch). Each tool below measures one more attribute from the video and records where every
+attribute comes from (`looks.origin`: measured, image-AI or default). Footage, crops and reports show minors and stay under the
+git-ignored `web/data/<scene>/fidelity/` and `data/work/`. Run them in the devShell (`nix develop`), after `pnpm -C web generate` when the
+viewer changed: the report refuses an outdated build.
+
+```bash
+C=$W/camera.json; V=data/raw/veo/2026-11-01/scenes/nah_1466.mp4; D=$W/nah/nah.det.json; S=web/data/veo-szene-nah-ki
+python tools/fidelity_report.py veo-szene-nah-ki --camera $C --video $V --detections $D --set-baseline   # first run: the baseline
+python tools/fidelity_report.py veo-szene-nah-ki --against baseline        # every later step; the page is /fidelity?match=…
+python tools/body_girth.py $S $C $V $D                # girth class (slim | average | broad) and the matching template figure
+python tools/keeper_role.py $S $C $V $D               # kits of their own (goalkeepers), goalkeeper role, the team that defends the goal
+python tools/looks_calibrate.py veo-szene-nah-ki      # skin, hair and boot tints matched to the video on frames away from the moments
+python tools/team_text.py data/work/team-text --scene $V $D $C $W/background.png $S --number   # the team's number print
+python tools/kit_sheet.py --check data/work/kit/own_kit.png      # blotches and specks of a kit sheet (exit 1: needs a new one)
+python tools/light_estimate.py $S $C $V $D $W/background.png [--fit-grade]   # sun or overcast from the players' shadows
+python tools/face_video.py $S $C $V $D                # skin, head shape and hairline from frontal frames
+python tools/provenance.py $S --derive                # origins for a scene built before; --summary prints the shares
+```
+
+Each tool has `--dry-run` (or prints before it writes) and its tests under `tests/` (`.venv/bin/python -m unittest discover -s tests`).
+Image-AI pictures (kit sheets, views, faces) are not recoloured: these tools only read them. Details: `specs/019-photoreal-recreation/`.
+
 ## Data format `matchspace-track` (version 1)
 
 Interface between reconstruction and viewer. A match is a folder.
