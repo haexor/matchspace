@@ -63,12 +63,13 @@ python tools/body_girth.py web/data/SCENE CAMERA.json CLIP.mp4 DET.json [--ai-di
 ## `tools/light_estimate.py` (new, US3)
 
 ```
-python tools/light_estimate.py web/data/SCENE CAMERA.json CLIP.mp4 DET.json BACKGROUND.png [--debug DIR] [--fit-grade]
+python tools/light_estimate.py web/data/SCENE CAMERA.json CLIP.mp4 DET.json BACKGROUND.png [--every 5] [--debug DIR] [--fit-grade] [--dry-run]
 ```
 
 - Writes `meta.light` and `looks.origin.scene.light`. `--fit-grade` runs the grade fit (needs the viewer build: renders calibration frames
   through the same page hook as the report) and stores `light.grade` only when the pitch ΔE after normalisation is above its tolerance.
-- `--debug`: shadow masks, the fitted direction and the per-frame estimates as images under `DIR` (must be inside `data/work/`).
+- `--debug`: the per-shadow estimates (`shadows.json`) under `DIR` (must be inside `data/work/`). `--dry-run` prints the block without
+  writing. The grade fit lives in `tools/light_grade.py`.
 
 ## `tools/looks_calibrate.py` (new, US2)
 

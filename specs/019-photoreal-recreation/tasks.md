@@ -153,7 +153,7 @@ frame rate.
 
 ### Tests for User Story 3
 
-- [ ] T049 [P] [US3] Tests in `tests/test_light_estimate.py`: synthetic ground with a shadow of known azimuth and length gives azimuth, elevation (tan e = h / L) and penumbra; sky share from contrast (A / (A + S · sin e) = c); fewer than 20 player frames with a shadow → `source: default`, `sun: null`, reason "no shadows found: overcast", no invented direction; validation (azimuth in [0, 360), elevation in (0, 90), shares in [0, 1]); grade fit only when the pitch ΔE after normalisation is above its tolerance
+- [x] T049 [P] [US3] Tests in `tests/test_light_estimate.py`: synthetic ground with a shadow of known azimuth and length gives azimuth, elevation (tan e = h / L) and penumbra; sky share from contrast (A / (A + S · sin e) = c); fewer than 20 player frames with a shadow → `source: default`, `sun: null`, reason "no shadows found: overcast", no invented direction; validation (azimuth in [0, 360), elevation in (0, 90), shares in [0, 1]); grade fit only when the pitch ΔE after normalisation is above its tolerance
 - [ ] T050 [P] [US3] Tests in `web/app/lib/scene/lighting.test.ts` and `web/app/lib/scene/meta.test.ts`: valid `meta.light` sets sun direction from azimuth/elevation, colours, intensities, `shadow.intensity`, PCF radius from the penumbra; missing or invalid block → today's lighting, reported as default
 - [ ] T051 [P] [US3] Tests in `web/app/lib/scene/postfx.test.ts`: colour-grade pass after the OutputPass when `grade` is set, never at `quality=low`
 - [ ] T052 [P] [US3] Tests in `web/app/lib/scene/quality.test.ts` and `web/app/lib/query.test.ts`: `parseQuality` (`high | standard | low`, default `standard`, `fx=0` = `low`, `fx=1` = `high`); level → GTAO resolution, MSAA, SMAA, shadow map 4096/2048/1024, physical materials, creases (research R13)
@@ -161,7 +161,7 @@ frame rate.
 
 ### Implementation for User Story 3
 
-- [ ] T054 [US3] Implement `tools/light_estimate.py` (< 350 lines) per contracts/cli.md and research R11: player shadows around the foot points against `background.png`, goal shadow cross-check, softness, sky share, normalisation, `--fit-grade` through the fidelity hook; writes `meta.light` (data-model "Light estimate") and origin `scene.light`; `--debug DIR` only inside `data/work/`
+- [x] T054 [US3] Implement `tools/light_estimate.py` (< 350 lines) per contracts/cli.md and research R11: player shadows around the foot points against `background.png`, goal shadow cross-check, softness, sky share, normalisation, `--fit-grade` through the fidelity hook; writes `meta.light` (data-model "Light estimate") and origin `scene.light`; `--debug DIR` only inside `data/work/`
 - [ ] T055 [US3] Read `meta.light` in `web/app/lib/scene/meta.ts` (`parseMeta` validation) and `web/app/lib/scene/lighting.ts` (`createLighting`, `Lighting.grade`); add the grade pass to `web/app/lib/scene/postfx.ts`
 - [ ] T056 [US3] Implement `web/app/lib/scene/quality.ts` and the `quality` parameter on `/`, `/player`, `/squad`, `/compare`, `/play` (`parseQuality` in `web/app/lib/query.ts`, `postfxOptions` takes the level); standing hint `scene.quality.slow` after two 5 s windows above 33 ms (not a toast); texts in de and en
 - [ ] T057 [P] [US3] Skin normal and roughness maps in the template build `tools/template_blender.py` (017 T020: normal from the high-pass of the diffuse plus a tiled pore pattern, roughness by UV region); rebuild the presets in use
