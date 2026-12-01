@@ -300,12 +300,14 @@
       "alongM": "Position in Blickrichtung (m)",
       "iou": "Umrissdeckung",
       "ballM": "Ball (m)",
-      "deltaE.all": "Farbabstand gesamt (ΔE)",
-      "deltaE.shirt": "Farbe Trikot (ΔE)",
-      "deltaE.shorts": "Farbe Hose (ΔE)",
-      "deltaE.socks": "Farbe Stutzen (ΔE)",
-      "deltaE.skin": "Farbe Haut (ΔE)",
-      "deltaE.hair": "Farbe Haare (ΔE)"
+      "deltaE": {
+        "all": "Farbabstand gesamt (ΔE)",
+        "shirt": "Farbe Trikot (ΔE)",
+        "shorts": "Farbe Hose (ΔE)",
+        "socks": "Farbe Stutzen (ΔE)",
+        "skin": "Farbe Haut (ΔE)",
+        "hair": "Farbe Haare (ΔE)"
+      }
     },
     "column": {
       "measure": "Messgröße",
@@ -331,7 +333,7 @@
     "moment": "Bild {frame} ({time} s)",
     "moments": "Momente",
     "player": "Spieler",
-    "strip": "Video | Render | Unterschied (Render-Umriss türkis, Video-Maske magenta)",
+    "strip": "Video – Render – Unterschied (Render-Umriss türkis, Video-Maske magenta)",
     "numbers": "Position {position} m · Deckung {iou} · Trikot ΔE {shirt}",
     "ball": "Ball: {error}",
     "ballNot": "Ball: nicht messbar",
