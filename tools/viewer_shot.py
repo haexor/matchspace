@@ -14,15 +14,19 @@ Browser and graphics:
 Usage:
     python tools/viewer_shot.py SCENE OUTPUT.png [--time 3.2] [--player own-6] [--mode follow|free|fp] [--zoom 0] [--no-ui]
                                 [--width 1200] [--height 800] [--original] [--page squad] [--query "turn=0&side=back"]
-                                [--web ../matchspace/web] [--scale 1]
+                                [--web ../matchspace/web] [--scale 1] [--penetration RESULT.json [--step 5]]
 SCENE is the folder under web/data/ (for example veo-scene-close-own). The original video under the scene stays off, except with --original.
 --page opens another page of the viewer (player, squad, play) with match=SCENE; --query adds parameters as they are.
 --web serves /data/ and /models/ from another web folder (a worktree has neither: point it at the main checkout's web/).
 --clip (with --page compare): OUTPUT is an .mp4 under data/work/ (it shows minors): the page is stepped frame by frame through its range
 (window.__compare) and the images are encoded with ffmpeg at 25 fps of playback time times the speed of --query (speed=0.25 default).
+--penetration (match viewer): runs the garment penetration check of the template figure (window.__figureCheck with check=1, feature 017 SC-004)
+on every --step-th frame, writes its result as JSON and prints one line per figure and the verdict against the target (fewer than 1 % of the
+checked frames per figure with body more than 2 mm outside its garments); exit status 1 when a figure misses the target.
 """
 import argparse
 import http.server
+import json
 import math
 import os
 import threading
@@ -184,6 +188,48 @@ def frame_line(ms):
     return f"frame time: {ms:.1f} ms ({1000 / ms:.0f} fps)"
 
 
+PENETRATION_QUERY = "check=1&fx=0"     # fx only changes materials, not the geometry the check measures; fx=0 keeps the page's own rendering light
+PENETRATION_RUN = "(step) => window.__figureCheck(step)"
+
+
+def penetration_query(extra=""):
+    """Query parameters of the match viewer for the penetration check, followed by those of --query."""
+    extra = extra.lstrip("&?")
+    return PENETRATION_QUERY + (f"&{extra}" if extra else "")
+
+
+def penetration_pass(result):
+    """SC-004: every figure's share of violating frames below the target (window.__figureCheck's `target`)."""
+    return all(f["share"] < result["target"] for f in result["figures"])
+
+
+def _short(name):
+    return name.removeprefix("Garment_")
+
+
+def penetration_lines(result):
+    """Readable report of a window.__figureCheck result: one line per figure (worst share first) and the verdict."""
+    target, tolerance = result["target"], result["tolerance"]
+    lines = [f"penetration check: {result['frames']} frames at a step of {result['step']}; a frame fails for a figure when body lies more than "
+             f"{tolerance * 1000:g} mm outside its garments along the normal; target: below {target:.0%} of the figure's frames "
+             f"({result['seconds']:.0f} s)"]
+    figures = sorted(result["figures"], key=lambda f: (-f["share"], -(f["worst"] or {}).get("depth", 0), f["id"]))
+    width = max((len(f["id"]) for f in figures), default=0)
+    for f in figures:
+        mark = "FAIL" if f["share"] >= target else "ok  "
+        line = f"  {mark} {f['id']:<{width}}  {f['preset'] or '?':<13} {f['violations']:>3}/{f['frames']:<3} frames {f['share']:6.1%}"
+        worst = f["worst"]
+        if worst:
+            line += f"  deepest {worst['depth'] * 1000:.1f} mm at frame {worst['frame']} ({_short(worst['garment'])}, vertex {worst['vertex']}, {worst['bone']})"
+        if f["byGarment"]:
+            line += "  frames by garment: " + ", ".join(f"{_short(g)} {n}" for g, n in sorted(f["byGarment"].items(), key=lambda kv: -kv[1]))
+        lines.append(line)
+    failed = sum(f["share"] >= target for f in result["figures"])
+    verdict = "PASS" if penetration_pass(result) else "FAIL"
+    lines.append(f"verdict: {verdict} ({failed} of {len(result['figures'])} figures at or above {target:.0%})")
+    return lines
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("scene")
@@ -203,7 +249,11 @@ def main():
     ap.add_argument("--scale", type=float, default=1.0, help="device pixel ratio of the screenshot (3 for close-ups)")
     ap.add_argument("--frame-time", action="store_true", help="also print the mean frame time the page measures (<html data-frame-ms>, 5 s windows)")
     ap.add_argument("--clip", action="store_true", help="--page compare: write an .mp4 of the range under data/work/ instead of an image")
+    ap.add_argument("--penetration", metavar="RESULT.json", help="match viewer: run the garment penetration check (SC-004) and write its result here")
+    ap.add_argument("--step", type=int, default=5, help="--penetration: check every this many frames (default 5)")
     a = ap.parse_args()
+    if a.penetration and a.page.strip("/"):
+        raise SystemExit("--penetration runs on the match viewer (no --page)")
     clip = clip_output(a.output) if a.clip else None
     if clip is not None and a.page.strip("/") != "compare":
         raise SystemExit("--clip needs --page compare")
@@ -216,7 +266,8 @@ def main():
         page = browser.new_page(viewport={"width": a.width, "height": a.height}, device_scale_factor=a.scale, locale=LOCALE)
         page.on("console", lambda m: problems.append(f"{m.type}: {m.text[:200]}") if m.type == "error" else None)
         page.on("pageerror", lambda e: problems.append(f"Page error: {str(e)[:300]}"))
-        page.goto(viewer_url(server.server_address[1], a.scene, a.time, a.player, a.mode, not a.no_ui, a.original, a.page, a.query))
+        query = penetration_query(a.query) if a.penetration else a.query
+        page.goto(viewer_url(server.server_address[1], a.scene, a.time, a.player, a.mode, not a.no_ui, a.original, a.page, query))
         try:
             page.wait_for_function(READY, timeout=120000)
             message = state_problem(page.evaluate(STATE))
@@ -240,14 +291,26 @@ def main():
             page.screenshot(path=a.output)
         if a.frame_time:
             frame_ms = read_frame_time(page)
+        penetration = None
+        if a.penetration and page.evaluate(STATE) == "ready":
+            page.wait_for_function("typeof window.__figureCheck === 'function'", timeout=60000)
+            penetration = page.evaluate(PENETRATION_RUN, a.step)
         browser.close()
     server.shutdown()
     print(f"-> {a.output}")
     if a.frame_time:
         print(frame_line(frame_ms))
+    if a.penetration and penetration is None:
+        problems.append("penetration check not run: the scene did not load")
+    if penetration is not None:
+        out = Path(a.penetration)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps(penetration, indent=1) + "\n")
+        print("\n".join(penetration_lines(penetration)))
+        print(f"-> {out}")
     for line in problems[:10]:
         print(line)
-    if problems:
+    if problems or (penetration is not None and not penetration_pass(penetration)):
         raise SystemExit(1)
 
 

@@ -53,6 +53,47 @@ class FrameLineTest(unittest.TestCase):
         self.assertEqual(vs.frame_line(float("inf")), "frame time: not measured")
 
 
+def _figure(id_, share, violations=0, worst=None, by_garment=None, preset="youth-14-male"):
+    return {"id": id_, "preset": preset, "frames": 50, "violations": violations, "share": share, "worst": worst,
+            "byGarment": by_garment or {}, "mostVertices": 0, "unmeasured": 0, "garments": [], "covered": {}}
+
+
+def _result(*figures):
+    return {"step": 5, "frames": 50, "tolerance": 0.002, "target": 0.01, "seconds": 19.4, "pass": False, "figures": list(figures)}
+
+
+class PenetrationTest(unittest.TestCase):
+    def test_query_turns_the_check_on_and_keeps_further_parameters(self):
+        self.assertEqual(vs.penetration_query(), "check=1&fx=0")
+        self.assertEqual(vs.penetration_query("?t=2&far=1"), "check=1&fx=0&t=2&far=1")
+
+    def test_verdict_needs_every_figure_below_the_target(self):
+        self.assertTrue(vs.penetration_pass(_result(_figure("a", 0.0), _figure("b", 0.009))))
+        self.assertFalse(vs.penetration_pass(_result(_figure("a", 0.0), _figure("b", 0.01))))
+        self.assertTrue(vs.penetration_pass(_result()))
+
+    def test_report_lists_the_worst_figure_first_and_ends_with_the_verdict(self):
+        worst = {"depth": 0.0137, "frame": 150, "garment": "Garment_baseLayer", "vertex": 8176, "bone": "lowerarm_l"}
+        lines = vs.penetration_lines(_result(
+            _figure("own-6", 0.0, worst={"depth": 0.0011, "frame": 205, "garment": "Garment_boots", "vertex": 4914, "bone": "foot_r"}),
+            _figure("own-15", 0.06, 3, worst, {"Garment_baseLayer": 3, "Garment_boots": 1}),
+            _figure("referee-1001", 0.0, preset=None)))
+        self.assertIn("50 frames at a step of 5", lines[0])
+        self.assertIn("more than 2 mm", lines[0])
+        self.assertIn("below 1%", lines[0])
+        self.assertTrue(lines[1].startswith("  FAIL own-15"))
+        self.assertIn("3/50  frames   6.0%", lines[1])
+        self.assertIn("deepest 13.7 mm at frame 150 (baseLayer, vertex 8176, lowerarm_l)", lines[1])
+        self.assertIn("frames by garment: baseLayer 3, boots 1", lines[1])
+        self.assertTrue(lines[2].startswith("  ok   own-6"))
+        self.assertIn("?", lines[3])                      # no preset reported
+        self.assertNotIn("deepest", lines[3])             # never outside a garment
+        self.assertEqual(lines[-1], "verdict: FAIL (1 of 3 figures at or above 1%)")
+
+    def test_report_passes_without_violations(self):
+        self.assertEqual(vs.penetration_lines(_result(_figure("a", 0.0)))[-1], "verdict: PASS (0 of 1 figures at or above 1%)")
+
+
 class ServeTest(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
