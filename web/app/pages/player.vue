@@ -28,7 +28,7 @@ const turn = ref(q.turn)
 const wire = ref(false)
 
 const stageStatus = ref<StageStatus>('loading')
-const figure = ref<{ id: string, source: LookSource } | null>(null)
+const figure = ref<{ id: string, source: LookSource, standardFace: string | null } | null>(null)
 const poseMissing = ref(false)
 
 let loadedOnce = false // a remount after a layer or kit change keeps the player and frame the user chose
@@ -83,7 +83,7 @@ watchDebounced([player, frame, tpose, turn, () => options.layer, () => options.k
       :wire="wire"
       :cam="q.cam"
       @loaded="onLoaded"
-      @figure="(id, source) => (figure = { id, source })"
+      @figure="(id, source, standardFace) => (figure = { id, source, standardFace })"
       @pose-missing="(missing) => (poseMissing = missing)"
       @status="onStatus"
     />

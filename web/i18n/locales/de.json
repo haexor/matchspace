@@ -134,7 +134,8 @@
       "noLookBody": "{id}: keine Videotextur, Kleidung aus der Körpertextur",
       "tpose": "{status} · Grundhaltung (T)",
       "poseLoading": "Haltung wird geladen … (oder in diesem Bild nicht erkannt)",
-      "noFigures": "Keine Figuren verfügbar (keine Körperhaltungen oder Körpermodell fehlt)."
+      "noFigures": "Keine Figuren verfügbar (keine Körperhaltungen oder Körpermodell fehlt).",
+      "standardFace": "{status} · Standardgesicht {face} (zu wenig Bildinformation im Video)"
     },
     "squad": {
       "link": "Kader"

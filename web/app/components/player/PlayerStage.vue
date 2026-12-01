@@ -29,7 +29,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   loaded: [players: PlayerOption[], frames: number]
-  figure: [id: string, source: LookSource]
+  figure: [id: string, source: LookSource, standardFace: string | null]
   poseMissing: [missing: boolean]
   status: [status: StageStatus]
 }>()
@@ -99,7 +99,7 @@ async function build({ renderer, scene, camera, onDispose }: Stage): Promise<Fra
     setWireframe(created.root, wired)
     shown = { id: option.id, tpose }
     const look = looks.lookOf(entity)
-    emit('figure', option.id, look ? (look.printKept ? 'videoAndPhoto' : 'video') : 'none')
+    emit('figure', option.id, look ? (look.printKept ? 'videoAndPhoto' : 'video') : 'none', looks.standardFaceOf(entity))
   }
 
   /** Pose of the frame, centred on the middle of the hip (turntable); the height stays as in the data. */
