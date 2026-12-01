@@ -191,7 +191,9 @@ unreadable faces neutral in the measured tone, marked default (SC-007).
 - [x] T063 [US4] Implement `tools/face_video.py` (< 300 lines) per contracts/cli.md: writes `looks.faceVideo.<player> = { skin, shape, hairline, frames, source, reason }` and origins `faceSkin`, `faceShape`, `hairline`
 - [ ] T064 [US4] Face layers in `web/app/lib/scene/face.ts` and their use in `web/app/lib/scene/template.ts` (no new responsibility in `template.ts`), `face` passed through `useSceneAssets` so `/`, `/player` and `/squad` show the same layer
 - [ ] T065 [US4] Switch "image-AI face detail" in `web/app/components/squad/SquadBar.vue` (`squad.face` in de and en), query `face` on `/squad`
-- [ ] T066 [US4] Owner decision 3 (video-only face: template's generic eyes, brows and lips marked default, or a featureless face); then run `face_video.py` on the demo scene, check both layers with `viewer_shot.py --page squad` (images under `data/work/`), record in `checks.md` (SC-007)
+- [ ] T066a [US4] Standard faces (owner decision 3, FR-016): research which CC0 template assets vary a face (MakeHuman face modifiers, its eyebrow and eye assets; nothing purchased, nothing modelled on a real person), then build at least six standard faces with `tools/template_build.py` (`tools/template_presets.json` lists them); `tools/face_standard.py` picks per player the nearest standard face by measured skin tone and head shape (`looks.faceVideo`, else the team's median) and writes `looks.faceStandard.<player>` and origin `faceDetail: default, standard-face`; tests in `tests/test_face_standard.py`
+- [ ] T066b [US4] Gate for individual faces (FR-016a): `tools/face_atlas.py` (and the viewer) use the image-AI face only when `looks.faceVideo.<player>` has at least six frontal frames; otherwise the standard face, with the reason shown on the squad page; tests in `tests/test_face_gate.py` and `web/app/lib/scene/face.test.ts`
+- [ ] T066 [US4] Run `face_video.py` and `face_standard.py` on the demo scene, check both layers with `viewer_shot.py --page squad` (images under `data/work/`), record in `checks.md` (SC-007)
 
 **Checkpoint**: both face layers work; invented detail can be hidden.
 

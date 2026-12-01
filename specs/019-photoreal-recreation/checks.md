@@ -104,7 +104,7 @@ SC-001's 600 s (two regions, each about as long as the single one before); camer
 |---|---|---|
 | 1 | SC-003 targets after the baseline | 2026-12-01: colour −30 % kept; overlap lowered to +5 points (against the two-lens baseline: ΔE ≤ 13.29, overlap ≥ 0.512) |
 | 2 | Kit colour gap: marked per-team correction, regeneration with measured colours, or accept | open |
-| 3 | Video-only face: generic template face (marked default) or featureless | open |
+| 3 | Video-only face: generic template face (marked default) or featureless | 2026-12-01: a few standard faces (default); an individual face only with enough image information; stored for reuse in other matches in feature 020 (proposed from team and read number, confirmed by the owner) |
 | 4 | Girth in three preset classes | 2026-12-01: yes (youth-14-male-slim and -broad built locally) |
 | 5 | Paid regeneration of failing kit sheets and a long-sleeved sheet | open |
 | 7 | Run time with two lens regions (SC-001) | 2026-12-01: under 10 minutes per lens region |

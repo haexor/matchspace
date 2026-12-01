@@ -33,6 +33,10 @@ invented by the image AI and must be visible as such. All footage and derived im
   then faces.
 - Q: Is motion part of this feature? → A: No. Motion quality is the next topic after this one; here the poses stay as
   they are.
+- Q: What face does a player get whose face the video does not show well enough (owner decision 3)? → A: One of a few
+  standard faces, marked default. A player gets an individual face only when the video holds enough image information about
+  their face; individual faces are to be stored and reused in other matches. Reuse across matches is its own feature (020):
+  the same player is proposed from team and read shirt number and confirmed by the owner.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -133,8 +137,10 @@ tone; every attribute that does not come from the video is listed as invented.
    tone, face shape and hair line measured in the video.
 2. **Given** a face detail that exists only in the image-AI view, **When** the face is shown, **Then** the page lists it as
    "image-AI invention" and the owner can hide it.
-3. **Given** a player whose face is not readable in the video, **When** the figure is built, **Then** a neutral face of the
-   right skin tone is shown and marked as default, not an invented individual face.
+3. **Given** a player whose face is not readable in the video, **When** the figure is built, **Then** one of the standard
+   faces is shown in the measured skin tone and marked as default, not an invented individual face.
+4. **Given** a player with an image-AI face, **When** the video holds too little image information about that face, **Then**
+   the figure shows a standard face instead, and the squad page says why.
 
 ---
 
@@ -216,7 +222,12 @@ summary counts match the sum over all figures.
 
 - **FR-015**: A face MUST carry what the video shows (skin tone, face shape, hair line) and MAY add image-AI detail; every part
   that is not measured in the video MUST be marked as invented and be switchable off.
-- **FR-016**: A player with an unreadable face MUST get a neutral face of the measured skin tone, marked as default.
+- **FR-016**: A player with an unreadable face MUST get one of a small set of standard faces (at least six, generic, built
+  from the template's own CC0 assets, none modelled on a real person), chosen by the measured skin tone and head shape and
+  tinted with the measured skin tone, marked as default.
+- **FR-016a**: An individual face (today the image-AI face) MUST be used only when the video holds enough image information
+  about the player's face (at least six frontal frames with a head at least 12 px wide, `face_video.py`); otherwise the
+  standard face of FR-016 is shown. Storing individual faces for reuse in other matches is feature 020.
 
 **Honesty and privacy**
 
