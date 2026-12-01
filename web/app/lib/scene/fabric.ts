@@ -103,10 +103,12 @@ export function fabricMaterial(
   })
 }
 
-/** Skin of the template (from its glTF material): its colour texture, a little gloss and a reddish sheen at grazing angles (light under the skin). */
+/** Skin of the template (from its glTF material): its colour texture, its normal and roughness maps (tools/template_skin.py; without a
+ *  roughness map a fixed roughness), a little gloss and a reddish sheen at grazing angles (light under the skin). */
 export function skinMaterial(source: THREE.MeshStandardMaterial): THREE.MeshPhysicalMaterial {
   return new THREE.MeshPhysicalMaterial({
-    map: source.map, color: source.color.clone(), normalMap: source.normalMap ?? null, roughness: SKIN.roughness, metalness: 0,
+    map: source.map, color: source.color.clone(), normalMap: source.normalMap ?? null, normalScale: source.normalScale.clone(),
+    roughnessMap: source.roughnessMap ?? null, roughness: source.roughnessMap ? 1 : SKIN.roughness, metalness: 0,
     specularIntensity: SKIN.specularIntensity, sheen: SKIN.sheen, sheenRoughness: SKIN.sheenRoughness, sheenColor: SKIN.sheenColor.clone(),
   })
 }
