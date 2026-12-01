@@ -65,10 +65,22 @@ export interface Track {
   samplePose: (slot: number, t: number, root: { x: number, z: number }, out: Point[]) => boolean
   /** Start loading the pose chunk that holds `frame` (no effect without poses or when loaded). */
   preload: (frame: number) => void
-  /** Loads the pose chunk that holds `frame`; null means it loaded, otherwise the load error. A loaded chunk may mark a player's pose missing. */
-  loadPoses: (frame: number) => Promise<unknown | null>
+  /** State of the pose chunk that holds `frame`, now (does not start loading it). */
+  poseState: (frame: number) => PoseState
+  /**
+   * Loads the pose chunk that holds `frame` and resolves with its state once it has arrived or failed: never 'pending'. 'loaded' says
+   * nothing about a single player: the chunk may still mark their pose missing in that frame (samplePose then returns false).
+   */
+  loadPoses: (frame: number) => Promise<Exclude<PoseState, 'pending'>>
   clockParts: (frame: number) => ClockParts
 }
+
+/**
+ * Pose data of a frame: 'loaded' (its chunk is there), 'pending' (not requested yet, on its way, or dropped from the cache again),
+ * 'failed' (its chunk could not be loaded or read; the warning names it) or 'none' (the scene has no poses for this frame at all: no poses
+ * in the scene, or the frame lies beyond the chunks).
+ */
+export type PoseState = 'loaded' | 'pending' | 'failed' | 'none'
 
 /** Directory url of a scene under the app's base url. `match` comes from the URL and becomes part of a path: only plain names pass. */
 export function sceneBase(baseURL: string, match: string): string {
@@ -135,7 +147,6 @@ export async function loadTrack(base: string, fetchFn: Fetcher, options: TrackOp
 
   // chunk number -> Int16Array | null (loading) | false (missing)
   const chunkCache = new Map<number, Int16Array | null | false>()
-  const chunkFailures = new Map<number, unknown>()
   // chunk number -> the fetch in flight (removed once it has settled)
   const inFlight = new Map<number, Promise<void>>()
 
@@ -148,10 +159,33 @@ export async function loadTrack(base: string, fetchFn: Fetcher, options: TrackOp
     return new Int16Array(buf)
   }
 
-  function poseChunk(frame: number): Int16Array | null {
-    if (!poses) return null
+  /** Number of the chunk that holds `frame`, -1 when there is none. */
+  function chunkOf(frame: number): number {
+    if (!poses) return -1
     const c = Math.floor(frame / poses.chunkFrames)
-    if (c < 0 || c >= poses.chunks) return null
+    return c >= 0 && c < poses.chunks ? c : -1
+  }
+
+  function poseState(frame: number): PoseState {
+    const c = chunkOf(frame)
+    if (c < 0) return 'none'
+    const cached = chunkCache.get(c)
+    return cached ? 'loaded' : cached === false ? 'failed' : 'pending'
+  }
+
+  async function loadPoses(frame: number): Promise<Exclude<PoseState, 'pending'>> {
+    for (;;) {
+      const state = poseState(frame)
+      if (state !== 'pending') return state
+      poseChunk(frame)
+      // settles after the cache entry is set; another chunk arriving meanwhile may have dropped it again: then load it once more
+      await inFlight.get(chunkOf(frame))
+    }
+  }
+
+  function poseChunk(frame: number): Int16Array | null {
+    const c = chunkOf(frame)
+    if (!poses || c < 0) return null
     const cached = chunkCache.get(c)
     if (cached !== undefined) return cached || null
     chunkCache.set(c, null)
@@ -162,7 +196,6 @@ export async function loadTrack(base: string, fetchFn: Fetcher, options: TrackOp
       })
       .catch((cause: unknown) => {
         chunkCache.set(c, false)
-        chunkFailures.set(c, cause)
         options.onWarning?.({ code: 'poseChunk', chunk: c, cause })
       })
       .finally(() => inFlight.delete(c))
@@ -235,14 +268,8 @@ export async function loadTrack(base: string, fetchFn: Fetcher, options: TrackOp
     sample,
     samplePose,
     preload: (frame) => { poseChunk(frame) },
-    loadPoses(frame) {
-      if (!poses) return Promise.resolve(new Error('scene has no pose data'))
-      const c = Math.floor(frame / poses.chunkFrames)
-      if (c < 0 || c >= poses.chunks) return Promise.resolve(new Error(`pose frame ${frame} is outside the scene`))
-      poseChunk(frame)
-      const fetching = inFlight.get(c)
-      return fetching ? fetching.then(() => chunkFailures.get(c) ?? null) : Promise.resolve(chunkFailures.get(c) ?? null)
-    },
+    poseState,
+    loadPoses,
     clockParts,
   }
 }

@@ -352,7 +352,34 @@ export function summarise(records: readonly FrameRecord[]): FigureSummary {
     unmeasured: checked ? unmeasured / checked : 0 }
 }
 
-/** SC-004: every figure below the target share (a figure without checked frames does not fail it). */
-export function passes(figures: readonly Pick<FigureSummary, 'share'>[], target = TARGET): boolean {
-  return figures.every((f) => f.share < target)
+/**
+ * Why a figure was not fully checked: 'poseChunks' when a pose chunk that its sampled frames or its fit frame needed could not be loaded
+ * (the frames in it were not checked, or the figure may have been fitted on a later frame than the viewer's); 'noFrames' when the data has no
+ * pose for the player in any sampled frame, so nothing was checked.
+ */
+export type Incomplete = 'poseChunks' | 'noFrames'
+
+export interface Coverage {
+  /** Checked frames. */
+  frames: number
+  /** Sampled frames whose pose chunk could not be loaded. */
+  unloaded: number
+  /** A pose chunk before the figure's first posed frame could not be loaded. */
+  fitUncertain: boolean
+}
+
+export function incomplete(c: Coverage): Incomplete | null {
+  if (c.unloaded > 0 || c.fitUncertain) return 'poseChunks'
+  return c.frames === 0 ? 'noFrames' : null
+}
+
+export type CheckVerdict = 'pass' | 'fail' | 'incomplete'
+
+/**
+ * SC-004 over all figures: 'incomplete' when there is none or any of them was not fully checked (whatever the others show: the run has to be
+ * repeated), otherwise 'pass' when every figure stays below the target share, 'fail' when one reaches it.
+ */
+export function verdict(figures: readonly { share: number, incomplete: Incomplete | null }[], target = TARGET): CheckVerdict {
+  if (figures.length === 0 || figures.some((f) => f.incomplete !== null)) return 'incomplete'
+  return figures.every((f) => f.share < target) ? 'pass' : 'fail'
 }
