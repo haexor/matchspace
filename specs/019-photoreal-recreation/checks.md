@@ -56,14 +56,35 @@ Camera self-check: pitch lines 1.27 px apart (limit 1.5).
   strip, per moment the players worst first with their strips, the not measurable ones with reasons, the circularity note (FR-006).
 
 - Two lenses (T032 note): the Veo's lenses sit 7.8 cm apart with axes 90° apart, so they split the pitch rather than give a second
-  view; the comparison uses the lens holding most of the scene (`scene_reference.region`). A scene spanning both lenses needs one
-  region per lens (not built yet; the demo scene lies wholly in the left lens).
+  view. The baseline above used the left lens only, and 6 of the scene's 19 players (opponent-1007 … -1011, own-1005) stand in the
+  right lens the whole scene: they were missing from the baseline altogether. Since then every lens that shows the scene gets a region
+  of its own (`scene_reference.regions`, `fidelity_moment.merge`); the baseline is taken again with both regions (below).
+
+### Baseline with both lenses (2026-12-01, replaces the left-only baseline above)
+
+Code: per-lens regions (left 1283 × 721 at (764, 111), right 1260 × 709 at (0, 89)); otherwise as above. Run time 875 s: above
+SC-001's 600 s (two regions, each about as long as the single one before); camera self-check 1.08 px (both lenses).
+
+| Measure | Mean | Median | n | Noise floor | Tolerance of the mean |
+|---|---|---|---|---|---|
+| position (m) | 0.552 | 0.401 | 185 | 0.065 | 0.016 |
+| across / along the view (m) | 0.069 / 0.537 | | 185 | 0.024 / 0.043 | 0.007 / 0.016 |
+| outline overlap | 0.462 | 0.471 | 185 | 0.890 | 0.010 |
+| ΔE all regions | 18.98 | 16.34 | 574 | 2.02 | 0.48 |
+| ΔE shirt / shorts / socks / skin / hair | 17.93 / 16.99 / 22.48 / 21.16 / 15.17 | | 182 / 111 / 105 / 120 / 56 | 1.24 / 1.89 / 5.46 / 3.17 / 1.88 | |
+| ball (m) | 0.091 | | 8 | – | – |
+| pitch ΔE / contrast ratio / stripe correlation | 4.41 / 1.19 / 0.98 | | 10 | | |
+| score (0-100) | 24.7 | | | | |
+
+- Not measurable: 15 of 200 entries (noMask 9, cutOff 4, occluded 2).
+- SC-003 against this baseline: ΔE all ≤ 13.29 (−30 %), outline overlap ≥ 0.512 (+5 points).
+- The left-only baseline is kept locally as `fidelity/baseline-left-only.json`.
 
 ## Owner decisions (plan "Owner decisions needed")
 
 | # | Question | Answer |
 |---|---|---|
-| 1 | SC-003 targets after the baseline | 2026-12-01: colour −30 % kept (ΔE ≤ 13.7); overlap lowered to +5 points (≥ 0.52) |
+| 1 | SC-003 targets after the baseline | 2026-12-01: colour −30 % kept; overlap lowered to +5 points (against the two-lens baseline: ΔE ≤ 13.29, overlap ≥ 0.512) |
 | 2 | Kit colour gap: marked per-team correction, regeneration with measured colours, or accept | open |
 | 3 | Video-only face: generic template face (marked default) or featureless | open |
 | 4 | Girth in three preset classes | open |

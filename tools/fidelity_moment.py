@@ -29,6 +29,7 @@ class Context:
     entities: list
     players: list
     ball: dict
+    region_name: str = "region"      # crops/<frame>/<region_name>.jpg; "region" for the first lens, "region-<lens>" for another
     _ground: tuple = field(default=None, repr=False)
 
     def ground(self):
@@ -136,11 +137,45 @@ def measure(ctx: Context, frame: int, render: dict, video: dict) -> dict:
     pitch = fm.pitch_stats(render_lab, video_lab, free, gx)
     twin_pitch = fm.pitch_stats(twin_lab, video_lab, free, gx)
     entry = {"frame": frame, "videoFrame": video["videoFrame"], "twinFrame": video["twinFrame"],
-             "time": fs.rnd(frame / ctx.meta["fps"]), "region": f"crops/{frame:04d}/region.jpg", "players": players, "ball": ball,
+             "time": fs.rnd(frame / ctx.meta["fps"]), "region": f"crops/{frame:04d}/{ctx.region_name}.jpg", "players": players, "ball": ball,
              "pitch": {k: fs.rnd(v) for k, v in pitch.items()} if pitch else None, "shadows": None}
     return {"entry": entry, "twins": twins, "twinPitch": twin_pitch,
-            "_images": {"frame": frame, "beauty": render["beauty"], "video": video["image"], "renderLab": render_lab, "videoLab": video_lab,
-                        "crops": crops}}
+            "_images": {"frame": frame, "name": ctx.region_name, "beauty": render["beauty"], "video": video["image"],
+                        "renderLab": render_lab.astype(np.float32), "videoLab": video_lab.astype(np.float32), "crops": crops}}
+
+
+def _rank(p):
+    return 0 if p["status"] == "measured" else 1 if p.get("reason") != "noPose" else 2
+
+
+def merge(parts: list) -> dict:
+    """One moment from its regions (one per lens, the first lens first): per player the entry of the region that measures the player (else
+    the one with the most telling reason), its twin items; the ball measured anywhere; the pitch as the mean of the regions; all region images."""
+    if len(parts) == 1:
+        return {**parts[0], "entry": {**parts[0]["entry"], "regions": [parts[0]["entry"]["region"]]}, "_images": [parts[0]["_images"]]}
+    chosen = {}
+    for k, r in enumerate(parts):
+        for p in r["entry"]["players"]:
+            if p["id"] not in chosen or _rank(p) < _rank(chosen[p["id"]][1]):
+                chosen[p["id"]] = (k, p)
+    order = [pid for r in parts for pid in (p["id"] for p in r["entry"]["players"])]
+    players = [chosen[pid][1] for pid in dict.fromkeys(order)]
+    twins = [t for k, r in enumerate(parts) for t in r["twins"] if chosen.get(t["id"], (None,))[0] == k]
+    ball = min((r["entry"]["ball"] for r in parts), key=lambda b: 0 if b.get("status") == "measured" else 1)
+
+    def mean(items):
+        items = [i for i in items if i]
+        if not items:
+            return None
+        return {key: fs.rnd(np.mean([i[key] for i in items if i.get(key) is not None]))
+                if any(i.get(key) is not None for i in items) else None for key in items[0]}
+
+    first = parts[0]["entry"]
+    entry = {**first, "players": players, "ball": ball, "pitch": mean([r["entry"]["pitch"] for r in parts]),
+             "regions": [r["entry"]["region"] for r in parts]}
+    for r in parts:
+        r["_images"]["crops"] = [c for c in r["_images"]["crops"] if chosen.get(c[0], (None,))[0] == parts.index(r)]
+    return {"entry": entry, "twins": twins, "twinPitch": mean([r["twinPitch"] for r in parts]), "_images": [r["_images"] for r in parts]}
 
 
 def assemble(results: list, ctx: Context) -> dict:

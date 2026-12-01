@@ -250,8 +250,8 @@ summary counts match the sum over all figures.
 - **SC-002**: A deliberate shift of all players by 1 m is shown by the report as a drop of the position measure and names the
   affected moments.
 - **SC-003**: Against the baseline report taken at the start of this feature, the mean colour difference of the demo scene's
-  figures drops by at least 30 % (baseline ΔE 19.6 → at most 13.7) and the mean outline overlap rises by at least 5
-  percentage points (0.47 → at least 0.52); no single measure worsens beyond its tolerance. (Targets confirmed by the owner
+  figures drops by at least 30 % (baseline with both lenses ΔE 18.98 → at most 13.29) and the mean outline overlap rises by at
+  least 5 percentage points (0.462 → at least 0.512); no single measure worsens beyond its tolerance. (Targets confirmed by the owner
   after the baseline, 2026-12-01: the overlap target was lowered from 15 to 5 points because overlap depends mostly on depth
   and pose, which one camera cannot fix and motion is out of scope.)
 - **SC-004**: In close-ups at device scale 3, none of the 20 figures shows blotches, specks or seam lines on shirt, shorts or

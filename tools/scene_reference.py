@@ -26,11 +26,13 @@ import video_io  # noqa: E402
 ASPECT = 16 / 9
 MIN_WIDTH = 720        # pixels: the crop does not get smaller than this (otherwise only one player, huge)
 HEAD = 2.0             # m: height up to which the players fit into the crop
+MIN_LENS_POINTS = 10   # sampled points (every 5th frame, feet and head) a second lens needs to get a region of its own
 LENS_W, LENS_H = veo_camera.LENS_SIZE
 
 
-def region(meta, tracks, cam, margin):
-    """(lens, x0, y0, width, height) in lens pixels: fixed crop that contains all players and the ball of the scene."""
+def regions(meta, tracks, cam, margin, least=MIN_LENS_POINTS):
+    """[(lens, x0, y0, width, height)] in lens pixels, one per lens that shows the scene (at least `least` sampled points of players and
+    ball), the lens with the most points first: fixed crops that contain every player and the ball seen in that lens."""
     pts = {0: [], 1: []}
     for e in range(tracks.shape[1]):
         for f in range(0, len(tracks), 5):
@@ -43,15 +45,24 @@ def region(meta, tracks, cam, margin):
                     if not np.isnan(uv).any() and 0 <= uv[0] < LENS_W and 0 <= uv[1] < LENS_H:
                         pts[li].append(uv)
                         break
-    lens = 0 if len(pts[0]) >= len(pts[1]) else 1
-    uv = np.array(pts[lens])
+    order = sorted((li for li in pts if len(pts[li]) >= least or li == max(pts, key=lambda k: len(pts[k]))),
+                   key=lambda li: (-len(pts[li]), li))
+    return [(li, *_crop(np.array(pts[li]), margin)) for li in order if pts[li]]
+
+
+def _crop(uv, margin):
     lo, hi = uv.min(axis=0) - margin, uv.max(axis=0) + margin
     cx, cy = (lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2
     w = max(hi[0] - lo[0], (hi[1] - lo[1]) * ASPECT, MIN_WIDTH)
     w = min(w, LENS_W, LENS_H * ASPECT)
     h = w / ASPECT
     x0, y0 = float(np.clip(cx - w / 2, 0, LENS_W - w)), float(np.clip(cy - h / 2, 0, LENS_H - h))
-    return lens, int(x0), int(y0), int(w), int(h)
+    return int(x0), int(y0), int(w), int(h)
+
+
+def region(meta, tracks, cam, margin):
+    """(lens, x0, y0, width, height) in lens pixels: fixed crop of the lens that shows most of the scene (all its players and the ball)."""
+    return regions(meta, tracks, cam, margin)[0]
 
 
 def render(video, out, lens, box, frames, width):

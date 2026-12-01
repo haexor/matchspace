@@ -26,7 +26,13 @@ const ball = computed(() => (props.moment.ball.status === 'measured' && props.mo
 <template>
   <section class="flex flex-col gap-3">
     <h2 class="text-base font-semibold">{{ t('fidelity.moment', { frame: moment.frame, time: moment.time.toFixed(2) }) }}</h2>
-    <img :src="`${folder}${moment.region}`" :alt="t('fidelity.moment', { frame: moment.frame, time: moment.time.toFixed(2) })" class="w-full rounded border">
+    <img
+      v-for="r in moment.regions"
+      :key="r"
+      :src="`${folder}${r}`"
+      :alt="t('fidelity.moment', { frame: moment.frame, time: moment.time.toFixed(2) })"
+      class="w-full rounded border"
+    >
     <p class="text-muted-foreground">{{ ball }}</p>
     <p class="text-xs text-muted-foreground">{{ t('fidelity.strip') }}</p>
     <ul class="m-0 flex list-none flex-wrap gap-3 p-0">

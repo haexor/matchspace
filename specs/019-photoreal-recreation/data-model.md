@@ -19,7 +19,7 @@ A scene frame at which render and video are compared.
 
 ## Comparison view (camera of a moment)
 
-Derived from the scene's calibration (`camera.json`) and the comparison region (`scene_reference.region`): lens, region box in lens pixels,
+Derived from the scene's calibration (`camera.json`) and the comparison regions (`scene_reference.regions`, one per lens that shows the scene): lens, region box in lens pixels,
 and the pinhole render camera (position, orientation, off-axis frustum, render size) plus the remap table region pixel → render pixel.
 Static for a match (the panorama does not move); recomputed per run, not stored except as the `camera` fingerprint and the self-check
 result (`cameraCheck.lineMedianPx`) in the report.
@@ -56,7 +56,8 @@ Invariant: a `notMeasurable` entry has no measures and never enters a mean.
   (research R5).
 - `summary`: per measure `{ mean, median, n }`, colour per region and overall, ball, pitch, shadows, `score` (0-100), counts measured /
   not measurable / uncertain, the origin shares of the scene (from `looks.origin`).
-- `moments`: list of moment entries with players, ball, pitch, shadows, `region` (side-by-side image path).
+- `moments`: list of moment entries with players, ball, pitch, shadows, `region` (side-by-side image path of the first region) and
+  `regions` (one per lens region). Each player comes from the region that measures them; the pitch is the mean of the regions.
 - `notMeasurable`: flat list `{ frame, id, reason }`.
 - `comparison`: `{ against: "previous" | "baseline", file, change: { <measure>: delta }, worse: [{ measure, change, tolerance }],
   largestDrop: { frame, id, measure, change } }`; absent on the first run.

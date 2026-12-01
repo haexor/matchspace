@@ -26,7 +26,7 @@ decimals, written atomically (`tools/atomic_write.py`).
               "detections": "<sha256>", "segmenter": "<sha256 of models/yolo11x-seg.pt>", "viewer": "<sha256 of the build's index.html>",
               "code": "<git commit>" },
   "settings": { "moments": [12, 38], "every": null, "smoothSigmaPx": 1.0, "renderScale": 1.25, "quality": "standard", "shift": null,
-                "region": { "lens": "left", "box": [x0, y0, w, h] } },
+                "regions": [{ "lens": "left", "box": [x0, y0, w, h] }, { "lens": "right", "box": [x0, y0, w, h] }] },
   "cameraCheck": { "lineMedianPx": 0.6 },
   "noiseFloor": { "positionM": 0.08, "iou": 0.86, "deltaE": { "shirt": 2.1, "shorts": 2.4, "socks": 3.0, "skin": 2.6, "hair": 3.1 },
                   "ballM": 0.05, "pitchDeltaE": 0.9 },
@@ -45,6 +45,7 @@ decimals, written atomically (`tools/atomic_write.py`).
   },
   "moments": [
     { "frame": 12, "videoFrame": 14, "twinFrame": 15, "time": 0.48, "region": "crops/0012/region.jpg",
+      "regions": ["crops/0012/region.jpg", "crops/0012/region-right.jpg"],
       "players": [
         { "id": "own-6", "status": "measured", "reason": null, "uncertain": false, "numberUnread": false,
           "positionM": 0.22, "acrossM": 0.05, "alongM": -0.21, "centroidPx": [1.2, -0.8], "iou": 0.64,
@@ -66,11 +67,12 @@ decimals, written atomically (`tools/atomic_write.py`).
 - Values above are illustrative; the shape is the contract. `comparison` is absent on the first run; `largestDrop` is
   `{ frame, id, measure, change }` or `null`.
 - `crops/<frame>/<id>.png`: one strip per measured player: video crop, render crop, difference (ΔE00 heat map, render outline cyan,
-  video mask outline magenta), each scaled to 160 px height. `crops/<frame>/region.jpg`: video region and beauty render side by side.
+  video mask outline magenta), each scaled to 160 px height. `crops/<frame>/region.jpg`: video region and beauty render side by side; `region-<lens>.jpg` the same for the region of the second
+lens (every lens that shows the scene has a region; the first is the lens with most of the scene).
 
 ## `fidelity/video.npz`
 
-Cache of the video side: `fingerprint` (string), per moment and twin the region crop's masks (packed bits), assignments, base points,
+Cache of the video side (`video.npz` for the first region, `video-<lens>.npz` for another): `fingerprint` (string), per moment and twin the region crop's masks (packed bits), assignments, base points,
 region pixel colours and pitch statistics. Rebuilt when the fingerprint differs; never read by the viewer.
 
 ## `meta.json` additions
