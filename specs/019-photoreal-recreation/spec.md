@@ -246,7 +246,8 @@ summary counts match the sum over all figures.
 
 ### Measurable Outcomes
 
-- **SC-001**: The fidelity report for the demo scene runs in under 10 minutes and gives identical numbers on a second run.
+- **SC-001**: The fidelity report for the demo scene runs in under 10 minutes per lens region (owner, 2026-12-01: the demo scene has
+  two) and gives identical numbers on a second run.
 - **SC-002**: A deliberate shift of all players by 1 m is shown by the report as a drop of the position measure and names the
   affected moments.
 - **SC-003**: Against the baseline report taken at the start of this feature, the mean colour difference of the demo scene's

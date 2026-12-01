@@ -62,9 +62,11 @@ export interface AvatarOutfit {
   sleeves?: string
 }
 
-/** Who the figure is: its team chooses the body preset. */
+/** Who the figure is: its own figure (girth class) or else its team chooses the body preset. */
 export interface AvatarWho {
   team?: string
+  /** `entities[].figure`: the preset of the player's girth class (tools/body_girth.py). */
+  figure?: string | null
 }
 
 /** One figure: its root in the scene, the pose of a frame, and dispose (takes it out of the scene and releases what it made for itself). */
@@ -379,14 +381,16 @@ async function loadPreset(name: string, url: string, physical: boolean, { useShe
 
 /**
  * Factory of the template figure: presets (web/models/player/presets.json, written by tools/template_build.py) and the folder of the models.
- * teams: `meta.teams` of the scene, which preset each team wears (presets.ts); only those presets are loaded. physical (fx=1): knitted
+ * teams: `meta.teams` of the scene, which preset each team wears (presets.ts); figures: the presets the players name themselves
+ * (`entities[].figure`); only those presets are loaded. physical (fx=1): knitted
  * fabric and physical skin (fabric.ts); false: plain materials.
  */
-export async function loadTemplate({ presets, base, physical = true, teams = {}, kit = true, layer = 'both' }: {
+export async function loadTemplate({ presets, base, physical = true, teams = {}, figures = [], kit = true, layer = 'both' }: {
   presets: PresetListing
   base: string
   physical?: boolean
   teams?: SceneTeams
+  figures?: readonly (string | null | undefined)[]
   kit?: boolean
   layer?: Layer
 }): Promise<AvatarFactory> {
@@ -394,7 +398,7 @@ export async function loadTemplate({ presets, base, physical = true, teams = {},
   if (!presets?.built?.[name]) throw new Error(`template preset ${name} is not built`)
   const built = presets.built
   // the presets this scene's teams wear (presets.ts): the own youth by default, the referee an adult, others as `teams.<team>.figure` says
-  const names = scenePresets(teams, presets)
+  const names = scenePresets(teams, presets, figures)
   const faces = stageFaceTextures() // one set for the factory, so one for its stage
   const settings = { useSheet: kit, layer, faces }
   // a preset that cannot be loaded does not take the others with it: its teams wear the default preset (which must load)
@@ -406,9 +410,9 @@ export async function loadTemplate({ presets, base, physical = true, teams = {},
     }
   }))
   const loaded = new Map(results.filter((r) => r !== null))
-  /** As the factory of one preset, plus who: { team } of the figure, which chooses the preset. */
+  /** As the factory of one preset, plus who: { team, figure } of the figure, which chooses the preset. */
   function create(kit: AvatarKit, number: number | null, seed?: string | number, look?: AvatarLook | null, outfit?: AvatarOutfit | null, who: AvatarWho | null = null): Avatar {
-    return (loaded.get(presetFor(who?.team, teams, presets)) ?? loaded.get(name)!).create(kit, number, seed, look, outfit)
+    return (loaded.get(presetFor(who?.team, teams, presets, who?.figure)) ?? loaded.get(name)!).create(kit, number, seed, look, outfit)
   }
   return { create, dispose: () => faces.dispose(), settled: () => faces.settled() }
 }

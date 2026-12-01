@@ -9,6 +9,22 @@
       "proportions": 0.6,
       "skin": "young_caucasian_male.mhmat"
     },
+    "youth-14-male-slim": {
+      "age": 14,
+      "sex": "male",
+      "muscle": 0.5,
+      "weight": 0.25,
+      "proportions": 0.6,
+      "skin": "young_caucasian_male.mhmat"
+    },
+    "youth-14-male-broad": {
+      "age": 14,
+      "sex": "male",
+      "muscle": 0.65,
+      "weight": 0.7,
+      "proportions": 0.6,
+      "skin": "young_caucasian_male.mhmat"
+    },
     "adult-male": {
       "age": 30,
       "sex": "male",

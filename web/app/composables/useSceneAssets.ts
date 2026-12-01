@@ -60,13 +60,13 @@ export function useSceneAssets(match: string, options: SceneAssetOptions) {
     return response?.ok ? response.json() : null // loadTemplate refuses a listing whose default preset is not built
   }
 
-  async function loadFigure(teams: SceneTeams): Promise<AvatarFactory> {
+  async function loadFigure(teams: SceneTeams, figures: readonly (string | null | undefined)[] = []): Promise<AvatarFactory> {
     const settings = { kit: options.kit, layer: options.layer }
     if (options.figure === 'template') {
       const presets = await templatePresets()
       if (presets) {
         try {
-          return await loadTemplate({ presets, base: models, physical: options.fx ?? true, teams, ...settings })
+          return await loadTemplate({ presets, base: models, physical: options.fx ?? true, teams, figures, ...settings })
         } catch (err) {
           console.warn('template figure not loaded, the previous figure is used instead', err)
         }
@@ -85,7 +85,7 @@ export function useSceneAssets(match: string, options: SceneAssetOptions) {
       })
       const looks = createLooks(track.meta, base, (code) => warn(code))
       const avatars = track.poses
-        ? Promise.all([loadFigure(track.meta.teams ?? {}), looks.loadLooks()])
+        ? Promise.all([loadFigure(track.meta.teams ?? {}, track.entities.map((e) => (e.kind === 'player' ? e.figure : null))), looks.loadLooks()])
           .then(([factory]): AvatarFactory | null => {
             onDispose(() => factory.dispose?.()) // runs at once when the stage has already been torn down
             return factory
