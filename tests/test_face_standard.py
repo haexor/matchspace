@@ -21,12 +21,13 @@ class Pick(unittest.TestCase):
         self.assertIn(out["opp-1"], ("oval-a", "oval-b"))
         self.assertEqual(out, fs.pick({"own-2": 0.762, "own-1": 0.762, "opp-1": 0.762}, teams, FACES))   # deterministic
 
-    def test_missing_shape_takes_the_team_median(self):
-        shapes = fs.reference_shapes({"a": 0.70, "b": 0.72, "c": None, "d": 0.84, "e": None}, {"a": "own", "b": "own", "c": "own", "d": "opp", "e": "ref"})
-        self.assertAlmostEqual(shapes["c"], 0.71)
-        self.assertAlmostEqual(shapes["e"], 0.72)                  # nobody else in the team: everybody's median
-        self.assertIsNone(fs.reference_shapes({"a": None}, {"a": "own"})["a"])
-        self.assertIn(fs.pick({"a": None}, {"a": "own"}, FACES)["a"], FACES)
+    def test_unmeasured_players_spread_over_all_faces(self):
+        teams = {f"opp-{i}": "opponent" for i in range(4)}
+        out = fs.pick(dict.fromkeys(teams), teams, FACES)
+        self.assertEqual(sorted(out.values()), sorted(FACES))          # four players, four different faces
+        mixed = fs.pick({"a": 0.84, "b": None}, {"a": "own", "b": "own"}, FACES)
+        self.assertEqual(mixed["a"], "round")
+        self.assertNotEqual(mixed["b"], "round")                         # the measured player keeps the nearest face
 
 
 def meta(frames, file="faces/own-6.png"):
