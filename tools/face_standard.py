@@ -4,10 +4,10 @@
     python tools/face_standard.py web/data/SCENE [--models web/models/player] [--dry-run]
 
 The template is built with a few standard faces (tools/template_presets.json `standardFaces`, morph targets of the head; the build
-measures each face's head shape, width at the eyes / head height, into the models' presets.json `built.<default>.faces`). Each player gets the face
-nearest to their measured head shape (`looks.faceVideo.<p>.shape`, else the median of their team, else of everybody); among faces
-about equally near (SHAPE_TIE) the one least used in the team so far, so team-mates differ. Skin tone only tints the face in the
-viewer: facial features are never chosen by it.
+measures each face's head shape, width at the eyes / head height, into the models' presets.json `built.<default>.faces`). A player
+whose head shape was measured (`looks.faceVideo.<p>.shape`) gets the face nearest to it; among faces about equally near (SHAPE_TIE)
+the one least used in the team so far. A player without a measurement gets the face least used in the team (all faces equally
+likely: nothing says which), so team-mates differ. Skin tone only tints the face in the viewer: facial features are never chosen by it.
 
 Gate (FR-016a): the individual face (the image-AI face of tools/face_atlas.py) is used only when the video holds enough image
 information about the face: `looks.faceVideo.<p>` measured from at least MIN_FRAMES frontal frames. Otherwise the standard face is shown
@@ -33,28 +33,14 @@ SHAPE_TIE = 0.02       # faces whose shape is this close to the nearest count as
 SOURCE = "standard-face"
 
 
-def reference_shapes(shapes: dict, teams: dict) -> dict:
-    """{player: shape used}: the measured one, else the team's median, else everybody's median (None when nobody was measured)."""
-    measured = {p: s for p, s in shapes.items() if s is not None}
-    everybody = float(np.median(list(measured.values()))) if measured else None
-    out = {}
-    for p, s in shapes.items():
-        if s is not None:
-            out[p] = s
-            continue
-        team = [v for q, v in measured.items() if teams.get(q) == teams.get(p)]
-        out[p] = float(np.median(team)) if team else everybody
-    return out
-
-
 def pick(shapes: dict, teams: dict, faces: dict) -> dict:
-    """{player: face name}: nearest face by head shape; equally near faces spread over each team (players in id order)."""
+    """{player: face name}: nearest face by measured head shape, equally near faces spread over each team; a player without a measured
+    shape takes any face, the least used in the team (players in id order, measured ones first)."""
     names = sorted(faces)
-    middle = float(np.median([faces[n] for n in names]))
     used, out = {}, {}
-    for p in sorted(shapes):
-        s = middle if shapes[p] is None else shapes[p]
-        d = {n: abs(faces[n] - s) for n in names}
+    for p in sorted(shapes, key=lambda q: (shapes[q] is None, q)):
+        s = shapes[p]
+        d = {n: (0.0 if s is None else abs(faces[n] - s)) for n in names}
         best = min(d.values())
         near = [n for n in names if d[n] <= best + SHAPE_TIE]
         count = used.setdefault(teams.get(p), {})
@@ -82,7 +68,7 @@ def run(meta: dict, faces: dict) -> dict:
     players = [e for e in meta.get("entities", []) if e.get("kind") == "player"]
     video = meta.get("looks", {}).get("faceVideo") or {}
     teams = {e["id"]: e.get("team") for e in players}
-    shapes = reference_shapes({p: (video.get(p) or {}).get("shape") for p in teams}, teams)
+    shapes = {p: (video.get(p) or {}).get("shape") for p in teams}
     chosen = pick(shapes, teams, faces)
     out = {}
     for p in teams:
