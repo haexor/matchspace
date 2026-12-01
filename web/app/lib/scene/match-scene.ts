@@ -8,6 +8,7 @@ import type { Stage } from '~/composables/useThreeStage'
 import type { CameraMode, LookMode, MatchQuery } from '~/lib/query'
 import { createBallTrail } from './ball-trail'
 import { createContactShadows } from './contact-shadows'
+import type { FidelityScene } from './fidelity-hook'
 import { createLighting } from './lighting'
 import { createBallRoller, createActors, placeLabel } from './match-actors'
 import { createCameraRig } from './match-camera'
@@ -25,6 +26,9 @@ export interface MatchSceneOptions {
   /** The body model factory once loaded; null (or a failure that was reported) leaves the players as skeletons. */
   avatars: Promise<AvatarFactory | null>
   query: Pick<MatchQuery, 't' | 'player' | 'mode' | 'look' | 'zoom' | 'orbit' | 'tilt' | 'topView' | 'labels' | 'trail'>
+  /** fidelity=1 (tools/fidelity_report.py): the camera is set from outside, controls, follow camera and ball spin stay still, so that a
+   *  frame is a pure function of (frame, camera, pass, shift); `pending` counts texture loads still running. */
+  fidelity?: { pending: () => number } | null
 }
 
 export interface MatchSceneCallbacks {
@@ -59,6 +63,8 @@ export interface MatchScene {
   topView: () => void
   /** Body models by entity index, created on a figure's first appearance (read by tools/avatar_bake.py). */
   avatars: Map<number, Avatar>
+  /** The fidelity report's handle (fidelity=1 only). */
+  fidelity: FidelityScene | null
 }
 
 const FOV: Record<CameraMode, number | null> = { free: 55, follow: null, fp: 75 }
@@ -107,6 +113,9 @@ export function createMatchScene(stage: Stage, track: Track, options: MatchScene
   let factory: AvatarFactory | null = null
   const avatars = new Map<number, Avatar>()
   void options.avatars.then((loaded) => { factory = loaded })
+  const fidelity = options.fidelity ?? null
+  const trial = { dx: 0, dy: 0, hidden: false } // fidelity: shift of every player (pitch metres), players and ball hidden
+  const ahead = new THREE.Vector3()
 
   // ---------- State ----------
   const tmp = new THREE.Vector3()
@@ -193,7 +202,8 @@ export function createMatchScene(stage: Stage, track: Track, options: MatchScene
     if (state.playing) setTime(t + dt * fps * state.speed)
 
     for (const [i, actor] of actors.list.entries()) {
-      actor.group.visible = track.sample(i, t, actor.group.position)
+      actor.group.visible = track.sample(i, t, actor.group.position) && !trial.hidden
+      if (fidelity && actor.kind === 'player') actor.group.position.add(tmp.set(trial.dx, 0, -trial.dy))
       const slot = track.playerSlots.get(i)
       if (actor.kind !== 'player' || slot === undefined) continue
       const posed = state.look !== 'simple' && actor.group.visible && track.samplePose(slot, t, actor.group.position, jointPos)
@@ -228,7 +238,8 @@ export function createMatchScene(stage: Stage, track: Track, options: MatchScene
       skeletons.commit()
       track.preload(t + track.poses.chunkFrames) // the next chunk
     }
-    roll()
+    if (fidelity) actors.list[ballIndex]?.body.quaternion.identity() // the spin would depend on the frames drawn before
+    else roll()
     ballTrail.update(t, camera)
 
     const selected = actors.list[state.selected]
@@ -236,16 +247,23 @@ export function createMatchScene(stage: Stage, track: Track, options: MatchScene
     marker.visible = !!target && state.mode !== 'fp' && q.labels
     if (target) marker.position.set(target.x, 0.03, target.z)
 
-    if (state.mode === 'follow' && target) rig.follow(target)
-    if (state.mode === 'fp' && target && selected) {
-      selected.group.visible = false
-      rig.firstPerson(target, state.selected, t, dt, pov)
+    if (fidelity) {
+      // the camera is the report's; the shadow is fitted around where its view meets the ground
+      camera.getWorldDirection(ahead)
+      const s = ahead.y < -1e-3 ? -camera.position.y / ahead.y : 60
+      tmp.copy(camera.position).addScaledVector(ahead, s)
+      fitShadow(tmp, s)
     } else {
-      controls.update()
+      if (state.mode === 'follow' && target) rig.follow(target)
+      if (state.mode === 'fp' && target && selected) {
+        selected.group.visible = false
+        rig.firstPerson(target, state.selected, t, dt, pov)
+      } else {
+        controls.update()
+      }
+      if (state.mode === 'fp' && target) fitShadow(target, 45)
+      else fitShadow(controls.target, camera.position.distanceTo(controls.target))
     }
-
-    if (state.mode === 'fp' && target) fitShadow(target, 45)
-    else fitShadow(controls.target, camera.position.distanceTo(controls.target))
     lighting.skyDome?.position.copy(camera.position)
     // Haze should only soften the horizon, not veil the pitch from a great height
     if (scene.fog instanceof THREE.Fog) {
@@ -266,11 +284,40 @@ export function createMatchScene(stage: Stage, track: Track, options: MatchScene
     }
   }
 
+  // ---------- Fidelity report (fidelity=1) ----------
+  const fidelityScene: FidelityScene | null = fidelity && {
+    setFrame(frame) {
+      setPlaying(false)
+      setTime(frame)
+    },
+    shift(dx, dy) {
+      trial.dx = dx
+      trial.dy = dy
+    },
+    setHidden(hidden) { trial.hidden = hidden },
+    figures() {
+      const out: Array<{ entity: number | 'ball', root: THREE.Object3D }> = []
+      for (const [i, avatar] of avatars) if (avatar.root.visible && actors.list[i]?.group.visible) out.push({ entity: i, root: avatar.root })
+      const ball = actors.list[ballIndex]
+      if (ball?.group.visible) out.push({ entity: 'ball', root: ball.body })
+      return out
+    },
+    async ready() {
+      const loaded = await options.avatars
+      for (let k = 0; k < 600; k++) {
+        await loaded?.settled?.()
+        if (fidelity.pending() === 0) return
+        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
+      }
+      throw new Error('textures still loading after 600 frames')
+    },
+  }
   // ---------- Start state from the URL ----------
   if (q.t !== null) setTime(q.t * fps) // a start time that is no number was already turned into 0 by the parser
   if (q.player !== null) select(track.entities.findIndex((e) => e.id === q.player))
   setMode(q.mode)
   if (q.topView) topView()
+  if (fidelity) controls.enabled = false // the report sets the camera
   emit()
 
   return {
@@ -299,5 +346,6 @@ export function createMatchScene(stage: Stage, track: Track, options: MatchScene
     },
     topView,
     avatars,
+    fidelity: fidelityScene,
   }
 }

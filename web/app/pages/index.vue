@@ -4,6 +4,7 @@ import SceneInfo from '~/components/viewer/SceneInfo.vue'
 import ReferenceVideo from '~/components/viewer/ReferenceVideo.vue'
 import TransportBar from '~/components/viewer/TransportBar.vue'
 import { parseMatchQuery } from '~/lib/query'
+import { createFidelityHook, seedMathRandom, trackLoading } from '~/lib/scene/fidelity-hook'
 import { createMatchScene } from '~/lib/scene/match-scene'
 import { figureCheck } from '~/lib/scene/figure-check'
 import type { MatchScene } from '~/lib/scene/match-scene'
@@ -29,6 +30,11 @@ const frame = ref(0)
 const view = reactive<MatchState>({ playing: false, mode: q.mode, selected: -1, look: q.look, speed: 1 })
 const showReference = ref(true)
 
+// fidelity=1 (tools/fidelity_report.py): seeded random numbers before the stage exists (the ambient occlusion's noise), loads counted
+const loads = q.fidelity ? trackLoading() : null
+const unseed = q.fidelity ? seedMathRandom() : null
+onBeforeUnmount(() => unseed?.())
+
 const assets = useSceneAssets(q.match, { allowFar: q.far, kit: q.kit, layer: q.layer, figure: q.figure, fx: q.fx })
 const { canOpenAnyway, openAnyway } = assets
 /** Directory url of the scene data (known once it is loaded). */
@@ -46,7 +52,7 @@ const { status } = useThreeStage(host, async (stage) => {
   const matchScene = createMatchScene(
     stage,
     loaded.track,
-    { base: loaded.base, looks: loaded.looks, avatars: loaded.avatars, query: q },
+    { base: loaded.base, looks: loaded.looks, avatars: loaded.avatars, query: q, fidelity: loads },
     {
       onFrame: (value) => {
         frame.value = value
@@ -71,11 +77,18 @@ const { status } = useThreeStage(host, async (stage) => {
       },
     })
   }
+  if (matchScene.fidelity) {
+    Object.assign(window, { __fidelity: createFidelityHook({
+      renderer: stage.renderer, scene: stage.scene, camera: stage.camera, frames: loaded.track.frames,
+      entityIds: loaded.track.entities.map((e) => e.id), match: matchScene.fidelity,
+    }) })
+  }
   return (dt) => matchScene.update(dt)
 }, { fx: q.fx })
 onBeforeUnmount(() => {
   Reflect.deleteProperty(window, '__bake')
   Reflect.deleteProperty(window, '__figureCheck')
+  Reflect.deleteProperty(window, '__fidelity')
 })
 
 // ---------- The original video ----------
