@@ -46,13 +46,15 @@ Expected: `kit/<team>.png` per team; `looks.hair` for every player with views.
 nix develop --command .venv/bin/python tools/viewer_shot.py veo-szene-nah-ki /tmp/match.png --no-ui --penetration /tmp/penetration.json --step 5
 ```
 
-Opens the match viewer with `check=1` and runs `window.__figureCheck(step)`: every figure, built as the viewer builds it, is posed on
-every `step`-th frame and skinned like the renderer; a frame fails for a figure when a body vertex that one of its garments covers at
-rest lies more than 2 mm outside every garment covering it, along the body normal. Writes the result (per figure: checked frames,
-failing frames, share, deepest point with frame, garment, vertex and bone) to the JSON file and prints one line per figure and the
-verdict. Expected: every figure below 1 % of its frames (on the 50 frames of the demo scene at step 5: none); exit status 1 otherwise. Look at
-the deepest frame with `--page player --query "player=ID&frame=F&turn=0&cam=…"` before tuning anything, where `ID` is the figure ID in the JSON:
-hands and forearms entering the shirt and garments through garments (sock through boot) are not measured.
+Opens the match viewer with `check=1` and runs `window.__figureCheck(step)`: every figure, built as the viewer builds it, is fitted on
+the player's first posed frame of the scene (as the viewer played from the start, whatever the step), then posed on every `step`-th frame
+and skinned like the renderer; a frame fails for a figure when a body vertex that one of its garments covers at rest lies more than 2 mm
+outside every garment covering it, along the body normal. Writes the result (per figure: fit frame, checked frames, failing frames,
+share, deepest point with frame, garment, vertex and bone, frames without a pose, frames not loaded) to the JSON file and prints one line
+per figure and the verdict. Expected: every figure below 1 % of its frames (on the 50 frames of the demo scene at step 5: none); exit
+status 1 otherwise, and 3 when the check is incomplete (a pose chunk could not be loaded, or a figure has no checked frame). Look at the
+deepest frame of a figure with `--page player --query "player=ID&frame=F&turn=0&cam=…"`, where `ID` is the figure's `id` in the JSON,
+before tuning anything: hands and forearms entering the shirt and garments through garments (sock through boot) are not measured.
 
 ## 6. Face stage 2 (US5)
 
