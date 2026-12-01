@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { Figure } from '~/lib/query'
 
-/** The controls of the squad page: scene, turntables, back view and body model. The scene is applied on Enter. */
+/** The controls of the squad page: scene, turntables, back view, body model and face layer. The scene is applied on Enter. */
 const props = defineProps<{
   match: string
   /** Number of figures shown; null while loading. */
@@ -12,6 +12,8 @@ const emit = defineEmits<{ scene: [match: string] }>()
 const turn = defineModel<boolean>('turn', { required: true })
 const back = defineModel<boolean>('back', { required: true })
 const figure = defineModel<Figure>('figure', { required: true })
+/** face=video: every figure shows its standard face, no image-AI face (019 US4). */
+const videoFace = defineModel<boolean>('videoFace', { required: true })
 
 const { t } = useI18n({ useScope: 'global' })
 const scene = ref(props.match)
@@ -40,6 +42,10 @@ function applyScene() {
       {{ t('squad.back') }}
     </ShadcnLabel>
     <UiSelect v-model="figureModel" class="w-44" :label="t('squad.figure.label')" :options="figureOptions" />
+    <ShadcnLabel for="squad-face" class="flex items-center gap-2 text-muted-foreground">
+      <ShadcnSwitch id="squad-face" v-model="videoFace" />
+      {{ t('squad.face') }}
+    </ShadcnLabel>
     <span v-if="count !== null" class="ml-auto text-xs text-muted-foreground">{{ t('squad.count', { count }, count) }}</span>
   </header>
 </template>

@@ -275,7 +275,8 @@
       "slim": "schlank",
       "average": "mittel",
       "broad": "kräftig"
-    }
+    },
+    "face": "Gesicht nur aus dem Video"
   },
   "compare": {
     "title": "MatchSpace · Vergleich",

@@ -2,9 +2,9 @@
 // else), each sorted by shirt number, figures without a number last by id, in rows of at most `perRow` figures.
 import { playerLabel } from '~/lib/player/roster'
 import type { PlayerEntity } from '~/lib/scene/meta'
+import type { Track } from '~/lib/scene/track'
 
 export type GirthClass = 'slim' | 'average' | 'broad'
-import type { Track } from '~/lib/scene/track'
 
 export interface SquadFigure {
   id: string

@@ -35,7 +35,7 @@ const loads = q.fidelity ? trackLoading() : null
 const unseed = q.fidelity ? seedMathRandom() : null
 onBeforeUnmount(() => unseed?.())
 
-const assets = useSceneAssets(q.match, { allowFar: q.far, kit: q.kit, layer: q.layer, figure: q.figure, fx: q.fx })
+const assets = useSceneAssets(q.match, { allowFar: q.far, kit: q.kit, layer: q.layer, figure: q.figure, fx: q.fx, face: q.face })
 const { canOpenAnyway, openAnyway } = assets
 /** Directory url of the scene data (known once it is loaded). */
 const base = ref('')

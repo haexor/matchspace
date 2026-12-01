@@ -56,7 +56,13 @@ export interface SceneQuery {
   figure: Figure
   /** fx=0 renders without ambient occlusion, edge smoothing and the physical skin and fabric shading. */
   fx: boolean
+  /** face=video: no image-AI face for anyone, every figure shows its standard face (019 US4); face=ai (default): the image-AI face where
+   *  the video holds enough information about it (tools/face_standard.py). */
+  face: FaceLayer
 }
+
+export const FACE_LAYERS = ['ai', 'video'] as const
+export type FaceLayer = typeof FACE_LAYERS[number]
 
 function sceneQuery(q: RawQuery): SceneQuery {
   return {
@@ -66,6 +72,7 @@ function sceneQuery(q: RawQuery): SceneQuery {
     kit: text(q, 'kit') !== '0',
     figure: choice(q, 'figure', FIGURES, 'template'),
     fx: text(q, 'fx') !== '0',
+    face: choice(q, 'face', FACE_LAYERS, 'ai'),
   }
 }
 

@@ -16,7 +16,7 @@ const router = useRouter()
 const q = parsePlayerQuery(route.query)
 useHead({ title: () => t('player.title') })
 
-const options = reactive({ allowFar: q.far, kit: q.kit, layer: q.layer, figure: q.figure, fx: q.fx })
+const options = reactive({ allowFar: q.far, kit: q.kit, layer: q.layer, figure: q.figure, fx: q.fx, face: q.face })
 const assets = useSceneAssets(q.match, options)
 
 const players = shallowRef<PlayerOption[]>([])
