@@ -53,13 +53,15 @@ class FrameLineTest(unittest.TestCase):
         self.assertEqual(vs.frame_line(float("inf")), "frame time: not measured")
 
 
-def _figure(id_, share, violations=0, worst=None, by_garment=None, preset="youth-14-male"):
-    return {"id": id_, "preset": preset, "frames": 50, "violations": violations, "share": share, "worst": worst,
-            "byGarment": by_garment or {}, "mostVertices": 0, "unmeasured": 0, "garments": [], "covered": {}}
+def _figure(id_, share, violations=0, worst=None, by_garment=None, preset="youth-14-male", frames=50, no_pose=0, unloaded=0, incomplete=None):
+    return {"id": id_, "preset": preset, "frames": frames, "violations": violations, "share": share, "worst": worst,
+            "byGarment": by_garment or {}, "mostVertices": 0, "unmeasured": 0, "garments": [], "covered": {},
+            "fitFrame": 0 if frames else None, "noPose": no_pose, "unloaded": unloaded, "incomplete": incomplete}
 
 
-def _result(*figures):
-    return {"step": 5, "frames": 50, "tolerance": 0.002, "target": 0.01, "seconds": 19.4, "pass": False, "figures": list(figures)}
+def _result(*figures, failed_chunks=()):
+    return {"step": 5, "frames": 50, "tolerance": 0.002, "target": 0.01, "seconds": 19.4, "verdict": "fail", "pass": False,
+            "failedChunks": list(failed_chunks), "figures": list(figures)}
 
 
 class PenetrationTest(unittest.TestCase):
@@ -68,9 +70,23 @@ class PenetrationTest(unittest.TestCase):
         self.assertEqual(vs.penetration_query("?t=2&far=1"), "check=1&fx=0&t=2&far=1")
 
     def test_verdict_needs_every_figure_below_the_target(self):
-        self.assertTrue(vs.penetration_pass(_result(_figure("a", 0.0), _figure("b", 0.009))))
-        self.assertFalse(vs.penetration_pass(_result(_figure("a", 0.0), _figure("b", 0.01))))
-        self.assertTrue(vs.penetration_pass(_result()))
+        self.assertEqual(vs.penetration_verdict(_result(_figure("a", 0.0), _figure("b", 0.009))), "pass")
+        self.assertEqual(vs.penetration_verdict(_result(_figure("a", 0.0), _figure("b", 0.01))), "fail")
+
+    def test_verdict_is_incomplete_without_a_full_check(self):
+        lost = _figure("b", 0.0, frames=40, unloaded=10, incomplete="poseChunks")
+        self.assertEqual(vs.penetration_verdict(_result(_figure("a", 0.0), lost, failed_chunks=[3])), "incomplete")
+        self.assertEqual(vs.penetration_verdict(_result(_figure("a", 0.02), lost, failed_chunks=[3])), "incomplete")  # not trustworthy either way
+        self.assertEqual(vs.penetration_verdict(_result(_figure("a", 0.0), _figure("b", 0.0, frames=0, no_pose=50))), "incomplete")
+        self.assertEqual(vs.penetration_verdict(_result()), "incomplete")
+        self.assertEqual(vs.penetration_verdict(_result(_figure("a", 0.0), failed_chunks=[2])), "incomplete")
+
+    def test_exit_status_tells_a_missed_target_from_an_incomplete_check(self):
+        self.assertEqual(vs.penetration_exit(_result(_figure("a", 0.0))), 0)
+        self.assertEqual(vs.penetration_exit(_result(_figure("a", 0.5))), 1)
+        self.assertEqual(vs.penetration_exit(_result(_figure("a", 0.0, frames=0, unloaded=50, incomplete="poseChunks"), failed_chunks=[0])), 3)
+        self.assertIn("pose chunk 0 not loaded", vs.penetration_lines(_result(_figure("a", 0.0, frames=0, unloaded=50, incomplete="poseChunks"),
+                                                                          failed_chunks=[0]))[-1])
 
     def test_report_lists_the_worst_figure_first_and_ends_with_the_verdict(self):
         worst = {"depth": 0.0137, "frame": 150, "garment": "Garment_baseLayer", "vertex": 8176, "bone": "lowerarm_l"}
@@ -92,6 +108,20 @@ class PenetrationTest(unittest.TestCase):
 
     def test_report_passes_without_violations(self):
         self.assertEqual(vs.penetration_lines(_result(_figure("a", 0.0)))[-1], "verdict: PASS (0 of 1 figures at or above 1%)")
+
+    def test_report_names_incomplete_figures_first_and_why(self):
+        lines = vs.penetration_lines(_result(
+            _figure("own-15", 0.06, 3),
+            _figure("own-6", 0.0, frames=40, unloaded=10, incomplete="poseChunks"),
+            _figure("own-7", 0.0, frames=0, no_pose=50, incomplete="noFrames"),
+            failed_chunks=[3, 4]))
+        self.assertTrue(lines[1].startswith("  INC  own-6"))
+        self.assertIn("INCOMPLETE: pose chunks of 10 of 50 frames not loaded", lines[1])
+        self.assertTrue(lines[2].startswith("  INC  own-7"))
+        self.assertIn("INCOMPLETE: no frame checked (no pose in the data in 50 of 50 frames)", lines[2])
+        self.assertTrue(lines[3].startswith("  FAIL own-15"))
+        self.assertIn("fit at frame 0", lines[3])
+        self.assertEqual(lines[-1], "verdict: INCOMPLETE (2 of 3 figures not fully checked; pose chunks 3, 4 not loaded; says nothing about the target)")
 
 
 class ServeTest(unittest.TestCase):
