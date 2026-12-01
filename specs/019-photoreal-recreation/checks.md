@@ -145,3 +145,12 @@ SC-001's 600 s (two regions, each about as long as the single one before); camer
 - `face_video.py --dry-run` on the demo scene (first version, before the hairline bound): 7 of 20 figures with at least 6 frontal frames
   (7-44 frames), head shape 0.67-0.86, video skin as seen in shade; 13 default ("no usable face" 8, "too few frontal frames" 5). One
   hairline of 0.715 (below the eyes, a forehead in shade) led to the bound 0.05-0.45 per frame. Not written yet (owner decision 3, T066).
+- Owner decision 3 (2026-12-01): standard faces by default, an individual face only with enough image information, reuse across
+  matches in feature 020. Six standard faces (`oval, round, square, long, heart, broad`) built into every preset as morph targets
+  (youth head shapes 0.749-0.857, adult 0.719-0.824); figures 7.9-8.0 MB (budget 15). Facial features are never chosen by skin tone;
+  targets tied to origin are not used.
+- `face_video.py` written on the demo scene: 7 of 20 figures with at least six frontal frames (7-44), head shape 0.67-0.86, hairline
+  measurable for 4. `face_standard.py`: the 7 keep their image-AI face, 13 show a standard face (reason on the player page); measured
+  shapes take the nearest face, the 13 unmeasured ones are spread over all six (a first version gave nine opponents the same face via
+  the team median). Close-ups (`data/work/faces019/`, generic template faces, no player): eyes and brows sit on the morphed faces;
+  the light forehead patch of the MakeHuman skin texture (017) is still visible.
