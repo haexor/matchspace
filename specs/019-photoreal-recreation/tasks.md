@@ -206,11 +206,11 @@ figure, each attribute with its origin (SC-006).
 
 ### Tests for User Story 5
 
-- [ ] T067 [P] [US5] Tests in `tests/test_provenance_derive.py`: `--derive` rules from existing fields (hair `source`, face `source`, `looks.fromPhoto`, `kit.players` null, entity `label`, build); never overwrites an entry a tool recorded; `--dry-run` writes nothing; `--summary` shares add up to 100 % and list `default`/`unrecorded`
+- [x] T067 [P] [US5] Tests in `tests/test_provenance_derive.py`: `--derive` rules from existing fields (hair `source`, face `source`, `looks.fromPhoto`, `kit.players` null, entity `label`, build); never overwrites an entry a tool recorded; `--dry-run` writes nothing; `--summary` shares add up to 100 % and list `default`/`unrecorded`
 
 ### Implementation for User Story 5
 
-- [ ] T068 [US5] Implement `tools/provenance.py --derive [--dry-run]` and `--summary`
+- [x] T068 [US5] Implement `tools/provenance.py --derive [--dry-run]` and `--summary`
 - [ ] T069 [US5] Implement the origins sheet `web/app/components/squad/SquadOrigins.vue` (`ShadcnSheet`): scene summary, figure select (`UiSelect`), attributes with value (height in m, girth class, colour swatches) and origin badge, `default`/`unrecorded` shown as such; button in `SquadBar.vue`; query `origins=1`; texts `squad.origins.*` in de and en
 - [ ] T070 [US5] Run `--derive` and `--summary` on the demo scene, open `/squad?match=veo-szene-nah-ki&origins=1` (screenshot under `data/work/`), check that the report's `summary.origins` equals the page's shares; record in `checks.md`
 

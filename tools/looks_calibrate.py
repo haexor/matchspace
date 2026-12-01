@@ -11,7 +11,7 @@ keypoints (forearms, top of the head, below the ankles; not the render's pixels,
 ratio per frame; the tint is multiplied by the median ratio (each channel, at most a factor MAX_STEP per round) and the scene rendered
 again, `--rounds` times. Attributes with fewer than MIN_FRAMES measurable frames keep their value and origin.
 
-Writes `looks.skin.<p>`, `looks.hair.<p>.colour`, `looks.kit.players.<p>.boots`, their origins (measured, looks_calibrate) and
+Writes `looks.skin.<p>`, `looks.hair.<p>.colour`, `looks.kit.players.<p>.boots`, their origins (measured, video-calibration) and
 `looks.calibration = { frames, rounds }`, which the report lists. Tints of template materials only: kit sheets, image-AI views and
 image-AI faces are never touched (owner rule: AI pictures unchanged). --dry-run restores the scene afterwards. Tests:
 tests/test_looks_calibrate.py.
@@ -53,7 +53,7 @@ SKIN_CHROMA = (6.0, 45.0)   # chroma C*ab of skin; a red shirt is more saturated
 SKIN_L = 15.0               # L* below which a pixel is shadow, not measurable skin
 HAIR_A = -2.0               # hair is never green: a* below this is grass at the head's edge
 SLEEVE_DE = 15.0     # ΔE00 from the shirt below which a forearm pixel is a sleeve
-SOURCE = "looks_calibrate"
+SOURCE = "video-calibration"   # data-model source token
 
 
 def srgb_to_linear(c):
