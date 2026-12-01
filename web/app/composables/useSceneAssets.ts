@@ -6,7 +6,7 @@ import type { AvatarFactory } from '~/lib/scene/template'
 import type { PresetListing, SceneTeams } from '~/lib/scene/presets'
 import { SceneLoadError, loadTrack, sceneBase } from '~/lib/scene/track'
 import type { Track } from '~/lib/scene/track'
-import type { Figure, Layer } from '~/lib/query'
+import type { FaceLayer, Figure, Layer } from '~/lib/query'
 import type { Stage } from '~/composables/useThreeStage'
 
 export type { AvatarFactory }
@@ -22,6 +22,8 @@ export interface SceneAssetOptions {
   figure: Figure
   /** fx=0 of the address: plain materials instead of the physical skin and fabric of the template figure. */
   fx?: boolean
+  /** Face layer of the address (query.ts FaceLayer); default 'ai'. */
+  face?: FaceLayer
 }
 
 export interface SceneAssets {
@@ -83,7 +85,7 @@ export function useSceneAssets(match: string, options: SceneAssetOptions) {
         allowFar: options.allowFar,
         onWarning: ({ chunk }) => warn('poseChunk', { chunk }),
       })
-      const looks = createLooks(track.meta, base, (code) => warn(code))
+      const looks = createLooks(track.meta, base, (code) => warn(code), { face: options.face ?? 'ai' })
       const avatars = track.poses
         ? Promise.all([loadFigure(track.meta.teams ?? {}, track.entities.map((e) => (e.kind === 'player' ? e.figure : null))), looks.loadLooks()])
           .then(([factory]): AvatarFactory | null => {

@@ -275,7 +275,8 @@
       "slim": "slim",
       "average": "average",
       "broad": "broad"
-    }
+    },
+    "face": "Face from the video only"
   },
   "compare": {
     "title": "MatchSpace · Compare",

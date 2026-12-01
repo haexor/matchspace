@@ -89,3 +89,14 @@ export function stageFaceTextures(image: FaceImageLoad = faceImage): FaceTexture
 export function faceUrl(base: string, file: string, version?: unknown): string {
   return typeof version === 'string' && version !== '' ? `${base}${file}?v=${encodeURIComponent(version)}` : `${base}${file}`
 }
+
+/** The standard face of the template body (tools/template_faces.py, morph targets `face_<name>`; 019 owner decision 3): the named one at
+ *  full weight, every other standard face at zero. False when the body has no such morph target (a figure built before them). */
+export function setStandardFace(mesh: { morphTargetDictionary?: Record<string, number>, morphTargetInfluences?: number[] }, name: string): boolean {
+  const dict = mesh.morphTargetDictionary, weights = mesh.morphTargetInfluences
+  const index = dict?.[`face_${name}`]
+  if (!dict || !weights || index === undefined) return false
+  for (const [key, i] of Object.entries(dict)) if (key.startsWith('face_')) weights[i] = 0
+  weights[index] = 1
+  return true
+}

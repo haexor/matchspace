@@ -19,7 +19,7 @@ const router = useRouter()
 const q = parseCompareQuery(route.query)
 useHead({ title: () => t('compare.title') })
 
-const assets = useSceneAssets(q.match, { allowFar: q.far, kit: q.kit, layer: 'both', figure: q.figure, fx: q.fx })
+const assets = useSceneAssets(q.match, { allowFar: q.far, kit: q.kit, layer: 'both', figure: q.figure, fx: q.fx, face: q.face })
 const players = shallowRef<PlayerOption[]>([])
 const track = shallowRef<Track | null>(null)
 const previous = ref<PreviousMotion>('absent')

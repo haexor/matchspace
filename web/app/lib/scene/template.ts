@@ -6,7 +6,7 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js'
 import type { Layer } from '~/lib/query'
 import { fabricMaterial, skinMaterial, withKnitUv } from './fabric'
 import { bootMaterial, collarBand, garmentUv, withCollarBand } from './garments.js'
-import { stageFaceTextures } from './face'
+import { setStandardFace, stageFaceTextures } from './face'
 import type { FaceTextures } from './face'
 import { disposeFigure } from './figure-dispose'
 import { curlFingers, measureSkull, poseDriver } from './pose-driver'
@@ -67,6 +67,8 @@ export interface AvatarWho {
   team?: string
   /** `entities[].figure`: the preset of the player's girth class (tools/body_girth.py). */
   figure?: string | null
+  /** Standard face to show (looks.js standardFaceOf): the body's morph target `face_<name>` at full weight. */
+  face?: string | null
 }
 
 /** One figure: its root in the scene, the pose of a frame, and dispose (takes it out of the scene and releases what it made for itself). */
@@ -308,7 +310,8 @@ async function loadPreset(name: string, url: string, physical: boolean, { useShe
    * (looks.js kitFor: the sheet with the player's number printed on the back; sleeves 'long' dresses the long-sleeved shirt). Without a sheet the
    * garments wear the team colours.
    */
-  function create(kit: AvatarKit, number: number | null, _seed?: string | number, look: AvatarLook | null = null, outfit: AvatarOutfit | null = null): Avatar {
+  function create(kit: AvatarKit, number: number | null, _seed?: string | number, look: AvatarLook | null = null, outfit: AvatarOutfit | null = null,
+    standardFace: string | null = null): Avatar {
     const root = new THREE.Group()
     root.userData.preset = name // read by the penetration check (figure-check.ts)
     const model = SkeletonUtils.clone(template)
@@ -349,6 +352,7 @@ async function loadPreset(name: string, url: string, physical: boolean, { useShe
         o.material = physical ? skinMaterial(o.material) : o.material.clone()
         tint(o.material, skin, skinMean)
         if (face) withFace(o.material, face, faces)
+        else if (standardFace) setStandardFace(o, standardFace)
       } else if (sheet && SHEET[o.name]) {
         o.geometry = onSheet(o.name, o.geometry, sheet)
         o.material = physical ? fabricMaterial({ map: sheet.texture, vertexColors: true }) : new THREE.MeshStandardMaterial({ map: sheet.texture, vertexColors: true, roughness: 0.85, metalness: 0 })
@@ -412,7 +416,7 @@ export async function loadTemplate({ presets, base, physical = true, teams = {},
   const loaded = new Map(results.filter((r) => r !== null))
   /** As the factory of one preset, plus who: { team, figure } of the figure, which chooses the preset. */
   function create(kit: AvatarKit, number: number | null, seed?: string | number, look?: AvatarLook | null, outfit?: AvatarOutfit | null, who: AvatarWho | null = null): Avatar {
-    return (loaded.get(presetFor(who?.team, teams, presets, who?.figure)) ?? loaded.get(name)!).create(kit, number, seed, look, outfit)
+    return (loaded.get(presetFor(who?.team, teams, presets, who?.figure)) ?? loaded.get(name)!).create(kit, number, seed, look, outfit, who?.face ?? null)
   }
   return { create, dispose: () => faces.dispose(), settled: () => faces.settled() }
 }

@@ -14,7 +14,7 @@ const router = useRouter()
 const q = parseSquadQuery(route.query)
 useHead({ title: () => t('squad.title') })
 
-const options = reactive({ allowFar: q.far, kit: q.kit, layer: 'both' as const, figure: q.figure, fx: q.fx })
+const options = reactive({ allowFar: q.far, kit: q.kit, layer: 'both' as const, figure: q.figure, fx: q.fx, face: q.face })
 const assets = useSceneAssets(q.match, options)
 const turn = ref(q.turn)
 const back = ref(q.side === 'back')
@@ -22,16 +22,19 @@ const teams = shallowRef<SquadTeam[] | null>(null)
 const count = computed(() => teams.value?.reduce((n, team) => n + team.figures.length, 0) ?? null)
 const stageStatus = ref<StageStatus>('loading')
 
+const videoFace = computed({ get: () => options.face === 'video', set: (on: boolean) => { options.face = on ? 'video' : 'ai' } })
+
 function writeQuery() {
-  const { turn: _turn, side: _side, figure: _figure, ...rest } = route.query
+  const { turn: _turn, side: _side, figure: _figure, face: _face, ...rest } = route.query
   const query: LocationQueryRaw = { ...rest, match: q.match }
   if (!turn.value) query.turn = '0'
   if (back.value) query.side = 'back'
   if (options.figure === 'legacy') query.figure = 'legacy'
+  if (options.face === 'video') query.face = 'video'
   void router.replace({ query })
 }
-watchDebounced([turn, back, () => options.figure], writeQuery, { debounce: 150 })
-watch(() => options.figure, () => (teams.value = null))
+watchDebounced([turn, back, () => options.figure, () => options.face], writeQuery, { debounce: 150 })
+watch([() => options.figure, () => options.face], () => (teams.value = null))
 
 /** Another scene: a full load (the assets belong to one scene). */
 function openScene(match: string) {
@@ -43,6 +46,7 @@ function playerRoute(id: string): RouteLocationRaw {
   const query: LocationQueryRaw = { match: q.match, player: id, tpose: '1' }
   for (const key of ['far', 'fx']) if (route.query[key] !== undefined) query[key] = route.query[key]      // quality gate and effects switch stay
   if (options.figure === 'legacy') query.figure = 'legacy'
+  if (options.face === 'video') query.face = 'video'
   if (!options.kit) query.kit = '0'
   return { path: '/player', query }
 }
@@ -55,7 +59,7 @@ function openPlayer(id: string) {
 <template>
   <main class="fixed inset-0 overflow-hidden bg-background">
     <SquadStage
-      :key="options.figure"
+      :key="`${options.figure}-${options.face}`"
       :assets="assets"
       :turn="turn"
       :side="back ? 'back' : 'front'"
@@ -64,7 +68,15 @@ function openPlayer(id: string) {
       @pick="openPlayer"
       @status="(s) => (stageStatus = s)"
     />
-    <SquadBar v-model:turn="turn" v-model:back="back" v-model:figure="options.figure" :match="q.match" :count="count" @scene="openScene" />
+    <SquadBar
+      v-model:turn="turn"
+      v-model:back="back"
+      v-model:figure="options.figure"
+      v-model:video-face="videoFace"
+      :match="q.match"
+      :count="count"
+      @scene="openScene"
+    />
     <nav
       v-if="teams?.length"
       :aria-label="t('squad.list.label')"

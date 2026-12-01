@@ -11,8 +11,9 @@ import { sleevesOf } from './sleeves';
  * @param {object} meta
  * @param {string} base
  * @param {(code: 'looksMissing' | 'kitMissing' | 'backPatchMissing', cause: unknown) => void} [onWarning]
+ * @param {{ face?: 'ai' | 'video' }} [options] face layer: 'video' shows every figure's standard face, no image-AI face
  */
-export function createLooks(meta, base, onWarning = () => {}) {
+export function createLooks(meta, base, onWarning = () => {}, options = {}) {
   const LOOKS = meta.looks ?? null;
   let lookAtlas = null, lookPixels = null, backAtlas = null;
   const kitSheets = new Map();        // kit sheets per team (images), kitCache: finished clothing per player
@@ -95,8 +96,16 @@ export function createLooks(meta, base, onWarning = () => {}) {
    *  content version, face.ts faceUrl), its rectangle in texture coordinates (u0, v0, u1, v1) and the skin colour of the face; null without one. */
   function faceOf(entity) {
     const f = LOOKS?.face?.[entity.id];
-    if (!f?.file) return null;
+    if (!f?.file || standardFaceOf(entity)) return null;      // the standard face instead (face=video, or too little in the video)
     return { url: faceUrl(base, f.file, f.version), rect: new THREE.Vector4(...f.rect), skin: f.skin ? new THREE.Color().setRGB(f.skin[0] / 255, f.skin[1] / 255, f.skin[2] / 255, THREE.SRGBColorSpace) : null };
+  }
+
+  /** The standard face of a figure (tools/face_standard.py, a morph target of the template body) when it is shown: with face=video for
+   *  everybody, otherwise where the video holds too little about the face for the image-AI one (`use`); null otherwise. */
+  function standardFaceOf(entity) {
+    const s = LOOKS?.faceStandard?.[entity.id];
+    if (!s?.face) return null;
+    return options.face === 'video' || s.use ? s.face : null;
   }
 
   /** Mean colour of the top of the head (topmost tenth of the head area) in the tile: hair colour for the eyebrows. */
@@ -130,8 +139,8 @@ export function createLooks(meta, base, onWarning = () => {}) {
     if (hair?.colour) kit.hair = new THREE.Color().setRGB(hair.colour[0] / 255, hair.colour[1] / 255, hair.colour[2] / 255, THREE.SRGBColorSpace);
     else if (look) kit.hair = hairOf(look);
     if (hair?.style) kit.hairStyle = hair.style;
-    return factory.create(kit, entity.label ? null : entity.number, entity.id, look, outfitOf(entity), { team: entity.team, figure: entity.figure });      // the template chooses its preset: girth class, else team
+    return factory.create(kit, entity.label ? null : entity.number, entity.id, look, outfitOf(entity), { team: entity.team, figure: entity.figure, face: standardFaceOf(entity) });      // the template chooses its preset: girth class, else team
   }
 
-  return { loadLooks, lookOf, hairOf, kitOf, outfitOf, avatarFor };
+  return { loadLooks, lookOf, hairOf, kitOf, outfitOf, avatarFor, standardFaceOf };
 }
