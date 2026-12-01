@@ -19,6 +19,7 @@ import fidelity_measure as fm  # noqa: E402
 import viewer_shot as vs  # noqa: E402
 
 READY_TIMEOUT = 120000   # ms
+CAPTURE_TIMEOUT = 300000  # ms: a canvas capture waits for two stable frames; software rendering on a throttled CPU (battery) takes ~11 s each
 
 
 def _png(data_url):
@@ -69,7 +70,7 @@ class RenderSession:
         return cv2.remap(image, mx, my, cv2.INTER_NEAREST if nearest else cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=0)
 
     def _canvas(self):
-        png = self.page.locator("canvas").first.screenshot()
+        png = self.page.locator("canvas").first.screenshot(timeout=CAPTURE_TIMEOUT)
         return cv2.imdecode(np.frombuffer(png, np.uint8), cv2.IMREAD_COLOR)
 
     def shift(self, dx, dy):
