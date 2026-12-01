@@ -272,6 +272,20 @@ derived images show minors and stay local; this file holds paths, numbers and de
   that is missing), marked default. The template face is MakeHuman's generic face: its eyes, brows and lips are default, not invented
   individual features (owner decision listed in plan.md).
 
+## R14a: Standard faces (owner decision 3, FR-016, FR-016a)
+
+- **Decision (owner, 2026-12-01)**: a player whose face the video does not show well enough gets one of a few standard faces
+  (default); an individual face only with enough image information (FR-016a: at least six frontal frames, head at least 12 px wide);
+  storing individual faces for other matches is feature 020 (proposed from team and read shirt number, confirmed by the owner).
+- **Material (CC0, already pinned for the template build)**: the MakeHuman source holds face shape targets (nose 43, mouth 45, eyes 69,
+  chin 16, cheek 17, head 28, ears 45, eyebrows 7, forehead); the MakeHuman asset pack holds 12 eyebrow meshes, 4 eyelash sets, about
+  10 eye colours and young skin textures in three base tones. Nothing purchased, no scan of a real person.
+- **Plan**: at least six standard faces as fixed, moderate combinations of those targets (no extreme values, none tuned to look like
+  anyone), each with its own eyebrow shape; baked as morph targets of the template head (one GLB, the viewer switches the weights)
+  rather than one GLB per face (7 MB each). `tools/face_standard.py` picks per player the nearest face by the measured skin tone and
+  head shape (`looks.faceVideo`, else the team's median) and the viewer tints it with the measured skin; origin `faceDetail: default,
+  standard-face`. Eye colour stays the template's default (12-15 px faces show none).
+
 ## R15: Provenance (US5, FR-017)
 
 - **Decision**: one block `looks.origin` in `meta.json` holds, per player and attribute, `{ origin: measured | image-ai | default,
