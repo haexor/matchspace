@@ -282,9 +282,11 @@ derived images show minors and stay local; this file holds paths, numbers and de
   10 eye colours and young skin textures in three base tones. Nothing purchased, no scan of a real person.
 - **Plan**: at least six standard faces as fixed, moderate combinations of those targets (no extreme values, none tuned to look like
   anyone), each with its own eyebrow shape; baked as morph targets of the template head (one GLB, the viewer switches the weights)
-  rather than one GLB per face (7 MB each). `tools/face_standard.py` picks per player the nearest face by the measured skin tone and
-  head shape (`looks.faceVideo`, else the team's median) and the viewer tints it with the measured skin; origin `faceDetail: default,
-  standard-face`. Eye colour stays the template's default (12-15 px faces show none).
+  rather than one GLB per face (7 MB each). `tools/face_standard.py` picks per player the face nearest in head shape
+  (`looks.faceVideo`, else the team's median), spreading equally near faces over the team so team-mates differ; the viewer tints it
+  with the measured skin; origin `faceDetail: default, standard-face`. Skin tone only tints: features are never chosen by it, and the
+  targets tied to origin (race macros, epicanthus, nubian forehead) are not used. Eye colour stays the template's default (12-15 px
+  faces show none).
 
 ## R15: Provenance (US5, FR-017)
 
