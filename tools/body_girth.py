@@ -3,8 +3,8 @@
 
     python tools/body_girth.py web/data/SCENE CAMERA.json CLIP.mp4 DET.json [--ai-dir AI_DIR] [--every 2] [--dry-run]
 
-Person masks (YOLO, as the fidelity report: tools/fidelity_video.py) on the scene's comparison region every `--every` scene frames, each
-assigned to its player by the scene's keypoints; the torso's yaw against the viewing ray from the scene's shoulder joints decides front
+Person masks (YOLO, as the fidelity report: tools/fidelity_video.py) on the scene's comparison regions (one per lens that shows the scene)
+every `--every` scene frames, each assigned to its player by the scene's keypoints; the torso's yaw against the viewing ray from the scene's shoulder joints decides front
 and side frames; tools/girth_measure.py turns the widths into a girth factor and a class (`slim | average | broad`). Masks touching the
 region border or overlapping another player's keypoint box are not measured.
 
@@ -12,7 +12,7 @@ Writes per player `entities[].build.girth` (factor, 1 = average), `build.girthCl
 `looks.origin.<p>.girth` (tools/provenance.py); `entities[].figure` names the class preset (`<team preset>-<class>`) when that figure is
 built (web/models/player/presets.json), otherwise a warning names `python tools/template_build.py <preset>`. Players with fewer than 15
 usable frames use the image-AI views `AI_DIR/<player>/front.png` and `left.png`/`right.png` (older runs: `vorn`, `links`, `rechts`) when `--ai-dir` is given (origin image-ai),
-otherwise they stay `average` with origin default. Masks are cached in `fidelity/girth.npz` of the scene (git-ignored, like the video).
+otherwise they stay `average` with origin default. Masks are cached in `fidelity/girth.npz` (`girth-<lens>.npz` for a second lens) of the scene (git-ignored, like the video).
 Tests: tests/test_body_girth.py.
 """
 from __future__ import annotations
@@ -164,7 +164,6 @@ def apply(meta, decisions, listing) -> list:
 def measure(folder, cam, clip, detections, every=2, model_loader=None):
     """(samples {player: [(frame, values)]}, kinds {player: [(frame, kind)]}, player ids)."""
     meta, tracks = scene_reference.load_scene(folder)
-    lens_index, *box = scene_reference.region(meta, tracks, cam, REGION_MARGIN)
     _, _, pos, present, joints = check_motion.load(folder)
     if joints is None:
         raise SystemExit(f"{folder}: the scene has no poses")
@@ -175,16 +174,18 @@ def measure(folder, cam, clip, detections, every=2, model_loader=None):
     torso = torso_lengths(world, names, ids)
     jl, jr = names.index("lShoulder"), names.index("rShoulder")
     frames = list(range(0, meta["frames"], every))
-    video = video_masks(clip, detections, lens_index, box, frames, ids, folder / "fidelity" / "girth.npz", model_loader)
     samples, kinds = {p: [] for p in ids}, {p: [] for p in ids}
-    for f in frames:
-        masks, assign, kp = video[f]
-        shoulders = {p: world[f, i, [jl, jr]] for i, p in enumerate(ids) if np.isfinite(world[f, i, [jl, jr]]).all()}
-        mpp = {p: float(appearance.metres_per_pixel(cam, lens_index, world[f, i, 0, :2][None])[0])
-               for i, p in enumerate(ids) if np.isfinite(world[f, i, 0, :2]).all()}
-        for p, (kind, v) in frame_samples(f, masks, assign, kp, shoulders, cam["position"], mpp, torso).items():
-            samples[p].append((f, v))
-            kinds[p].append((f, kind))
+    for k, (lens_index, *box) in enumerate(scene_reference.regions(meta, tracks, cam, REGION_MARGIN)):
+        cache = folder / "fidelity" / ("girth.npz" if k == 0 else f"girth-{veo_camera.LENSES[lens_index]}.npz")
+        video = video_masks(clip, detections, lens_index, box, frames, ids, cache, model_loader)
+        for f in frames:
+            masks, assign, kp = video[f]
+            shoulders = {p: world[f, i, [jl, jr]] for i, p in enumerate(ids) if np.isfinite(world[f, i, [jl, jr]]).all()}
+            mpp = {p: float(appearance.metres_per_pixel(cam, lens_index, world[f, i, 0, :2][None])[0])
+                   for i, p in enumerate(ids) if np.isfinite(world[f, i, 0, :2]).all()}
+            for p, (kind, v) in frame_samples(f, masks, assign, kp, shoulders, cam["position"], mpp, torso).items():
+                samples[p].append((f, v))
+                kinds[p].append((f, kind))
     return samples, kinds, ids
 
 
