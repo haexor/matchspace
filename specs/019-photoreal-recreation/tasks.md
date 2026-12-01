@@ -60,9 +60,9 @@ hook (report, calibration, grade fit); every tool from US2 on records origins.
 
 ### Origin data model (US5 core, research R15)
 
-- [ ] T012 [P] Tests in `tests/test_provenance.py`: `ATTRIBUTES` = `height, proportions, girth, hairStyle, hairColour, skin, shirt, shorts, socks, sleeves, baseLayer, gloves, boots, number, numberPrint, lettering, faceSkin, faceShape, hairline, faceDetail`; `SCENE_ATTRIBUTES` = `light, pitch`; `ORIGINS = ("measured", "image-ai", "default")`; `record` rejects an unknown attribute (`ValueError`) and an unknown origin; the TS list in `web/app/lib/scene/provenance.ts` equals the Python list (test reads the TS file)
-- [ ] T013 Implement `tools/provenance.py` helper API: `ATTRIBUTES`, `SCENE_ATTRIBUTES`, `ORIGINS`, `record(meta, player, attribute, origin, source)` writing `looks.origin = { version: 1, players: {…}, scene: {…} }` (data-model "Attribute origin")
-- [ ] T014 [P] Implement `web/app/lib/scene/provenance.ts` (+ `provenance.test.ts`): `ATTRIBUTES`, origins per figure from `meta.looks.origin` (a missing entry = `default` with source `unrecorded`, never silently measured), scene shares that add up to 100 % by construction
+- [x] T012 [P] Tests in `tests/test_provenance.py`: `ATTRIBUTES` = `height, proportions, girth, hairStyle, hairColour, skin, shirt, shorts, socks, sleeves, baseLayer, gloves, boots, number, numberPrint, lettering, faceSkin, faceShape, hairline, faceDetail`; `SCENE_ATTRIBUTES` = `light, pitch`; `ORIGINS = ("measured", "image-ai", "default")`; `record` rejects an unknown attribute (`ValueError`) and an unknown origin; the TS list in `web/app/lib/scene/provenance.ts` equals the Python list (test reads the TS file)
+- [x] T013 Implement `tools/provenance.py` helper API: `ATTRIBUTES`, `SCENE_ATTRIBUTES`, `ORIGINS`, `record(meta, player, attribute, origin, source)` writing `looks.origin = { version: 1, players: {…}, scene: {…} }` (data-model "Attribute origin")
+- [x] T014 [P] Implement `web/app/lib/scene/provenance.ts` (+ `provenance.test.ts`): `ATTRIBUTES`, origins per figure from `meta.looks.origin` (a missing entry = `default` with source `unrecorded`, never silently measured), scene shares that add up to 100 % by construction
 
 **Checkpoint**: camera, hook and origin model are tested; user stories can start.
 
