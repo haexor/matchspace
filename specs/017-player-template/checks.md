@@ -301,7 +301,43 @@ light spot at a shorts hem). Close-ups of the hips from behind, in front and the
   `noPose`), and a figure with unloaded frames, an uncertain fit frame or no checked frame makes the verdict `incomplete`, exit status 3 of
   `viewer_shot.py --penetration` (1 stays "target missed"). Checked with the pose chunk removed from a copy of the scene: 20 of 20 figures
   incomplete, exit 3.
-- SC-004 remains unmet on the demo scene because referee-1001 and own-15 exceed the 1 % target; garment tuning and a rerun are tracked by T057.
+- SC-004 was unmet on the demo scene at this point because referee-1001 and own-15 exceeded the 1 % target; fixed by T057 (next section).
+
+## T057 – garment fixes for the demo-scene failures (2026-12-01)
+
+- referee-1001 (`adult-male`), shorts: the profiles of the shorts (`hanging_profile`, built from the body's triangles) used the shirt's trunk
+  filter, which drops every triangle with a vertex beyond 0.95 of the shoulder joint's distance from the middle (about 0.19 m). The hips of the
+  adult presets reach 0.20–0.21 m, so the slices of the legs were cut at 0.18 m and the leg profile (hull plus 11 mm) ended inside the trochanter
+  (profile slice at z 0.73: hull 0.18 m, body 0.201 m). Diagnosed from the built figure in Blender (body vertices with a ray inwards meeting the
+  outer side of the shorts: 10 vertices at x ±0.20, z 0.69–0.73, up to 6.6 mm) and from the profile tables of the build (dumped from `build()`).
+  Fix: `shorts_profiles` (`tools/template_garments.py`) builds the pelvis and leg profiles from all triangles (the shorts lie below the arms in
+  the T-pose). After it the same ray test finds no body vertex outside the shorts on `adult-male`; the T-pose close-up of referee-1001 from the
+  side and from behind shows a smooth trouser leg, no wedge (adult-female: same, opponent-15 in `adult-female` side view checked).
+- own-15 (`youth-14-male`), base layer: with the elbow strongly bent the point of the elbow came through (6.1 mm at frame 150, 9.7 mm at step 1,
+  frame 148). The skin weights of the base layer are those of the body (nearest face) and unchanged; the garment now stands further off the arm
+  around the elbow: `ELBOW = (0.011, 0.07)` (`elbow_pad`: +11 mm over the elbow joint, easing out over 7 cm along the arm, in addition to the 6 mm
+  of `PAD["baseLayer"]`). Tried first with +8 mm: 1.5 mm outside at frame 150 at step 5 and 2.0 mm (one frame of 250, above the 2 mm tolerance) at
+  step 1; with +11 mm no frame has a body vertex outside the base layer. Cost: a gentle swelling of the sleeve at the elbow in the T-pose (about 1 cm
+  in the silhouette, close-up checked); the long shirt over it is at 20 mm there and stays outside. The cause of the sliver was not traced
+  down to the individual blend of bones (only that more distance removes it).
+- Left over once the shorts passed (referee-1001, boots): the foot came through the wall of the boot at the ankle and instep by up to 2.8 mm at
+  rest on the adult presets (the shoe asset is fitted to the body to within a few mm), 2.1 mm in one of 50 frames (2 %, still failing the
+  target). `BOOT_INFLATE` (`football_boots`): the boot stands 5 mm further out along its normals above its sole (full from 4 cm above the
+  floor, none below 2 cm; 3 mm still left 2.1–2.5 mm in one frame each of four adult-male figures in the all-adult scene). The boots look as before
+  in the close-up (T-pose, referee-1001), the studs and the sole are untouched.
+- Demo scene (`youth-14-male` and `adult-male` rebuilt from the changed `template_garments.py`, all three presets rebuilt): **verdict PASS, 0 of 20
+  figures at or above 1 %.** Step 5: no figure has a checked body vertex (one the rest-pose coverage rule includes) outside its garments in any sampled frame. Step 1 (250 frames, 135 s): 0 failing
+  frames for every figure; the only vertices outside any garment are opponent-15 (0.75 mm) and opponent-1008 (1.59 mm) at the sock (below the
+  2 mm tolerance); before: 1.05–1.85 mm at the boots. Before T057: referee-1001 50 of 50 frames (5.5 mm), own-15 3 of 50 (6.1 mm).
+- All teams in adult presets (the local scene copy of T032, `own` in `adult-male`, `opponent` in `adult-female`): before 20 of 20 figures failing
+  (adult-female 16.0–18.4 mm, adult-male 5.2–6.0 mm at the side of the shorts, own-15 elbow 5.7 mm); step 5 now PASS, 0 of 20, no checked body vertex
+  outside any garment of any figure (deepest of the step-5 run with `BOOT_INFLATE` 0.003: 2.5 mm at the boots, which led to 0.005). Step 1
+  (250 frames): PASS, 0 of 20 at or above 1 %, but not clean: opponent-15 (`adult-female`) has 2 of 250 frames (0.8 %) with 3.2 mm outside at the
+  boot (vertex 4963, frame 11 and one more); every other figure stays below 1 mm (boots, own-15's base layer 0.97 mm). Left as is: it is below the
+  target and `adult-female` is not in the demo scene.
+- Tests: `tests/test_template_garments.py` (numeric functions of `template_garments.py` with Blender stubbed: the leg profile of a box body
+  wider than the trunk filter reaches the body plus the pad, which fails with the old filter; `elbow_pad` peak, symmetry, easing out); the
+  rest of `tests` unchanged and passing. Built figures carry a new fingerprint (the script is part of it): all presets must be rebuilt.
 
 ## Collar and patches on the kit-sheet shirts (2026-12-01)
 
