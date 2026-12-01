@@ -16,10 +16,12 @@ export interface StatusInput {
   tpose: boolean
   /** The pose of the frame is not (yet) available. */
   poseMissing: boolean
+  /** The standard face shown instead of an individual one (looks.js standardFaceOf), null otherwise. */
+  standardFace?: string | null
 }
 
-export function playerStatus({ id, source, kit, tpose, poseMissing }: StatusInput): StatusPart {
-  const look: StatusPart = source === 'none'
+export function playerStatus({ id, source, kit, tpose, poseMissing, standardFace }: StatusInput): StatusPart {
+  const body: StatusPart = source === 'none'
     ? { key: kit ? 'player.status.noLookKit' : 'player.status.noLookBody', params: { id } }
     : {
         key: 'player.status.withLook',
@@ -29,6 +31,7 @@ export function playerStatus({ id, source, kit, tpose, poseMissing }: StatusInpu
           clothing: { key: kit ? 'player.status.clothing.kit' : 'player.status.clothing.bodyTexture' },
         },
       }
+  const look: StatusPart = standardFace ? { key: 'player.status.standardFace', params: { status: body, face: standardFace } } : body
   if (tpose) return { key: 'player.status.tpose', params: { status: look } }
   return poseMissing ? { key: 'player.status.poseLoading' } : look
 }

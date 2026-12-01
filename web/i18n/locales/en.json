@@ -134,7 +134,8 @@
       "noLookBody": "{id}: no video texture, clothing from the body texture",
       "tpose": "{status} · rest pose (T)",
       "poseLoading": "Loading pose … (or not detected in this frame)",
-      "noFigures": "No figures available (no body poses, or the body model is missing)."
+      "noFigures": "No figures available (no body poses, or the body model is missing).",
+      "standardFace": "{status} · standard face {face} (too little image information in the video)"
     },
     "squad": {
       "link": "Squad"
