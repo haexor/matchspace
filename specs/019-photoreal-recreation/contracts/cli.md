@@ -73,12 +73,16 @@ python tools/light_estimate.py web/data/SCENE CAMERA.json CLIP.mp4 DET.json BACK
 ## `tools/looks_calibrate.py` (new, US2)
 
 ```
-python tools/looks_calibrate.py SCENE [--rounds 2] [--attributes skin,hair,boots]
+python tools/looks_calibrate.py SCENE [--rounds 2] [--attributes skin,hair,boots] [--frames 10] [--quality high] [--dry-run]
 ```
 
-- Uses the report's inputs and page hook on frames outside the report moments (±2 frames left out); multiplies the tint of each
-  attribute by the median video/render ratio of its region per round; writes `looks.skin`, `looks.hair.<p>.colour`,
-  `looks.kit.players.<p>.boots` and their origins. Never touches kit sheets, AI views or AI faces (owner rule).
+- Uses the report's inputs and page hook on `--frames` frames outside the report moments (±2 frames left out), one region per lens;
+  per frame the render side is the median of the player's region (skin without the face), the video side the median of the part
+  found by the person's keypoints (forearms, top of the head, below the ankles), not the render's pixels: they land on shirt or grass
+  for thin parts. Skin pixels must have skin colour and differ from the shirt (sleeves); green pixels are not hair. Multiplies the
+  tint of each attribute by the median video/render ratio (at most ×1.6 per round, at least 8 frames, else unchanged); writes `looks.skin`, `looks.hair.<p>.colour`,
+  `looks.kit.players.<p>.boots`, their origins and `looks.calibration = { frames, rounds }` (listed by the report). Keeps
+  `meta.json.pre-calibration`; `--dry-run` restores it. Never touches kit sheets, AI views or AI faces (owner rule).
 
 ## `tools/face_video.py` (new, US4)
 

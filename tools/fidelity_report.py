@@ -248,7 +248,8 @@ def run(a) -> int:
     checked = [v for v in line if v is not None]
     report = {"version": VERSION, "scene": a.scene, "inputs": fingerprints(folder, inputs, web),
               "settings": {"moments": moments, "every": a.every, "smoothSigmaPx": 1.0, "renderScale": fc.SCALE, "quality": a.quality,
-                           "shift": shift, "regions": regions},
+                           "shift": shift, "regions": regions,
+                           "calibrationFrames": (meta.get("looks") or {}).get("calibration", {}).get("frames")},
               "cameraCheck": {"lineMedianPx": fs.rnd(float(np.median(checked))) if checked else None},
               **report, "circularity": CIRCULARITY}
     report["summary"]["origins"] = {k: fs.rnd(v) for k, v in provenance.shares(meta).items()}
