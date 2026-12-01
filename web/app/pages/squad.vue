@@ -3,6 +3,7 @@ import { watchDebounced } from '@vueuse/core'
 import type { LocationQueryRaw, RouteLocationRaw } from 'vue-router'
 import { parseSquadQuery } from '~/lib/query'
 import type { SquadTeam } from '~/lib/squad/layout'
+import type { Track } from '~/lib/scene/track'
 import type { StageStatus } from '~/composables/useThreeStage'
 
 /** Every figure of a scene in the T-pose side by side, grouped by team; a click on a figure, or its link in the list at
@@ -19,21 +20,24 @@ const assets = useSceneAssets(q.match, options)
 const turn = ref(q.turn)
 const back = ref(q.side === 'back')
 const teams = shallowRef<SquadTeam[] | null>(null)
+const sceneTrack = shallowRef<Pick<Track, 'entities' | 'meta'> | null>(null)
+const origins = ref(q.origins)
 const count = computed(() => teams.value?.reduce((n, team) => n + team.figures.length, 0) ?? null)
 const stageStatus = ref<StageStatus>('loading')
 
 const videoFace = computed({ get: () => options.face === 'video', set: (on: boolean) => { options.face = on ? 'video' : 'ai' } })
 
 function writeQuery() {
-  const { turn: _turn, side: _side, figure: _figure, face: _face, ...rest } = route.query
+  const { turn: _turn, side: _side, figure: _figure, face: _face, origins: _origins, ...rest } = route.query
   const query: LocationQueryRaw = { ...rest, match: q.match }
   if (!turn.value) query.turn = '0'
   if (back.value) query.side = 'back'
   if (options.figure === 'legacy') query.figure = 'legacy'
   if (options.face === 'video') query.face = 'video'
+  if (origins.value) query.origins = '1'
   void router.replace({ query })
 }
-watchDebounced([turn, back, () => options.figure, () => options.face], writeQuery, { debounce: 150 })
+watchDebounced([turn, back, () => options.figure, () => options.face, origins], writeQuery, { debounce: 150 })
 watch([() => options.figure, () => options.face], () => (teams.value = null))
 
 /** Another scene: a full load (the assets belong to one scene). */
@@ -65,7 +69,7 @@ function openPlayer(id: string) {
       :side="back ? 'back' : 'front'"
       :fx="q.fx"
       :quality="q.quality"
-      @loaded="(list) => (teams = list)"
+      @loaded="(list, track) => { teams = list; sceneTrack = track }"
       @pick="openPlayer"
       @status="(s) => (stageStatus = s)"
     />
@@ -77,7 +81,9 @@ function openPlayer(id: string) {
       :match="q.match"
       :count="count"
       @scene="openScene"
+      @origins="origins = true"
     />
+    <SquadOrigins v-model:open="origins" :track="sceneTrack" />
     <nav
       v-if="teams?.length"
       :aria-label="t('squad.list.label')"

@@ -78,7 +78,7 @@ describe('parsePlayQuery', () => {
 
 describe('parseSquadQuery', () => {
   it('turns the figures and shows their front by default', () => {
-    expect(parseSquadQuery({ match: 'm' })).toEqual({ match: 'm', far: false, player: null, kit: true, figure: 'template', fx: true, face: 'ai', quality: 'standard', turn: true, side: 'front' })
+    expect(parseSquadQuery({ match: 'm' })).toEqual({ match: 'm', far: false, player: null, kit: true, figure: 'template', fx: true, face: 'ai', quality: 'standard', origins: false, turn: true, side: 'front' })
   })
 
   it('reads turn, side and figure', () => {

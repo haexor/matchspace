@@ -8,7 +8,7 @@ const props = defineProps<{
   count: number | null
 }>()
 
-const emit = defineEmits<{ scene: [match: string] }>()
+const emit = defineEmits<{ scene: [match: string], origins: [] }>()
 const turn = defineModel<boolean>('turn', { required: true })
 const back = defineModel<boolean>('back', { required: true })
 const figure = defineModel<Figure>('figure', { required: true })
@@ -46,6 +46,7 @@ function applyScene() {
       <ShadcnSwitch id="squad-face" v-model="videoFace" />
       {{ t('squad.face') }}
     </ShadcnLabel>
+    <ShadcnButton size="sm" variant="outline" @click="emit('origins')">{{ t('squad.origins.button') }}</ShadcnButton>
     <span v-if="count !== null" class="ml-auto text-xs text-muted-foreground">{{ t('squad.count', { count }, count) }}</span>
   </header>
 </template>

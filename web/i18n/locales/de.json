@@ -284,7 +284,44 @@
       "average": "mittel",
       "broad": "kräftig"
     },
-    "face": "Gesicht nur aus dem Video"
+    "face": "Gesicht nur aus dem Video",
+    "origins": {
+      "button": "Herkunft",
+      "title": "Herkunft der Merkmale",
+      "summary": "Szene: {measured} % gemessen · {ai} % Bild-KI · {default} % Standard",
+      "figure": "Figur",
+      "scene": "Szene",
+      "unrecorded": "nicht erfasst",
+      "origin": {
+        "measured": "gemessen",
+        "image-ai": "Bild-KI",
+        "default": "Standard"
+      },
+      "attribute": {
+        "height": "Größe",
+        "proportions": "Proportionen",
+        "girth": "Körperbau",
+        "hairStyle": "Frisur",
+        "hairColour": "Haarfarbe",
+        "skin": "Haut",
+        "shirt": "Trikot",
+        "shorts": "Hose",
+        "socks": "Stutzen",
+        "sleeves": "Ärmel",
+        "baseLayer": "Unterziehshirt",
+        "gloves": "Handschuhe",
+        "boots": "Schuhe",
+        "number": "Nummer",
+        "numberPrint": "Nummerndruck",
+        "lettering": "Schriftzug",
+        "faceSkin": "Gesichtshaut",
+        "faceShape": "Kopfform",
+        "hairline": "Haaransatz",
+        "faceDetail": "Gesichtszüge",
+        "light": "Licht",
+        "pitch": "Platz"
+      }
+    }
   },
   "compare": {
     "title": "MatchSpace · Vergleich",

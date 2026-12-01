@@ -186,6 +186,8 @@ export interface SquadQuery extends SceneQuery {
   turn: boolean
   /** Which side faces the camera while the turntables stand still. */
   side: Side
+  /** origins=1: the sheet of the attributes' origins is open (019 US5). */
+  origins: boolean
 }
 
 export function parseSquadQuery(q: RawQuery): SquadQuery {
@@ -193,6 +195,7 @@ export function parseSquadQuery(q: RawQuery): SquadQuery {
     ...sceneQuery(q),
     turn: text(q, 'turn') !== '0',
     side: choice(q, 'side', SIDES, 'front'),
+    origins: text(q, 'origins') === '1',
   }
 }
 
