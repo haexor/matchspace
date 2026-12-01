@@ -138,15 +138,17 @@ def glb_json(path):
     return json.loads(raw[20:20 + length])
 
 
-def stamp(raw, fingerprint):
-    """A GLB file (bytes) with the fingerprint of its inputs in asset.extras.fingerprint: the JSON chunk rewritten (padded with spaces to
-    four bytes, as the format asks), the binary chunk unchanged."""
+def stamp(raw, fingerprint, faces=None):
+    """A GLB file (bytes) with the fingerprint of its inputs in asset.extras.fingerprint (and the head shapes of its standard faces in
+    asset.extras.faces): the JSON chunk rewritten (padded with spaces to four bytes, as the format asks), the binary chunk unchanged."""
     magic, version, _ = struct.unpack_from("<III", raw, 0)
     length, kind = struct.unpack_from("<II", raw, 12)
     if kind != 0x4E4F534A:
         raise ValueError("no JSON chunk")
     g = json.loads(raw[20:20 + length])
     g.setdefault("asset", {}).setdefault("extras", {})["fingerprint"] = fingerprint
+    if faces:
+        g["asset"]["extras"]["faces"] = faces
     text = json.dumps(g, separators=(",", ":")).encode()
     text += b" " * (-len(text) % 4)
     rest = raw[20 + length:]
@@ -157,8 +159,9 @@ def describe(path):
     """Meshes, bone names, size and input fingerprint (None for a figure built before fingerprints existed) of a built figure."""
     g = glb_json(path)
     bones = [g["nodes"][j]["name"] for j in g["skins"][0]["joints"]] if g.get("skins") else []
+    extras = g.get("asset", {}).get("extras") or {}
     return {"file": Path(path).name, "bytes": Path(path).stat().st_size, "meshes": sorted(n["name"] for n in g["nodes"] if "mesh" in n), "bones": bones,
-            "fingerprint": (g.get("asset", {}).get("extras") or {}).get("fingerprint")}
+            "fingerprint": extras.get("fingerprint"), "faces": extras.get("faces")}
 
 
 def built_figures(out, data):
@@ -170,7 +173,8 @@ def built_figures(out, data):
         except (ValueError, KeyError, IndexError, struct.error, OSError) as err:      # a truncated file of another preset must not block this build
             print(f"warning: {glb.name} is not a readable figure and is not listed ({err})", file=sys.stderr)
             continue
-        found[glb.stem.removeprefix("template-")] = {"file": info["file"], "bytes": info["bytes"], "fingerprint": info["fingerprint"]}
+        found[glb.stem.removeprefix("template-")] = {"file": info["file"], "bytes": info["bytes"], "fingerprint": info["fingerprint"],
+                                                    **({"faces": info["faces"]} if info["faces"] else {})}
     current = {name: template_preset.current_fingerprint(data, name) for name in found if name in data["presets"]}
     return template_preset.split_current(found, current)
 
@@ -242,16 +246,19 @@ def main():
     built_from = template_preset.current_fingerprint(data, a.preset)      # the inputs as Blender will read them
     staged = work / f"{a.preset}.glb"              # built next to the log; the viewer's figure is replaced only by a finished build
     spec = {"name": a.preset, "macros": template_preset.macros(preset), "skin": preset["skin"], "hair": data["hair"], "face": data["face"], "boots": data["boots"],
-            "output": str(staged), "tools": str(Path(__file__).resolve().parent)}
+            "standardFaces": data.get("standardFaces") or {}, "output": str(staged), "tools": str(Path(__file__).resolve().parent)}
     spec_file = work / f"{a.preset}.json"
     spec_file.write_text(json.dumps(spec, indent=2))
     staged.unlink(missing_ok=True)
+    Path(str(staged) + ".faces.json").unlink(missing_ok=True)
     run = blender(["-b", "--python-exit-code", "1", "--python", str(BLENDER_SCRIPT), "--", str(spec_file)], profile, check=False)
     log = work / f"{a.preset}.log"
     log.write_text(run.stdout + run.stderr)
     if run.returncode != 0 or not staged.exists():
         raise SystemExit(f"Blender did not build {target.name}; log: {log}\n{(run.stdout + run.stderr)[-3000:]}")
-    staged.write_bytes(stamp(staged.read_bytes(), built_from))
+    shapes = Path(str(staged) + ".faces.json")
+    faces = json.loads(shapes.read_text()) if shapes.exists() else None
+    staged.write_bytes(stamp(staged.read_bytes(), built_from, {k: {"shape": v} for k, v in (faces or {}).items() if k != "base"} or None))
     info = describe(staged)
     if not template_preset.within_budget([info["bytes"]], data["budgetMB"]):
         raise SystemExit(f"{target.name}: {info['bytes'] / 1e6:.1f} MB, over the budget of {data['budgetMB']} MB; the published figure is unchanged")

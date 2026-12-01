@@ -4,7 +4,7 @@
     python tools/face_standard.py web/data/SCENE [--models web/models/player] [--dry-run]
 
 The template is built with a few standard faces (tools/template_presets.json `standardFaces`, morph targets of the head; the build
-measures each face's head shape, width at the eyes / head height, into the models' presets.json `faces`). Each player gets the face
+measures each face's head shape, width at the eyes / head height, into the models' presets.json `built.<default>.faces`). Each player gets the face
 nearest to their measured head shape (`looks.faceVideo.<p>.shape`, else the median of their team, else of everybody); among faces
 about equally near (SHAPE_TIE) the one least used in the team so far, so team-mates differ. Skin tone only tints the face in the
 viewer: facial features are never chosen by it.
@@ -96,7 +96,8 @@ def run(meta: dict, faces: dict) -> dict:
 
 def built_faces(models: Path) -> dict:
     listing = models / "presets.json"
-    faces = json.loads(listing.read_text()).get("faces") if listing.exists() else None
+    data = json.loads(listing.read_text()) if listing.exists() else {}
+    faces = ((data.get("built") or {}).get(data.get("default")) or {}).get("faces")
     if not faces:
         raise SystemExit(f"{listing}: no standard faces built (python tools/template_build.py youth-14-male)")
     return {name: float(v["shape"]) for name, v in faces.items()}

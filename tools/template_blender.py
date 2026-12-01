@@ -3,7 +3,8 @@
     blender -b --python tools/template_blender.py -- SPEC.json
 
 SPEC: name, macros (MakeHuman macro values), skin (.mhmat), hair {style: .mhclo}, face {eyes, eyebrows, eyelashes: .mhclo}, output (.glb),
-tools (folder of this script). Steps: MakeHuman body from the macros, skin, game-engine rig, eyes, eyebrows, eyelashes, the hair styles;
+tools (folder of this script), standardFaces {name: {target: weight}} (morph targets face_<name> of the body, tools/template_faces.py;
+their head shapes go to OUTPUT.faces.json). Steps: MakeHuman body from the macros, skin, game-engine rig, eyes, eyebrows, eyelashes, the hair styles;
 arms horizontal and that pose made the rest pose (T-pose, as the viewer expects); export copy with the helper geometry removed; head bone
 renamed to `Head`; garments (tools/template_garments.py); GLB export.
 """
@@ -18,6 +19,7 @@ from mathutils import Matrix, Vector
 HAIR_TEXTURE = 1024
 SPEC = json.loads(Path(sys.argv[sys.argv.index("--") + 1]).read_text())
 sys.path.insert(0, SPEC["tools"])
+import template_faces  # noqa: E402
 import template_garments  # noqa: E402
 
 
@@ -69,6 +71,11 @@ def main():
     HumanService.add_builtin_rig(human, "game_engine")
     for kind, folder, asset_type in (("eyes", "eyes", "Eyes"), ("eyebrows", "eyebrows", "Eyebrows"), ("eyelashes", "eyelashes", "Eyelashes")):
         HumanService.add_mhclo_asset(asset(SPEC["face"][kind], folder), human, asset_type=asset_type, material_type="GAMEENGINE")
+    faces = SPEC.get("standardFaces") or {}
+    base, deltas = template_faces.capture(TargetService, human, faces)
+    eyes = ObjectService.find_object_of_type_amongst_nearest_relatives(human, "Eyes")
+    face_shapes = template_faces.measure(human, eyes, base, deltas)
+    print("standard faces:", face_shapes)
     hair_names = {}
     for style, file in SPEC["hair"].items():
         before = set(bpy.data.objects)
@@ -112,6 +119,12 @@ def main():
     if boots is None:
         raise RuntimeError("the shoe asset did not come through the export copy")
     template_garments.football_boots(boots, root)
+    if deltas:
+        matched, moved = template_faces.apply(body, base, deltas, human.matrix_world.inverted() @ body.matrix_world)
+        print(f"standard faces: {matched} body vertices matched of {moved} moved base vertices")
+        if matched < 100:          # the moved base vertices include helper geometry the export removes; the face itself must be found
+            raise RuntimeError(f"standard faces: only {matched} of {moved} moved base vertices found on the export body")
+    Path(SPEC["output"] + ".faces.json").write_text(json.dumps(face_shapes))
     for image in bpy.data.images:                  # hair textures are 2048 px with alpha; 1024 px is plenty for hair cards in the viewer
         if image.size[0] > HAIR_TEXTURE and any(style in image.name for style in ("short", "long", "bob", "braid", "ponytail", "afro")):
             image.scale(HAIR_TEXTURE, HAIR_TEXTURE)
@@ -122,7 +135,7 @@ def main():
     bpy.context.view_layer.objects.active = root
     bpy.ops.export_scene.gltf(filepath=SPEC["output"], use_selection=True, export_format="GLB", export_animations=False,
                               export_image_format="WEBP", export_image_quality=85, export_yup=True,
-                              export_vertex_color="ACTIVE")
+                              export_vertex_color="ACTIVE", export_morph=True, export_morph_normal=True)
     print("built", SPEC["output"], sorted(o.name for o in bpy.context.selected_objects))
 
 
