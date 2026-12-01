@@ -2,6 +2,7 @@
 // team colours apply. Plus the shirt colours from the team's details.
 import * as THREE from 'three';
 import { faceUrl } from './face';
+import { numberPrint, printColour } from './number-print';
 import { sleevesOf } from './sleeves';
 
 /**
@@ -60,16 +61,17 @@ export function createLooks(meta, base, onWarning = () => {}) {
       g.drawImage(sheet, 0, 0);
       const number = entity.number != null && !entity.label ? String(entity.number) : null;
       if (number) {
-        const [x, y, w, h] = meta.boxes.shirtBack, size = Math.round(0.34 * h);
+        const print = numberPrint(meta.number);          // measured in the video (tools/team_text.py --number) or the defaults
+        const [x, y, w, h] = meta.boxes.shirtBack, size = Math.round(print.height * h);
         const sample = g.getImageData(x + Math.round(0.4 * w), y + Math.round(0.4 * h), Math.round(0.2 * w), Math.round(0.1 * h)).data;
         let lum = 0;
         for (let i = 0; i < sample.length; i += 4) lum += 0.2126 * sample[i] + 0.7152 * sample[i + 1] + 0.0722 * sample[i + 2];
         lum /= sample.length / 4;
-        g.fillStyle = lum > 150 ? '#1a1a1a' : '#f4f4f4';      // print against the fabric: light on a dark shirt, dark on a light one
+        g.fillStyle = printColour(print, lum);      // the measured print colour, else light on a dark shirt and dark on a light one
         g.font = `700 ${size}px "Arial Narrow", "Helvetica Neue", Arial, sans-serif`;
         g.textAlign = 'center';
         g.textBaseline = 'middle';
-        g.fillText(number, x + w / 2, y + 0.46 * h, 0.5 * w);
+        g.fillText(number, x + w / 2, y + print.centre * h, 0.5 * w);
       }
       const texture = new THREE.CanvasTexture(cv);
       texture.flipY = false;      // texture coordinates count from the top (pixels of the sheet)
