@@ -15,19 +15,21 @@ window.__fidelity = {
     width: number, height: number,                           // render size in CSS px (device pixel ratio 1)
   }): void,
   shift(dx: number, dy: number): void,          // trial: moves every player (not the ball) by metres in pitch coordinates
+  setPass(pass: 'beauty' | 'background'): void, // 'background' hides players and ball in the normal picture (the canvas)
   setFrame(frame: number): Promise<void>,       // integer frame; resolves once poses of exactly that frame are sampled, every
-                                                // figure of the frame exists and its face texture is loaded
-  capture(pass: 'ids' | 'solo' | 'background', id?: string): Promise<{ width, height, rgba: string /* base64 */ }>,
+                                                // figure of the frame exists and its textures are loaded
+  capture(pass: 'ids' | 'solo', id?: string): { width, height, png: string /* lossless PNG data url */ },
 }
 type RegionName = 'other' | 'skin' | 'hair' | 'shirt' | 'shorts' | 'socks' | 'boots'
 ```
 
-- `beauty` is the page's normal picture: the tool takes a screenshot of the canvas after `setFrame`.
+- `beauty` and `background` are the page's normal picture (the tool takes a screenshot of the canvas after `setFrame`); `setPass`
+  switches between them. The page must have the view's size at device pixel ratio 1.
 - `ids`: unlit flat colour per mesh, `r` = entity slot + 1 (ball = 255), `g` = region code, `b` = 0, drawn without post-processing,
   tone mapping, fog and colour-space conversion into a non-multisampled RGBA8 target; background `0,0,0`. Materials are clones of the
   figure's materials with the colour output replaced (alpha test of hair cards and the body's `cover` discard kept); they are restored
-  after the pass.
-- `solo`: as `ids` with only the player `id` drawn. `background`: the beauty pass with players and ball hidden.
+  after the pass. Blended meshes (hair edges, eyebrows) are left out of the pass.
+- `solo`: as `ids` with only the player `id` drawn.
 - Fidelity mode: playback paused, controls disabled, follow-camera blending and ball trail off, ball spin reset per frame, shadow camera
   fitted to the ground centre of the view; every capture is a pure function of (frame, view, pass, shift).
 - Without `fidelity=1` nothing of this exists and the page is unchanged.
