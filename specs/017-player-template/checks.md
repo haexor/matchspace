@@ -290,3 +290,57 @@ light spot at a shorts hem). Close-ups of the hips from behind, in front and the
   the faces between them; normals of the skinned vertices; bone lengths fitted on the first posed frame, as in the viewer from the start;
   every 5th frame. Vertex checks in which no garment was met in either direction: at most 0.4 % per figure.
 - SC-004 remains unmet on the demo scene because referee-1001 and own-15 exceed the 1 % target; garment tuning and a rerun are tracked by T057.
+
+## Collar and patches on the kit-sheet shirts (2026-12-01)
+
+- Owner: the shirts look good but are partly still blotchy, and the collar is not right. Reproduced on `veo-szene-nah-ki`, own-6 (red)
+  and opponent-15 (green with white collar and cuffs), `/player?…&tpose=1&turn=0&cam=1.2,0.9,0|60|180` and posed (`cam=1.1,1.4,0|90|180`),
+  device scale 2: a wide flat collar patch of another shade with a stepped edge on one side, lighter specks and streaks on the shoulders
+  and along the raglan seams, light rims at the sleeve ends; on the green shirt the white rib lay below the neck opening with green
+  between, and the back had no rib at all.
+- Causes, checked by rendering the garments offline with a diagnostic sheet (the raw sheet with the background blue and its 2 px
+  outline yellow, mapped with the viewer's own `garmentUv` in node):
+  - Shoulders: every column of the torso met the top of the drawn shirt at one height (`shape.body[2]`, the top of the neck), but the
+    drawn shoulders slope down to the sleeves. The whole shoulder cap from the raglan seam outwards, front and back, read the filled
+    background above the drawn shoulders; `extend_edges` smears the outline's light anti-aliased fringe into it, hence the specks and
+    light streaks. The dark lines from the collar to the armpits are the raglan seams the sheet draws (the green kit's dark sleeve
+    panels), not mapping seams; they now run cleanly from the collar to the armpit.
+  - Sleeve ends: the sleeve mapping ran up to 15 % past the cuff, onto the outline and the background (also on the inside of the
+    sleeve opening). Shorts and socks read their top rows on the outline too, and a thin sock (opponent) half of its rectangle, of which
+    the leg is only a part.
+  - Collar: the torso mapping carried the drawn collar ring along. Its column heights came in 64 steps over the chest (the stepped edge),
+    the front curve was a parabola narrower than the drawn ring (rib pieces at its sides) and the 3D neck opening is shaped unlike the
+    drawn ring, so the rib landed as a patch below the opening; the back used the front's top and showed only a sliver of its rib.
+- Fixes (viewer-side, `web/app/lib/scene/garments.js`; measurements in `tools/kit_sheet.py`, tests in `tests/test_kit_sheet.py` and
+  `garments.test.ts`):
+  - `kit_sheet.py` measures the shoulder line of front and back (`shape.top`, 33 columns between the body edges), the collar
+    (`shape.collar`: the front and back rib down the middle between their edge lines, their full heights, and the outer edge of the front
+    ring as a lower half ellipse fitted to the colour edges through its bottom; a white rib on green is told from its inner edge by the
+    colour outside the ellipse) and the sock legs (`shape.sockL/sockR`). The background fill starts 2 px inside the outline instead of 1,
+    so the fringe is no longer smeared out.
+  - The torso reads the sheet from the shoulder line (1.2 % inside it) down; its width is matched per height band (the hem width had
+    clamped the wider chest to the sheet's edge column); the top edge per column is interpolated between 5 mm columns instead of 64 steps.
+    Sleeves stop 7 px before the end of the drawn cuff; shorts start at 3.5 %, socks at 1.5 % of their rectangle and the sock leg inside its
+    measured outline.
+  - Template figure: the rib is a band of its drawn height along the 3D neck opening (`collarBand`: the opening is the highest point of
+    the shirt per angle round the neck, every vertex gets its distance from it). On the band the shader reads a strip around the middle of
+    the drawn rib, front rib in front, back rib behind, blended at the sides; the torso starts below the band and leaves the drawn ring
+    (widened by 12 %, 2 % margin) and the back rib out. Computing the band costs about 90 ms per shirt and sheet layout, once per preset.
+    The previous figure (`figure=legacy`) keeps the old collar on its neckline but gets the shoulder, sleeve, shorts and sock fixes.
+- Offline count of vertices whose texture coordinate lies outside the drawn piece (2 px outline excluded; band excluded): own shirt
+  5098 → 0, long shirt 9352 → 0, shorts 1753 → 24, socks 2414 → 18; opponent shirt 4278 → 443, long shirt 6354 → 2341, shorts 1582 → 12,
+  socks 5710 → 210. The opponent's remaining ones lie on the white cuffs, which are close to the light grey background in the mask (not
+  outside the sleeve) and in the armpit notch of the torso (36 vertices).
+- Before/after (same views, scale 2): red: shoulders without specks or light streaks front, back and side; the collar is a darker rib band
+  following the opening all round instead of a patch with a stepped edge. Green: a clean white rib band along the whole opening, also at
+  the back; no green gap between neck and rib; the dark raglan panels reach the collar; sleeve ends without light rims; posed (frame in the
+  middle of the scene) the band moves with the neck. A light dotted line along triangle edges below the band in the first version came from
+  a placeholder depth far from the neck (the soft band edge mixed rib into the triangles at the jump); the depth is now computed for every
+  vertex and the soft edge is at most 2 mm.
+- Both team sheets of `veo-szene-nah-ki` were put into the scene again (`tools/kit_sheet.py … --scene`, free and deterministic): adds
+  `top`, `collar`, `sockL/sockR`, refreshes the filled `kit/<team>.png`; boxes unchanged; the opponent's body edges moved by up to 0.5 %
+  (the current `shirt_shape`). Scenes imported earlier keep working: without `shape.top` the shoulder line is estimated from the sleeve
+  root, without `shape.collar` there is no band (the old collar mapping), without sock legs the old half rectangle. No preset rebuild.
+- Open: the band's rib is a strip read back and forth, so a print on the collar (none on these kits) would be mirrored; on the green shirt
+  the band's lower edge is a little soft at grazing angles; the seam between torso and sleeve mapping at the shoulder joint is still
+  visible on close inspection of the green raglan panel; a few vertices in the green shirt's armpit notch read the outline.
