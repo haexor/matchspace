@@ -31,6 +31,8 @@ SHORTS_CROTCH = (0.03, 0.08)
 # A hanging profile stays at most this far inside its unsmoothed form (m), lifted back in this many rounds (hanging_profile).
 PROFILE_SLACK = 0.002
 PROFILE_LIFT = 30
+# The base layer stands further off the arm around the elbow: extra distance there (m) and the length along the arm over which it eases out (m).
+ELBOW = (0.011, 0.07)
 # Body faces deeper than this under a garment that every figure wears are removed (m of field value).
 COVER_MARGIN = 0.03
 ALWAYS = ("shirt", "shorts", "socks", "boots")
@@ -48,7 +50,7 @@ def landmarks(rig):
     shoulder, elbow, wrist = head("upperarm_l"), head("lowerarm_l"), head("hand_l")
     return {"pelvis": head("pelvis").z, "hip": head("thigh_l").z, "knee": head("calf_l").z, "ankle": head("foot_l").z,
             "neck": head("neck_01").z, "shoulderX": abs(shoulder.x), "shoulderZ": shoulder.z, "wristX": abs(wrist.x),
-            "upperArm": (elbow - shoulder).length}
+            "upperArm": (elbow - shoulder).length, "elbowX": abs(elbow.x)}
 
 
 def fields(p, L):
@@ -274,6 +276,25 @@ def hanging_profile(pos, tri, keep, top, bottom, pad, hang=True, flare=True):
     return zs, centres, radius, blend * blend * (3 - 2 * blend)
 
 
+def shorts_profiles(pos, tri, L):
+    """Hanging profiles of the shorts: (pelvis, [left leg, right leg]). Built from all triangles, not from the trunk's: the shorts are below the arms,
+    and the hips of an adult reach past 0.95 of the shoulder joint's distance from the middle (the trunk filter of the shirt), which cut the profile of the
+    legs short there: skin came through the side of the trouser leg."""
+    waist, hem, centre_x = L["pelvis"] + 0.1, hem_height("shorts", L), pos[tri].mean(axis=1)[:, 0]
+    everything = np.ones(len(tri), bool)
+    pelvis = hanging_profile(pos, tri, everything, waist, L["crotch"] + 0.02, PAD["shorts"])
+    legs = [hanging_profile(pos, tri, centre_x * sign > 0, L["crotch"] + 0.01, hem, PAD["shorts"], hang=False) for sign in (1.0, -1.0)]
+    return pelvis, legs
+
+
+def elbow_pad(x, L):
+    """Extra distance of the base layer from the arm (m) at distance x from the middle of the body: ELBOW[0] over the elbow joint, easing out to 0 over
+    ELBOW[1] along the arm. With the elbow strongly bent the point of the elbow came through the base layer skinned with the weights of the body
+    (penetration check, SC-004); the extra distance leaves it the margin."""
+    t = np.clip(1.0 - np.abs(np.abs(x) - L["elbowX"]) / ELBOW[1], 0.0, 1.0)
+    return ELBOW[0] * t * t * (3 - 2 * t)
+
+
 def ramp(z, full, none):
     """1 at height `full`, 0 at `none`, smooth in between (either order)."""
     t = np.clip((z - none) / (full - none), 0.0, 1.0)
@@ -387,6 +408,8 @@ def make_garment(name, pos, nor, faces, body, rig, L, profile=None, sleeves="sho
         if sleeves == "long":                   # on along the forearm at SLEEVE[1], down to the cuff
             v = np.clip((sleeve_end(L, "long") - np.abs(pos[:, 0]) - CUFF[2]) / CUFF[0], 0.0, 1.0)
             pad = np.minimum(pad, CUFF[1] + (PAD[name] - CUFF[1]) * ease(v))
+    if name == "baseLayer" and len(pos):
+        pad = pad + elbow_pad(pos[:, 0], L)
     pts = pos + nor * pad[:, None]
     if name in ("shirt", "shorts") and profile is not None:
         # the offset along the normals also moves points up and down (under the buttocks the normals point downwards), which makes the hem wavy;
@@ -518,6 +541,9 @@ def hem_shadow(obj, hem):
 # the toe and of its width; radius at the top and bottom, height in m).
 BOOT_SOLE = 0.011
 BOOT_COLLAR = 0.03       # m above the ankle joint: the top of the boot
+# The shoe asset is fitted to the body to within a few mm: on the adult presets the foot comes through the boot wall by up to 3 mm at the ankle and the
+# instep. The boot (above its sole, over 2 to 4 cm above the floor) stands this far further out along its normals (m).
+BOOT_INFLATE = 0.005
 STUDS = {"rows": ((0.13, (0.3, 0.7)), (0.27, (0.22, 0.78)), (0.41, (0.25, 0.75)), (0.80, (0.3, 0.7)), (0.92, (0.33, 0.67))),
          "top": 0.0055, "bottom": 0.004, "height": 0.009}
 
@@ -540,6 +566,9 @@ def football_boots(boots, rig):
     sole = co[:, 2] < floor + 0.03
     h = co[:, 2] - floor                                                   # the sole of a sneaker is thick: the lowest 2 cm become BOOT_SOLE, the next cm
     co[:, 2] = floor + np.where(h < 0.02, h * BOOT_SOLE / 0.02, np.where(h < 0.03, BOOT_SOLE + (h - 0.02) * (0.03 - BOOT_SOLE) / 0.01, h))   # stretches to stay joined
+    nor = np.array([tuple(m.to_3x3() @ v.normal) for v in mesh.vertices])
+    nor /= np.maximum(np.linalg.norm(nor, axis=1, keepdims=True), 1e-9)
+    co += nor * (BOOT_INFLATE * np.clip((h - 0.02) / 0.02, 0.0, 1.0))[:, None]
     for v, p in zip(mesh.vertices, co):
         v.co = inv @ Vector(p)
     tree = kdtree.KDTree(len(co))
@@ -624,10 +653,7 @@ def build(body, rig):
         if name == "shirt":
             profile = hanging_profile(pos, tri, trunk, L["shoulderZ"] - TUBE["top"], hem_height("shirt", L), PAD["shirt"])
         elif name == "shorts":
-            waist, hem, centre_x = L["pelvis"] + 0.1, hem_height("shorts", L), pos[tri].mean(axis=1)[:, 0]
-            pelvis = hanging_profile(pos, tri, trunk, waist, L["crotch"] + 0.02, PAD["shorts"])
-            legs = [hanging_profile(pos, tri, trunk & (centre_x * sign > 0), L["crotch"] + 0.01, hem, PAD["shorts"], hang=False) for sign in (1.0, -1.0)]
-            profile = (pelvis, legs)
+            profile = shorts_profiles(pos, tri, L)
         if faces:
             made.append(make_garment(name, p, n, faces, body, rig, L, profile))
         if name == "shirt":            # the variant with long sleeves for long-sleeved kits; the viewer shows one of the two
