@@ -15,7 +15,7 @@ difference per measured player, region.jpg and region-<lens>.jpg side by side), 
 the video side per region); --set-baseline also
 baseline.json; --shift (trial: every player moved by DX, DY metres) writes only fidelity/trial/report.json. All of it shows minors and
 stays in the git-ignored scene folder. Exit 0 also when measures got worse (the report never blocks a change); exit 1 for missing inputs,
-a viewer that is not built or not ready, a moment outside the scene, or a render camera that does not match the video (pitch lines more
+a viewer that is not built, older than its sources or not ready, a moment outside the scene, or a render camera that does not match the video (pitch lines more
 than 1.5 px apart). Contracts: specs/019-photoreal-recreation/contracts/cli.md, files.md. Tests: tests/test_fidelity_report.py, test_fidelity_regions.py.
 """
 import argparse
@@ -118,6 +118,24 @@ def code_version():
         return "unknown"
 
 
+VIEWER_SOURCES = ("app", "i18n", "nuxt.config.ts", "package.json")
+
+
+def stale_build(web_root: Path) -> list:
+    """Viewer sources (web/app, web/i18n, …) changed after the build in web/.output/public: a report rendered with that build would
+    measure the old viewer. Empty when the build is current or missing (a missing build fails when the page loads)."""
+    built = web_root / ".output" / "public" / "index.html"
+    if not built.exists():
+        return []
+    when = built.stat().st_mtime
+    newer = []
+    for name in VIEWER_SOURCES:
+        path = web_root / name
+        files = [path] if path.is_file() else (p for p in path.rglob("*") if p.is_file()) if path.exists() else []
+        newer += [str(p.relative_to(web_root)) for p in files if ".test." not in p.name and p.stat().st_mtime > when]
+    return sorted(newer)
+
+
 def fingerprints(folder: Path, inputs: dict, web: Path) -> dict:
     scene = sha(b"".join(bytes.fromhex(sha(folder / n)) for n in ("meta.json", "tracks.bin", "poses") if (folder / n).exists()))
     return {"scene": scene, "camera": sha(ROOT / inputs["camera"]), "video": fv._file_print(ROOT / inputs["video"])[:16],
@@ -180,6 +198,10 @@ def run(a) -> int:
     if not (folder / "meta.json").exists():
         raise InputError(f"no scene {folder}")
     inputs = resolve_inputs(folder, a.camera, a.video, a.detections)
+    newer = stale_build(ROOT / "web")
+    if newer:
+        raise InputError(f"the viewer build is older than its sources ({', '.join(newer[:3])}{' …' if len(newer) > 3 else ''}): "
+                         "run nix develop --command pnpm -C web generate")
     meta, tracks = scene_reference.load_scene(folder)
     cam = veo_camera.load(ROOT / inputs["camera"])
     cap = video_io.open_video(ROOT / inputs["video"])
