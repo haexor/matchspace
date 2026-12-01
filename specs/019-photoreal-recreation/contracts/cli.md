@@ -52,7 +52,7 @@ python tools/provenance.py web/data/SCENE --summary
 ## `tools/body_girth.py` (new, US2)
 
 ```
-python tools/body_girth.py web/data/SCENE CAMERA.json CLIP.mp4 DET.json [--ai-dir AI_DIR] [--debug DEBUG.jpg]
+python tools/body_girth.py web/data/SCENE CAMERA.json CLIP.mp4 DET.json [--ai-dir AI_DIR] [--every 2] [--dry-run]
 ```
 
 - Writes `entities[].build.girth`, `build.girthClass`, `build.girthFrames`, `entities[].figure` (when the class preset is built; otherwise
