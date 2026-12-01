@@ -289,4 +289,17 @@ light spot at a shorts hem). Close-ups of the hips from behind, in front and the
   the hip, a forearm at the hip in general), nor garments through garments (sock through the boot) or body through body; vertices only, not
   the faces between them; normals of the skinned vertices; bone lengths fitted on the first posed frame, as in the viewer from the start;
   every 5th frame. Vertex checks in which no garment was met in either direction: at most 0.4 % per figure.
-- SC-004 remains unmet on the demo scene because referee-1001 and own-15 exceed the 1 % target; garment tuning and a rerun are tracked by T057.
+- Review follow-ups (PR #46): (1) the fit no longer depends on `step`: each figure is fitted on the player's first posed frame of the
+  scene (position and pose in the data, as the match viewer fits it played from the start) before the sampled frames are measured, and the
+  result records it per figure (`fitFrame`; `web/app/lib/scene/figure-frames.ts`). On the demo scene every player is posed from frame 0,
+  so the fit frame is 0 for all 20 and the numbers above are unchanged (identical JSON before and after at step 5 and at step 10).
+  Step 5 / 10 / 1 per figure (failing frames, deepest point): referee-1001 50/50, 25/25, 250/250, 5.46 mm at frames 65, 70, 82; own-15
+  3/50, 1/25, 11/250 (4.4 %), 6.14 mm at frame 150 at steps 5 and 10, 9.70 mm at frame 148 at step 1; the other 18 pass at every step
+  (deepest 1.05–1.85 mm, instep under the boots); a frame sampled at two steps gives the same depth (e.g. own-15 frame 150, opponent-15
+  frame 30, own-1005 frame 20). (2) A pose chunk that cannot be loaded no longer passes silently: `track.loadPoses` says whether the chunk
+  loaded, failed or does not exist; frames whose chunk failed count per figure as `unloaded` (a player without a pose in a loaded chunk as
+  `noPose`), and a figure with unloaded frames, an uncertain fit frame or no checked frame makes the verdict `incomplete`, exit status 3 of
+  `viewer_shot.py --penetration` (1 stays "target missed"). Checked with the pose chunk removed from a copy of the scene: 20 of 20 figures
+  incomplete, exit 3.
+- SC-004 remains unmet on the demo scene because referee-1001 and own-15 exceed the 1 % target; fixing those garments and rerunning the
+  check is task T032a.
