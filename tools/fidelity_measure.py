@@ -261,3 +261,18 @@ def measurable(drawn, solo, visible, video_mask, cover_share, base_ok):
     if not base_ok:
         return "camera"
     return None
+
+
+# ---------------------------------------------------------------- camera self-check
+
+def line_offset(bright_render, bright_video, curves, reach=6):
+    """Median distance (px) of the pitch lines traced in the video to the same lines traced in the render (both region crops);
+    curves: [(uv, inside, boundary)] of the standard lines projected into region coordinates. None without a traceable line."""
+    from scipy.spatial import cKDTree
+    dists = []
+    for uv, inside, boundary in curves:
+        a = veo_camera.trace(bright_video, uv, inside, reach, boundary)
+        b = veo_camera.trace(bright_render, uv, inside, reach, boundary)
+        if len(a) >= 8 and len(b) >= 8:
+            dists.append(cKDTree(b).query(a)[0])
+    return float(np.median(np.concatenate(dists))) if dists else None
