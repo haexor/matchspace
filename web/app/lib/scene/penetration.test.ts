@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
-import { TARGET, TOLERANCE, buildGrid, centroids, combine, firstHit, inPart, measureAlongNormal, passes, restCover, summarise, trianglesNear } from './penetration'
-import type { FrameRecord, Measure, TriangleGrid } from './penetration'
+import { TARGET, TOLERANCE, buildGrid, centroids, combine, firstHit, inPart, incomplete, measureAlongNormal, restCover, summarise, trianglesNear, verdict } from './penetration'
+import type { FrameRecord, Incomplete, Measure, TriangleGrid } from './penetration'
 
 const REACH = { out: 0.08, in: 0.05 }
 const COVER = { out: 0.06, in: 0.02 }
@@ -221,8 +221,27 @@ describe('summarise', () => {
     expect(summarise([])).toMatchObject({ frames: 0, violations: 0, share: 0, worst: null })
   })
 
+  const figure = (share: number, missing: Incomplete | null = null) => ({ share, incomplete: missing })
+
   it('passes when every figure stays below the target', () => {
-    expect(passes([{ share: 0 }, { share: TARGET - 1e-6 }])).toBe(true)
-    expect(passes([{ share: 0 }, { share: TARGET }])).toBe(false)
+    expect(verdict([figure(0), figure(TARGET - 1e-6)])).toBe('pass')
+    expect(verdict([figure(0), figure(TARGET)])).toBe('fail')
+  })
+
+  it('is incomplete, not passed, when a figure was not fully checked or there is no figure', () => {
+    expect(verdict([figure(0), figure(0, 'poseChunks')])).toBe('incomplete')
+    expect(verdict([figure(TARGET), figure(0, 'noFrames')])).toBe('incomplete')
+    expect(verdict([])).toBe('incomplete')
+  })
+})
+
+describe('incomplete', () => {
+  it('names failed pose chunks before a figure without checked frames', () => {
+    expect(incomplete({ frames: 50, unloaded: 0, fitUncertain: false })).toBeNull()
+    expect(incomplete({ frames: 40, unloaded: 10, fitUncertain: false })).toBe('poseChunks')
+    expect(incomplete({ frames: 50, unloaded: 0, fitUncertain: true })).toBe('poseChunks')
+    expect(incomplete({ frames: 0, unloaded: 50, fitUncertain: true })).toBe('poseChunks')
+    // no pose in the data in any sampled frame: nothing failed to load, but nothing was checked either
+    expect(incomplete({ frames: 0, unloaded: 0, fitUncertain: false })).toBe('noFrames')
   })
 })

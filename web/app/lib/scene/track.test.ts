@@ -156,7 +156,7 @@ describe('pose chunks', () => {
     }
     return new Int16Array(values).buffer
   }
-  const posed = (extra: Record<string, ArrayBuffer> = {}) => scene({ frames: 10, poses: true }, {
+  const posed = (extra: Record<string, ArrayBuffer | number> = {}) => scene({ frames: 10, poses: true }, {
     [`${BASE}poses/000.bin`]: chunk(1000),
     [`${BASE}poses/001.bin`]: chunk(2000),
     ...extra,
@@ -186,16 +186,46 @@ describe('pose chunks', () => {
     expect(out[0].y).toBeCloseTo(1)
   })
 
-  it('loadPoses settles once the chunk has arrived or failed, and at once without poses', async () => {
-    const track = await loadTrack(BASE, posed({ [`${BASE}poses/001.bin`]: new ArrayBuffer(0) }))
+  it('loadPoses settles once the chunk has arrived or failed and says which', async () => {
+    const warnings: TrackWarning[] = []
+    const track = await loadTrack(BASE, posed({ [`${BASE}poses/001.bin`]: new ArrayBuffer(0) }), { onWarning: (w) => warnings.push(w) })
     const out = joints()
-    await track.loadPoses(1)
+    expect(track.poseState(1)).toBe('pending')
+    await expect(track.loadPoses(1)).resolves.toBe('loaded')
+    expect(track.poseState(1)).toBe('loaded')
     expect(track.samplePose(0, 1, { x: 0, z: 0 }, out)).toBe(true)
-    await track.loadPoses(5) // a chunk of the wrong length: settles, no pose
+    await expect(track.loadPoses(5)).resolves.toBe('failed') // a chunk of the wrong length
+    expect(track.poseState(5)).toBe('failed')
     expect(track.samplePose(0, 5, { x: 0, z: 0 }, out)).toBe(false)
-    await track.loadPoses(2) // loaded already
+    expect(warnings.map((w) => w.chunk)).toEqual([1])
+    await expect(track.loadPoses(2)).resolves.toBe('loaded') // loaded already
+  })
+
+  it('loadPoses tells a failed download from a pose the loaded chunk marks missing', async () => {
+    const track = await loadTrack(BASE, posed({ [`${BASE}poses/000.bin`]: chunk(0, (frame) => (frame === 2 ? null : 1000)), [`${BASE}poses/001.bin`]: 503 }))
+    const out = joints()
+    await expect(track.loadPoses(2)).resolves.toBe('loaded')
+    expect(track.samplePose(0, 2, { x: 0, z: 0 }, out)).toBe(false) // no pose in the data
+    await expect(track.loadPoses(4)).resolves.toBe('failed') // no pose because the download failed
+  })
+
+  it('loadPoses reports frames without pose data as none', async () => {
     const without = await loadTrack(BASE, scene())
-    await without.loadPoses(1)
+    await expect(without.loadPoses(1)).resolves.toBe('none')
+    expect(without.poseState(1)).toBe('none')
+    const track = await loadTrack(BASE, posed())
+    await expect(track.loadPoses(9999)).resolves.toBe('none')
+  })
+
+  it('loadPoses loads a chunk again that another chunk pushed out of the cache', async () => {
+    const files = Object.fromEntries(Array.from({ length: 8 }, (_, c) => [`${BASE}poses/${String(c).padStart(3, '0')}.bin`, chunk(c)]))
+    const fetchFn = scene({ frames: 32, poses: true }, files)
+    const track = await loadTrack(BASE, fetchFn)
+    await track.loadPoses(0)
+    await track.loadPoses(28) // chunk 7 drops chunk 0
+    expect(track.poseState(0)).toBe('pending')
+    await expect(track.loadPoses(0)).resolves.toBe('loaded')
+    expect(fetchFn.calls.filter((url) => url.endsWith('poses/000.bin'))).toHaveLength(2)
   })
 
   it('treats a frame marked missing as no pose', async () => {
