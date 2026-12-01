@@ -222,7 +222,7 @@ figure, each attribute with its origin (SC-006).
 
 ## Phase 8: Polish & Cross-Cutting Concerns
 
-- [ ] T071 [P] Docs: `README.md` (fidelity report, provenance, girth, light, faces tools) and `web/README.md` (`/fidelity`, `window.__fidelity`, `quality`, `face`, `origins`, `meta.light`, frozen interfaces `createLighting`, `postfxOptions`, query parsers)
+- [x] T071 [P] Docs: `README.md` (fidelity report, provenance, girth, light, faces tools) and `web/README.md` (`/fidelity`, `window.__fidelity`, `quality`, `face`, `origins`, `meta.light`, frozen interfaces `createLighting`, `postfxOptions`, query parsers)
 - [ ] T072 Other scenes untuned (FR-019, quickstart 11): run `fidelity_report.py` on `veo-szene-wurf-foto` (and `veo-szene-722` if its inputs exist); record numbers only
 - [ ] T073 Final report `--against baseline` on the demo scene; SC-003 against the confirmed targets; all numbers in `checks.md`
 - [ ] T074 Owner acceptance: SC-005 (10 moments rated on `/fidelity`), SC-004 close-ups, SC-007, SC-008 on the laptop, SC-009 on the squad page and in the demo scene

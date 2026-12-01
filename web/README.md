@@ -1,7 +1,8 @@
 # MatchSpace web app
 
 Nuxt 4 single-page app (`ssr: false`, static `generate`) with `@nuxtjs/i18n` (German default, English) and the UI layer
-`@haex-space/ui`. Routes: `/` (match viewer), `/player`, `/play`, `/squad` (every figure of a scene in the T-pose), `/compare` (one player's motion with the previous one as a ghost, from `tools/motion_update.py`), `/review`. The scene data live in `data/<scene>` and the
+`@haex-space/ui`. Routes: `/` (match viewer), `/player`, `/play`, `/squad` (every figure of a scene in the T-pose), `/compare` (one player's motion with the previous one as a ghost, from `tools/motion_update.py`), `/review`, `/fidelity` (the
+report of `tools/fidelity_report.py`: how close a scene is to its video, per moment and player). The scene data live in `data/<scene>` and the
 models in `models/`; both stay next to the app, are git-ignored and are never copied into the build.
 
 ```bash
@@ -41,7 +42,7 @@ Each parser takes `route.query` and never throws (missing/invalid gives the defa
 parseMatchQuery(q): MatchQuery   // match='game1', far, player|null, kit, t|null (seconds), mode, look, zoom=1, orbit=0, tilt=1,
                                  // topView, ui, labels, trail, reference (ref=0 -> false), bake (any value), layer
 parsePlayerQuery(q): PlayerQuery // match, far, player|null, kit, figure, fx, frame|null (null: middle of the scene), tpose, turn, layer, cam|null
-parseSquadQuery(q): SquadQuery   // match, far, kit, figure, fx, turn, side ('front' | 'back')
+parseSquadQuery(q): SquadQuery   // match, far, kit, figure, fx, turn, side ('front' | 'back'), origins (origins=1: the origins sheet open)
 parsePlayQuery(q): PlayQuery     // match, far, player|null, kit
 parseCompareQuery(q): CompareQuery // match, far, player|null, kit, figure, fx, from|null, to|null (scene seconds), speed (0.25 | 0.5 | 1, default 0.25), ghost
 parseReviewQuery(q): ReviewQuery // spot|null (1-based; the page checks the upper bound)
@@ -49,7 +50,11 @@ type CameraMode = 'free' | 'follow' | 'fp'; type LookMode = 'body' | 'sticks' | 
 type CameraShot = { height; distance; turn; aside }   // cam=height,distance,turn[,aside]
 ```
 
-`far` is read by every scene page (as the old track loader did), not only by `/`.
+`far` is read by every scene page (as the old track loader did), not only by `/`. Every scene query also carries (019):
+`quality` (`high | standard | low`, `lib/scene/quality.ts`; default `standard`; `fx=0` is `low`, `fx=1` `high`; `fx` stays as
+`quality !== 'low'`) and `face` (`ai | video`; `video`: every figure shows its standard face, no image-AI face). `/` also reads
+`fidelity=1`: the page exposes `window.__fidelity` (`lib/scene/fidelity-hook.ts`: `setView`, `setFrame`, `capture`, `legend`, `shift`)
+for the report, runs deterministically and hides the UI.
 
 ### `~/lib/scene/track` (and `~/lib/scene/meta`)
 
@@ -75,7 +80,9 @@ the like are typed for what the viewer reads and passed through otherwise. `Poin
 
 ```ts
 createLighting(scene, meta, { fog: { near, far }, skyDome: boolean, shadow: { mapSize, far, half? } }): Lighting
-// Lighting = { hemi, sun, sunDir, groundLight, skyDome: Mesh | null, overcast, dispose() }
+// Lighting = { hemi, sun, sunDir, groundLight, skyDome: Mesh | null, overcast, light: SceneLight, dispose() }
+// meta.light (tools/light_estimate.py, parseLight): a measured sun sets sunDir and splits today's ground irradiance by its sky share;
+// a missing, invalid or sun-less (overcast) block keeps today's lighting; light.grade goes to stage.setGrade (match viewer).
 // Match viewer: fog 70/420, skyDome true, mapSize min(maxTextureSize, innerWidth < 800 ? 2048 : 4096), far 400, no half (fit the shadow yourself,
 // keep skyDome.position at the camera). Play preview: fog 90/420, skyDome false, mapSize 2048, far 120, half 14.
 ```
@@ -84,16 +91,18 @@ createLighting(scene, meta, { fog: { near, far }, skyDome: boolean, shadow: { ma
 
 ```ts
 loadAvatars(url, { kit?: boolean = true, layer?: 'both' | 'skin' | 'cloth' | null }): Promise<factory>   // no longer reads the URL
-createLooks(meta, base, onWarning?: (code: 'looksMissing' | 'kitMissing' | 'backPatchMissing', cause) => void)
-  -> { loadLooks, lookOf, hairOf, kitOf, outfitOf, avatarFor(entity, factory) }                       // avatarFor replaces the 4-line build
+createLooks(meta, base, onWarning?: (code: 'looksMissing' | 'kitMissing' | 'backPatchMissing', cause) => void, options?: { face?: 'ai' | 'video' })
+  -> { loadLooks, lookOf, hairOf, kitOf, outfitOf, avatarFor(entity, factory), standardFaceOf(entity) }   // avatarFor replaces the 4-line build
+// kitFor prints the back number at looks.kit.teams.<team>.number (number-print.ts); entity.kit dresses a kit of one's own;
+// standardFaceOf: looks.faceStandard (tools/face_standard.py) -> morph target face_<name> of the template body (face.ts setStandardFace)
 ```
 
 ### `useThreeStage(host, build, options?)`
 
 ```ts
-useThreeStage(host: Ref<HTMLElement | null>, build: (stage: Stage) => Promise<FrameCallback>, options?: { camera?: { fov, near, far }, shadowType?, toneMappingExposure?, fx? })
-  -> { status: Ref<'loading' | 'ready' | 'error'>, error: ShallowRef<unknown> }
-type Stage = { renderer, scene, camera, host, onDispose(fn), onResize(fn(width, height)) }
+useThreeStage(host: Ref<HTMLElement | null>, build: (stage: Stage) => Promise<FrameCallback>, options?: { camera?: { fov, near, far }, shadowType?, toneMappingExposure?, fx?, quality? })
+  -> { status: Ref<'loading' | 'ready' | 'error'>, error: ShallowRef<unknown>, slow: Ref<boolean> }   // slow: show <QualityHint>
+type Stage = { renderer, scene, camera, host, onDispose(fn), onResize(fn(width, height)), setGrade(grade | null) }
 type FrameCallback = (dt: number /* s, unclamped */, now: number /* ms */) => void   // the stage renders after it
 ```
 
@@ -103,10 +112,10 @@ objects with `stage.onDispose`. The stage mirrors `status` to `<html data-viewer
 releases the WebGL context on unmount, and rethrows non-`SceneLoadError` errors to Vue's handler. The shadow type is
 `PCFSoftShadowMap` unless you pass another (the `/player` page used the three.js default `PCFShadowMap`). Page workers wire
 `window.__bake = { avatars, ENTITIES, setTime, frames }` themselves when `query.bake`.
-With `fx: true` (the page's `q.fx`) the stage renders through `lib/scene/postfx.ts` (multisampling, GTAO, OutputPass, SMAA); without it
-the renderer draws directly. Every stage writes its mean frame time over 5 s to `<html data-frame-ms>`.
+With `fx: true` (the page's `q.fx`) the stage renders through `lib/scene/postfx.ts` (multisampling, GTAO, OutputPass, colour grade,
+SMAA) with the settings of `quality` (`postfxOptions(fx, LEVELS[quality].postfx)`); without it the renderer draws directly. Every stage writes its mean frame time over 5 s to `<html data-frame-ms>`.
 
-### `useSceneAssets(match, { allowFar, kit, layer, figure, fx })`
+### `useSceneAssets(match, { allowFar, kit, layer, figure, fx, face })`
 
 ```ts
 const assets = useSceneAssets(q.match, { allowFar: q.far, kit: q.kit, layer: q.layer })   // in setup (uses i18n, route, runtime config)
@@ -128,4 +137,6 @@ all scene pages), `viewer` (page `/`: title, status.summary, status.pose.*, help
 look.*, topview.*, clock), `player` (title, heading, pose, turn, kit, layer.*, wire, play.link, status.*), `play` (title, heading,
 tpose.link, hud.speed, help.*, status.*, rating.*), `review` (title, scene.placeholder, repeat.*, hint + hintBoxes + hintBefore,
 keys.*, kind.*, empty, documentTitle, progress, autoNote, question.*, button.*, mapping.*, proposal.*, error.notSaved, warning.prefix,
-phase.*, box.estimated), `compare` (title, heading, player, range, speed, ghost, play, pause, time, noPrevious, previousFailed, legend, export). Add a key to both files in the same change; do not reuse a page's keys from another page except `common` and `scene`.
+phase.*, box.estimated), `compare` (title, heading, player, range, speed, ghost, play, pause, time, noPrevious, previousFailed, legend, export),
+`squad` (title, heading, scene, turn, back, figure.*, face, girth.*, origins.*, empty, count, list.*), `fidelity` (the report page);
+`scene.quality.*` is the slow hint of every 3D page. Add a key to both files in the same change; do not reuse a page's keys from another page except `common` and `scene`.
