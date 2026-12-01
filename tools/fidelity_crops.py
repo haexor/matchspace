@@ -2,7 +2,7 @@
 """Images of the fidelity report for the owner (helper module of tools/fidelity_report.py; they show minors and stay in the scene folder):
 
   crops/<frame>/<player>.png   video crop | render crop | difference (ΔE00 heat map 0..HEAT_MAX, render outline cyan, video mask magenta)
-  crops/<frame>/region.jpg     video region and render side by side
+  crops/<frame>/region.jpg     video region and render side by side (region-<lens>.jpg for the region of a second lens)
 """
 from pathlib import Path
 import sys
@@ -50,9 +50,10 @@ def strip(video, beauty, video_lab, render_lab, visible, mask):
 
 
 def write(folder: Path, result: dict) -> None:
-    im = result["_images"]
-    out = Path(folder) / "crops" / f"{im['frame']:04d}"
-    out.mkdir(parents=True, exist_ok=True)
-    _encode(out / "region.jpg", np.hstack([im["video"], im["beauty"]]), ".jpg")
-    for pid, visible, mask in im["crops"]:
-        _encode(out / f"{pid}.png", strip(im["video"], im["beauty"], im["videoLab"], im["renderLab"], visible, mask), ".png")
+    images = result["_images"]
+    for im in images if isinstance(images, list) else [images]:
+        out = Path(folder) / "crops" / f"{im['frame']:04d}"
+        out.mkdir(parents=True, exist_ok=True)
+        _encode(out / f"{im.get('name', 'region')}.jpg", np.hstack([im["video"], im["beauty"]]), ".jpg")
+        for pid, visible, mask in im["crops"]:
+            _encode(out / f"{pid}.png", strip(im["video"], im["beauty"], im["videoLab"], im["renderLab"], visible, mask), ".png")

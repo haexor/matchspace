@@ -28,6 +28,8 @@ export interface Moment {
   frame: number
   time: number
   region: string
+  /** Video and render side by side per lens region (the first is `region`); older reports have only `region`. */
+  regions: string[]
   players: PlayerEntry[]
   ball: { status: string, reason?: string | null, errorPx?: number, errorM?: number }
   pitch: { deltaE: number | null, contrastRatio: number | null, stripeCorrelation: number | null } | null
@@ -154,6 +156,7 @@ export function parseFidelityReport(raw: unknown): FidelityReport {
       const ball = obj(x.ball, `moments[${i}].ball`)
       return {
         frame: num(x.frame, `moments[${i}].frame`), time: num(x.time, `moments[${i}].time`), region: file(x.region, `moments[${i}].region`),
+        regions: Array.isArray(x.regions) ? x.regions.map((g, j) => file(g, `moments[${i}].regions[${j}]`)) : [file(x.region, `moments[${i}].region`)],
         players: (Array.isArray(x.players) ? x.players : []).map((p, j) => player(p, `moments[${i}].players[${j}]`)),
         ball: { status: str(ball.status, 'ball.status'), reason: typeof ball.reason === 'string' ? ball.reason : null,
           errorPx: numOrNull(ball.errorPx, 'ball.errorPx') ?? undefined, errorM: numOrNull(ball.errorM, 'ball.errorM') ?? undefined },

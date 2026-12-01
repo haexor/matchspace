@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """How close is a reconstructed scene to its video? Renders the scene with the real viewer from the video lens and measures it against the
-raw clip at chosen moments (feature 019, US1).
+raw clip at chosen moments (feature 019, US1). The Veo's two lenses each show one half of the pitch: every lens that shows the scene gets a
+comparison region of its own (scene_reference.regions), rendered and measured on its own; each player is taken from the region that
+measures them (fidelity_moment.merge).
 
 Usage (in the devShell, from the repository root):
     python tools/fidelity_report.py SCENE [--camera CAMERA.json --video CLIP.mp4 --detections DET.json]
@@ -9,11 +11,12 @@ Usage (in the devShell, from the repository root):
 
 SCENE is the folder name under web/data/. Camera, clip and detections are needed on the first run and kept in
 web/data/SCENE/fidelity/inputs.json. Writes fidelity/report.json (the previous one moves to history/), crops/ (video | render |
-difference per measured player, the region side by side), moments.json, video.npz (cache of the video side); --set-baseline also
+difference per measured player, region.jpg and region-<lens>.jpg side by side), moments.json, video.npz and video-<lens>.npz (cache of
+the video side per region); --set-baseline also
 baseline.json; --shift (trial: every player moved by DX, DY metres) writes only fidelity/trial/report.json. All of it shows minors and
 stays in the git-ignored scene folder. Exit 0 also when measures got worse (the report never blocks a change); exit 1 for missing inputs,
 a viewer that is not built or not ready, a moment outside the scene, or a render camera that does not match the video (pitch lines more
-than 1.5 px apart). Contracts: specs/019-photoreal-recreation/contracts/cli.md, files.md. Tests: tests/test_fidelity_report.py.
+than 1.5 px apart). Contracts: specs/019-photoreal-recreation/contracts/cli.md, files.md. Tests: tests/test_fidelity_report.py, test_fidelity_regions.py.
 """
 import argparse
 import datetime
@@ -184,33 +187,38 @@ def run(a) -> int:
     moments = choose_moments(folder, meta["frames"], clip_frames, a.moments.split(",") if a.moments else None, a.every)
     if a.set_baseline and (folder / "fidelity" / "baseline.json").exists() and not a.force:
         raise InputError("a baseline exists; --set-baseline --force replaces it")
-    lens_index, x0, y0, w, h = scene_reference.region(meta, tracks, cam, REGION_MARGIN)
-    lens, box = veo_camera.LENSES[lens_index], (x0, y0, w, h)
-    view = fc.region_view(cam, lens, box)
-    remap = fc.remap_tables(cam, lens, box, view)
     ids = [e["id"] for e in meta["entities"]]
     players = [e["id"] for e in meta["entities"] if e["kind"] == "player"]
     det = ROOT / inputs["detections"]
-    video = fv.video_side(ROOT / inputs["video"], det, lens_index, box, moments, players, folder / "fidelity" / "video.npz")
     shift = [float(v) for v in a.shift.split(",")] if a.shift else None
     web = Path(a.web).resolve() if a.web else ROOT / "web"
+    ball = np.load(f"{det}.ball.npz", allow_pickle=False)
     import fidelity_render
-    session = fidelity_render.RenderSession(a.scene, view, remap, a.quality, web if a.web else None)
-    try:
-        if shift:
-            session.shift(*shift)
+    regions, parts, line, renderer = [], {f: [] for f in moments}, [], None
+    for k, (lens_index, x0, y0, w, h) in enumerate(scene_reference.regions(meta, tracks, cam, REGION_MARGIN)):
+        lens, box = veo_camera.LENSES[lens_index], (x0, y0, w, h)
+        name = "region" if k == 0 else f"region-{lens}"
+        regions.append({"lens": lens, "box": list(box)})
+        view = fc.region_view(cam, lens, box)
+        cache = folder / "fidelity" / ("video.npz" if k == 0 else f"video-{lens}.npz")
+        video = fv.video_side(ROOT / inputs["video"], det, lens_index, box, moments, players, cache)
         ctx = fidelity_moment.Context(cam=cam, lens=lens, lens_index=lens_index, box=box, meta=meta, tracks=tracks, entities=ids,
-                                      players=players, ball=np.load(f"{det}.ball.npz", allow_pickle=False))
-        results, line = [], []
-        for f in moments:
-            render = session.moment(f)
-            line.append(fidelity_moment.camera_check(ctx, render["background"], video[f]["image"]))
-            results.append(fidelity_moment.measure(ctx, f, render, video[f]))
-            if line[0] is not None and line[0] > LINE_LIMIT:
-                raise InputError(f"render camera does not match the video: pitch lines {line[0]:.2f} px apart (limit {LINE_LIMIT})")
-        renderer = session.renderer
-    finally:
-        session.close()
+                                      players=players, ball=ball, region_name=name)
+        session = fidelity_render.RenderSession(a.scene, view, fc.remap_tables(cam, lens, box, view), a.quality, web if a.web else None)
+        try:
+            if shift:
+                session.shift(*shift)
+            for f in moments:
+                render = session.moment(f)
+                line.append(fidelity_moment.camera_check(ctx, render["background"], video[f]["image"]))
+                parts[f].append(fidelity_moment.measure(ctx, f, render, video[f]))
+                if line[-1] is not None and line[-1] > LINE_LIMIT:
+                    raise InputError(f"render camera does not match the video in the {lens} lens: pitch lines {line[-1]:.2f} px apart "
+                                     f"(limit {LINE_LIMIT})")
+            renderer = session.renderer
+        finally:
+            session.close()
+    results = [fidelity_moment.merge(parts[f]) for f in moments]
     fid = folder / "fidelity" / ("trial" if shift else "")
     for r in results:
         fidelity_crops.write(fid, r)
@@ -218,7 +226,7 @@ def run(a) -> int:
     checked = [v for v in line if v is not None]
     report = {"version": VERSION, "scene": a.scene, "inputs": fingerprints(folder, inputs, web),
               "settings": {"moments": moments, "every": a.every, "smoothSigmaPx": 1.0, "renderScale": fc.SCALE, "quality": a.quality,
-                           "shift": shift, "region": {"lens": lens, "box": list(box)}},
+                           "shift": shift, "regions": regions},
               "cameraCheck": {"lineMedianPx": fs.rnd(float(np.median(checked))) if checked else None},
               **report, "circularity": CIRCULARITY}
     report["summary"]["origins"] = {k: fs.rnd(v) for k, v in provenance.shares(meta).items()}
