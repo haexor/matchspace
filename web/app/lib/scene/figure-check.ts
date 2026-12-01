@@ -208,11 +208,12 @@ function measureFigure(s: Subject, frame: number): FrameRecord {
 
 /**
  * Runs the check over the scene: every `step`-th frame, every player with a pose in it. `factory` and `looks` are the page's (useSceneAssets),
- * so each figure is built as the viewer builds it; the figures are disposed afterwards. Each figure fits its bone lengths on the first frame
- * it is posed in, as in the viewer played from the start.
+ * so each figure is built as the viewer builds it; the figures are disposed afterwards. Bone lengths are fitted on each player's earliest
+ * displayed posed frame, before sampling, as in the viewer played from the start.
  */
 export async function figureCheck(track: Track, looks: Looks, factory: AvatarFactory, step = 5): Promise<FigureCheckResult> {
   const began = performance.now()
+  if (!track.poses) throw new Error('figure check: scene has no pose data')
   step = Math.max(1, Math.floor(step))
   const subjects: Subject[] = []
   try {
@@ -222,10 +223,22 @@ export async function figureCheck(track: Track, looks: Looks, factory: AvatarFac
       subjects.push(prepare(i, entity.id, entity.team, slot, looks.avatarFor(entity, factory)))
     }
     const joints = track.joints.map(() => new THREE.Vector3()), ground = new THREE.Vector3()
+    const fitted = new Set<number>()
+    // Fit each figure from its first displayed pose, regardless of the requested measurement interval.
+    for (let f = 0; f < track.frames && fitted.size < subjects.length; f++) {
+      const loadError = await track.loadPoses(f)
+      if (loadError !== null) throw new Error(`figure check: failed to load pose chunk for frame ${f}`, { cause: loadError })
+      for (const s of subjects) {
+        if (fitted.has(s.entity) || !track.sample(s.entity, f, ground) || !track.samplePose(s.slot, f, ground, joints)) continue
+        s.setPose(joints, track.jointIndex)
+        fitted.add(s.entity)
+      }
+    }
     const frames: number[] = []
     for (let f = 0; f < track.frames; f += step) frames.push(f)
     for (const f of frames) {
-      await track.loadPoses(f)
+      const loadError = await track.loadPoses(f)
+      if (loadError !== null) throw new Error(`figure check: failed to load pose chunk for frame ${f}`, { cause: loadError })
       for (const s of subjects) {
         // as the match scene: position on the ground, then the pose relative to it; a player without either is not drawn posed
         if (!track.sample(s.entity, f, ground) || !track.samplePose(s.slot, f, ground, joints)) continue

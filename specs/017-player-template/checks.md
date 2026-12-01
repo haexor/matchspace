@@ -289,3 +289,4 @@ light spot at a shorts hem). Close-ups of the hips from behind, in front and the
   the hip, a forearm at the hip in general), nor garments through garments (sock through the boot) or body through body; vertices only, not
   the faces between them; normals of the skinned vertices; bone lengths fitted on the first posed frame, as in the viewer from the start;
   every 5th frame. Vertex checks in which no garment was met in either direction: at most 0.4 % per figure.
+- SC-004 remains unmet on the demo scene because referee-1001 and own-15 exceed the 1 % target; garment tuning and a rerun are tracked by T057.
