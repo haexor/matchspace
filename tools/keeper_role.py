@@ -9,13 +9,15 @@ fidelity/ folder). A team's colour is the median shirt of its players; a player 
 team's colour wears a kit of their own (at least MIN_FRAMES frames). Writes for each of them `entities[].kit = { shirt, shorts, socks }`
 (sRGB hex, measured; the viewer dresses them in these plain colours instead of the team's kit sheet: looks.js kitFor, kitOf) and, when
 they stand on the pitch most of the time, `entities[].role = "goalkeeper"` (a goalkeeper role of someone who stands beside the pitch is
-removed: the scene's build gives it to every long track without team colour). Nobody's team is changed: a goalkeeper in front of the goal
-the team attacks is only reported (the team assignment is the tracking's). Shirt colours and positions only, from the video: no names,
-numbers or metadata. Tests: tests/test_keeper_role.py.
+removed: the scene's build gives it to every long track without team colour). A goalkeeper belongs to the team that defends the goal
+they stand in front of: per goal the team whose outfield player stands nearest to it in most frames (offside: the last outfield player in
+front of a goal is nearly always a defender); their `team` is set to it, the id stays (it is the identity, not the team). Shirt colours
+and positions only, from the video: no names, numbers or metadata. Tests: tests/test_keeper_role.py, tests/test_keeper_team.py.
 """
 from __future__ import annotations
 
 import argparse
+from collections import Counter
 import json
 from pathlib import Path
 import sys
@@ -130,6 +132,25 @@ def on_pitch_share(xy, pitch) -> float:
     return float(inside.mean())
 
 
+def defending_teams(teams: dict, xy: dict, length: float) -> dict:
+    """{-1: team, +1: team} from the outfield players' paths: per goal (x = ∓length/2) the team whose player stands nearest to it in the
+    most frames. teams: {player: team}; xy: {player: (frames, 2) array, NaN when unseen}. A goal without any frame is left out."""
+    players = list(teams)
+    if not players:
+        return {}
+    x = np.stack([xy[p][:, 0] for p in players], axis=1)
+    out = {}
+    for side in (-1, 1):
+        d = np.abs(side * length / 2 - x)
+        seen = ~np.isnan(d).all(axis=1)
+        if not seen.any():
+            continue
+        nearest = np.nanargmin(d[seen], axis=1)
+        votes = Counter(teams[players[i]] for i in nearest)
+        out[side] = votes.most_common(1)[0][0]
+    return out
+
+
 def collect(folder, cam, clip, detections, every=2, model_loader=None) -> dict:
     """{player: {part: [Lab per frame]}} over the comparison regions of the scene."""
     meta, tracks = scene_reference.load_scene(folder)
@@ -167,6 +188,8 @@ def main(argv=None) -> int:
     ids = [e["id"] for e in meta["entities"]]
     teams = {e["id"]: e.get("team") for e in meta["entities"] if e["kind"] == "player"}
     found = own_kits(colours, teams)
+    outfield = {p: t for p, t in teams.items() if t in ("own", "opponent") and not found.get(p, {}).get("ownKit")}
+    defending = defending_teams(outfield, {p: tracks[:, ids.index(p), :2] for p in outfield}, meta["pitch"]["length"])
     for e in meta["entities"]:
         f = found.get(e["id"])
         if not f:
@@ -178,6 +201,10 @@ def main(argv=None) -> int:
             e["kit"] = kit_of(colours[e["id"]])
             if set_role(e, share):
                 line += "  goalkeeper role removed"
+            side = 1 if np.nanmean(xy[:, 0]) > 0 else -1
+            if e.get("role") == "goalkeeper" and defending.get(side) and defending[side] != e.get("team"):
+                line += f"  team {e.get('team')} -> {defending[side]} (defends that goal)"
+                e["team"] = defending[side]
             line += f"  own kit {e['kit']}  on the pitch {share:.0%}" + ("  goalkeeper" if share >= ON_PITCH else "  (beside the pitch)")
             line += f"  mean x {np.nanmean(xy[:, 0]):+.1f} m"
         print(line)
