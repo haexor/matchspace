@@ -268,7 +268,13 @@
     "count": "{count} Figur · Klick öffnet sie einzeln | {count} Figuren · Klick öffnet eine einzeln",
     "list": {
       "label": "Figuren",
-      "open": "{name} einzeln öffnen"
+      "open": "{name} einzeln öffnen",
+      "openGirth": "{name} einzeln öffnen, Körperbau {girth}"
+    },
+    "girth": {
+      "slim": "schlank",
+      "average": "mittel",
+      "broad": "kräftig"
     }
   },
   "compare": {

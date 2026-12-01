@@ -268,7 +268,13 @@
     "count": "{count} figure · click opens it on its own | {count} figures · click opens one on its own",
     "list": {
       "label": "Figures",
-      "open": "Open {name} on its own"
+      "open": "Open {name} on its own",
+      "openGirth": "Open {name} on its own, build {girth}"
+    },
+    "girth": {
+      "slim": "slim",
+      "average": "average",
+      "broad": "broad"
     }
   },
   "compare": {

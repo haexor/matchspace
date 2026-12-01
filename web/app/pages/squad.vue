@@ -73,7 +73,12 @@ function openPlayer(id: string) {
       <div v-for="team in teams" :key="team.team" role="group" :aria-label="team.name" class="flex flex-wrap items-center gap-1">
         <span class="mr-1 text-xs text-muted-foreground" aria-hidden="true">{{ team.name }}</span>
         <ShadcnButton v-for="f in team.figures" :key="f.id" as-child size="sm" variant="outline" class="h-7 min-w-7 px-2">
-          <NuxtLink :to="playerRoute(f.id)" :aria-label="t('squad.list.open', { name: f.name })">{{ f.label }}</NuxtLink>
+          <NuxtLink
+            :to="playerRoute(f.id)"
+            :aria-label="f.girth ? t('squad.list.openGirth', { name: f.name, girth: t(`squad.girth.${f.girth}`) }) : t('squad.list.open', { name: f.name })"
+          >
+            {{ f.label }}<span v-if="f.girth" class="ml-1 text-[10px] text-muted-foreground">{{ t(`squad.girth.${f.girth}`) }}</span>
+          </NuxtLink>
         </ShadcnButton>
       </div>
     </nav>
