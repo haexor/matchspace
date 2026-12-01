@@ -16,7 +16,7 @@ export default defineNuxtConfig({
   experimental: { appManifest: false }, // no /_nuxt/builds/* requests
   // the scene data (gigabytes) and models are served next to the app, never scanned or copied into the build
   ignore: ['data/**', 'models/**'],
-  nitro: { prerender: { routes: ['/', '/player', '/play', '/squad', '/compare', '/review'] } },
+  nitro: { prerender: { routes: ['/', '/player', '/play', '/squad', '/compare', '/review', '/fidelity'] } },
   vite: {
     plugins: [tailwindcss()],
     server: { watch: { ignored: ['**/web/data/**', '**/web/models/**'] } },

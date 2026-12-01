@@ -228,3 +228,25 @@ export function parseReviewQuery(q: RawQuery): ReviewQuery {
   const spot = parseInt(text(q, 'spot') ?? '', 10) // as the review page always read it: '6x' opens spot 6
   return { spot: spot >= 1 ? spot : null }
 }
+
+/** `/fidelity`: the owner's view of a scene's fidelity report (tools/fidelity_report.py). */
+export interface FidelityQuery {
+  /** Scene folder under data/ (checked by the loader before it becomes part of a path). */
+  match: string
+  /** `latest`, `baseline` or a history stamp; checked by `reportFile` before it becomes part of a path. */
+  run: string
+  /** Frame of the moment shown in detail; null: the moment of the largest drop, else the first. */
+  moment: number | null
+  /** Player highlighted in that moment; null: the worst one. */
+  player: string | null
+}
+
+export function parseFidelityQuery(q: RawQuery): FidelityQuery {
+  const moment = numberParam(q, 'moment', null)
+  return {
+    match: text(q, 'match') || DEFAULT_MATCH,
+    run: text(q, 'run') || 'latest',
+    moment: moment !== null && Number.isInteger(moment) && moment >= 0 ? moment : null,
+    player: text(q, 'player') || null,
+  }
+}
