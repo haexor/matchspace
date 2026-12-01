@@ -21,6 +21,7 @@ SPEC = json.loads(Path(sys.argv[sys.argv.index("--") + 1]).read_text())
 sys.path.insert(0, SPEC["tools"])
 import template_faces  # noqa: E402
 import template_garments  # noqa: E402
+import template_skin  # noqa: E402
 
 
 def service(module, name):
@@ -125,6 +126,7 @@ def main():
         if matched < 100:          # the moved base vertices include helper geometry the export removes; the face itself must be found
             raise RuntimeError(f"standard faces: only {matched} of {moved} moved base vertices found on the export body")
     Path(SPEC["output"] + ".faces.json").write_text(json.dumps(face_shapes))
+    print("skin maps:", template_skin.add_maps(body.active_material))
     for image in bpy.data.images:                  # hair textures are 2048 px with alpha; 1024 px is plenty for hair cards in the viewer
         if image.size[0] > HAIR_TEXTURE and any(style in image.name for style in ("short", "long", "bob", "braid", "ponytail", "afro")):
             image.scale(HAIR_TEXTURE, HAIR_TEXTURE)
