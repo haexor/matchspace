@@ -109,3 +109,10 @@ SC-001's 600 s (two regions, each about as long as the single one before); camer
 | 5 | Paid regeneration of failing kit sheets and a long-sleeved sheet | open |
 | 7 | Run time with two lens regions (SC-001) | 2026-12-01: under 10 minutes per lens region |
 | 6 | Moments: 10 evenly spread or the owner's own 10 | 2026-12-01: 10 evenly spread (12, 38, …, 238) |
+
+### Kit sheet check (T045)
+
+- `kit_sheet.py --check` on the original sheets of the demo scene: own all six garments pass (blotch 0.77-1.15, specks 0); opponent
+  all pass (blotch 0.93-2.03, specks 0). Limits: blotch ≤ 3.0 (spread of the local mean L*), specks ≤ 2 per 10 000 px. A first speck
+  rule counted the edges of the white collar and cuff trims (3.5 per 10 000 px); a speck now has to lie inside the plain fabric. No
+  sheet fails, so no paid regeneration is needed for blotches (decision 5 only for long sleeves, if any).

@@ -12,7 +12,9 @@ Usage (key OPENROUTER_API_KEY from the environment or .env in the project folder
     ... --scene web/data/SCENE --figure adult-female     # also: the body preset of the template figure this team wears (tools/template_presets.json)
 AI_DIR is the folder of photo_ai.py (PLAYER/back.png, front.png, left.png, right.png), TEAMS.json the same file as there (colours per team;
 `sleeves: "long"` for a team whose shirt has long sleeves: the sheet then shows them, and the import records it for the viewer).
-Writes FOLDER/TEAM_kit.png and records cost in FOLDER/costs.jsonl; a second call with the same input costs nothing (--redo forces a new one).
+Writes FOLDER/TEAM_kit.png and records cost in FOLDER/costs.jsonl. An existing sheet stays valid, also when the prompt or the input
+changed since (it then says so): only --redo makes a new one, a paid call. `python tools/kit_sheet.py --check SHEET.png` checks a sheet
+for blotches and specks (tools/kit_sheet_check.py, exit 1 when a garment fails).
 """
 import argparse
 import hashlib
@@ -27,6 +29,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 import atomic_write  # noqa: E402
 import image_api as api  # noqa: E402
 import photo_ai as ai  # noqa: E402
+import provenance  # noqa: E402
 
 ASPECT = "1:1"
 VIEWS = ("front", "back", "left", "right")
@@ -63,6 +66,7 @@ def prompt_for(team):
         f"Kit: {team['shirt']} shirt, {team['shorts']} shorts, {team['socks']} socks. The front of the shirt is {front}. {back_print}",
         "Copy exactly from the input images: the exact colours, the collar and its trim, sleeve cuffs and stripes, hem, the shorts' waistband and side stripes, the sock bands, "
         "every logo and crest. Do not invent patterns, text or logos that are not visible in the input. Render each item crisp with clean edges.",
+        "Each garment is perfectly flat and evenly lit: no folds, no wrinkles, no shading or gradients across the fabric, no specks, no labels or tags.",
         "Output only the image.",
     ])
 
@@ -426,8 +430,13 @@ def to_scene(sheet_path, scene_dir, team, sleeves="short"):
     cv2.imwrite(str(scene_dir / "kit" / f"{team}.png"), extend_edges(remove_specks(sheet, boxes)))
     meta_path = scene_dir / "meta.json"
     meta = json.loads(meta_path.read_text())
-    meta.setdefault("looks", {}).setdefault("kit", {}).setdefault("teams", {})[team] = {"file": f"kit/{team}.png", "size": [sheet.shape[1], sheet.shape[0]], "boxes": boxes, "shape": shape,
-                                                                                   "sleeves": sleeves}
+    teams = meta.setdefault("looks", {}).setdefault("kit", {}).setdefault("teams", {})
+    kept = {k: v for k, v in teams.get(team, {}).items() if k == "number"}      # the measured number print (team_text.py --number) stays
+    teams[team] = {"file": f"kit/{team}.png", "size": [sheet.shape[1], sheet.shape[0]], "boxes": boxes, "shape": shape, "sleeves": sleeves, **kept}
+    for e in meta.get("entities", []):      # the team's kit comes from this AI picture; not for goalkeepers and kits of their own
+        if e.get("kind") == "player" and e.get("team") == team and e.get("role") != "goalkeeper" and not e.get("kit"):
+            for attribute in ("shirt", "shorts", "socks", "sleeves"):
+                provenance.record(meta, e["id"], attribute, "image-ai", "kit-sheet")
     atomic_write.write_json(meta_path, meta, trailing_newline=True, indent=2, ensure_ascii=False)
     print(f"{team}: kit sheet in {scene_dir / 'kit'}, {len(boxes)} rectangles in meta.json")
 
@@ -486,8 +495,9 @@ def main(a):
     prompt = prompt_for(team)
     digest = hashlib.sha256((prompt + a.model + "".join(hashlib.sha256(r.read_bytes()).hexdigest() for r in refs)).encode()).hexdigest()[:16]
     meta_path = folder / f"{a.team}_kit.json"
-    if out.exists() and meta_path.exists() and json.loads(meta_path.read_text()).get("digest") == digest and not a.redo:
-        print(f"already present (same input): {out}, costs nothing")
+    if out.exists() and not a.redo:
+        same = meta_path.exists() and json.loads(meta_path.read_text()).get("digest") == digest
+        print(f"already present ({'same input' if same else 'made from an older prompt or input; --redo for a new one, paid'}): {out}, costs nothing")
         return
     if a.dry_run:
         print(prompt)
@@ -512,6 +522,9 @@ def main(a):
 
 
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["--check"]:
+        import kit_sheet_check
+        sys.exit(kit_sheet_check.main(sys.argv[1:]))
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("team")
     ap.add_argument("ai_dir")

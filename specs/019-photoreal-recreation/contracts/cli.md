@@ -99,9 +99,11 @@ python tools/face_video.py web/data/SCENE CAMERA.json CLIP.mp4 DET.json [--debug
   own fabric colour, averaged over the team's aligned backs; the band of rows standing out is the print) and writes
   `looks.kit.teams.<team>.number` and the origin `numberPrint` (measured, team-stack; not for goalkeepers or kits of their own) into
   each scene folder given with `--scene`. A team without a print that stands out writes nothing (viewer defaults, origin default).
-- `tools/kit_sheet.py --check SHEET.png`: flatness and speck report per garment area; exit 1 when a garment fails (the sheet then needs a
-  new generation). The prompt gains the line asking for a flat, evenly lit garment without folds, shading or labels (changes the cache
-  checksum: existing sheets stay valid until `--redo`). Collar and shoulder work: see the `kit-collar-and-patches` branch.
+- `tools/kit_sheet.py --check SHEET.png` (`tools/kit_sheet_check.py`): flatness and speck report per garment area of the original sheet
+  (`FOLDER/TEAM_kit.png`; the scene's copy has its background filled); exit 1 when a garment fails (the sheet then needs a new
+  generation). The prompt gains the line asking for a flat, evenly lit garment without folds, shading or labels (changes the cache
+  checksum: existing sheets stay valid until `--redo`). Importing a sheet (`--scene`) keeps the team's measured `number` and records
+  `shirt`, `shorts`, `socks`, `sleeves` as image-ai (`kit-sheet`) for the team's outfield players. Collar and shoulder work: see the `kit-collar-and-patches` branch.
 - `tools/template_presets.json` / `tools/template_build.py`: girth class presets; skin normal and roughness maps (017 T020) in
   `tools/template_blender.py`.
 - `tools/viewer_shot.py`: no new option; its `serve`, `browser_options`, `viewer_url`, `state_problem`, `require_build` are reused by the
