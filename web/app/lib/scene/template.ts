@@ -80,6 +80,8 @@ export interface AvatarFactory {
     who?: AvatarWho | null) => Avatar
   /** Releases what the factory keeps for its stage (the template's face textures) when the stage is torn down; figures dispose themselves. */
   dispose?: () => void
+  /** Resolves once the textures the figures made so far asked for have arrived (the fidelity report renders only complete figures). */
+  settled?: () => Promise<void>
 }
 
 const HAIR_STYLE = 'short' // without a measured style (looks.hair, tools/hair_style.py)
@@ -408,5 +410,5 @@ export async function loadTemplate({ presets, base, physical = true, teams = {},
   function create(kit: AvatarKit, number: number | null, seed?: string | number, look?: AvatarLook | null, outfit?: AvatarOutfit | null, who: AvatarWho | null = null): Avatar {
     return (loaded.get(presetFor(who?.team, teams, presets)) ?? loaded.get(name)!).create(kit, number, seed, look, outfit)
   }
-  return { create, dispose: () => faces.dispose() }
+  return { create, dispose: () => faces.dispose(), settled: () => faces.settled() }
 }

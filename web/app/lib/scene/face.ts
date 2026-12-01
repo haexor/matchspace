@@ -38,6 +38,8 @@ export interface FaceTextures {
    * before the image arrived (nothing is attached to it then); rejects when the image cannot be loaded.
    */
   get: (url: string) => Promise<THREE.Texture | null>
+  /** Resolves once every texture asked for so far has arrived or failed (and was attached by the callers that asked first). */
+  settled: () => Promise<void>
   /** Closes the stage: disposes every texture made for it (which removes its renderer's listeners from them). */
   dispose: () => void
 }
@@ -45,20 +47,31 @@ export interface FaceTextures {
 /** Face textures for one stage; `image` gives the decoded image of a url (default: the session's cache). */
 export function stageFaceTextures(image: FaceImageLoad = faceImage): FaceTextures {
   const textures = new Map<string, THREE.Texture>()
+  const pending = new Set<Promise<unknown>>()
   let closed = false
+  async function load(url: string): Promise<THREE.Texture | null> {
+    const source = await image(url)
+    if (closed) return null
+    let texture = textures.get(url)
+    if (!texture) {
+      texture = new THREE.Texture(source)
+      texture.flipY = false // texture coordinates of glTF count from the top, as the rectangle does
+      texture.colorSpace = THREE.SRGBColorSpace
+      texture.needsUpdate = true
+      textures.set(url, texture)
+    }
+    return texture
+  }
   return {
-    async get(url) {
-      const source = await image(url)
-      if (closed) return null
-      let texture = textures.get(url)
-      if (!texture) {
-        texture = new THREE.Texture(source)
-        texture.flipY = false // texture coordinates of glTF count from the top, as the rectangle does
-        texture.colorSpace = THREE.SRGBColorSpace
-        texture.needsUpdate = true
-        textures.set(url, texture)
-      }
-      return texture
+    get(url) {
+      const promise = load(url)
+      pending.add(promise)
+      const forget = () => { pending.delete(promise) }
+      promise.then(forget, forget)
+      return promise
+    },
+    async settled() {
+      while (pending.size) await Promise.allSettled([...pending])
     },
     dispose() {
       closed = true

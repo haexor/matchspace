@@ -95,6 +95,8 @@ export interface MatchQuery extends SceneQuery {
   bake: boolean
   /** check=1: expose window.__figureCheck, the garment penetration check (tools/viewer_shot.py --penetration). */
   check: boolean
+  /** fidelity=1: expose window.__fidelity for tools/fidelity_report.py (the scene runs deterministically, the camera is set from outside). */
+  fidelity: boolean
   layer: Layer
 }
 
@@ -114,6 +116,7 @@ export function parseMatchQuery(q: RawQuery): MatchQuery {
     reference: text(q, 'ref') !== '0',
     bake: has(q, 'bake'),
     check: text(q, 'check') === '1',
+    fidelity: text(q, 'fidelity') === '1',
     layer: choice(q, 'layer', LAYERS, 'both'),
   }
 }
