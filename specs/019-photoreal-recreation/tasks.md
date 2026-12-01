@@ -166,7 +166,7 @@ frame rate.
 - [x] T056 [US3] Implement `web/app/lib/scene/quality.ts` and the `quality` parameter on `/`, `/player`, `/squad`, `/compare`, `/play` (`parseQuality` in `web/app/lib/query.ts`, `postfxOptions` takes the level); standing hint `scene.quality.slow` after two 5 s windows above 33 ms (not a toast); texts in de and en
 - [x] T057 [P] [US3] Skin normal and roughness maps in the template build `tools/template_blender.py` (017 T020: normal from the high-pass of the diffuse plus a tiled pore pattern, roughness by UV region); rebuild the presets in use
 - [ ] T058 [US3] Implement `web/app/lib/scene/creases.ts` and attach it to the garments (bend uniforms from `pose-driver.ts`); boots get a low-roughness upper; keep `fabric.ts` knit and `sheen`
-- [ ] T059 [US3] Check the turf-noise detail of `stadium.js` against the pitch measures (its contrast must not exceed the video's); adjust only if the report says so
+- [x] T059 [US3] Check the turf-noise detail of `stadium.js` against the pitch measures (its contrast must not exceed the video's); adjust only if the report says so
 - [ ] T060 [US3] Run `light_estimate.py` (and `--fit-grade`) on the demo scene, then `fidelity_report.py --against baseline`; record light source/reason, pitch and shadow measures and frame times (llvmpipe, relative only) in `checks.md`; ask the owner to compare `region.jpg` and to measure the frame time on his laptop (quickstart 9, SC-008, also 017 T043)
 
 **Checkpoint**: light and materials measured against the baseline; quality levels in place.
