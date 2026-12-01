@@ -78,10 +78,11 @@ def assign_masks(masks, keypoints):
             continue
         pts = kp[ok, :2]
         shape = masks[0].shape
-        inside = (pts[:, 0] >= 0) & (pts[:, 0] < shape[1]) & (pts[:, 1] >= 0) & (pts[:, 1] < shape[0])
+        u, v = np.round(pts[:, 0]).astype(int), np.round(pts[:, 1]).astype(int)    # round first: 1282.6 is pixel 1283
+        inside = (u >= 0) & (u < shape[1]) & (v >= 0) & (v < shape[0])
         if not inside.any():
             continue
-        ui, vi = np.round(pts[inside, 0]).astype(int), np.round(pts[inside, 1]).astype(int)
+        ui, vi = u[inside], v[inside]
         hull = _hull_mask(pts[inside], shape)
         for mi, m in enumerate(masks):
             share = float(m[vi, ui].sum()) / len(pts)
