@@ -159,5 +159,6 @@ SC-001's 600 s (two regions, each about as long as the single one before); camer
   and opponent-1011 (boots, 1/50, 2.2 mm). The face morphs add none.
 - Report `--against baseline` after skin maps, the two skins restored, standard faces, girth list, number print and quality levels
   (948 s, 7.9 min per lens): ΔE all 18.98 → 16.91, hair 13.09, shirt 12.12, shorts 16.21, skin 21.56, socks 22.61; overlap 0.463;
-  position 0.551 m; camera 1.08 px; worse: none. Largest single change own-1008 shirt at frame 212 (+17.5); the pitch is unchanged
+  position 0.551 m; camera 1.08 px; worse: none. Largest single change own-1008 shirt at frame 212 (21.3 → 38.8 since the girth run;
+  overlap 0.35, the render's shirt lies beside the video's: a position and pose matter, as noted under US2); the pitch is unchanged
   (ΔE 4.41, contrast ratio 1.19, stripes 0.98).
