@@ -93,6 +93,13 @@ class RenderSession:
             solo[pid] = self._region(_png(data), nearest=True)
         return {"beauty": self._region(beauty), "background": self._region(background), "ids": ids_region, "solo": solo}
 
+    def beauty_ids(self, frame):
+        """{beauty, ids} as region crops (BGR): the two passes the colour calibration needs (tools/looks_calibrate.py)."""
+        self.page.evaluate(f"window.__fidelity.setFrame({int(frame)})")
+        beauty = self._canvas()
+        ids = _png(self.page.evaluate("() => window.__fidelity.capture('ids').png"))
+        return {"beauty": self._region(beauty), "ids": self._region(ids, nearest=True)}
+
     def close(self):
         self.browser.close()
         self._p.stop()
