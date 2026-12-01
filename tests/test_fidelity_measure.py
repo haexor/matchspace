@@ -126,5 +126,20 @@ class PitchBallTest(unittest.TestCase):
         self.assertEqual(fm.ball_error(cam, 0, ball, np.array([1, uv[0], uv[1]]), 0.05)["reason"], "notDetected")
 
 
+class LineCheckTest(unittest.TestCase):
+    def test_a_line_shifted_by_two_pixels_is_found_two_pixels_off(self):
+        def image(row):
+            img = np.full((80, 200), 40.0, np.float32)
+            img[row - 1:row + 2, :] = 200.0
+            return img
+        u = np.arange(10, 190, 1.0)
+        uv = np.column_stack([u, np.full(len(u), 40.0)])
+        inside = uv + [0, 3.0]
+        d = fm.line_offset(image(42), image(40), [(uv, inside, False)])
+        self.assertAlmostEqual(d, 2.0, delta=0.3)
+        self.assertAlmostEqual(fm.line_offset(image(40), image(40), [(uv, inside, False)]), 0.0, delta=0.2)
+        self.assertIsNone(fm.line_offset(np.zeros((80, 200), np.float32), image(40), [(uv, inside, False)]))
+
+
 if __name__ == "__main__":
     unittest.main()
