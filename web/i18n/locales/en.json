@@ -285,5 +285,67 @@
     "previousFailed": "The previous motion could not be loaded; only the current one is shown.",
     "legend": "Solid: current motion · see-through: previous",
     "export": "Clip: tools/viewer_shot.py SCENE data/work/…/clip.mp4 --page compare --clip (stays local)"
+  },
+  "fidelity": {
+    "title": "MatchSpace · Fidelity",
+    "heading": "How close is the scene to the video?",
+    "run": {
+      "label": "Run",
+      "latest": "Latest run",
+      "baseline": "Baseline"
+    },
+    "measure": {
+      "positionM": "Position (m)",
+      "acrossM": "Position across the view (m)",
+      "alongM": "Position along the view (m)",
+      "iou": "Outline overlap",
+      "ballM": "Ball (m)",
+      "deltaE.all": "Colour difference, all (ΔE)",
+      "deltaE.shirt": "Shirt colour (ΔE)",
+      "deltaE.shorts": "Shorts colour (ΔE)",
+      "deltaE.socks": "Socks colour (ΔE)",
+      "deltaE.skin": "Skin colour (ΔE)",
+      "deltaE.hair": "Hair colour (ΔE)"
+    },
+    "column": {
+      "measure": "Measure",
+      "mean": "Mean",
+      "n": "n",
+      "floor": "Noise floor",
+      "tolerance": "Tolerance",
+      "change": "Change"
+    },
+    "change": {
+      "better": "better",
+      "worse": "worse",
+      "same": "same",
+      "none": "–"
+    },
+    "against": "Compared with: {file}",
+    "largestDrop": "Largest drop: {id} at frame {frame}, {measure} {change}",
+    "score": "Score {score} of 100 (100 = as close as the video to itself)",
+    "counts": "{measured} measurements, {notMeasurable} not measurable, {numberUnread} without a read number",
+    "cameraCheck": "Camera self-check: pitch lines {px} px apart",
+    "pitch": "Pitch: colour ΔE {deltaE} · contrast ×{contrast} · mowing stripes r = {stripes}",
+    "origins": "Origin of the attributes: {measured} measured · {ai} image AI · {default} default",
+    "moment": "Frame {frame} ({time} s)",
+    "moments": "Moments",
+    "player": "Player",
+    "strip": "Video | render | difference (render outline cyan, video mask magenta)",
+    "numbers": "Position {position} m · overlap {iou} · shirt ΔE {shirt}",
+    "ball": "Ball: {error}",
+    "ballNot": "Ball: not measurable",
+    "notMeasurable": "Not measurable",
+    "reason": {
+      "cutOff": "cut off at the edge",
+      "occluded": "occluded",
+      "noMask": "not found in the video",
+      "noPose": "without a pose",
+      "camera": "outside the camera",
+      "notDetected": "not detected"
+    },
+    "circularity": "Note: positions, poses and the ball come from this video, and the masks are assigned with the same keypoints. Position and ball errors therefore measure the consistency with the video, not truth on the pitch; depth along the viewing ray is only weakly constrained by one camera.",
+    "empty": "There is no report for this scene yet. Create it with: python tools/fidelity_report.py {scene}",
+    "error": "The report could not be loaded: {message}"
   }
 }
