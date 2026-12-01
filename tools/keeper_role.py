@@ -30,6 +30,7 @@ import atomic_write  # noqa: E402
 import body_girth  # noqa: E402
 import fidelity_measure as fm  # noqa: E402
 import fidelity_video as fv  # noqa: E402
+import provenance  # noqa: E402
 import scene_reference  # noqa: E402
 import veo_camera  # noqa: E402
 import video_io  # noqa: E402
@@ -199,6 +200,8 @@ def main(argv=None) -> int:
             xy = tracks[:, ids.index(e["id"]), :2]
             share = on_pitch_share(xy, meta["pitch"])
             e["kit"] = kit_of(colours[e["id"]])
+            for part in PARTS:
+                provenance.record(meta, e["id"], part, "measured", "video-mask")
             if set_role(e, share):
                 line += "  goalkeeper role removed"
             side = 1 if np.nanmean(xy[:, 0]) > 0 else -1
