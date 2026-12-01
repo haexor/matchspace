@@ -29,7 +29,8 @@ import numpy as np
 from scipy.signal import butter, filtfilt
 
 sys.path.insert(0, str(Path(__file__).parent))
-from scene_util import segments, unit  # noqa: E402
+import motion_smoothing  # noqa: E402
+from scene_util import convolve_same, segments, unit  # noqa: E402
 from synth_poses import I, NAMES, ORDER, PARENT  # noqa: E402
 
 # H36M: 0 pelvis, 1-3 right leg, 4-6 left leg, 7 spine, 8 chest, 9 neck/nose, 10 top of head,
@@ -39,8 +40,20 @@ H_PARENT = [0, 0, 1, 2, 0, 4, 5, 0, 7, 8, 9, 8, 11, 12, 8, 14, 15]
 SPEED = {"neck": (6, 3), "head": (10, 4), "nose": (10, 4), "Shoulder": (8, 3), "Elbow": (18, 5), "Wrist": (25, 6),
          "Hip": (6, 3), "Knee": (15, 5), "Ankle": (25, 6), "Heel": (30, 6), "Toe": (30, 6)}
 DEG = math.pi / 180
+# Trunk, pelvis and shoulders with a quality per frame (body-model readings): smoothing by trust instead of the fixed filter above
+# (tools/motion_smoothing.py): highest turning speed (rad/s, the human limit instead of the calm 6-8), jerk of the motion model,
+# measurement noise of a fully trusted reading (rad), single-frame jump threshold (rad). Research: specs/018-natural-motion/research.md R3.
+# Jerk chosen on the demo scene (specs/018-natural-motion/checks.md): 2-6 Hz kept about 0.8, jitter above 6 Hz below 0.3 degrees.
+BY_QUALITY = {"neck": (15, 1000.0, 0.035, 15 * math.pi / 180), "Hip": (15, 1000.0, 0.035, 15 * math.pi / 180),
+              "Shoulder": (20, 1500.0, 0.045, 20 * math.pi / 180)}
 MAX_LEAN = 35 * DEG
 SHOULDER_DROOP = 18 * DEG   # shoulder joints lie slightly below the base of the neck
+DROOP_RANGE = (SHOULDER_DROOP - 25 * DEG, SHOULDER_DROOP + 12 * DEG)   # shoulders raised (shrug) up to 25°, lowered up to 12° from the rest
+# The skeleton keeps the base of the neck -> shoulder joint length fixed, so raising a shoulder widens the shoulders (a real shrug narrows them
+# slightly): against the rest droop (frames without a reading hang at it) the shoulder width may change by at most this share, so that
+# the drawn shoulder line stays a bone of fixed length within the 3 % of tools/check_motion.py whatever the player's mix of frames.
+SHRUG_WIDTH = 0.012   # both ends together stay below 2.5 %, whichever the player usually uses
+MAX_PELVIS_TILT = 20 * DEG  # the hip line may tilt this far against the plane square to the trunk (standing on one leg, hip drop in a feint: 5-15°)
 # Body proportions as a share of the "chain" leg (hip-knee-ankle) plus trunk (hip line to shoulder line). The chain is what
 # can be measured most reliably from the detected keypoints; the shares are measured on the keypoints of all
 # players in a scene (spread between players about 0.01) and fit common body proportions
@@ -99,8 +112,13 @@ def limit_arm(u, w, out, chest, up):
     return u2, clamp_cone(w, u2, 150 * DEG)
 
 
-def limit_directions(d, max_lean=MAX_LEAN):
+def limit_directions(d, max_lean=MAX_LEAN, freedom=None):
     """Joint limits for bone directions of the 20-joint skeleton (T, 20, 3); NaN rows are kept.
+
+    freedom (T,) in [0, 1]: how far the frame may keep what only a body-model reading resolves (tools/scene_poses.py: 1 where the player
+    was read, fading to 0 at the borders): the hip line's own tilt against the trunk up to MAX_PELVIS_TILT (hip drop) and the shoulders'
+    droop as read (shrug). Elsewhere (default) the pelvis stays square to the trunk and the shoulders hang at SHOULDER_DROOP: keypoint fits
+    and running patterns are not precise enough for these details and nothing is invented. The legs are limited in the trunk's frame.
 
     Last step before building the figure: smoothing over time can violate limits again
     (thigh and trunk are each smoothed on their own). max_lean: number or per frame (T,)."""
@@ -110,14 +128,17 @@ def limit_directions(d, max_lean=MAX_LEAN):
         return out
     x = unit(d[ok])
     lean = np.broadcast_to(np.asarray(max_lean, float), (len(d),))[ok][:, None]
+    free = np.zeros((int(ok.sum()), 1)) if freedom is None else np.clip(np.asarray(freedom, float), 0, 1)[ok][:, None]
     up = x[:, I["neck"]]
     target = clamp_cone(up, np.broadcast_to([0, 0, 1.0], up.shape), lean)
     x = rotate_to(x, up[:, None], target[:, None])
     up = target
-    left = x[:, I["lHip"]] - x[:, I["rHip"]]
-    left = unit(left - dot(left, up) * up)
+    hips = unit(x[:, I["lHip"]] - x[:, I["rHip"]])
+    left = unit(hips - dot(hips, up) * up)
     fwd = np.cross(left, up)
-    x[:, I["lHip"]], x[:, I["rHip"]] = left, -left
+    tilt = free * np.clip(np.arcsin(np.clip(dot(hips, up), -1, 1)), -MAX_PELVIS_TILT, MAX_PELVIS_TILT)   # pelvis tilt of its own, within the human range
+    line = np.cos(tilt) * left + np.sin(tilt) * up
+    x[:, I["lHip"]], x[:, I["rHip"]] = line, -line
     for side, away in (("l", left), ("r", -left)):
         knee, ankle = I[side + "Knee"], I[side + "Ankle"]
         t2, s2 = limit_leg(x[:, knee], x[:, ankle], left, up, fwd, away)
@@ -130,8 +151,15 @@ def limit_directions(d, max_lean=MAX_LEAN):
     line = np.cos(tilt) * (np.cos(twist) * left + np.sin(twist) * fwd) + np.sin(tilt) * up
     flat = unit(line - dot(line, up) * up)
     chest = np.cross(flat, up)
+    chest_up = unit(up - dot(up, line) * line)   # up of the shoulder girdle: square to the shoulder line
+    read = {side: np.clip(np.arcsin(np.clip(-dot(unit(x[:, I[side + "Shoulder"]]), chest_up), -1, 1)), *DROOP_RANGE) for side in "lr"}
+    lowest = math.acos(min(1.0, math.cos(SHOULDER_DROOP) * (1 + SHRUG_WIDTH)))
+    highest = math.acos(math.cos(SHOULDER_DROOP) * (1 - SHRUG_WIDTH))
     for side, sign in (("l", 1.0), ("r", -1.0)):
-        x[:, I[side + "Shoulder"]] = unit(math.cos(SHOULDER_DROOP) * sign * line - math.sin(SHOULDER_DROOP) * up)
+        # how far the shoulder joint hangs below the base of the neck, as read (a shrug raises it), within the human range and the fixed length
+        droop = free * np.clip(read[side], lowest, highest) + (1 - free) * SHOULDER_DROOP
+        below = chest_up   # the droop is measured against the chest's up, as the viewer's clavicle lift does
+        x[:, I[side + "Shoulder"]] = unit(np.cos(droop) * sign * line - np.sin(droop) * below)
         elbow, wrist = I[side + "Elbow"], I[side + "Wrist"]
         x[:, elbow], x[:, wrist] = limit_arm(x[:, elbow], x[:, wrist], sign * flat, chest, up)
     head = clamp_cone(x[:, I["head"]], up, 45 * DEG)
@@ -139,6 +167,14 @@ def limit_directions(d, max_lean=MAX_LEAN):
     x[:, I["head"]] = head
     out[ok] = x
     return out
+
+
+def caps_only(freedom):
+    """Freedom for the limiter passes after the first: the blend is applied once, later passes only enforce the caps.
+
+    freedom (T,) in [0, 1] or None: 1 where the first pass kept a reading (its pelvis tilt and shoulder droop stay, capped), 0 where it
+    did not (pelvis square to the trunk, shoulders at rest)."""
+    return None if freedom is None else (np.asarray(freedom, float) > 0).astype(float)
 
 
 def limit_joints(p, max_lean=MAX_LEAN):
@@ -267,8 +303,46 @@ def directions_from_h36m(p):
     return d
 
 
-def smooth_directions(d, fps):
-    """Limits the turning speed per bone and smooths; d: (T, 20, 3), NaN = player not present."""
+BLEND_FRAMES = 7   # frames over which the smoothing by quality fades into the fixed filter where readings start or end
+
+
+def fade(read):
+    """Weight (T,) of frames with a reading: 1 inside a stretch of readings, falling to 0 over BLEND_FRAMES towards its borders, 0 without."""
+    read = np.asarray(read, float)
+    return np.clip(convolve_same(read, np.ones(BLEND_FRAMES) / BLEND_FRAMES) * 2 - 1, 0, 1) * read
+
+
+def smooth_directions(d, fps, quality=None):
+    """Limits the turning speed per bone and smooths; d: (T, 20, 3), NaN = player not present.
+
+    quality (T,) in [0, 1] (trust in each frame's body reading, tools/motion_smoothing.py; 0 = no reading): trunk, pelvis and shoulders are
+    then smoothed by it where there are readings (quick movement of clear readings stays, poor ones are smoothed hard); frames without a
+    reading (running patterns, falls, gaps) keep the fixed filter, faded over BLEND_FRAMES at the borders. Without quality every bone
+    gets the fixed filter."""
+    out = _fixed_filter(d, fps)
+    if quality is None or not (np.asarray(quality) > 0).any():
+        return out
+    q = np.nan_to_num(np.asarray(quality, float))
+    weight = fade(q > 0)
+    present = ~np.isnan(d[:, 1, 0])
+    for a, b in segments(present, 1):
+        if not (q[a:b] > 0).any():
+            continue
+        for name in ORDER:
+            key = name if name in SPEED else name[1:]
+            if key not in BY_QUALITY:
+                continue
+            j = I[name]
+            rate, jerk, sigma0, jump = BY_QUALITY[key]
+            y = motion_smoothing.smooth_direction(d[a:b, j], np.maximum(q[a:b], motion_smoothing.FLOOR), fps, jerk, sigma0, jump)
+            y = motion_smoothing.cap_rate(y, rate / fps)
+            w = weight[a:b, None]
+            out[a:b, j] = unit(w * y + (1 - w) * out[a:b, j])
+    return out
+
+
+def _fixed_filter(d, fps):
+    """The fixed filter: rate limit and Butterworth per bone (SPEED)."""
     out = d.copy()
     present = ~np.isnan(d[:, 1, 0])
     for a, b in segments(present, 1):

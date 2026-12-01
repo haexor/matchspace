@@ -69,6 +69,29 @@ def average(x, w):
     return np.where(count >= 0.6 * w, total / np.maximum(count, 1), np.nan)
 
 
+def _acceleration(world, fps):
+    """Acceleration (m/s²) along time of world positions (T, P, 2).
+
+    Every valid stretch of a path is smoothed with the triangular kernel of the two one-second box filters and
+    differentiated twice. Its ends are continued with the slope of the last frames, so neither the clip edge nor a
+    gap produces an impulse; stretches shorter than three frames stay unknown (NaN)."""
+    w = max(int(round(1.0 * fps)) | 1, 3)
+    kernel = np.convolve(np.ones(w) / w, np.ones(w) / w)
+    radius = (len(kernel) - 1) // 2
+    out = np.full(world.shape, np.nan)
+    for p in range(world.shape[1]):
+        path = world[:, p]
+        for a, b in scene_util.segments(np.isfinite(path).all(axis=1), 3):
+            seg = path[a:b]
+            span = min(max(int(round(0.4 * fps)), 2), len(seg) - 1)
+            left = seg[0] - (seg[span] - seg[0]) / span * np.arange(radius, 0, -1)[:, None]
+            right = seg[-1] + (seg[-1] - seg[-1 - span]) / span * np.arange(1, radius + 1)[:, None]
+            padded = np.concatenate([left, seg, right])
+            smooth = np.stack([np.convolve(padded[:, k], kernel, "valid") for k in range(seg.shape[1])], axis=1)
+            out[a:b, p] = np.gradient(np.gradient(smooth, axis=0, edge_order=2), axis=0, edge_order=2) * fps * fps
+    return out
+
+
 def balance(j, n, xy, fps):
     """Distance (m) between the point over which the body would be in balance and the centre of the standing feet.
 
@@ -79,9 +102,7 @@ def balance(j, n, xy, fps):
     world = com[..., :2] + xy
     # Acceleration from the path averaged over one second: shorter fluctuations are measurement noise at the accuracy
     # of the positions (about 0.3 m in the viewing direction) and not a sprint.
-    w = max(int(round(1.0 * fps)) | 1, 3)
-    smooth = average(average(world.reshape(len(world), -1), w), w).reshape(world.shape)
-    acc = np.gradient(np.gradient(smooth, axis=0), axis=0) * fps * fps
+    acc = _acceleration(world, fps)
     zmp = world - com[..., 2:3] / 9.81 * acc
     feet, weight = np.zeros_like(world), np.zeros(world.shape[:2] + (1,))
     for s in "lr":

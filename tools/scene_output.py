@@ -14,6 +14,7 @@ import ball_carry  # noqa: E402
 import ball_motion  # noqa: E402
 import ball_physics  # noqa: E402
 import check_motion  # noqa: E402
+import motion_raw  # noqa: E402
 import scene_quality  # noqa: E402
 import track_file  # noqa: E402
 from own_scene import BALL_REACH, attach_ball  # noqa: E402
@@ -125,6 +126,8 @@ def write_scene(run, game, result) -> list:
         flat[:, ball, 2] = 0 if track is None else np.round(np.nan_to_num(track.z) / tscale)
     atomic_write.atomic_write(out_dir / "tracks.bin", array("h", flat.ravel().tolist()).tofile)
 
+    ids = [base["entities"][i]["id"] for i in slots]
+    motion_raw.write(out_dir, ids, result.raw, total, NAMES, OUT_FPS, run.start)   # raw body-model readings for tools/motion_report.py (local)
     pose_dir = out_dir / "poses"
     pose_dir.mkdir(exist_ok=True)
     per_chunk = CHUNK_FRAMES * len(slots) * J * 3

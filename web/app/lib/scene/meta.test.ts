@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { buildMeta } from './scene.fixture'
-import { parseMeta } from './meta'
+import { parseMeta, previousMotion } from './meta'
 
 const parse = (patch: Record<string, unknown>) => parseMeta({ ...buildMeta({ poses: true }), ...patch })
 
@@ -31,5 +31,18 @@ describe('parseMeta', () => {
   ])('rejects %s', (_name, patch, message) => {
     const raw = patch === null ? null : { ...buildMeta({ poses: true }), ...patch }
     expect(() => parseMeta(raw)).toThrow(message)
+  })
+})
+
+describe('previousMotion', () => {
+  it('names the folder of the previous motion', () => {
+    expect(previousMotion(parse({ motion: { version: 'abc', previous: 'motion.previous/' } }))).toBe('motion.previous/')
+  })
+
+  it('is null without one or for a value that is no plain folder name', () => {
+    expect(previousMotion(parse({}))).toBeNull()
+    expect(previousMotion(parse({ motion: { version: 'abc' } }))).toBeNull()
+    expect(previousMotion(parse({ motion: { previous: '../other/' } }))).toBeNull()
+    expect(previousMotion(parse({ motion: { previous: 'a/b' } }))).toBeNull()
   })
 })

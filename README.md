@@ -143,6 +143,19 @@ players, pulled towards the template when there are few frames and clamped (widt
 The result is stored per player as `build` in `meta.json`. Measured, it scatters only by about ±5 % in the close scene; the thickness of trunk and
 limbs (build) is not seen by the model.
 
+**How lively the motion is, and comparing motion.** `tools/motion_report.py web/data/SCENE` compares, per player and body part (trunk
+lean, twist, pelvis tilt, shoulder tilt, weight over the feet, sideways shift of the path), the motion the viewer plays with the raw body
+model reading (`motion/raw.npz`, written by the pose step): `kept` (share of the measured movement, 0.5–6 Hz), `keptQuick` (its quick part,
+2–6 Hz, where the feints are), `jitter` (above 6 Hz), plus the feint candidates with their video time. `tools/motion_update.py SCENE --
+<arguments of tools/veo_scene.py>` recomputes only the motion (paths and poses) of a finished scene with the run it came from (looks, faces,
+kit stay) and keeps the motion before the first update in `motion.previous/` (`--drop-previous` removes it after acceptance); the report
+with `--previous` prints before → after. The page `/compare?match=SCENE&player=ID&from=S&to=S&speed=0.25` plays one player with the previous
+motion as a see-through ghost next to the original video; `tools/viewer_shot.py SCENE data/work/…/clip.mp4 --page compare --query
+"player=ID&from=S&to=S" --clip` writes it as a clip (only under `data/work/`: it shows minors). The pose chain trusts each body reading by
+its quality (size in the image, occlusion, agreement with the neighbouring frames; `tools/motion_smoothing.py`), lets the pelvis tilt
+and the shoulders rise where the body model read the player, and takes quick sideways weight shifts into the path; running patterns
+without readings lean into curves and with the acceleration, but get no feint that was not measured. Numbers: `specs/018-natural-motion/checks.md`.
+
 **Viewer frame without a window.** `tools/viewer_shot.py SCENE OUTPUT.png --time 3.2 --player own-6 --mode follow` starts the viewer in a
 Chromium via Playwright (with WebGL) and saves an image, for checking pose, texture and contact. In the Nix devShell, browser and
 software graphics (Mesa) come from the atom `com.github.haexmas.atoms.nix-playwright`; the Playwright client has to match the version of the browsers
@@ -396,7 +409,9 @@ order of `entities` (without the ball).
 
 `poses.skeleton` defines joints and bones, the viewer draws whatever is stated there.
 Currently 20 joints: pelvis, neck, head, nose, shoulders, elbows, wrists,
-hips, knees, ankles, heels, toes. If a block or a player in it is missing,
+hips, knees, ankles, heels, toes. The chest frame and the clavicle lift of the
+viewer are derived from the shoulder joints and the neck; no further joints are
+stored. If a block or a player in it is missing,
 the viewer shows the simple figure.
 
 Not yet included: uncertainty per measurement, ball height from real data, freely

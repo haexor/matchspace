@@ -1,15 +1,19 @@
 """Pose from the body model (tools/veo_body.py) into our 20-joint skeleton and into world directions (helper module).
 
-veo_body.py delivers 70 points (MHR70) per person and frame in the camera coordinates of their crop: x to the right, y downwards, z in the viewing direction. Here:
+veo_body.py delivers 70 points (MHR70) per person and frame in the coordinates of the model's own camera: a pinhole camera over the
+whole lens image (focal length `focal`, principal point in the image centre), x to the right, y downwards, z along its optical axis. Here:
  1. Selection and averaging of the points onto our 20 joints (to_skeleton),
- 2. Rotation from the crop into the world (camera_axes): the axes of the crop are the true viewing directions through the centre and
-    the neighbouring pixels; so the rotation is also correct with the lens distortion at the image edge,
+ 2. Rotation into the world: first from the model's camera into the axes the model sees the crop with (model_axes: its own viewing
+    direction through the centre of the box, up to 25 degrees off the optical axis at the image edge), then from the crop into the world
+    (camera_axes): the axes of the crop are the true viewing directions through the centre and the neighbouring pixels; so the rotation
+    is also correct with the lens distortion at the image edge. Without the first step a player off the image centre leans by that
+    angle (sideways and forwards) and faces the wrong way,
  3. Bone directions (pose_limits.directions_of) for the existing chain of smoothing, limits and ground. The bone lengths and the position
     on the pitch do not come from the model but from the measured body height and the path: the model only delivers how the body stands.
 """
 import numpy as np
 
-from scene_util import unit
+from scene_util import segments, unit
 
 # MHR70-Indizes (sam_3d_body/metadata/mhr70.py)
 NOSE, L_EAR, R_EAR, L_SHOULDER, R_SHOULDER, L_ELBOW, R_ELBOW, L_HIP, R_HIP = 0, 3, 4, 5, 6, 7, 8, 9, 10
@@ -44,6 +48,24 @@ def camera_axes(centre_ray, right_ray, down_ray) -> np.ndarray:
     return np.stack([x, y, z], axis=1)
 
 
+def principal_point(kp3d, kp2d, cam_t, focal) -> np.ndarray:
+    """Principal point (2,) of the model's camera of one reading: where its 3D points (shifted by cam_t) project with the focal length
+    onto its 2D points (the model projects them exactly so; the image centre of the lens image)."""
+    p = np.asarray(kp3d, float) + np.asarray(cam_t, float)
+    return np.median(np.asarray(kp2d, float) - focal * p[:, :2] / p[:, 2:3], axis=0)
+
+
+def model_axes(body: dict, r: int, centre) -> np.ndarray:
+    """Axes (3, 3) of the crop around `centre` (pixels) in the model's camera of row r (columns x, y, z as camera_axes). Identity for
+    readings without the model's camera (kp2d, cam_t, focal): those are taken as given in the axes of the crop."""
+    if not all(k in body for k in ("kp2d", "cam_t", "focal")):
+        return np.eye(3)
+    f = float(body["focal"][r])
+    pp = principal_point(body["kp3d"][r], body["kp2d"][r], body["cam_t"][r], f)
+    ray = [np.array([*(np.asarray(p, float) - pp) / f, 1.0]) for p in (centre, centre + [PIXEL_STEP, 0], centre + [0, PIXEL_STEP])]
+    return camera_axes(*ray)
+
+
 def world_joints(body: dict, entity_id: str, total: int, cam, rays, names: list, lens_names=("left", "right")) -> np.ndarray:
     """Joints (total, 20, 3) relative to the pelvis in world axes (x, y pitch, z up); NaN where no person was read.
     body: content of veo_body.py with additionally ids (player per row by index); rays(cam, lens, pixel) -> directions (veo_camera.rays)."""
@@ -58,7 +80,7 @@ def world_joints(body: dict, entity_id: str, total: int, cam, rays, names: list,
         x0, y0, x1, y1 = body["box"][r]
         c = np.array([(x0 + x1) / 2, (y0 + y1) / 2])
         d = rays(cam, lens, [c, c + [PIXEL_STEP, 0], c + [0, PIXEL_STEP]])
-        R = camera_axes(d[0], d[1], d[2])
+        R = camera_axes(d[0], d[1], d[2]) @ model_axes(body, r, c).T
         joints = to_skeleton(body["kp3d"][r][None], names)[0]
         out[f] = (joints - joints[names.index("pelvis")]) @ R.T
     return out
@@ -191,6 +213,33 @@ def position_from_feet(body: dict, entity_id: str, total: int, cam, rays, joints
             votes.append(eye[:2] + t * d[:2] - rel[:2])
         if votes:
             out[f] = np.mean(votes, axis=0)
+    return out
+
+
+PATH_JERK = 1000.0   # m/s^3: how quickly a sideways push may change (motion model of the quick part, tools/motion_smoothing.py)
+PATH_SIGMA = 0.07    # m: noise of the ground point from the model's feet at full quality (about 5 cm RMS above 6 Hz in the close scene)
+PATH_COVER = 0.3     # share of the box covered by another player from which the read feet do not move the path quickly (in a duel the feet
+                     # of both mix, and two quick shifts against each other end in the minimum distance of tools/body_contact.py)
+
+
+def quick_sideways(pos: np.ndarray, seen: np.ndarray, quality: np.ndarray, left: np.ndarray, fps: float, sigma=SMOOTH_FRAMES) -> np.ndarray:
+    """The quick part of the sideways difference between the read ground points `seen` and the path `pos` (both (T, 2)): a weight shift or
+    sidestep in a feint. Across the heading (`left`, (T, 2) unit vectors) the difference is smoothed by the quality of each reading
+    (tools/motion_smoothing.py), minus its slow part (that one refine_position already takes); along the heading nothing is added (the
+    run stays calm). Returns the shift (T, 2); zero where nothing was read."""
+    import motion_smoothing
+    from scipy.ndimage import gaussian_filter1d
+    out = np.zeros_like(pos)
+    across = ((seen - pos) * left).sum(axis=1)
+    q = np.where(np.isnan(across), 0.0, np.nan_to_num(quality))
+    for a, b in segments(~np.isnan(pos[:, 0]), 3):
+        if (q[a:b] > 0).sum() < 3:
+            continue
+        smooth = motion_smoothing.rts_smooth(np.where(q[a:b] > 0, across[a:b], np.nan), q[a:b], fps, PATH_JERK, PATH_SIGMA)
+        ok = ~np.isnan(smooth)
+        filled = np.where(ok, smooth, 0.0)
+        quick = np.where(ok, filled - gaussian_filter1d(filled, sigma, mode="nearest"), 0.0)
+        out[a:b] = quick[:, None] * left[a:b]
     return out
 
 

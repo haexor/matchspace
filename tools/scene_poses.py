@@ -20,6 +20,9 @@ import body_colour  # noqa: E402
 import body_pose  # noqa: E402
 import foot_fit  # noqa: E402
 import foot_planting  # noqa: E402
+import motion_raw  # noqa: E402
+import motion_signals  # noqa: E402
+import motion_smoothing  # noqa: E402
 import overlap  # noqa: E402
 import ground_motion  # noqa: E402
 import pose_fit  # noqa: E402
@@ -58,6 +61,7 @@ class PoseResult:
     position_shift: float = 0.0   # sum of the mean shift of the path by the hip of the body model (m), over players
     position_players: int = 0
     body_bridged: int = 0      # player frames whose pose was bridged between two read frames (occluded)
+    raw: dict = field(default_factory=dict)   # ID -> raw body-model reading before smoothing and limits (tools/motion_raw.py), for the liveliness measurement
 
 
 GAP_SECONDS = 1.5   # s: gaps of the body-model pose (occluded player) up to this length are bridged between the neighbouring frames
@@ -97,6 +101,7 @@ def fit_poses(run, observed, smooth, joints, floor, game) -> PoseResult:
         print(f"Body model: {len(body_data['player'])} persons assigned to the paths, {moved} of them to a different path than the box; "
               f"{dropped} discarded (too far from every path, found twice or wrong shirt colour; shirt colour known for {len(reference)} teams)", flush=True)
     builds = body_build.measure(body_data) if body_data is not None else {}
+    covered = motion_raw.coverage(body_data) if body_data is not None else None
     nearest = np.minimum(np.round(np.arange(total) * ratio).astype(int), n - 1)
     for slot, entity in enumerate(slots):
         pos = xy[:, entity].copy()
@@ -151,23 +156,35 @@ def fit_poses(run, observed, smooth, joints, floor, game) -> PoseResult:
             d = ground_motion.sequence(d, smooth[key]["share"][nearest], lying_now, down & present, way, OUT_FPS)
             result.grounded += int((down & present).sum())
         sam = seen_sam = np.zeros(total, bool)
+        trust = None   # quality of the body reading per frame (tools/motion_smoothing.py); None: fixed smoothing as before
         if body_data is not None:   # pose from the body model, where it has read the player (except on the ground: there the proven sequence)
-            seen_by_model = pose_limits.directions_of(body_pose.world_joints(body_data, e["id"], total, cam, veo_camera.rays, NAMES))
+            reading = motion_raw.readings(body_data, e["id"], total, cam, veo_camera.rays, NAMES, covered)
+            seen_by_model = reading["directions"]
             seen_sam = ~np.isnan(seen_by_model[:, 1, 0]) & present & ~down
+            if seen_sam.any():
+                result.raw[e["id"]] = {k: np.where(seen_sam.reshape((-1,) + (1,) * (v.ndim - 1)), v, np.nan) for k, v in reading.items()}
+                trust = np.where(seen_sam, motion_smoothing.quality(reading["height_px"], reading["occluded"], 1.0), 0.0)
             seen_by_model, bridged = body_pose.fill_gaps(seen_by_model, present & ~down, int(GAP_SECONDS * OUT_FPS))   # occluded: bridge between the neighbours
             sam = seen_sam | bridged
             d[sam] = seen_by_model[sam]
             result.body_frames += int(seen_sam.sum())
             result.body_bridged += int(bridged.sum())
-        d = pose_limits.smooth_directions(pose_limits.limit_turn(d, OUT_FPS), OUT_FPS)
+        d = pose_limits.smooth_directions(pose_limits.limit_turn(d, OUT_FPS), OUT_FPS, trust)
         allowed = lean if key in smooth else pose_limits.MAX_LEAN
-        d = pose_limits.limit_directions(d, allowed)   # smoothing can violate limits again
+        freedom = pose_limits.fade(trust > 0) if trust is not None else None   # pelvis tilt and shrug only where the body model read the player
+        d = pose_limits.limit_directions(d, allowed, freedom)   # smoothing can violate limits again
         d, pos = pose_limits.balance_depth(d, lengths, pos, cam_pos, OUT_FPS, skip=down | sam)   # the model dictates the lean
-        d = pose_limits.limit_directions(d, allowed)
+        d = pose_limits.limit_directions(d, allowed, pose_limits.caps_only(freedom))
         if seen_sam.any():   # position: in a duel the shared box mixes both players and keeps them apart; the model's feet are read per person
             seen_at = body_pose.position_from_feet(body_data, e["id"], total, cam, veo_camera.rays, pose_limits.build(d, lengths), NAMES)
             before = pos.copy()
             pos = body_pose.refine_position(pos, seen_at, seen_sam)
+            if trust is not None:   # weight shifts and sidesteps: the quick sideways part of the read ground point, by its quality
+                left = motion_signals.heading_left(d)[:, :2]
+                free = np.where(np.nan_to_num(reading["occluded"]) < body_pose.PATH_COVER, trust, 0.0)
+                pos = pos + body_pose.quick_sideways(pos, np.where(seen_sam[:, None], seen_at, np.nan), free, left, OUT_FPS)
+            if e["id"] in result.raw:   # ground point the model's feet give, for measuring weight shifts in the path
+                result.raw[e["id"]]["ground"] = np.where(seen_sam[:, None], seen_at, np.nan)
             result.position_shift += float(np.nanmean(np.linalg.norm(pos - before, axis=1)[seen_sam]))
             result.position_players += 1
         for a, b in segments(present, 6):
@@ -175,7 +192,7 @@ def fit_poses(run, observed, smooth, joints, floor, game) -> PoseResult:
         xy[:, entity] = pos
         joint_pos, before, after, count = foot_planting.plant_feet(pose_limits.build(d, lengths), pos, OUT_FPS, lengths, skip=down)
         # Pinning the feet can overstretch the hip: apply the limits one last time (the foot then yields)
-        joint_pos = pose_limits.build(pose_limits.limit_directions(pose_limits.directions_of(joint_pos), allowed), lengths)
+        joint_pos = pose_limits.build(pose_limits.limit_directions(pose_limits.directions_of(joint_pos), allowed, pose_limits.caps_only(freedom)), lengths)
         joint_pos = np.where(down[:, None, None], joint_pos, pose_selfcontact.keep_arms_out(joint_pos))   # hands and forearms not through the own trunk (on the ground: different position, stays)
         if foot_out is not None and not sam.any():   # heel and toe from the image instead of from the running direction
             joint_pos, fed = foot_fit.apply(joint_pos, pos, foot_out, lens_feet, cam, NAMES, veo_camera.rays)

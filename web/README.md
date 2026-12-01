@@ -1,7 +1,7 @@
 # MatchSpace web app
 
 Nuxt 4 single-page app (`ssr: false`, static `generate`) with `@nuxtjs/i18n` (German default, English) and the UI layer
-`@haex-space/ui`. Routes: `/` (match viewer), `/player`, `/play`, `/squad` (every figure of a scene in the T-pose), `/review`. The scene data live in `data/<scene>` and the
+`@haex-space/ui`. Routes: `/` (match viewer), `/player`, `/play`, `/squad` (every figure of a scene in the T-pose), `/compare` (one player's motion with the previous one as a ghost, from `tools/motion_update.py`), `/review`. The scene data live in `data/<scene>` and the
 models in `models/`; both stay next to the app, are git-ignored and are never copied into the build.
 
 ```bash
@@ -43,6 +43,7 @@ parseMatchQuery(q): MatchQuery   // match='game1', far, player|null, kit, t|null
 parsePlayerQuery(q): PlayerQuery // match, far, player|null, kit, figure, fx, frame|null (null: middle of the scene), tpose, turn, layer, cam|null
 parseSquadQuery(q): SquadQuery   // match, far, kit, figure, fx, turn, side ('front' | 'back')
 parsePlayQuery(q): PlayQuery     // match, far, player|null, kit
+parseCompareQuery(q): CompareQuery // match, far, player|null, kit, figure, fx, from|null, to|null (scene seconds), speed (0.25 | 0.5 | 1, default 0.25), ghost
 parseReviewQuery(q): ReviewQuery // spot|null (1-based; the page checks the upper bound)
 type CameraMode = 'free' | 'follow' | 'fp'; type LookMode = 'body' | 'sticks' | 'simple'; type Layer = 'both' | 'skin' | 'cloth'
 type CameraShot = { height; distance; turn; aside }   // cam=height,distance,turn[,aside]
@@ -127,4 +128,4 @@ all scene pages), `viewer` (page `/`: title, status.summary, status.pose.*, help
 look.*, topview.*, clock), `player` (title, heading, pose, turn, kit, layer.*, wire, play.link, status.*), `play` (title, heading,
 tpose.link, hud.speed, help.*, status.*, rating.*), `review` (title, scene.placeholder, repeat.*, hint + hintBoxes + hintBefore,
 keys.*, kind.*, empty, documentTitle, progress, autoNote, question.*, button.*, mapping.*, proposal.*, error.notSaved, warning.prefix,
-phase.*, box.estimated). Add a key to both files in the same change; do not reuse a page's keys from another page except `common` and `scene`.
+phase.*, box.estimated), `compare` (title, heading, player, range, speed, ghost, play, pause, time, noPrevious, previousFailed, legend, export). Add a key to both files in the same change; do not reuse a page's keys from another page except `common` and `scene`.

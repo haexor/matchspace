@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseMatchQuery, parsePlayQuery, parsePlayerQuery, parseReviewQuery, parseSquadQuery } from './query'
+import { compareFrames, parseCompareQuery, parseMatchQuery, parsePlayQuery, parsePlayerQuery, parseReviewQuery, parseSquadQuery } from './query'
 
 describe('parseMatchQuery', () => {
   it('has the defaults of the previous viewer for an empty query', () => {
@@ -101,5 +101,35 @@ describe('parseReviewQuery', () => {
 
   it('has no spot by default', () => {
     expect(parseReviewQuery({}).spot).toBeNull()
+  })
+})
+
+describe('parseCompareQuery', () => {
+  it('has defaults: whole scene, quarter speed, ghost on', () => {
+    const q = parseCompareQuery({ match: 'veo-szene-nah-ki' })
+    expect(q).toMatchObject({ match: 'veo-szene-nah-ki', player: null, from: null, to: null, speed: 0.25, ghost: true, figure: 'template', fx: true })
+  })
+
+  it('reads range, speed, player and ghost', () => {
+    expect(parseCompareQuery({ player: 'own-6', from: '3.2', to: '4.4', speed: '0.5', ghost: '0' }))
+      .toMatchObject({ player: 'own-6', from: 3.2, to: 4.4, speed: 0.5, ghost: false })
+  })
+
+  it('falls back on invalid values', () => {
+    const q = parseCompareQuery({ from: '-1', to: 'x', speed: '3' })
+    expect(q).toMatchObject({ from: null, to: null, speed: 0.25 })
+    expect(parseCompareQuery({ from: '5', to: '4' }).to).toBeNull()
+  })
+})
+
+describe('compareFrames', () => {
+  it('keeps a start inside the track', () => {
+    expect(compareFrames(1, null, 25, 250)).toEqual({ first: 25, last: 249 })
+    expect(compareFrames(3.2, 4.4, 25, 250)).toEqual({ first: 80, last: 110 })
+  })
+
+  it('clamps a start beyond the track to its final frame', () => {
+    expect(compareFrames(20, null, 25, 250)).toEqual({ first: 249, last: 249 })
+    expect(compareFrames(20, 30, 25, 250)).toEqual({ first: 249, last: 249 })
   })
 })

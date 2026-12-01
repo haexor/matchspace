@@ -177,6 +177,41 @@ export function parseSquadQuery(q: RawQuery): SquadQuery {
   }
 }
 
+/** Playback speeds of /compare. */
+export const COMPARE_SPEEDS = [0.25, 0.5, 1] as const
+export type CompareSpeed = (typeof COMPARE_SPEEDS)[number]
+
+/** `/compare`: one player's current motion with the previous one as a ghost (tools/motion_update.py keeps it). */
+export interface CompareQuery extends SceneQuery {
+  /** Range in scene seconds; null: from the start / to the end. */
+  from: number | null
+  to: number | null
+  speed: CompareSpeed
+  /** ghost=0 hides the previous motion. */
+  ghost: boolean
+}
+
+export function parseCompareQuery(q: RawQuery): CompareQuery {
+  const from = numberParam(q, 'from', null)
+  const to = numberParam(q, 'to', null)
+  const speed = numberParam(q, 'speed', 0.25)
+  return {
+    ...sceneQuery(q),
+    from: from !== null && from >= 0 ? from : null,
+    to: to !== null && to >= 0 && (from === null || to > from) ? to : null,
+    speed: COMPARE_SPEEDS.find((s) => s === speed) ?? 0.25,
+    ghost: text(q, 'ghost') !== '0',
+  }
+}
+
+/** Frame range of `/compare`: `from`/`to` in scene seconds, clamped to the loaded track (0 to its final frame). */
+export function compareFrames(from: number | null, to: number | null, fps: number, frames: number): { first: number, last: number } {
+  const end = Math.max(0, frames - 1)
+  const first = Math.min(end, Math.max(0, Math.round((from ?? 0) * fps)))
+  const last = Math.max(first, Math.min(end, to === null ? end : Math.round(to * fps)))
+  return { first, last }
+}
+
 /** `/review`: the disputed spots of a scene (served by tools/review_server.py). */
 export interface ReviewQuery {
   /** Spot to open, counted from 1; the page checks it against the number of spots. */
