@@ -22,7 +22,8 @@ SCENE is the folder under web/data/ (for example veo-scene-close-own). The origi
 (window.__compare) and the images are encoded with ffmpeg at 25 fps of playback time times the speed of --query (speed=0.25 default).
 --penetration (match viewer): runs the garment penetration check of the template figure (window.__figureCheck with check=1, feature 017 SC-004)
 on every --step-th frame, writes its result as JSON and prints one line per figure and the verdict against the target (fewer than 1 % of the
-checked frames per figure with body more than 2 mm outside its garments); exit status 1 when a figure misses the target.
+checked frames per figure with body more than 2 mm outside its garments); exit status 1 when a figure misses the target, 3 when the check
+is incomplete (a pose chunk could not be loaded, or a figure has no checked frame): then the result says nothing about the target.
 """
 import argparse
 import http.server
@@ -198,35 +199,74 @@ def penetration_query(extra=""):
     return PENETRATION_QUERY + (f"&{extra}" if extra else "")
 
 
-def penetration_pass(result):
-    """SC-004: every figure's share of violating frames below the target (window.__figureCheck's `target`)."""
-    return all(f["share"] < result["target"] for f in result["figures"])
+PENETRATION_EXIT = {"pass": 0, "fail": 1, "incomplete": 3}
+
+
+def _incomplete(figure):
+    """Why a figure was not fully checked (window.__figureCheck's `incomplete`), also for a figure without checked frames."""
+    return figure.get("incomplete") or (None if figure["frames"] else "noFrames")
+
+
+def penetration_verdict(result):
+    """SC-004: 'pass' when every figure's share of violating frames is below the target (window.__figureCheck's `target`), 'fail' when one
+    reaches it, 'incomplete' when there is no figure, a pose chunk could not be loaded or a figure was not fully checked."""
+    figures = result["figures"]
+    if not figures or result.get("failedChunks") or any(_incomplete(f) for f in figures):
+        return "incomplete"
+    return "pass" if all(f["share"] < result["target"] for f in figures) else "fail"
+
+
+def penetration_exit(result):
+    """Exit status for a check result: 0 pass, 1 target missed, 3 incomplete."""
+    return PENETRATION_EXIT[penetration_verdict(result)]
 
 
 def _short(name):
     return name.removeprefix("Garment_")
 
 
+def _incomplete_note(figure, sampled):
+    if _incomplete(figure) == "poseChunks":
+        unloaded = figure.get("unloaded", 0)
+        if unloaded:
+            return f"  INCOMPLETE: pose chunks of {unloaded} of {sampled} frames not loaded"
+        return "  INCOMPLETE: a pose chunk before the first posed frame not loaded (fit frame uncertain)"
+    return f"  INCOMPLETE: no frame checked (no pose in the data in {figure.get('noPose', sampled)} of {sampled} frames)"
+
+
 def penetration_lines(result):
-    """Readable report of a window.__figureCheck result: one line per figure (worst share first) and the verdict."""
-    target, tolerance = result["target"], result["tolerance"]
-    lines = [f"penetration check: {result['frames']} frames at a step of {result['step']}; a frame fails for a figure when body lies more than "
+    """Readable report of a window.__figureCheck result: one line per figure (incomplete ones first, then worst share first) and the verdict."""
+    target, tolerance, sampled = result["target"], result["tolerance"], result["frames"]
+    lines = [f"penetration check: {sampled} frames at a step of {result['step']}; a frame fails for a figure when body lies more than "
              f"{tolerance * 1000:g} mm outside its garments along the normal; target: below {target:.0%} of the figure's frames "
              f"({result['seconds']:.0f} s)"]
-    figures = sorted(result["figures"], key=lambda f: (-f["share"], -(f["worst"] or {}).get("depth", 0), f["id"]))
+    figures = sorted(result["figures"], key=lambda f: (not _incomplete(f), -f["share"], -(f["worst"] or {}).get("depth", 0), f["id"]))
     width = max((len(f["id"]) for f in figures), default=0)
     for f in figures:
-        mark = "FAIL" if f["share"] >= target else "ok  "
+        mark = "INC " if _incomplete(f) else "FAIL" if f["share"] >= target else "ok  "
         line = f"  {mark} {f['id']:<{width}}  {f['preset'] or '?':<13} {f['violations']:>3}/{f['frames']:<3} frames {f['share']:6.1%}"
+        if f.get("fitFrame") is not None:
+            line += f"  fit at frame {f['fitFrame']}"
         worst = f["worst"]
         if worst:
             line += f"  deepest {worst['depth'] * 1000:.1f} mm at frame {worst['frame']} ({_short(worst['garment'])}, vertex {worst['vertex']}, {worst['bone']})"
         if f["byGarment"]:
             line += "  frames by garment: " + ", ".join(f"{_short(g)} {n}" for g, n in sorted(f["byGarment"].items(), key=lambda kv: -kv[1]))
+        if _incomplete(f):
+            line += _incomplete_note(f, sampled)
         lines.append(line)
-    failed = sum(f["share"] >= target for f in result["figures"])
-    verdict = "PASS" if penetration_pass(result) else "FAIL"
-    lines.append(f"verdict: {verdict} ({failed} of {len(result['figures'])} figures at or above {target:.0%})")
+    count = len(result["figures"])
+    verdict = penetration_verdict(result)
+    if verdict == "incomplete":
+        missing = sum(bool(_incomplete(f)) for f in result["figures"])
+        chunks = result.get("failedChunks") or []
+        detail = f"{missing} of {count} figures not fully checked" if count else "no figure checked"
+        if chunks:
+            detail += f"; pose chunk{'s' if len(chunks) > 1 else ''} " + ", ".join(str(c) for c in chunks) + " not loaded"
+        lines.append(f"verdict: INCOMPLETE ({detail}; says nothing about the target)")
+    else:
+        failed = sum(f["share"] >= target for f in result["figures"])
+        lines.append(f"verdict: {verdict.upper()} ({failed} of {count} figures at or above {target:.0%})")
     return lines
 
 
@@ -310,8 +350,9 @@ def main():
         print(f"-> {out}")
     for line in problems[:10]:
         print(line)
-    if problems or (penetration is not None and not penetration_pass(penetration)):
-        raise SystemExit(1)
+    code = penetration_exit(penetration) if penetration is not None else 0
+    if code or problems:
+        raise SystemExit(code or 1)
 
 
 if __name__ == "__main__":
