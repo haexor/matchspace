@@ -80,6 +80,22 @@ SC-001's 600 s (two regions, each about as long as the single one before); camer
 - SC-003 against this baseline: ΔE all ≤ 13.29 (−30 %), outline overlap ≥ 0.512 (+5 points).
 - The left-only baseline is kept locally as `fidelity/baseline-left-only.json`.
 
+### US2: girth classes and kits of their own (2026-12-01)
+
+- `body_girth.py` (both lenses, every 2nd frame, YOLO 3.5 min on the CPU): 19 of 20 figures measured (the referee has no keypoints);
+  slim opponent-1001, own-1003, own-1006, own-1007; broad opponent-15, -1008, -1009, -1011, own-1008; average 5 measured, 5 kept at
+  average because their split halves disagree. own-1003 and own-1008 rest almost only on side frames (chest depth).
+- Figures `youth-14-male-slim` (weight 0.25, muscle 0.5) and `-broad` (weight 0.7, muscle 0.65) built locally, 7.1 MB each.
+  Penetration check (step 5): every slim and broad figure 0 % except opponent-1011 (broad) 1 of 50 frames (boots, 2.2 mm); referee-1001
+  and own-15 fail as before (017 T057).
+- `keeper_role.py`: three people in black, ΔE 28-33 from both teams: opponent-1002 (in front of the left goal) and opponent-1008 (in
+  front of the right goal) goalkeepers; opponent-1011 beside the pitch (y ≈ 28 m), the goalkeeper role the scene's build had given
+  it removed. opponent-1008 is tracked as opponent while keeping the other goal: team left unchanged (owner).
+- Report `--against baseline` (viewer rebuilt; 1008 s, 8.4 min per lens): ΔE all 18.98 → 17.10, shirt 17.93 → 12.11, shorts 16.99 →
+  16.21, skin 21.16 → 21.60, hair 15.17 → 15.04, socks 22.48 → 22.60; overlap 0.462 → 0.463; position unchanged; worse: none. The three
+  black kits: shirt ΔE about 40 → 2-3. A report run with a viewer build older than its sources measured the old viewer: the report now
+  refuses such a build.
+
 ## Owner decisions (plan "Owner decisions needed")
 
 | # | Question | Answer |
