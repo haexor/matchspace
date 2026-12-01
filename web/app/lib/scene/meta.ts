@@ -29,6 +29,12 @@ export interface PlayerEntity {
   number?: number | null
   label?: string
   role?: string
+  /** A kit of the player's own measured from the video (goalkeeper or beside the pitch; tools/keeper_role.py): sRGB hex colours. */
+  kit?: { shirt: string, shorts: string, socks: string }
+  /** Body preset of the player's girth class (tools/body_girth.py), before the team's preset. */
+  figure?: string
+  /** Girth measured from the video (tools/body_girth.py). */
+  build?: { girth?: number | null, girthClass?: 'slim' | 'average' | 'broad', girthFrames?: { front: number, side: number }, [key: string]: unknown }
   [key: string]: unknown
 }
 

@@ -50,7 +50,7 @@ export function createLooks(meta, base, onWarning = () => {}) {
   }
   /** Clothing of a player from the sheet of his team: texture with his shirt number, sleeve length of the team's shirt, plus what he additionally wears according to the texture (base layer, gloves, boots); null without a sheet. */
   function kitFor(entity) {
-    if (entity.role === 'goalkeeper') return null;      // the goalkeeper wears a different shirt than his sheet (no sheet: plain colour, see outfitOf)
+    if (entity.role === 'goalkeeper' || entity.kit) return null;      // a goalkeeper or a kit of their own (tools/keeper_role.py): plain colours, see outfitOf
     const sheet = kitSheets.get(entity.team), meta = LOOKS?.kit?.teams?.[entity.team];
     if (!sheet || !meta) return null;
     if (!kitCache.has(entity.id)) {
@@ -116,9 +116,9 @@ export function createLooks(meta, base, onWarning = () => {}) {
   }
 
   function kitOf(entity) {
-    const team = meta.teams[entity.team];
-    const shirt = new THREE.Color(team.kit?.shirt ?? team.color);
-    return { shirt, shorts: new THREE.Color(team.kit?.shorts ?? shirt.clone().multiplyScalar(0.4)), socks: new THREE.Color(team.kit?.socks ?? team.color) };
+    const team = meta.teams[entity.team], own = entity.kit;      // own: measured from the video (tools/keeper_role.py)
+    const shirt = new THREE.Color(own?.shirt ?? team.kit?.shirt ?? team.color);
+    return { shirt, shorts: new THREE.Color(own?.shorts ?? team.kit?.shorts ?? shirt.clone().multiplyScalar(0.4)), socks: new THREE.Color(own?.socks ?? team.kit?.socks ?? team.color) };
   }
 
   /** The body model of a figure, dressed and textured as the scene says (factory: result of loadAvatars). */
@@ -128,7 +128,7 @@ export function createLooks(meta, base, onWarning = () => {}) {
     if (hair?.colour) kit.hair = new THREE.Color().setRGB(hair.colour[0] / 255, hair.colour[1] / 255, hair.colour[2] / 255, THREE.SRGBColorSpace);
     else if (look) kit.hair = hairOf(look);
     if (hair?.style) kit.hairStyle = hair.style;
-    return factory.create(kit, entity.label ? null : entity.number, entity.id, look, outfitOf(entity), { team: entity.team });      // the template chooses its preset by team
+    return factory.create(kit, entity.label ? null : entity.number, entity.id, look, outfitOf(entity), { team: entity.team, figure: entity.figure });      // the template chooses its preset: girth class, else team
   }
 
   return { loadLooks, lookOf, hairOf, kitOf, outfitOf, avatarFor };
