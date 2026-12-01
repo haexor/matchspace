@@ -56,6 +56,7 @@ function release() {
       :assets="assets"
       :player-id="player"
       :fx="q.fx"
+      :quality="q.quality"
       @loaded="onLoaded"
       @figure="(id, look) => (figure = { id, look })"
       @status="(s) => (stageStatus = s)"

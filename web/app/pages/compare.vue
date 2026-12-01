@@ -105,6 +105,7 @@ watchDebounced([player, speed, ghost], writeQuery, { debounce: 150 })
         :speed="speed"
         :ghost="ghost"
         :fx="q.fx"
+      :quality="q.quality"
         @loaded="onLoaded"
         @frame="(f) => (frame = f)"
         @sampled="(f) => (sampled = f)"

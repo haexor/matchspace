@@ -45,7 +45,7 @@ function syncReference(): void {
   if (showReference.value && scene.value) reference.value?.sync(scene.value.time(), view.playing, view.speed)
 }
 
-const { status } = useThreeStage(host, async (stage) => {
+const { status, slow } = useThreeStage(host, async (stage) => {
   const loaded = await assets.load(stage.onDispose)
   track.value = loaded.track
   base.value = loaded.base
@@ -84,7 +84,7 @@ const { status } = useThreeStage(host, async (stage) => {
     }) })
   }
   return (dt) => matchScene.update(dt)
-}, { fx: q.fx })
+}, { fx: q.fx, quality: q.quality })
 onBeforeUnmount(() => {
   Reflect.deleteProperty(window, '__bake')
   Reflect.deleteProperty(window, '__figureCheck')
@@ -154,6 +154,7 @@ useEventListener(window, 'keydown', (e: KeyboardEvent) => {
   <div class="fixed inset-0 overflow-hidden text-sm">
     <div ref="host" class="absolute inset-x-0 top-0 touch-none [&_canvas]:block" :style="{ height: stageHeight }" />
     <template v-if="q.ui">
+      <QualityHint :slow="slow" :quality="q.quality" />
       <SceneInfo :track="track" :status="status" :can-open-anyway="canOpenAnyway" @open-anyway="openAnyway" />
       <ReferenceVideo
         v-if="referenceMeta"

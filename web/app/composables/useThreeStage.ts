@@ -2,6 +2,8 @@ import * as THREE from 'three'
 import { SceneLoadError } from '~/lib/scene/track'
 import { createPostfx, postfxOptions } from '~/lib/scene/postfx'
 import type { Grade } from '~/lib/scene/postfx'
+import { isSlow, LEVELS } from '~/lib/scene/quality'
+import type { Quality } from '~/lib/scene/quality'
 import { createFrameMeter } from '~/lib/scene/frame-meter'
 
 export type StageStatus = 'loading' | 'ready' | 'error'
@@ -29,6 +31,8 @@ export interface StageOptions {
   toneMappingExposure?: number
   /** fx=1 of the address: ambient occlusion and edge smoothing (lib/scene/postfx.ts); false renders directly. */
   fx?: boolean
+  /** quality of the address (lib/scene/quality.ts): the post-processing settings of the level; default standard. */
+  quality?: Quality
 }
 
 /**
@@ -46,6 +50,9 @@ export function useThreeStage(
   options: StageOptions = {},
 ) {
   const status = ref<StageStatus>('loading')
+  /** Two measuring windows in a row above the frame-time limit (lib/scene/quality.ts): the page names the lower level. */
+  const slow = ref(false)
+  const windows: number[] = []
   const error = shallowRef<unknown>(null)
   useHead({ htmlAttrs: { 'data-viewer-state': status } })
 
@@ -94,7 +101,7 @@ export function useThreeStage(
     observer.observe(el)
     resize()
 
-    const fx = postfxOptions(options.fx ?? false)
+    const fx = postfxOptions(options.fx ?? false, LEVELS[options.quality ?? 'standard'].postfx ?? {})
     const postfx = fx ? createPostfx(r, scene, camera, fx) : null
     if (postfx) {
       resizers.unshift((width, height) => postfx.setSize(width, height))
@@ -114,7 +121,11 @@ export function useThreeStage(
     const meter = createFrameMeter()
     r.setAnimationLoop((now: number) => {
       const mean = meter.tick(now)
-      if (mean !== null) document.documentElement.dataset.frameMs = mean.toFixed(1)      // tools/viewer_shot.py --frame-time
+      if (mean !== null) {
+        document.documentElement.dataset.frameMs = mean.toFixed(1)      // tools/viewer_shot.py --frame-time
+        windows.push(mean)
+        slow.value = isSlow(windows, options.quality ?? 'standard')
+      }
       const dt = Math.max(0, (now - last) / 1000)
       last = now
       frame(dt, now)
@@ -138,5 +149,5 @@ export function useThreeStage(
   })
   onBeforeUnmount(teardown)
 
-  return { status, error }
+  return { status, error, slow }
 }

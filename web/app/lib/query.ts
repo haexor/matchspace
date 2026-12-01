@@ -1,5 +1,7 @@
 // URL query of the pages, parsed once into a typed options object. Every parser takes the route query
 // (vue-router's `route.query` fits) and never throws: a parameter that is missing or invalid gives its default.
+import { parseQuality } from './scene/quality'
+import type { Quality } from './scene/quality'
 
 /** The shape of vue-router's LocationQuery; a repeated parameter arrives as an array, a bare `?name` as null. */
 export type RawQuery = Record<string, string | null | Array<string | null> | undefined>
@@ -54,8 +56,10 @@ export interface SceneQuery {
   kit: boolean
   /** figure=legacy shows the previous body model. */
   figure: Figure
-  /** fx=0 renders without ambient occlusion, edge smoothing and the physical skin and fabric shading. */
+  /** False at quality low (fx=0): no ambient occlusion, edge smoothing and physical skin and fabric shading. */
   fx: boolean
+  /** quality=high|standard|low (scene/quality.ts); fx=0 is low, fx=1 high, standard by default. */
+  quality: Quality
   /** face=video: no image-AI face for anyone, every figure shows its standard face (019 US4); face=ai (default): the image-AI face where
    *  the video holds enough information about it (tools/face_standard.py). */
   face: FaceLayer
@@ -65,13 +69,15 @@ export const FACE_LAYERS = ['ai', 'video'] as const
 export type FaceLayer = typeof FACE_LAYERS[number]
 
 function sceneQuery(q: RawQuery): SceneQuery {
+  const quality = parseQuality(text(q, 'quality') || null, has(q, 'fx') ? text(q, 'fx') : null)
   return {
     match: text(q, 'match') || DEFAULT_MATCH,
     far: text(q, 'far') === '1',
     player: text(q, 'player') || null,
     kit: text(q, 'kit') !== '0',
     figure: choice(q, 'figure', FIGURES, 'template'),
-    fx: text(q, 'fx') !== '0',
+    fx: quality !== 'low',
+    quality,
     face: choice(q, 'face', FACE_LAYERS, 'ai'),
   }
 }

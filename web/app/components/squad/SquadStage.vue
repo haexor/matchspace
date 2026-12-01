@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { Quality } from '~/lib/scene/quality'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { numberSprite } from '~/lib/scene/props'
@@ -18,6 +19,8 @@ const props = defineProps<{
   side: Side
   /** fx=0 of the address: no post-processing (read when the stage is built). */
   fx: boolean
+  /** quality of the address (lib/scene/quality.ts, read when the stage is built). */
+  quality: Quality
 }>()
 
 const emit = defineEmits<{
@@ -27,7 +30,7 @@ const emit = defineEmits<{
 }>()
 
 const host = ref<HTMLElement | null>(null)
-const { status } = useThreeStage(host, build, { camera: { fov: 38, near: 0.1, far: 200 }, shadowType: THREE.PCFShadowMap, fx: props.fx })
+const { status, slow } = useThreeStage(host, build, { camera: { fov: 38, near: 0.1, far: 200 }, shadowType: THREE.PCFShadowMap, fx: props.fx, quality: props.quality })
 watch(status, (s) => emit('status', s), { immediate: true })
 
 const TURN_SPEED = 0.5 // radians per second
@@ -144,4 +147,5 @@ async function build({ renderer, scene, camera, onDispose }: Stage): Promise<Fra
 
 <template>
   <div ref="host" class="absolute inset-0" />
+  <QualityHint :slow="slow" :quality="quality" />
 </template>
