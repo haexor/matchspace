@@ -300,12 +300,14 @@
       "alongM": "Position along the view (m)",
       "iou": "Outline overlap",
       "ballM": "Ball (m)",
-      "deltaE.all": "Colour difference, all (ΔE)",
-      "deltaE.shirt": "Shirt colour (ΔE)",
-      "deltaE.shorts": "Shorts colour (ΔE)",
-      "deltaE.socks": "Socks colour (ΔE)",
-      "deltaE.skin": "Skin colour (ΔE)",
-      "deltaE.hair": "Hair colour (ΔE)"
+      "deltaE": {
+        "all": "Colour difference, all (ΔE)",
+        "shirt": "Shirt colour (ΔE)",
+        "shorts": "Shorts colour (ΔE)",
+        "socks": "Socks colour (ΔE)",
+        "skin": "Skin colour (ΔE)",
+        "hair": "Hair colour (ΔE)"
+      }
     },
     "column": {
       "measure": "Measure",
@@ -331,7 +333,7 @@
     "moment": "Frame {frame} ({time} s)",
     "moments": "Moments",
     "player": "Player",
-    "strip": "Video | render | difference (render outline cyan, video mask magenta)",
+    "strip": "Video – render – difference (render outline cyan, video mask magenta)",
     "numbers": "Position {position} m · overlap {iou} · shirt ΔE {shirt}",
     "ball": "Ball: {error}",
     "ballNot": "Ball: not measurable",

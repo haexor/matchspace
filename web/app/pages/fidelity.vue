@@ -15,6 +15,10 @@ const router = useRouter()
 const q = parseFidelityQuery(route.query)
 useHead({ title: () => t('fidelity.title') })
 
+// the language-independent ready signal of tools/viewer_shot.py, as on the 3D pages
+const state = ref<'loading' | 'ready' | 'error'>('loading')
+useHead({ htmlAttrs: { 'data-viewer-state': state } })
+
 const report = shallowRef<FidelityReport | null>(null)
 const missing = ref(false)
 const folder = ref('')
@@ -27,11 +31,14 @@ onMounted(async () => {
     const response = await fetch(`${folder.value}${reportFile(q.run)}`, { cache: 'no-cache' })
     if (response.status === 404) {
       missing.value = true
+      state.value = 'ready'
       return
     }
     if (!response.ok) throw new Error(`${response.status} ${response.statusText}`)
     report.value = parseFidelityReport(await response.json())
+    state.value = 'ready'
   } catch (error) {
+    state.value = 'error'
     toast.error(t('fidelity.error', { message: error instanceof Error ? error.message : String(error) }), { id: 'fidelity-load' })
   }
 })
