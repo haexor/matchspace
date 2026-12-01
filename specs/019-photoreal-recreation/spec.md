@@ -250,8 +250,10 @@ summary counts match the sum over all figures.
 - **SC-002**: A deliberate shift of all players by 1 m is shown by the report as a drop of the position measure and names the
   affected moments.
 - **SC-003**: Against the baseline report taken at the start of this feature, the mean colour difference of the demo scene's
-  figures drops by at least 30 % and the mean outline overlap rises by at least 15 percentage points; no single measure
-  worsens beyond its tolerance. (Targets are confirmed or corrected by the owner after the baseline, see Assumptions.)
+  figures drops by at least 30 % (baseline ΔE 19.6 → at most 13.7) and the mean outline overlap rises by at least 5
+  percentage points (0.47 → at least 0.52); no single measure worsens beyond its tolerance. (Targets confirmed by the owner
+  after the baseline, 2026-12-01: the overlap target was lowered from 15 to 5 points because overlap depends mostly on depth
+  and pose, which one camera cannot fix and motion is out of scope.)
 - **SC-004**: In close-ups at device scale 3, none of the 20 figures shows blotches, specks or seam lines on shirt, shorts or
   socks, and every collar is a clean rib band (owner check on the squad page, front and back).
 - **SC-005**: For 10 moments chosen by the owner, he rates at least 8 as "recognisably the same moment with the same players"
@@ -269,8 +271,8 @@ summary counts match the sum over all figures.
   are measured, not fixed, in this feature unless they block the measurement.
 - One camera perspective limits what can be measured (hidden sides of bodies, depth); the report states this rather than
   hiding it.
-- The numeric targets of SC-003 are first estimates. After the baseline run the owner confirms or corrects them before work on
-  User Stories 2 to 4 starts.
+- The numeric targets of SC-003 were first estimates; the owner confirmed them after the baseline run (colour −30 % kept,
+  overlap lowered to +5 points).
 - Face detail below the video's resolution can only be invented; the owner accepts this as long as it is marked and
   switchable.
 - Presets, kit sheets and image-AI views of the demo scene already exist locally; no new paid image-AI calls are needed for the

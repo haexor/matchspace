@@ -55,13 +55,17 @@ Camera self-check: pitch lines 1.27 px apart (limit 1.5).
 - `/fidelity?match=veo-szene-nah-ki` (screenshot under `data/work/fidelity-dev/`): summary with floors, tolerances and changes, moments
   strip, per moment the players worst first with their strips, the not measurable ones with reasons, the circularity note (FR-006).
 
+- Two lenses (T032 note): the Veo's lenses sit 7.8 cm apart with axes 90° apart, so they split the pitch rather than give a second
+  view; the comparison uses the lens holding most of the scene (`scene_reference.region`). A scene spanning both lenses needs one
+  region per lens (not built yet; the demo scene lies wholly in the left lens).
+
 ## Owner decisions (plan "Owner decisions needed")
 
 | # | Question | Answer |
 |---|---|---|
-| 1 | SC-003 targets after the baseline | open |
+| 1 | SC-003 targets after the baseline | 2026-12-01: colour −30 % kept (ΔE ≤ 13.7); overlap lowered to +5 points (≥ 0.52) |
 | 2 | Kit colour gap: marked per-team correction, regeneration with measured colours, or accept | open |
 | 3 | Video-only face: generic template face (marked default) or featureless | open |
 | 4 | Girth in three preset classes | open |
 | 5 | Paid regeneration of failing kit sheets and a long-sleeved sheet | open |
-| 6 | Moments: 10 evenly spread or the owner's own 10 | open |
+| 6 | Moments: 10 evenly spread or the owner's own 10 | 2026-12-01: 10 evenly spread (12, 38, …, 238) |
