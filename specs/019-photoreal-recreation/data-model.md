@@ -75,7 +75,8 @@ Invariant: a `notMeasurable` entry has no measures and never enters a mean.
 | `ambient` | `{ colour: [r, g, b], share }`: sky light colour (linear) and its share of the ground irradiance (from shadow contrast) |
 | `sunColour` | `[r, g, b]` linear |
 | `softness` | `{ penumbraM, contrast }` |
-| `grade` | `{ matrix: 3 × 3, offset: [3] }` or `null` (not needed) |
+| `grade` | `{ matrix: 3 × 3, offset: [3] }` or `null` (not needed, or not applied): the viewer applies it to the whole picture |
+| `gradeCandidate` | the fitted grade kept for the owner's decision (`light_estimate.py --fit-grade`; `--apply-grade` copies it to `grade`) |
 | `evidence` | `{ playerShadows, goalShadow, frames }` |
 | `reason` | text when `source` is `default` (for example "no shadows found: overcast") |
 
