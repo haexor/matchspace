@@ -52,7 +52,7 @@ players worst first with video crop | render | difference; not-measurable player
 
 ## 5. Owner confirms targets (SC-003 gate)
 
-The owner reads the baseline summary and confirms or corrects the SC-003 targets (−30 % colour difference, +15 points overlap) before
+The owner reads the baseline summary and confirms or corrects the SC-003 targets (planned −30 % colour difference, +15 points overlap; confirmed 2026-12-01: −30 % colour, +5 points overlap) before
 work on US2-US4 starts; the decision goes into `checks.md`.
 
 ## 6. Provenance (US5)
