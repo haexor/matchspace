@@ -249,3 +249,43 @@ light spot at a shorts hem). Close-ups of the hips from behind, in front and the
   The box is closed after the select, the links stay together on one line, and the status fills the rest of its row (at least 240 px,
   otherwise a row of its own). Checked at 400×800, 1000×800 and 1600×900: no overlap; at 1600 everything but the links and the status
   fits one row, at 400 each control takes a row and the status wraps in full width.
+
+## T032 – automatic penetration check (2026-12-01)
+
+- `tools/viewer_shot.py veo-szene-nah-ki … --no-ui --penetration RESULT.json` opens the match viewer with `check=1` and runs
+  `window.__figureCheck(5)` (`web/app/lib/scene/figure-check.ts`, geometry in `penetration.ts`). Each player gets a figure of their own from
+  the page's factory and looks (preset by team, kit sheet, sleeve length, base layer, boots), posed by the viewer's `setPose` and skinned on
+  the CPU with three's `SkinnedMesh.applyBoneTransform` (the shader's skinning; normals with the same blend).
+- Definition: a body vertex is checked for a garment the figure wears when, in the rest pose, the ray outwards along its normal meets that
+  garment within 6 cm, or the vertex already pokes through it (the ray inwards meets its outer side within 2 cm). Because the build removes
+  the body faces deep under shirt, shorts, socks and boots, these are the bands along neckline, sleeve ends and hems, the arm under the base
+  layer and the feet under the boots (youth: shirt 259, shorts 96, socks 294, boots 182, base layer 840 vertices). Posed, the vertex is
+  hidden when the ray outwards along its posed normal enters one of its garments (or leaves it: within the fabric); otherwise it is outside
+  by the distance along the ray inwards to the garment's outer side. Only the part of the garment that covered the vertex at rest counts:
+  triangles within 6 cm of the rest hit point and not wholly more than 3 mm behind the vertex at rest. A frame fails for a figure when any
+  vertex is more than 2 mm outside all of its garments.
+- Why rays: FR-011 measures along the body normal; rays of at most 8 cm in a hashed 2 cm grid of the garment triangles near the covered
+  body. 50 frames × 20 figures in 19–20 s in the headless browser here (about 32 s with page load).
+- Demo scene (`youth-14-male` for both teams, `adult-male` for the referee): **verdict FAIL, 2 of 20 figures at or above 1 %.**
+  - referee-1001 (adult-male): 50 of 50 frames (100 %), deepest 5.5 mm at frame 65 (shorts, left thigh, vertex 8705). T-pose
+    close-ups from the side: a skin-coloured wedge through the side of the trouser leg above the hem. Present at rest already, so in every
+    frame; it is the "skin at the side of the shorts on adult presets" noted before (the leg profiles of the shorts on adult proportions).
+  - own-15 (youth): 3 of 50 frames (6 %), deepest 6.1 mm at frame 150 (base layer, left forearm next to the elbow, vertex 8175). Close-up
+    of frame 150: with the elbow strongly bent a skin-coloured sliver comes through the black base layer at the point of the elbow.
+  - The other 18: 0 of 50 frames; their deepest points (1.1–1.8 mm, tolerated) are all at the instep under the boots.
+  - Not tuned in this task (as asked); the check only reports.
+- All teams in adult presets (a local copy of the scene with `teams.opponent.figure = adult-female`, `teams.own.figure = adult-male`): 20 of 20
+  fail with 100 %: adult-female 16.0–18.4 mm, adult-male 5.2–6.0 mm, all at the side of the shorts (T-pose of opponent-15 in adult-female:
+  a stepped skin wedge through the side of the trouser leg); own-15's elbow fails there too (5.7 mm).
+- Artefacts of the measure found on the screenshots and fixed in the check: (1) the far wall of a sleeve taken for its outer side: on
+  own-1003 and own-1007 the end of the base layer at the wrist slid past a body vertex and the ray inwards met the inner wall on the other
+  side of the wrist (37–39 mm, every frame); only the part of the garment over the vertex at rest counts now. (2) Body poking through a
+  garment at rest was not checked at all (the referee's and the adult shorts' wedges passed); vertices through a garment at rest are now
+  covered. (3) The modelled boot dips up to about 1 cm into the foot at its opening (instep, lining): counting those parts as over the
+  vertex or not changed the right instep between 1.3 and 14 mm on several youth figures; parts wholly more than 3 mm behind the vertex at
+  rest do not count, and the instep stays under 2 mm. Close-ups of opponent-15 at frame 10 (right foot, the worst instep before): the boot
+  opening gapes at the instep and the white sock and a few skin specks show; the sock is a garment, which the check does not measure.
+- Limits: body parts that no garment covers are not measured (the hand or forearm of opponent-15 in adult-female passing into the shirt at
+  the hip, a forearm at the hip in general), nor garments through garments (sock through the boot) or body through body; vertices only, not
+  the faces between them; normals of the skinned vertices; bone lengths fitted on the first posed frame, as in the viewer from the start;
+  every 5th frame. Vertex checks in which no garment was met in either direction: at most 0.4 % per figure.
