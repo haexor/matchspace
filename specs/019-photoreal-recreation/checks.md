@@ -140,6 +140,14 @@ SC-001's 600 s (two regions, each about as long as the single one before); camer
   elongated: `source: default`, `sun: null`, reason "no shadows found: overcast" (as the research probe expected); contact-shadow
   core contrast 0.56; no goal shadow. Not written yet: the measurements against the baseline run one after another (T060 after T048).
 
+- T060 `light_estimate.py --fit-grade` written on the demo scene: `source: default`, `sun: null`, "no shadows found: overcast" (0 of
+  475 player shadows elongated, no goal shadow); the viewer keeps today's (overcast) lighting. Pitch ΔE after normalisation 4.10
+  (above 3.0) over 16.5 M pixels of 10 calibration frames: grade fitted, matrix rows sum 0.93-0.96 (a little darker, a little less
+  saturated), offset within ±0.03. Not applied: a grade matches every pixel to the video, the image-AI faces and kit sheets included,
+  which the owner rule keeps unchanged. Kept as `light.gradeCandidate`; `--apply-grade` applies it. **Owner question**: apply it?
+- T059: the report measured the turf 1.19 times as contrasty as the video; the fine grain of `stadium.js` now swings half as much at
+  the same mean (measured in the next report).
+
 ## US4: faces from the video
 
 - `face_video.py --dry-run` on the demo scene (first version, before the hairline bound): 7 of 20 figures with at least 6 frontal frames

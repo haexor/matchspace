@@ -11,8 +11,9 @@ falls to half), the penumbra (10–90 % of the darkening across the shadow) and 
 ground irradiance (A / (A + S · sin e) = c). Fewer than MIN_SHADOW_FRAMES such shadows: the light is diffuse ("no shadows found:
 overcast"), `sun: null`, no direction is invented. A goal's static shadow in the background is a second estimate (cross-check only).
 The viewer normalises the lights so that a horizontal surface renders its albedo (the pitch photo shows its video colours).
-`--fit-grade` renders calibration frames through the fidelity hook and stores a colour grade (3 × 3 matrix and offset, robust least
-squares over the background pixels) only when the pitch ΔE is above PITCH_DE. Writes `meta.light` and `looks.origin.scene.light`;
+`--fit-grade` renders calibration frames through the fidelity hook and fits a colour grade (3 × 3 matrix and offset, robust least
+squares over the background pixels) only when the pitch ΔE is above PITCH_DE; it is kept as `gradeCandidate` and applied by the viewer
+only with `--apply-grade` (tools/light_grade.py). Writes `meta.light` and `looks.origin.scene.light`;
 `--debug DIR` (inside data/work/) writes the per-shadow estimates and a top view of the shadow points. Tests: tests/test_light_estimate.py.
 """
 from __future__ import annotations
@@ -237,6 +238,7 @@ def main(argv=None) -> int:
     ap.add_argument("--every", type=int, default=5)
     ap.add_argument("--debug")
     ap.add_argument("--fit-grade", action="store_true")
+    ap.add_argument("--apply-grade", action="store_true", help="with --fit-grade: let the viewer apply the grade (owner decision)")
     ap.add_argument("--dry-run", action="store_true")
     a = ap.parse_args(argv)
     if a.debug and not Path(a.debug).resolve().is_relative_to((ROOT / "data" / "work").resolve()):
@@ -281,7 +283,7 @@ def main(argv=None) -> int:
     atomic_write.write_json(folder / "meta.json", meta, trailing_newline=True, indent=2, ensure_ascii=False)
     if a.fit_grade:
         import light_grade
-        light_grade.run(folder, meta, cam)
+        light_grade.run(folder, meta, cam, apply=a.apply_grade)
     return 0
 
 

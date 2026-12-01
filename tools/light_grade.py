@@ -3,7 +3,9 @@
 Renders the calibration frames (away from the report moments, as tools/looks_calibrate.py) through the fidelity hook, one region per lens,
 and compares the background pixels (no player, no ball in the render) with the video crop of the same frame. The pitch ΔE is the ΔE00 of
 their median Lab colours, as the report measures it. Only when it is above light_estimate.PITCH_DE is a grade fitted (robust least
-squares, sRGB 0..1) and stored as `meta.light.grade`; otherwise `grade` stays null. Needs the viewer build (`pnpm -C web generate`).
+squares, sRGB 0..1). It is stored as `meta.light.gradeCandidate`; `meta.light.grade`, which the viewer applies to the whole picture,
+is set only with `apply` (`light_estimate.py --apply-grade`): a grade matches every pixel to the video, the image-AI faces and kit
+sheets included, which the owner rule keeps unchanged, so applying it is the owner's decision. Needs the viewer build.
 Tests of the fit itself: tests/test_light_estimate.py.
 """
 from __future__ import annotations
@@ -22,7 +24,7 @@ MAX_PIXELS = 200_000
 OUTLIER_DE = 25.0      # ΔE00 of a pixel pair above which it is not pitch on both sides (a player in the video only)
 
 
-def run(folder, meta, cam, frames_wanted=10, quality="high"):
+def run(folder, meta, cam, frames_wanted=10, quality="high", apply=False):
     import fidelity_camera as fc
     import fidelity_measure as fm
     import fidelity_render
@@ -71,7 +73,8 @@ def run(folder, meta, cam, frames_wanted=10, quality="high"):
         idx = np.random.default_rng(0).choice(idx, min(len(idx), MAX_PIXELS), replace=False)
         grade = le.fit_grade(render[idx][:, ::-1], video[idx][:, ::-1])        # BGR -> RGB
         print(f"grade {grade}")
-    meta["light"]["grade"] = grade
+    meta["light"]["gradeCandidate"] = grade
+    meta["light"]["grade"] = grade if apply else None
     meta["light"].setdefault("evidence", {})["pitchDeltaE"] = round(pitch_de, 4)
     atomic_write.write_json(folder / "meta.json", meta, trailing_newline=True, indent=2, ensure_ascii=False)
     return grade
