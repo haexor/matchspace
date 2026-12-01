@@ -64,6 +64,7 @@ function openPlayer(id: string) {
       :turn="turn"
       :side="back ? 'back' : 'front'"
       :fx="q.fx"
+      :quality="q.quality"
       @loaded="(list) => (teams = list)"
       @pick="openPlayer"
       @status="(s) => (stageStatus = s)"

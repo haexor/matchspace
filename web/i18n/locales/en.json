@@ -37,6 +37,14 @@
       "backPatchMissing": "Back patch not loaded.",
       "poseChunk": "Body pose for section {chunk} not loaded, the players appear there without a pose.",
       "templateMissing": "Template figure not built yet (tools/template_build.py), showing the previous figure."
+    },
+    "quality": {
+      "slow": "The view runs slowly. With ?quality={value} ({level}) it runs more smoothly.",
+      "level": {
+        "high": "high",
+        "standard": "standard",
+        "low": "low"
+      }
     }
   },
   "viewer": {

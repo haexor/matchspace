@@ -5,6 +5,8 @@ import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import type { AvatarFactory, Looks } from '~/composables/useSceneAssets'
 import type { Stage } from '~/composables/useThreeStage'
+import { LEVELS } from './quality'
+import type { Quality } from './quality'
 import type { CameraMode, LookMode, MatchQuery } from '~/lib/query'
 import { createBallTrail } from './ball-trail'
 import { createContactShadows } from './contact-shadows'
@@ -25,7 +27,7 @@ export interface MatchSceneOptions {
   looks: Looks
   /** The body model factory once loaded; null (or a failure that was reported) leaves the players as skeletons. */
   avatars: Promise<AvatarFactory | null>
-  query: Pick<MatchQuery, 't' | 'player' | 'mode' | 'look' | 'zoom' | 'orbit' | 'tilt' | 'topView' | 'labels' | 'trail'>
+  query: Pick<MatchQuery, 't' | 'player' | 'mode' | 'look' | 'zoom' | 'orbit' | 'tilt' | 'topView' | 'labels' | 'trail'> & { quality?: Quality }
   /** fidelity=1 (tools/fidelity_report.py): the camera is set from outside, controls, follow camera and ball spin stay still, so that a
    *  frame is a pure function of (frame, camera, pass, shift); `pending` counts texture loads still running. */
   fidelity?: { pending: () => number } | null
@@ -78,7 +80,7 @@ export function createMatchScene(stage: Stage, track: Track, options: MatchScene
   const jointIndex = track.jointIndex
 
   // ---------- Light, pitch, figures ----------
-  const shadowMap = Math.min(renderer.capabilities.maxTextureSize, window.innerWidth < 800 ? 2048 : 4096)
+  const shadowMap = Math.min(renderer.capabilities.maxTextureSize, window.innerWidth < 800 ? 2048 : 4096, LEVELS[q.quality ?? 'standard'].shadowMap)
   const lighting = createLighting(scene, track.meta, { fog: { near: 70, far: 420 }, skyDome: true, shadow: { mapSize: shadowMap, far: 400 } })
   stage.setGrade?.(lighting.light.grade) // the colour grade fitted against the video (tools/light_grade.py), if the scene has one
   const fitShadow = createShadowFit(lighting, shadowMap)

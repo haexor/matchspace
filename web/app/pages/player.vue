@@ -79,6 +79,7 @@ watchDebounced([player, frame, tpose, turn, () => options.layer, () => options.k
       :tpose="tpose"
       :turn="turn"
       :fx="q.fx"
+      :quality="q.quality"
       :wire="wire"
       :cam="q.cam"
       @loaded="onLoaded"

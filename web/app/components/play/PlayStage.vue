@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { Quality } from '~/lib/scene/quality'
 import { ignoresKeys } from '~/lib/play/keys'
 import { createPlayScene } from '~/lib/play/play-scene'
 import type { Figure } from '~/lib/play/play-scene'
@@ -14,6 +15,8 @@ const props = defineProps<{
   playerId: string | null
   /** fx=0 of the address: no post-processing (read when the stage is built). */
   fx: boolean
+  /** quality of the address (lib/scene/quality.ts, read when the stage is built). */
+  quality: Quality
 }>()
 
 const emit = defineEmits<{
@@ -24,7 +27,7 @@ const emit = defineEmits<{
 
 const { t } = useI18n({ useScope: 'global' })
 const host = ref<HTMLElement | null>(null)
-const { status } = useThreeStage(host, build, { camera: { fov: 50, near: 0.1, far: 2000 }, fx: props.fx })
+const { status, slow } = useThreeStage(host, build, { camera: { fov: 50, near: 0.1, far: 2000 }, fx: props.fx, quality: props.quality })
 watch(status, (s) => emit('status', s), { immediate: true })
 
 const figure = shallowRef<Figure | null>(null)
@@ -93,6 +96,7 @@ async function build(stage: Stage): Promise<FrameCallback> {
 <template>
   <div class="absolute inset-0">
     <div ref="host" class="absolute inset-0" />
+    <QualityHint :slow="slow" :quality="quality" />
     <PlayHud v-if="figure" class="absolute bottom-3.5 left-3.5 z-10" :name="name" :speed="speed" :stamina="stamina" :ratings="figure.ratings" />
     <div class="pointer-events-none absolute right-3.5 bottom-3.5 z-10 max-w-64 text-right text-xs leading-relaxed text-muted-foreground [&_kbd]:mx-px [&_kbd]:rounded [&_kbd]:border [&_kbd]:bg-muted [&_kbd]:px-1.5 [&_kbd]:text-foreground">
       <p>
