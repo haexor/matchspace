@@ -186,6 +186,18 @@ describe('pose chunks', () => {
     expect(out[0].y).toBeCloseTo(1)
   })
 
+  it('loadPoses settles once the chunk has arrived or failed, and at once without poses', async () => {
+    const track = await loadTrack(BASE, posed({ [`${BASE}poses/001.bin`]: new ArrayBuffer(0) }))
+    const out = joints()
+    await track.loadPoses(1)
+    expect(track.samplePose(0, 1, { x: 0, z: 0 }, out)).toBe(true)
+    await track.loadPoses(5) // a chunk of the wrong length: settles, no pose
+    expect(track.samplePose(0, 5, { x: 0, z: 0 }, out)).toBe(false)
+    await track.loadPoses(2) // loaded already
+    const without = await loadTrack(BASE, scene())
+    await without.loadPoses(1)
+  })
+
   it('treats a frame marked missing as no pose', async () => {
     const track = await loadTrack(BASE, posed({ [`${BASE}poses/000.bin`]: chunk(0, (frame) => (frame === 2 ? null : 1000)) }))
     track.preload(0)

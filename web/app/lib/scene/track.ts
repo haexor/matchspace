@@ -65,6 +65,8 @@ export interface Track {
   samplePose: (slot: number, t: number, root: { x: number, z: number }, out: Point[]) => boolean
   /** Start loading the pose chunk that holds `frame` (no effect without poses or when loaded). */
   preload: (frame: number) => void
+  /** Loads the pose chunk that holds `frame` and settles once it has arrived or failed (at once without poses or when loaded). */
+  loadPoses: (frame: number) => Promise<void>
   clockParts: (frame: number) => ClockParts
 }
 
@@ -133,6 +135,8 @@ export async function loadTrack(base: string, fetchFn: Fetcher, options: TrackOp
 
   // chunk number -> Int16Array | null (loading) | false (missing)
   const chunkCache = new Map<number, Int16Array | null | false>()
+  // chunk number -> the fetch in flight (removed once it has settled)
+  const inFlight = new Map<number, Promise<void>>()
 
   async function fetchChunk(p: PosesMeta, c: number): Promise<Int16Array> {
     const file = p.path.replace('{chunk}', String(c).padStart(3, '0'))
@@ -150,7 +154,7 @@ export async function loadTrack(base: string, fetchFn: Fetcher, options: TrackOp
     const cached = chunkCache.get(c)
     if (cached !== undefined) return cached || null
     chunkCache.set(c, null)
-    fetchChunk(poses, c)
+    const fetching = fetchChunk(poses, c)
       .then((chunk) => {
         chunkCache.set(c, chunk)
         for (const key of chunkCache.keys()) if (Math.abs(key - c) > 4) chunkCache.delete(key)
@@ -159,6 +163,8 @@ export async function loadTrack(base: string, fetchFn: Fetcher, options: TrackOp
         chunkCache.set(c, false)
         options.onWarning?.({ code: 'poseChunk', chunk: c, cause })
       })
+      .finally(() => inFlight.delete(c))
+    inFlight.set(c, fetching)
     return null
   }
 
@@ -227,6 +233,10 @@ export async function loadTrack(base: string, fetchFn: Fetcher, options: TrackOp
     sample,
     samplePose,
     preload: (frame) => { poseChunk(frame) },
+    loadPoses(frame) {
+      poseChunk(frame)
+      return inFlight.get(poses ? Math.floor(frame / poses.chunkFrames) : -1) ?? Promise.resolve()
+    },
     clockParts,
   }
 }
