@@ -5,6 +5,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js'
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js'
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js'
 import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js'
 
 export interface PostfxOptions {
@@ -21,7 +22,7 @@ export interface PostfxOptions {
   smaa: boolean
 }
 
-export type PassName = 'render' | 'ao' | 'output' | 'smaa'
+export type PassName = 'render' | 'ao' | 'output' | 'grade' | 'smaa'
 
 export const DEFAULT_POSTFX: PostfxOptions = { ao: true, aoScale: 1, aoRadius: 0.3, aoIntensity: 0.85, msaa: 4, smaa: true }
 
@@ -32,9 +33,29 @@ export function postfxOptions(fx: boolean, overrides: Partial<PostfxOptions> = {
   return { ...o, aoScale: Math.min(1, Math.max(0.25, o.aoScale)), aoIntensity: Math.min(1, Math.max(0, o.aoIntensity)), msaa: Math.max(0, Math.round(o.msaa)) }
 }
 
-/** Passes in order: the scene, its occlusion, tone mapping and colour space (OutputPass), edge smoothing on the finished colours. */
+/** Passes in order: the scene, its occlusion, tone mapping and colour space (OutputPass), the scene's colour grade (off until a scene
+ *  sets one, `Postfx.setGrade`), edge smoothing on the finished colours. */
 export function passPlan(options: PostfxOptions): PassName[] {
-  return ['render', ...(options.ao ? ['ao' as const] : []), 'output', ...(options.smaa ? ['smaa' as const] : [])]
+  return ['render', ...(options.ao ? ['ao' as const] : []), 'output', 'grade', ...(options.smaa ? ['smaa' as const] : [])]
+}
+
+/** Colour grade of a scene (tools/light_grade.py, `meta.light.grade`): output = matrix · rgb + offset on the display colours (sRGB 0..1). */
+export interface Grade {
+  matrix: number[][]
+  offset: number[]
+}
+
+/** The grade as the shader's column-major mat3 elements and its offset. */
+export function gradeUniforms(grade: Grade): { matrix: number[], offset: [number, number, number] } {
+  const m = grade.matrix
+  return { matrix: [m[0]![0]!, m[1]![0]!, m[2]![0]!, m[0]![1]!, m[1]![1]!, m[2]![1]!, m[0]![2]!, m[1]![2]!, m[2]![2]!], offset: [grade.offset[0]!, grade.offset[1]!, grade.offset[2]!] }
+}
+
+const GRADE_SHADER = {
+  uniforms: { tDiffuse: { value: null }, grade: { value: new THREE.Matrix3() }, offset: { value: new THREE.Vector3() } },
+  vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: `uniform sampler2D tDiffuse; uniform mat3 grade; uniform vec3 offset; varying vec2 vUv;
+    void main() { vec4 c = texture2D(tDiffuse, vUv); gl_FragColor = vec4(clamp(grade * c.rgb + offset, 0.0, 1.0), c.a); }`,
 }
 
 /** Whether an object takes part in the occlusion: solid meshes only. Hair cards and other cut-out or transparent surfaces (number labels)
@@ -61,6 +82,8 @@ export function untoned(rgb: [number, number, number], exposure = 1): [number, n
 export interface Postfx {
   render: () => void
   setSize: (width: number, height: number) => void
+  /** The scene's colour grade, or null for none. */
+  setGrade: (grade: Grade | null) => void
   dispose: () => void
 }
 
@@ -70,6 +93,8 @@ export function createPostfx(renderer: THREE.WebGLRenderer, scene: THREE.Scene, 
   const target = new THREE.WebGLRenderTarget(size.x * ratio, size.y * ratio, { type: THREE.HalfFloatType, samples: options.msaa })
   const composer = new EffectComposer(renderer, target)
   let ao: GTAOPass | null = null
+  const gradePass = new ShaderPass(GRADE_SHADER)
+  gradePass.enabled = false
   for (const name of passPlan(options)) {
     if (name === 'render') composer.addPass(new RenderPass(scene, camera))
     else if (name === 'ao') {
@@ -91,6 +116,7 @@ export function createPostfx(renderer: THREE.WebGLRenderer, scene: THREE.Scene, 
       ao = pass
       composer.addPass(pass)
     } else if (name === 'output') composer.addPass(new OutputPass())
+    else if (name === 'grade') composer.addPass(gradePass)
     else composer.addPass(new SMAAPass(size.x * ratio, size.y * ratio))
   }
   const shown = new THREE.Color()      // the background drawn in place of the real one (reused every frame)
@@ -107,7 +133,15 @@ export function createPostfx(renderer: THREE.WebGLRenderer, scene: THREE.Scene, 
       composer.setPixelRatio(renderer.getPixelRatio())
       composer.setSize(width, height)
     },
+    setGrade: (grade) => {
+      gradePass.enabled = grade !== null
+      if (!grade) return
+      const u = gradeUniforms(grade)
+      ;(gradePass.uniforms.grade!.value as THREE.Matrix3).fromArray(u.matrix)
+      ;(gradePass.uniforms.offset!.value as THREE.Vector3).fromArray(u.offset)
+    },
     dispose: () => {
+      gradePass.dispose()
       ao?.dispose()
       composer.dispose()
     },

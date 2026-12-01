@@ -94,6 +94,8 @@ export interface SceneMeta {
   reference?: unknown
   /** tools/motion_update.py: version of the code that computed the motion and the folder of the previous one (page /compare). */
   motion?: unknown
+  /** tools/light_estimate.py: the light measured from the players' shadows (lighting.ts parseLight). */
+  light?: unknown
 }
 
 /** Folder of the previous motion next to the scene (`meta.motion.previous`, e.g. "motion.previous/"); null when there is none or the
