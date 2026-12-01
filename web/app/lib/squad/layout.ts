@@ -2,6 +2,8 @@
 // else), each sorted by shirt number, figures without a number last by id, in rows of at most `perRow` figures.
 import { playerLabel } from '~/lib/player/roster'
 import type { PlayerEntity } from '~/lib/scene/meta'
+
+export type GirthClass = 'slim' | 'average' | 'broad'
 import type { Track } from '~/lib/scene/track'
 
 export interface SquadFigure {
@@ -83,8 +85,9 @@ export interface SquadTeam {
   team: string
   /** Team name of the scene, otherwise its key. */
   name: string
-  /** In the order of the rows; `label` as the tag above the figure, `name` as the player page lists it (roster.ts playerLabel). */
-  figures: Array<{ id: string, label: string, name: string }>
+  /** In the order of the rows; `label` as the tag above the figure, `name` as the player page lists it (roster.ts playerLabel); `girth`
+   *  the girth class measured from the video (tools/body_girth.py), left out when it was not measured. */
+  figures: Array<{ id: string, label: string, name: string, girth?: GirthClass }>
 }
 
 /** The rows grouped by team for the figure list. */
@@ -96,7 +99,11 @@ export function squadTeams(rows: readonly SquadRow[], track: Pick<Track, 'entiti
       entry = { team: row.team, name: track.meta.teams[row.team]?.name ?? row.team, figures: [] }
       teams.push(entry)
     }
-    for (const f of row.figures) entry.figures.push({ id: f.id, label: f.label, name: playerLabel(track.entities[f.entity] as PlayerEntity, entry.name) })
+    for (const f of row.figures) {
+      const e = track.entities[f.entity] as PlayerEntity
+      const girth = e.build?.girth != null ? e.build.girthClass : undefined      // a class without a measured girth is the default
+      entry.figures.push({ id: f.id, label: f.label, name: playerLabel(e, entry.name), ...(girth ? { girth } : {}) })
+    }
   }
   return teams
 }
