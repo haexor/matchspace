@@ -77,6 +77,14 @@ class BoxesTest(unittest.TestCase):
         cv2.rectangle(img, (10, 600), (60, 650), (0, 0, 0), -1)         # seventh piece
         self.assertIsNone(kit_sheet.boxes_of(img))
 
+    def test_the_light_fringe_of_a_piece_is_not_smeared_outwards(self):
+        img = np.full((200, 200, 3), 226, np.uint8)
+        cv2.rectangle(img, (60, 60), (140, 140), (190, 190, 245), 2)       # light anti-aliased outline 2 px wide
+        cv2.rectangle(img, (62, 62), (138, 138), (30, 30, 220), -1)
+        out = kit_sheet.extend_edges(img).astype(int)
+        beside = np.concatenate([out[40:58, 40:160].reshape(-1, 3), out[142:160, 40:160].reshape(-1, 3)])
+        self.assertLess(beside[:, 1].max(), 120)                           # no light pixels in the fill (the fabric has green 30)
+
     def test_extended_edges_leave_no_background_grey_next_to_items(self):
         out = kit_sheet.extend_edges(sheet_with_items())
         self.assertTrue((np.abs(out[150, 150].astype(int) - np.array((217, 217, 217))) > 20).any())      # 30 px beside the piece: fabric colour, not background
@@ -106,6 +114,59 @@ class NecklineTest(unittest.TestCase):
 
     def test_a_plain_shirt_gives_none(self):
         self.assertIsNone(kit_sheet.front_neckline(np.full((300, 300, 3), 120, np.uint8)))
+
+
+def collar_shirts(rib=(250, 250, 250), body=(40, 160, 40)):
+    """Front and back shirt rectangles 400 × 380 on light grey: torso columns 80 to 320 from row 10, shoulders sloping down to row 60
+    at the sides. Front: a ring (outer half width 50, centre row 20, bottom row 64; 12 pixels wide) with the dark inside of the back collar
+    above it. Back: the rib as a band 14 rows high under the top edge."""
+    shirts = []
+    for side in ("front", "back"):
+        img = np.full((380, 400, 3), 226, np.uint8)
+        cv2.fillPoly(img, [np.array([[80, 60], [150, 10], [250, 10], [320, 60], [320, 370], [80, 370]], np.int32)], body)
+        if side == "front":
+            cv2.ellipse(img, (200, 20), (50, 44), 0, 0, 180, rib, -1)
+            cv2.ellipse(img, (200, 20), (38, 32), 0, 0, 180, (30, 30, 30), -1)
+            img[10:20, 162:238] = (30, 30, 30)
+        else:
+            img[10:24, 150:250] = rib
+        shirts.append(img)
+    return shirts
+
+
+class CollarTest(unittest.TestCase):
+    def test_front_rib_ring_and_back_rib_in_shares(self):
+        c = kit_sheet.collar_of(*collar_shirts())
+        self.assertAlmostEqual(c["front"][0], 54 / 380, delta=0.008)      # the rib between its edges: below the inner edge (row 20 + 32)
+        self.assertAlmostEqual(c["front"][1], 62 / 380, delta=0.008)      # above the outer edge (row 64)
+        self.assertAlmostEqual(c["height"][0], 12 / 380, delta=0.012)     # the whole rib with its edges
+        self.assertAlmostEqual(c["ring"][1], 50 / 400, delta=0.015)       # outer half width
+        self.assertAlmostEqual(c["ring"][2], 64 / 380, delta=0.008)       # outer bottom
+        self.assertGreater(c["back"][0], 10 / 380)                        # inside the light outline of the back
+        self.assertAlmostEqual(c["back"][1], 22 / 380, delta=0.008)
+        self.assertAlmostEqual(c["height"][1], 14 / 380, delta=0.01)      # from the top of the back to the lower edge of its rib
+
+    def test_the_ring_fit_takes_the_outer_edge_also_when_the_inside_is_darker(self):
+        c = kit_sheet.collar_of(*collar_shirts(rib=(245, 245, 245), body=(30, 120, 30)))
+        self.assertGreater(c["ring"][1], 44 / 400)                        # not the inner edge (half width 38)
+
+    def test_a_plain_shirt_gives_none(self):
+        plain = np.full((380, 400, 3), 120, np.uint8)
+        self.assertIsNone(kit_sheet.collar_of(plain, plain))
+
+
+class TopProfileTest(unittest.TestCase):
+    def test_the_shoulders_slope_down_from_the_neck(self):
+        front = collar_shirts()[0]
+        mask = np.linalg.norm(front.astype(float) - 226, axis=2) > 18
+        top = kit_sheet.top_profile(mask, [0.2, 0.8, 10 / 380])
+        self.assertEqual(len(top), kit_sheet.TOP_COLUMNS)
+        self.assertAlmostEqual(top[0], 60 / 380, delta=0.012)             # at the body edge: the shoulder line, not the top of the neck
+        self.assertAlmostEqual(top[kit_sheet.TOP_COLUMNS // 2], 10 / 380, delta=0.006)
+        self.assertGreater(top[0], top[5])
+
+    def test_an_empty_silhouette_gives_none(self):
+        self.assertIsNone(kit_sheet.top_profile(np.zeros((50, 60), bool), [0.2, 0.8, 0.0]))
 
 
 class ShirtShapeTest(unittest.TestCase):
@@ -183,6 +244,18 @@ class ShortsShapeTest(unittest.TestCase):
         self.assertIsNone(kit_sheet.shorts_shape(m))
 
 
+class SockShapeTest(unittest.TestCase):
+    def test_the_leg_is_read_above_the_foot(self):
+        m = np.zeros((300, 140), np.uint8)
+        m[0:250, 80:130] = 1                                           # the leg on the right of the rectangle
+        m[200:300, 10:130] = 1                                          # the foot reaching out to the left below it
+        rows = kit_sheet.sock_shape(m.astype(bool))
+        self.assertEqual(len(rows), kit_sheet.SHORTS_ROWS)
+        self.assertAlmostEqual(rows[0][0], 80 / 140, delta=0.01)        # the leg, not the half of the rectangle
+        self.assertAlmostEqual(rows[0][1], 130 / 140, delta=0.01)
+        self.assertTrue(all(lo >= 80 / 140 - 0.01 for lo, _ in rows))  # rows down to SOCK_LEG: the foot (from row 200) stays out
+
+
 class ToSceneTest(unittest.TestCase):
     def sheet_with_sleeves(self):
         """Sheet with six pieces; the shirts have sleeves (otherwise the shirt shape is not readable)."""
@@ -212,6 +285,8 @@ class ToSceneTest(unittest.TestCase):
             team = json.loads((scene / "meta.json").read_text())["looks"]["kit"]["teams"]["own"]
             self.assertEqual(set(team["boxes"]), {"shirtFront", "shirtBack", "shortsFront", "shortsBack", "sockL", "sockR"})
             self.assertIn("sleeveW", team["shape"])
+            self.assertEqual(set(team["shape"]["top"]), {"front", "back"})
+            self.assertEqual(len(team["shape"]["sockL"]), kit_sheet.SHORTS_ROWS)
             self.assertEqual(team["sleeves"], "short")
             self.assertTrue((scene / "kit" / "own.png").exists())
             kit_sheet.to_scene(sheet, scene, "own", "long")

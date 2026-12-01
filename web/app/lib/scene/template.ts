@@ -5,7 +5,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js'
 import type { Layer } from '~/lib/query'
 import { fabricMaterial, skinMaterial, withKnitUv } from './fabric'
-import { bootMaterial, garmentUv } from './garments.js'
+import { bootMaterial, collarBand, garmentUv, withCollarBand } from './garments.js'
 import { stageFaceTextures } from './face'
 import type { FaceTextures } from './face'
 import { disposeFigure } from './figure-dispose'
@@ -255,7 +255,14 @@ async function loadPreset(name: string, url: string, physical: boolean, { useShe
     let g = byLayout.get(name)
     if (!g) {
       g = source.index ? source.toNonIndexed() : source.clone()
-      g.setAttribute('uv', new THREE.BufferAttribute(garmentUv(SHEET[name]!, g, kit, sheetCtxOf[name] ?? sheetCtx), 2))
+      const ctx = sheetCtxOf[name] ?? sheetCtx
+      // the shirt's collar: the rib of the sheet as a band along the neck opening (garments.js collarBand), the torso mapping below it
+      const band = SHEET[name] === 'shirt' ? collarBand(g, kit, ctx) : null
+      g.setAttribute('uv', new THREE.BufferAttribute(garmentUv(SHEET[name]!, g, kit, { ...ctx, collar: band }), 2))
+      if (band) {
+        g.setAttribute('collarUv', new THREE.BufferAttribute(band.uv, 4))
+        g.setAttribute('collarBand', new THREE.BufferAttribute(Float32Array.from({ length: band.depth.length * 2 }, (_, k) => (k % 2 ? band.back[k >> 1]! : band.depth[k >> 1]!)), 2))
+      }
       // no shade() of the previous figure: it darkens the bottom rim of the shirt per vertex, which the long triangles at the sides of these
       // garments drew up into dark wedges; the hems are real here and the shadow of the shirt on the shorts comes from the build
       if (!g.attributes.color) g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(g.attributes.position!.count * 3).fill(1), 3))
@@ -341,6 +348,7 @@ async function loadPreset(name: string, url: string, physical: boolean, { useShe
       } else if (sheet && SHEET[o.name]) {
         o.geometry = onSheet(o.name, o.geometry, sheet)
         o.material = physical ? fabricMaterial({ map: sheet.texture, vertexColors: true }) : new THREE.MeshStandardMaterial({ map: sheet.texture, vertexColors: true, roughness: 0.85, metalness: 0 })
+        if (o.geometry.attributes.collarBand) withCollarBand(o.material)
       } else if (o.name === 'Garment_shirt' || o.name === 'Garment_shirtLong') {
         o.material = shirtMaterial(colours.shirt, look?.printKept ? null : number, textures)
       } else if (o.name === 'Garment_shorts') {
