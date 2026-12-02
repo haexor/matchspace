@@ -3,6 +3,7 @@
 // of soft sky light and only little directional sun. The colours from the video already contain their light.
 import * as THREE from 'three'
 import type { SceneMeta } from './meta'
+import { createSkyEnvironment, skySpec } from './sky-light'
 
 export interface LightingOptions {
   /** Haze: distance where it starts and where it covers everything. */
@@ -15,6 +16,9 @@ export interface LightingOptions {
     /** Fixed half width of the shadow camera; without it the caller fits the shadow to the view. */
     half?: number
   }
+  /** The sky light (022 US1): with a renderer the sky becomes the scene's environment and the hemisphere light goes dark; null or
+   *  missing keeps today's lights. */
+  sky?: THREE.WebGLRenderer | null
 }
 
 export interface Lighting {
@@ -29,6 +33,8 @@ export interface Lighting {
   overcast: boolean
   /** The light as measured (tools/light_estimate.py) or today's default, and its colour grade. */
   light: SceneLight
+  /** The sky light is on (scene.environment set, hemisphere light dark). */
+  sky: boolean
   dispose: () => void
 }
 
@@ -112,6 +118,21 @@ export function createLighting(scene: THREE.Scene, meta: Pick<SceneMeta, 'pitch'
   const sunDir = light.sunDir?.clone() ?? todayDir
   const hemi = new THREE.HemisphereLight(0xeaf2ff, 0x6f7f58, hemiIntensity)
   scene.add(hemi)
+  // The sky light replaces the hemisphere light: the same light on surfaces facing up and down, the sky's shape in between
+  let skyEnvironment: { texture: THREE.Texture, dispose: () => void } | null = null
+  if (options.sky) {
+    // clear with a measured sun, or today's sunny default without a backdrop; otherwise overcast
+    const spec = skySpec({
+      overcast: overcast && light.source !== 'measured',
+      sunDir,
+      horizon,
+      zenith: new THREE.Color(backdrop ? '#8fa9c4' : '#5b93d0'),
+      today: { sky: hemi.color.clone(), ground: hemi.groundColor.clone(), intensity: hemiIntensity },
+    })
+    skyEnvironment = createSkyEnvironment(options.sky, spec)
+    scene.environment = skyEnvironment.texture
+    hemi.intensity = 0
+  }
   const sun = new THREE.DirectionalLight(0xfff3e0, sunIntensity)
   sun.castShadow = true
   sun.shadow.mapSize.set(options.shadow.mapSize, options.shadow.mapSize)
@@ -135,7 +156,12 @@ export function createLighting(scene: THREE.Scene, meta: Pick<SceneMeta, 'pitch'
     skyDome,
     overcast,
     light,
+    sky: skyEnvironment !== null,
     dispose() {
+      if (skyEnvironment) {
+        if (scene.environment === skyEnvironment.texture) scene.environment = null
+        skyEnvironment.dispose()
+      }
       sun.shadow.dispose()
       if (skyDome) {
         skyDome.geometry.dispose()

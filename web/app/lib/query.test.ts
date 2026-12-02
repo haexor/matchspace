@@ -6,7 +6,7 @@ describe('parseMatchQuery', () => {
     expect(parseMatchQuery({})).toEqual({
       match: 'game1', far: false, player: null, kit: true, figure: 'template', fx: true, face: 'ai', quality: 'standard',
       t: null, mode: 'free', look: 'body', zoom: 1, orbit: 0, tilt: 1,
-      topView: false, ui: true, labels: true, trail: true, reference: true, bake: false, check: false, fidelity: false, meter: false, layer: 'both',
+      topView: false, ui: true, labels: true, trail: true, reference: true, bake: false, check: false, fidelity: false, meter: false, sky: true, layer: 'both',
     })
   })
 
@@ -18,7 +18,7 @@ describe('parseMatchQuery', () => {
     expect(q).toEqual({
       match: 'veo-1', far: true, player: 'own-6', kit: false, figure: 'legacy', fx: false, face: 'ai', quality: 'low',
       t: 12.5, mode: 'fp', look: 'sticks', zoom: 0.5, orbit: 90, tilt: 2,
-      topView: true, ui: false, labels: false, trail: false, reference: false, bake: true, check: true, fidelity: true, meter: true, layer: 'skin',
+      topView: true, ui: false, labels: false, trail: false, reference: false, bake: true, check: true, fidelity: true, meter: true, sky: true, layer: 'skin',
     })
   })
 

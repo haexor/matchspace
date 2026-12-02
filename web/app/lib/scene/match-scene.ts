@@ -27,7 +27,7 @@ export interface MatchSceneOptions {
   looks: Looks
   /** The body model factory once loaded; null (or a failure that was reported) leaves the players as skeletons. */
   avatars: Promise<AvatarFactory | null>
-  query: Pick<MatchQuery, 't' | 'player' | 'mode' | 'look' | 'zoom' | 'orbit' | 'tilt' | 'topView' | 'labels' | 'trail'> & { quality?: Quality }
+  query: Pick<MatchQuery, 't' | 'player' | 'mode' | 'look' | 'zoom' | 'orbit' | 'tilt' | 'topView' | 'labels' | 'trail'> & { quality?: Quality, sky?: boolean }
   /** fidelity=1 (tools/fidelity_report.py): the camera is set from outside, controls, follow camera and ball spin stay still, so that a
    *  frame is a pure function of (frame, camera, pass, shift); `pending` counts texture loads still running. */
   fidelity?: { pending: () => number } | null
@@ -81,10 +81,11 @@ export function createMatchScene(stage: Stage, track: Track, options: MatchScene
 
   // ---------- Light, pitch, figures ----------
   const shadowMap = Math.min(renderer.capabilities.maxTextureSize, window.innerWidth < 800 ? 2048 : 4096, LEVELS[q.quality ?? 'standard'].shadowMap)
-  const lighting = createLighting(scene, track.meta, { fog: { near: 70, far: 420 }, skyDome: true, shadow: { mapSize: shadowMap, far: 400 } })
+  const sky = (q.sky ?? true) && LEVELS[q.quality ?? 'standard'].effects.sky
+  const lighting = createLighting(scene, track.meta, { fog: { near: 70, far: 420 }, skyDome: true, shadow: { mapSize: shadowMap, far: 400 }, sky: sky ? renderer : null })
   stage.setGrade?.(lighting.light.grade) // the colour grade fitted against the video (tools/light_grade.py), if the scene has one
   const fitShadow = createShadowFit(lighting, shadowMap)
-  const { backdropWalls } = buildStadium({ renderer, scene, meta: track.meta, base: options.base, groundLight: lighting.groundLight })
+  const { backdropWalls } = buildStadium({ renderer, scene, meta: track.meta, base: options.base, groundLight: lighting.groundLight, physicalGround: sky })
 
   camera.position.set(0, 38, 62)
   const controls = new OrbitControls(camera, renderer.domElement)

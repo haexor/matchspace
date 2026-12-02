@@ -13,12 +13,35 @@ export interface QualityLevel {
   shadowMap: number
   /** Physical skin and fabric materials. */
   physical: boolean
+  /** Effects of feature 022 (research R8); each also needs its page and address switch. */
+  effects: QualityEffects
 }
 
+/** The 022 effects a level offers (research R8). */
+export interface QualityEffects {
+  /** Sky light in the match view (US1). */
+  sky: boolean
+  /** Light entering the skin (US2). */
+  skin: boolean
+  /** Hair highlights along the strands (US3). */
+  hair: boolean
+  /** Wet eyes (US3). */
+  eyes: boolean
+  /** PCSS samples of the soft sun shadows, 0 = today's PCF (US5). */
+  pcss: number
+  /** Camera look: softness, grain, bloom, vignette (US4). */
+  film: boolean
+  /** Depth of field and motion blur of the camera look (US4). */
+  dof: boolean
+  motionBlur: boolean
+}
+
+const FULL: QualityEffects = { sky: true, skin: true, hair: true, eyes: true, pcss: 16, film: true, dof: true, motionBlur: true }
+
 export const LEVELS: Record<Quality, QualityLevel> = {
-  high: { postfx: { aoScale: 1, msaa: 4, smaa: true }, shadowMap: 4096, physical: true },
-  standard: { postfx: { aoScale: 0.5, msaa: 2, smaa: true }, shadowMap: 2048, physical: true },
-  low: { postfx: null, shadowMap: 1024, physical: false },
+  high: { postfx: { aoScale: 1, msaa: 4, smaa: true }, shadowMap: 4096, physical: true, effects: FULL },
+  standard: { postfx: { aoScale: 0.5, msaa: 2, smaa: true }, shadowMap: 2048, physical: true, effects: { ...FULL, pcss: 8, dof: false, motionBlur: false } },
+  low: { postfx: null, shadowMap: 1024, physical: false, effects: { sky: false, skin: false, hair: false, eyes: false, pcss: 0, film: false, dof: false, motionBlur: false } },
 }
 
 /** Frame time (ms) above which a measuring window counts as slow, and how many slow windows in a row bring up the hint. */
