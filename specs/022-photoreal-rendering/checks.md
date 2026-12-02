@@ -54,7 +54,18 @@ Render skin, median Lab over the moments (the SC-003 reference):
 
 ## US1 sky light
 
-_pending_
+2026-12-02, branch `022-sky-light`:
+
+| Gate | Result |
+|---|---|
+| Frame time NVIDIA, median of 3 | standard 14.2 ms (baseline 13.9), high 20.4 ms (baseline 19.5) |
+| Fidelity report against baseline | worse: none. ΔE all 16.85, pitch ΔE 2.79 (main 2.90), skin 21.69 (main 21.44, tolerance 0.90), shirt 11.90, socks 22.07 |
+| Skin vs before (SC-003) | ΔE own-15 0.99, own-5 0.94, own-1003 1.19, own-6 1.44 (limit 3); order kept (own-1003 and own-6 were within 0.02 L* before, a swap below 1 L* counts as equal) |
+| Sheets | `data/work/look/veo-szene-nah-ki/after-sky/` |
+
+- T020 (environment reflection on boots and shirt fabric): the physical materials reflect the environment at the default strength 1. No
+  extra tuning was needed for this story.
+- Owner verdict: _pending_
 
 ## US2 skin
 

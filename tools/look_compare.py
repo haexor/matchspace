@@ -35,6 +35,7 @@ SHEET_HEIGHT = 540        # px of a region pair on the moment sheet
 CLOSE_HEIGHT = 360        # px of a close-up pair
 CLOSE_PAD = 6             # px around a silhouette's box
 MIN_SKIN = 8              # skin pixels a close-up needs for its colour
+ORDER_TOLERANCE = 1.0     # L*: two players closer than this count as equally light (their order is noise)
 LABEL_COLOUR = (255, 255, 255)
 
 
@@ -104,12 +105,15 @@ def skin_lab(render_bgr, player_mask, region_code):
 
 
 def compare(numbers, before):
-    """Adds skinDeltaE per player and orderKept (dark to light by L*) against a `before` numbers dict."""
+    """Adds skinDeltaE per player and orderKept against a `before` numbers dict: no pair of players swaps its order dark to light by
+    more than ORDER_TOLERANCE (players about equally light before or after may swap)."""
     import fidelity_measure as fm
     now, then = numbers["skin"], before.get("skin", {})
     common = [p for p in now if now[p] is not None and then.get(p) is not None]
     numbers["skinDeltaE"] = {p: round(float(fm.ciede2000(now[p], then[p])), 2) for p in common}
-    numbers["orderKept"] = sorted(common, key=lambda p: now[p][0]) == sorted(common, key=lambda p: then[p][0])
+    numbers["orderKept"] = all((then[a][0] - then[b][0]) * (now[a][0] - now[b][0]) >= 0
+                               or max(abs(then[a][0] - then[b][0]), abs(now[a][0] - now[b][0])) < ORDER_TOLERANCE
+                               for i, a in enumerate(common) for b in common[i + 1:])
     return numbers
 
 
