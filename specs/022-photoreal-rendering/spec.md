@@ -16,6 +16,14 @@ recordings, and needs no new data. Owner: "mach das".
 the yardstick; every other scene gets the same result without tuning. Measurements from the video, positions, body and face models,
 motion and physics stay as they are.
 
+## Clarifications
+
+### Session 2026-12-02
+
+- Q: Should the camera look be on from the start in the broadcast view, or only when switched on? → A: On in the broadcast view; off in close-ups, on the squad page and in the comparison view (each part switchable).
+- Q: Should the pages with single figures (player and squad page) get the scene's measured sky light, or keep their neutral studio light? → A: They keep their neutral studio light; the scene's sky light is for the match view (and the comparison view, which shows the match).
+- Q: At which window size is the frame time measured on the owner's laptop? → A: Full screen on the laptop's own display at its normal resolution.
+
 ## Background
 
 Already in the viewer and not to be rebuilt:
@@ -49,7 +57,7 @@ surfaces are lit and how the picture is formed, not on their colours.
 
 ### User Story 1 - Natural light on every figure (Priority: P1)
 
-The owner opens the demo scene and the squad page. The figures are lit by a sky with a direction, not by flat ambient light:
+The owner opens the demo scene in the match view. The figures are lit by a sky with a direction, not by flat ambient light:
 - under overcast skies, soft light from above, with the faces and fronts of the bodies lighter than chins and undersides;
 - under sun, a warm key light, a cooler fill from the sky and soft shading.
 
@@ -80,7 +88,7 @@ The owner looks at faces and arms in close-up:
 story 1 to be judged.
 
 **Independent Test**: Close-ups of the four own players with measured skin from PR #51 (own-15, own-5, own-1003, own-6) from the
-front and against the light, before and after. Measure the mean skin colour of the lit face against `skinVideo`.
+front and against the light, before and after, in the match view (scene light) and on the player page (studio light). Measure the mean skin colour of the lit face against `skinVideo`.
 
 **Acceptance Scenarios**:
 
@@ -166,7 +174,7 @@ Compare the shadow edge width with the measured softness.
 
 ### Functional Requirements
 
-- **FR-001**: The viewer MUST light every figure, the ball and the pitch with a sky light that has a direction and colour. It is derived from the scene's measured light: overcast or sun, sun direction, sky colour from the video backdrop when the scene has one, default sky otherwise.
+- **FR-001**: In the match view (and the comparison view, which shows the match) the viewer MUST light every figure, the ball and the pitch with a sky light that has a direction and colour. It is derived from the scene's measured light: overcast or sun, sun direction, sky colour from the video backdrop when the scene has one, default sky otherwise. The player and squad pages keep their neutral studio light; the skin, hair and eye shading (FR-003, FR-005, FR-006) applies there too.
 - **FR-002**: Glossy surfaces (boots, eyes, wet-looking skin highlights, synthetic shirt fabric) MUST reflect the same sky faintly.
 - **FR-003**: Skin MUST let light enter it: soft, warm shadow edges and a warm glow where thin parts (ears, nose edges, fingers) are lit from behind. Only surfaces that are skin are affected.
 - **FR-004**: The skin effect MUST NOT change the skin's tone. The measured or image-AI skin stays the albedo. A face recoloured to the measured skin keeps its recolouring.
@@ -194,17 +202,17 @@ Compare the shadow edge width with the measured softness.
 
 ### Measurable Outcomes
 
-- **SC-001**: The owner rates the demo scene as clearly more realistic than before. The rating covers close-ups of 4 own players and broadcast-view stills at 10 moments the owner chooses, each shown next to the video. The owner prefers the new version in at least 8 of the 10 moments and in all 4 close-ups.
+- **SC-001**: The owner rates the demo scene as clearly more realistic than before. The rating covers close-ups of 4 own players in the match view and broadcast-view stills at 10 moments the owner chooses, each shown next to the video. The owner prefers the new version in at least 8 of the 10 moments and in all 4 close-ups.
 - **SC-002**: The fidelity report against the baseline shows no measure worse beyond its tolerance (positions, overlap, colour difference per body region, pitch).
 - **SC-003**: The lit skin of the four own players with measured skin keeps its order from dark to light. Its average colour differs from the old shading under the same light by at most 3 colour-difference units: the effect changes how skin is lit, not its tone.
 - **SC-004**: With the camera look on, sharpness, noise level and motion-blur length of the render each lie within 25 % of the video at the 10 moments of SC-001.
 - **SC-005**: In a scene with measured sun, the shadow edge width of players lies within 25 % of the measured penumbra. In the overcast demo scene, no player shows a sharp cast shadow.
-- **SC-006**: Frame times on the owner's laptop for the demo scene: at standard below 33 ms (at least 30 frames per second), at high below 50 ms; low no slower than today. The frame-time measurement left open in feature 019 (SC-008) is done as part of this.
+- **SC-006**: Frame times on the owner's laptop for the demo scene, in full screen on the laptop's own display at its normal resolution: at standard below 33 ms (at least 30 frames per second), at high below 50 ms; low no slower than today. The frame-time measurement left open in feature 019 (SC-008) is done as part of this.
 - **SC-007**: Old scenes without measured light open without errors and without black, white or noisy figures.
 
 ## Assumptions
 
-- The owner's laptop is the reference device for frame times. It is measured once at the start, at all three levels, before any change, so SC-006 has a baseline.
+- The owner's laptop is the reference device for frame times, measured in full screen on its own display. It is measured once at the start, at all three levels, before any change, so SC-006 has a baseline.
 - The camera look is tuned once on the demo scene and the same source camera. Other cameras get their own values later; the defaults apply until then.
 - "Before" for SC-001 and SC-003 means the state of main when this feature starts, including the skin tones of PR #51 once merged.
 - The fidelity report keeps measuring without the camera look (FR-008). Its colour measure is not expected to improve: it compares with the video's colour-cast pixels, which this feature does not copy.
