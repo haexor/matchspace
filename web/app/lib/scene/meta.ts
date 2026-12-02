@@ -96,6 +96,8 @@ export interface SceneMeta {
   motion?: unknown
   /** tools/light_estimate.py: the light measured from the players' shadows (lighting.ts parseLight). */
   light?: unknown
+  /** tools/camera_look.py: the source camera's look (camera-look.ts readCameraLook). */
+  cameraLook?: unknown
 }
 
 /** Folder of the previous motion next to the scene (`meta.motion.previous`, e.g. "motion.previous/"); null when there is none or the

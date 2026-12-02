@@ -98,7 +98,22 @@
       "title": "Tactical view from above"
     },
     "clock": "Half {period}  {time}",
-    "brand": "MatchSpace"
+    "brand": "MatchSpace",
+    "film": {
+      "label": "Camera look",
+      "all": "Camera look on",
+      "part": {
+        "softness": "Lens softness",
+        "grain": "Sensor grain",
+        "bloom": "Glow of bright areas",
+        "vignette": "Corner darkening",
+        "dof": "Depth of field",
+        "motionBlur": "Motion blur"
+      },
+      "needsHigh": "Only at quality {level}",
+      "unavailable": "Quality {level} has no camera look.",
+      "storeFailed": "The camera look setting could not be stored."
+    }
   },
   "player": {
     "title": "MatchSpace · Single player",
