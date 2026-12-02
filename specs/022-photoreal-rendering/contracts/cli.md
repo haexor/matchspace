@@ -24,16 +24,18 @@ python tools/camera_look.py SCENE [--frames 10] [--dry-run]
 ## tools/look_compare.py (new, R9)
 
 ```text
-python tools/look_compare.py SCENE --label before|after-<story> [--moments data/work/look/SCENE/moments.json] [--web DIR]
+python tools/look_compare.py SCENE --label before|after-<story>|final [--moments FILE] [--build DIR] [--quality standard]
 ```
 
-- Renders the owner's moments in the match view (look as the page opens) and the four close-up players (look off). Puts each next to
-  the video frame of the same moment and view, and writes PNG sheets to `data/work/look/SCENE/<label>/`.
+- Renders the owner's moments from the video lens through the fidelity hook (the same framing as the video; camera look off) and puts
+  each next to the video frame of the same moment and region. Close-ups are the four players' silhouette boxes, cut from video and
+  render and enlarged. Writes PNG sheets to `data/work/look/SCENE/<label>/`.
 - Also writes `numbers-<label>.json`:
   - skin colour difference of the close-up players against `before` (SC-003);
   - shadow edge width (SC-005);
   - the frame times of the last frame-time run when present.
-- `--web` renders from another build (main at the start of the feature) for `before`.
+- `--build` renders with another viewer build: for `before`, a copy of main's `web/.output/public`. The camera look (US4) is judged
+  in the match view itself, not on these sheets.
 - Pictures never leave `data/work/`.
 
 ## tools/viewer_shot.py --frame-time (existing, R1)

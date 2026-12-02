@@ -57,6 +57,10 @@
         "share": " · Pose: {percent} % of the frames with joints detected in the video, otherwise natural motion in step with the strides"
       }
     },
+    "meter": {
+      "line": "Frame time {ms} ms · {gpu}",
+      "waiting": "Frame time: measuring … · {gpu}"
+    },
     "help": "Click a player to select · Space: play/pause · ←/→: 5 s · ,/.: single frame · First person: drag to look around",
     "reference": {
       "tag": "Original (Veo video, local only)",

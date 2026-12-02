@@ -5,6 +5,7 @@ import type { Grade } from '~/lib/scene/postfx'
 import { isSlow, LEVELS } from '~/lib/scene/quality'
 import type { Quality } from '~/lib/scene/quality'
 import { createFrameMeter } from '~/lib/scene/frame-meter'
+import { gpuName } from '~/lib/scene/gpu-name'
 
 export type StageStatus = 'loading' | 'ready' | 'error'
 
@@ -53,6 +54,9 @@ export function useThreeStage(
   /** Two measuring windows in a row above the frame-time limit (lib/scene/quality.ts): the page names the lower level. */
   const slow = ref(false)
   const windows: number[] = []
+  /** Mean frame time of the last 5 s window (null before the first one) and the GPU that renders (022 R1, meter=1). */
+  const frameMs = ref<number | null>(null)
+  const gpu = ref('unknown')
   const error = shallowRef<unknown>(null)
   useHead({ htmlAttrs: { 'data-viewer-state': status } })
 
@@ -65,6 +69,7 @@ export function useThreeStage(
   function teardown() {
     disposed = true
     delete document.documentElement.dataset.frameMs
+    delete document.documentElement.dataset.gpu
     observer?.disconnect()
     renderer?.setAnimationLoop(null)
     for (const fn of disposers.splice(0).reverse()) fn()
@@ -85,6 +90,8 @@ export function useThreeStage(
     r.shadowMap.enabled = true
     r.shadowMap.type = options.shadowType ?? THREE.PCFSoftShadowMap
     Object.assign(r.domElement.style, { position: 'absolute', inset: '0' })
+    gpu.value = gpuName(r.getContext())
+    document.documentElement.dataset.gpu = gpu.value            // tools/viewer_shot.py --frame-time
     el.appendChild(r.domElement)
 
     const scene = new THREE.Scene()
@@ -123,6 +130,7 @@ export function useThreeStage(
       const mean = meter.tick(now)
       if (mean !== null) {
         document.documentElement.dataset.frameMs = mean.toFixed(1)      // tools/viewer_shot.py --frame-time
+        frameMs.value = mean
         windows.push(mean)
         slow.value = isSlow(windows, options.quality ?? 'standard')
       }
@@ -149,5 +157,5 @@ export function useThreeStage(
   })
   onBeforeUnmount(teardown)
 
-  return { status, error, slow }
+  return { status, error, slow, frameMs, gpu }
 }

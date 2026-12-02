@@ -57,6 +57,10 @@
         "share": " · Körperhaltung: {percent} % der Bilder mit im Video erkannten Gelenken, sonst natürliche Bewegung im Takt"
       }
     },
+    "meter": {
+      "line": "Bildzeit {ms} ms · {gpu}",
+      "waiting": "Bildzeit: wird gemessen … · {gpu}"
+    },
     "help": "Spieler anklicken zum Auswählen · Leertaste: Start/Stopp · ←/→: 5 s · ,/.: Einzelbild · Ich-Perspektive: ziehen zum Umsehen",
     "reference": {
       "tag": "Original (Veo-Video, nur lokal)",

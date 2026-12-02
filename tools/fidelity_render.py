@@ -45,10 +45,10 @@ def touching(code, entities, pad=2):
 class RenderSession:
     """One browser page on the scene, set to the render view."""
 
-    def __init__(self, scene, view, remap, quality="high", web=None):
+    def __init__(self, scene, view, remap, quality="high", web=None, build=None):
         from playwright.sync_api import sync_playwright
         self.view, self.remap = view, remap
-        self.server = vs.serve(web)
+        self.server = vs.serve(web, build)
         self._p = sync_playwright().start()
         args, env = vs.browser_options(os.environ)
         self.browser = self._p.chromium.launch(args=args, env=env)

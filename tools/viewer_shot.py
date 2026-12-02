@@ -171,22 +171,55 @@ def record_clip(page, output, speed, tmp):
 
 
 FRAME_MS = "document.documentElement.dataset.frameMs"
+GPU = "document.documentElement.dataset.gpu || 'unknown'"     # the GPU the page renders on (022 research R1)
+PRIME = {"__NV_PRIME_RENDER_OFFLOAD": "1", "__GLX_VENDOR_LIBRARY_NAME": "nvidia", "__VK_LAYER_NV_optimus": "NVIDIA_only"}
+PRIME_ARGS = ["--ozone-platform=x11"]          # PRIME offload reaches the browser through GLX (XWayland); on Wayland it stays on the iGPU
+NO_VSYNC_ARGS = ["--disable-gpu-vsync", "--disable-frame-rate-limit"]   # the frame time without the display's 60 Hz cap
+WARM_WINDOWS = 1                               # first windows hold loading and shader compilation (2026-12-02: 143 ms, then 16.7 ms)
 
 
-def read_frame_time(page, timeout=20000):
-    """Mean frame time (ms) the page reports after its first full window, or None."""
+def prime_env(env):
+    """The browser environment with NVIDIA PRIME render offload: on a laptop with hybrid graphics the browser runs on the dedicated GPU."""
+    return {**env, **PRIME}
+
+
+def frame_median(windows, warm=WARM_WINDOWS):
+    """Median of the frame-time windows after the first `warm` ones, or None when none is left."""
+    kept = sorted(float(w) for w in windows[warm:] if w is not None and math.isfinite(float(w)) and float(w) > 0)
+    if not kept:
+        return None
+    n = len(kept)
+    return kept[n // 2] if n % 2 else (kept[n // 2 - 1] + kept[n // 2]) / 2
+
+
+def read_gpu(page):
+    """The GPU string the page reports (<html data-gpu>), or 'unknown'."""
     try:
-        page.wait_for_function(f"Boolean({FRAME_MS})", timeout=timeout)
-        return float(page.evaluate(FRAME_MS))
+        return str(page.evaluate(GPU)) or "unknown"
+    except Exception:   # noqa: BLE001 - no name is a message, not an abort
+        return "unknown"
+
+
+def read_frame_time(page, timeout=20000, windows=1):
+    """Frame time (ms) the page reports: with windows=1 its first full window; with more, the median of the windows after the warm-up
+    (frame_median) as the page completes them one by one. None without a measurement."""
+    try:
+        seen = []
+        for _ in range(windows):
+            last = seen[-1] if seen else ""
+            page.wait_for_function(f"Boolean({FRAME_MS}) && {FRAME_MS} !== {json.dumps(last)}", timeout=timeout)
+            seen.append(page.evaluate(FRAME_MS))
+        return float(seen[0]) if windows == 1 else frame_median(seen)
     except Exception:   # noqa: BLE001 - no measurement is a message, not an abort
         return None
 
 
-def frame_line(ms):
-    """Report line of a frame time measurement."""
+def frame_line(ms, gpu=None):
+    """Report line of a frame time measurement, with the GPU it was measured on when known."""
+    on = f" on {gpu}" if gpu else ""
     if ms is None or not math.isfinite(ms) or ms <= 0:
-        return "frame time: not measured"
-    return f"frame time: {ms:.1f} ms ({1000 / ms:.0f} fps)"
+        return f"frame time: not measured{on}"
+    return f"frame time: {ms:.1f} ms ({1000 / ms:.0f} fps){on}"
 
 
 PENETRATION_QUERY = "check=1&fx=0"     # fx only changes materials, not the geometry the check measures; fx=0 keeps the page's own rendering light
@@ -288,6 +321,10 @@ def main():
     ap.add_argument("--web", help="web folder that serves /data/ and /models/ (default: web/ of this checkout)")
     ap.add_argument("--scale", type=float, default=1.0, help="device pixel ratio of the screenshot (3 for close-ups)")
     ap.add_argument("--frame-time", action="store_true", help="also print the mean frame time the page measures (<html data-frame-ms>, 5 s windows)")
+    ap.add_argument("--headed", action="store_true", help="a visible browser window: the page runs on the GPU and compositor the owner's browser uses (frame times)")
+    ap.add_argument("--prime", action="store_true", help="NVIDIA PRIME render offload for the browser (hybrid graphics laptops; through XWayland)")
+    ap.add_argument("--no-vsync", action="store_true", help="--frame-time: measure without the display's refresh cap")
+    ap.add_argument("--windows", type=int, default=1, help="--frame-time: 5 s windows to read; above 1 the first is dropped and the median kept")
     ap.add_argument("--clip", action="store_true", help="--page compare: write an .mp4 of the range under data/work/ instead of an image")
     ap.add_argument("--penetration", metavar="RESULT.json", help="match viewer: run the garment penetration check (SC-004) and write its result here")
     ap.add_argument("--step", type=int, default=5, help="--penetration: check every this many frames (default 5)")
@@ -300,9 +337,13 @@ def main():
     from playwright.sync_api import sync_playwright
     server = serve(a.web)
     args, env = browser_options(os.environ)
+    if a.prime:
+        env, args = prime_env(env), args + PRIME_ARGS
+    if a.no_vsync:
+        args = args + NO_VSYNC_ARGS
     problems = []
     with sync_playwright() as p:
-        browser = p.chromium.launch(args=args, env=env)
+        browser = p.chromium.launch(args=args, env=env, headless=not a.headed)
         page = browser.new_page(viewport={"width": a.width, "height": a.height}, device_scale_factor=a.scale, locale=LOCALE)
         page.on("console", lambda m: problems.append(f"{m.type}: {m.text[:200]}") if m.type == "error" else None)
         page.on("pageerror", lambda e: problems.append(f"Page error: {str(e)[:300]}"))
@@ -330,7 +371,8 @@ def main():
         else:
             page.screenshot(path=a.output)
         if a.frame_time:
-            frame_ms = read_frame_time(page)
+            frame_ms = read_frame_time(page, windows=a.windows)
+            gpu = read_gpu(page)
         penetration = None
         if a.penetration and page.evaluate(STATE) == "ready":
             page.wait_for_function("typeof window.__figureCheck === 'function'", timeout=60000)
@@ -339,7 +381,7 @@ def main():
     server.shutdown()
     print(f"-> {a.output}")
     if a.frame_time:
-        print(frame_line(frame_ms))
+        print(frame_line(frame_ms, gpu))
     if a.penetration and penetration is None:
         problems.append("penetration check not run: the scene did not load")
     if penetration is not None:

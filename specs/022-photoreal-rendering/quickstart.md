@@ -19,7 +19,7 @@ committed; only numbers go into `checks.md`.
    - Then the owner opens `/?match=veo-szene-nah-ki&meter=1` in full screen and reads the readout.
 2. The owner picks 10 moments and the four close-up players (default own-15, own-5, own-1003, own-6) and writes them to
    `data/work/look/veo-szene-nah-ki/moments.json`.
-3. `python tools/look_compare.py veo-szene-nah-ki --label before`
+3. `python tools/look_compare.py veo-szene-nah-ki --label before --build data/work/look/build-before` (in the devShell)
    - Expected: sheets under `data/work/look/veo-szene-nah-ki/before/`.
 
 ## After each story
@@ -39,8 +39,8 @@ committed; only numbers go into `checks.md`.
 - **US3 hair, eyes**: a 3 s clip in the match view (`viewer_shot.py --clip`) plays without hair flicker. Close-ups show a moving eye
   highlight.
 - **US4 camera look**: first `nix develop --command bash -c ".venv/bin/python tools/camera_look.py veo-szene-nah-ki"`. Expected: every
-  measure within 25 % of the video (SC-004): sharpness and noise at standard, motion blur at high. Then `look=0` against `look=1`,
-  and each `look.*` part off and on. The fidelity report is unaffected.
+  measure within 25 % of the video (SC-004): sharpness and noise at standard, motion blur at high. Then `film=0` against `film=1`,
+  and each `film.*` part off and on. The fidelity report is unaffected.
 - **US5 shadows**: in a scene with measured sun, the shadow edge width is within 25 % of `meta.light.softness.penumbraM` (SC-005). In
   the demo scene (overcast), no sharp cast shadows and a contact shadow under every foot.
 - **Old scenes** (SC-007): open a scene without `meta.light` and without `cameraLook`. Expected: it renders with the defaults, with no
