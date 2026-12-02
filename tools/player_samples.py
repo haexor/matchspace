@@ -11,7 +11,7 @@ frames as tools/face_video.py), and per visible, not covered player measured:
 - limbSkin: median skin on the forearms and around the knees (tools/looks_calibrate.video_medians), linear RGB;
 - shirt, shorts, socks: median colour of the kit parts (tools/keeper_role.part_colours), Lab.
 
-Per frame the turf is measured too: the median Lab of the region's pixels outside every person mask that are of turf colour (TURF_A),
+Per frame and lens the turf is measured too: the median Lab of the region's pixels outside every person mask that are of turf colour (TURF_A),
 the scene's exposure reference on a pitch whose turf keeps its colour (artificial turf, tools/skin_video.py).
 
 Every `--crop-every` frame the player's cut-out (mask as alpha) is saved as OUT/SCENE/PLAYER/fFRAME.png. The samples are a time line:
@@ -57,23 +57,24 @@ def crop(image, mask, pad=PAD):
     return out, [int(x0), int(y0), int(x1 - x0), int(y1 - y0)]
 
 
-def measure(image, mask, kp, hair_lab=None) -> dict:
+def measure(image, mask, kp, hair_lab=None, lab=None) -> dict:
     """{faceSkin, limbSkin, shirt, shorts, socks} of one person in one frame; a value that is not measurable is None."""
     import face_video
     import fidelity_measure as fm
     import keeper_role
     import looks_calibrate as lc
     head = face_video.head_measure(image, mask, kp, hair_lab)
-    limbs = lc.video_medians(image, fm.to_lab(image), mask, kp, ("skin",)).get("skin")
-    parts = keeper_role.part_colours(fm.to_lab(image), mask, kp)
+    lab = fm.to_lab(image) if lab is None else lab
+    limbs = lc.video_medians(image, lab, mask, kp, ("skin",)).get("skin")
+    parts = keeper_role.part_colours(lab, mask, kp)
     return {"faceSkin": _round(head["skin"], 2) if head else None, "limbSkin": _round(limbs),
             **{p: _round(parts.get(p), 2) for p in ("shirt", "shorts", "socks")}}
 
 
-def turf(image, masks) -> tuple:
+def turf(image, masks, lab=None) -> tuple:
     """(median Lab of the turf pixels outside every person mask, count) of one frame; (None, count) below MIN_TURF."""
     import fidelity_measure as fm
-    lab = fm.to_lab(image)
+    lab = fm.to_lab(image) if lab is None else lab
     free = np.ones(image.shape[:2], bool)
     for m in masks:
         free &= ~m
@@ -106,21 +107,22 @@ def collect(folder, cam, clip, detections, every=2, crop_every=12, out_dir=None)
         for f in frames:
             masks, assign, kp = video[f]
             wanted = [p for p, mi in assign.items() if mi is not None and (p, f) not in seen]
-            if not wanted and f in turf_seen:
+            if not wanted and (f, lens) in turf_seen:
                 continue
             image = fv.read_region(cap, fv.video_frames(f)[0], lens_index, box)
-            if f not in turf_seen:
-                lab, n = turf(image, masks)
-                if lab is not None:
-                    turf_seen.add(f)
-                    turfs.append({"frame": f, "lens": lens, "lab": _round(lab, 2), "pixels": n})
+            lab = fm.to_lab(image)
+            if (f, lens) not in turf_seen:
+                turf_lab, n = turf(image, masks, lab)
+                if turf_lab is not None:
+                    turf_seen.add((f, lens))
+                    turfs.append({"frame": f, "lens": lens, "lab": _round(turf_lab, 2), "pixels": n})
             for p in wanted:
                 mi = assign[p]
                 others = [m for i, m in enumerate(masks) if i != mi]
                 if fm.covered(fm.kp_box(kp[p]), others) > COVERED_SHARE:
                     continue
                 seen.add((p, f))
-                sample = {"frame": f, "lens": lens, **measure(image, masks[mi], kp[p], hair_lab[p]), "crop": None}
+                sample = {"frame": f, "lens": lens, **measure(image, masks[mi], kp[p], hair_lab[p], lab), "crop": None}
                 if out_dir is not None and f % crop_every == 0:
                     cut = crop(image, masks[mi])
                     if cut is not None:
@@ -131,7 +133,7 @@ def collect(folder, cam, clip, detections, every=2, crop_every=12, out_dir=None)
                 out[p].append(sample)
     for p in out:
         out[p].sort(key=lambda s: s["frame"])
-    return out, sorted(turfs, key=lambda t: t["frame"])
+    return out, sorted(turfs, key=lambda t: (t["frame"], t["lens"]))
 
 
 def main(argv=None) -> int:

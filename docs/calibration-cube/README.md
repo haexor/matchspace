@@ -12,8 +12,9 @@ in absolute terms:
 - faces are 12–20 px wide close to the camera; hair, shade under the forehead and background mix in;
 - kits and pitch lines differ from pitch to pitch and from game to game (white shorts here, red there; fresh or worn paint).
 
-Until the cube exists, `tools/skin_video.py` measures the face against the turf of the home pitch (artificial turf keeps its colour) and
-takes the level from the owner's judgement of a few own players. The cube replaces that judgement with a measurement.
+Until the cube exists, `tools/skin_video.py` can measure the face against the turf of a pitch (artificial turf keeps its colour) and
+takes the level from the owner's judgement of a few players on that pitch. Pass that pitch-specific level with `--level`; without it,
+the tool keeps the image-AI skin. The cube replaces the judgement with a measurement.
 
 ## Build
 
@@ -43,16 +44,19 @@ game. Repeat when the cube is repainted or after a season outdoors (UV fades col
   then knows where to look; the cube stays outside the playing area.
 - Not in the shadow of the camera mast, a stand or a fence.
 - It stays for the whole game: changing light (clouds, evening) is measured over time.
-- Away games: take it along; a game without the cube falls back to the turf and the stored level.
+- Away games: take it along. Without the cube, use turf only with a level measured for that pitch. If no suitable pitch-specific
+  level is available, keep the image-AI skin; do not apply the stored home-pitch level to a different pitch.
 
 ## Face correction
 
-A face is not a flat patch: forehead and hair shade it, the camera looks down on it. This bias is the same in every game. Measure it once:
-in a training session a few players stand next to the cube close to the camera for a few seconds; their faces against the cube's skin
-patches give the correction, stored like the cube's colours. It also applies to old recordings without the cube.
+A face is not a flat patch: forehead and hair shade it, the camera looks down on it. Measure the correction in a training session:
+have a few players stand next to the cube close to the camera for a few seconds; their faces against the cube's skin patches give the
+correction, stored with the cube's colours. It is valid only for similar lighting and viewing pose; changing sun direction, shade, or
+camera angle can change the bias. For recordings without the cube, treat this correction as an estimate and keep the image-AI skin when
+the lighting or pose differs materially from the calibration session.
 
 ## Home pitch
 
 Once the cube has stood on the home pitch, the turf's luminance is known against the cube. Old home games can then be measured against
-the turf with that value instead of the owner's judgement (`tools/skin_video.py --level`). Artificial turf keeps its colour for years;
+the turf with that pitch-specific value instead of the owner's judgement (`tools/skin_video.py --level PITCH_LEVEL`). Artificial turf keeps its colour for years;
 measure again when the turf is replaced.

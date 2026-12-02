@@ -396,7 +396,7 @@ python tools/body_girth.py $S $C $V $D                # girth class (slim | aver
 python tools/keeper_role.py $S $C $V $D               # kits of their own (goalkeepers), goalkeeper role, the team that defends the goal
 python tools/looks_calibrate.py veo-szene-nah-ki      # hair and boot tints matched to the video on frames away from the moments
 python tools/player_samples.py veo-szene-nah-ki       # every player every 0.5 s: cut-out + skin and kit colours (data/work/samples/)
-python tools/skin_video.py veo-szene-nah-ki           # skin per player: face against turf, pitch level, natural hue (docs/calibration-cube/)
+python tools/skin_video.py veo-szene-nah-ki --level 0.175  # skin per player: face against turf, pitch level, natural hue (docs/calibration-cube/)
 python tools/team_text.py data/work/team-text --scene $V $D $C $W/background.png $S --number   # the team's number print
 python tools/kit_sheet.py --check data/work/kit/own_kit.png      # blotches and specks of a kit sheet (exit 1: needs a new one)
 python tools/light_estimate.py $S $C $V $D $W/background.png [--fit-grade]   # sun or overcast from the players' shadows
