@@ -39,8 +39,8 @@ committed; only numbers go into `checks.md`.
 - **US3 hair, eyes**: a 3 s clip in the match view (`viewer_shot.py --clip`) plays without hair flicker. Close-ups show a moving eye
   highlight.
 - **US4 camera look**: first `nix develop --command bash -c ".venv/bin/python tools/camera_look.py veo-szene-nah-ki"`. Expected: every
-  measure within 25 % of the video (SC-004): sharpness and noise at standard, motion blur at high. Then `look=0` against `look=1`, and each `look.*` part off and on. The fidelity report is
-  unaffected.
+  measure within 25 % of the video (SC-004): sharpness and noise at standard, motion blur at high. Then `look=0` against `look=1`,
+  and each `look.*` part off and on. The fidelity report is unaffected.
 - **US5 shadows**: in a scene with measured sun, the shadow edge width is within 25 % of `meta.light.softness.penumbraM` (SC-005). In
   the demo scene (overcast), no sharp cast shadows and a contact shadow under every foot.
 - **Old scenes** (SC-007): open a scene without `meta.light` and without `cameraLook`. Expected: it renders with the defaults, with no

@@ -39,7 +39,7 @@ python tools/look_compare.py SCENE --label before|after-<story> [--moments data/
 ## tools/viewer_shot.py --frame-time (existing, R1)
 
 ```text
-.venv/bin/python tools/viewer_shot.py SCENE OUT.png --frame-time --width W --height H [--query "quality=standard&meter=1"]
+.venv/bin/python tools/viewer_shot.py SCENE OUT.png --frame-time --headed --width W --height H [--query "quality=standard&meter=1"]
 ```
 
 - Run outside the devShell, with the browser installed for the `.venv` Playwright client (`.venv/bin/python -m playwright install
