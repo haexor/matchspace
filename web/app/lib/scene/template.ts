@@ -7,7 +7,7 @@ import type { Layer } from '~/lib/query'
 import { fabricMaterial, skinMaterial, withKnitUv } from './fabric'
 import { bootMaterial, collarBand, garmentUv, withCollarBand } from './garments.js'
 import { CREASE_BONES, CREASE_JOINTS, creaseAttribute, jointBends, withCreases } from './creases'
-import { setStandardFace, stageFaceTextures } from './face'
+import { FACE_SHIFT_GLSL, faceShift, setStandardFace, stageFaceTextures } from './face'
 import type { FaceTextures } from './face'
 import { disposeFigure } from './figure-dispose'
 import { curlFingers, measureSkull, poseDriver } from './pose-driver'
@@ -26,11 +26,13 @@ export interface AvatarKit {
   hairStyle?: string
 }
 
-/** The player's face of the image-AI front view (looks.js faceOf): image url, its rectangle in texture coordinates (u0, v0, u1, v1), skin colour. */
+/** The player's face of the image-AI front view (looks.js faceOf): image url, its rectangle in texture coordinates (u0, v0, u1, v1), skin
+ *  colour; target: the skin tone measured in the video (looks.skinVideo), to which the face's skin is brought. */
 export interface AvatarFace {
   url: string
   rect: THREE.Vector4
   skin: THREE.Color | null
+  target?: THREE.Color | null
 }
 
 /** The part of a player's look (looks.js lookOf) the template reads; the previous figure (avatar.js) reads more of it. */
@@ -129,12 +131,14 @@ function meanColour(texture: THREE.Texture | null | undefined, minAlpha = 0): TH
 }
 
 /**
- * The player's face (tools/face_atlas.py) over the skin texture: inside its rectangle the face image replaces the tinted skin by its alpha
- * (the colours of the front view stay as they are); until it has loaded the skin shows alone. The texture comes from the stage's `faces`
+ * The player's face (tools/face_atlas.py) over the skin texture: inside its rectangle the face image replaces the tinted skin by its alpha;
+ * its skin is brought to the tone measured in the video (face.ts faceShift; the features and the other colours of the front view stay),
+ * without a measured tone it stays as it is. Until it has loaded the skin shows alone. The texture comes from the stage's `faces`
  * (face.ts), which dispose it with the stage; after that a late image is not attached.
  */
 function withFace(material: THREE.Material, face: AvatarFace, faces: FaceTextures): void {
-  const uniforms = { faceMap: { value: null as THREE.Texture | null }, faceRect: { value: face.rect }, faceOn: { value: 0 } }
+  const uniforms = { faceMap: { value: null as THREE.Texture | null }, faceRect: { value: face.rect }, faceOn: { value: 0 },
+    faceSkin: { value: new THREE.Vector3(...(face.skin ?? new THREE.Color(1, 1, 1)).toArray()) }, faceShift: { value: faceShift(face.target, face.skin) } }
   faces.get(face.url).then((texture) => {
     if (!texture) return // the stage closed while the image loaded
     uniforms.faceMap.value = texture
@@ -143,13 +147,13 @@ function withFace(material: THREE.Material, face: AvatarFace, faces: FaceTexture
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms)
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform sampler2D faceMap;\nuniform vec4 faceRect;\nuniform float faceOn;')
+      .replace('#include <common>', `#include <common>\nuniform sampler2D faceMap;\nuniform vec4 faceRect;\nuniform float faceOn;${FACE_SHIFT_GLSL}`)
       .replace('#include <map_fragment>', `#include <map_fragment>
         #ifdef USE_MAP
         vec2 faceUv = (vMapUv - faceRect.xy) / (faceRect.zw - faceRect.xy);
         if (faceOn > 0.5 && faceUv.x > 0.0 && faceUv.x < 1.0 && faceUv.y > 0.0 && faceUv.y < 1.0) {
           vec4 faceColour = texture2D(faceMap, faceUv);
-          diffuseColor.rgb = mix(diffuseColor.rgb, faceColour.rgb, faceColour.a);
+          diffuseColor.rgb = mix(diffuseColor.rgb, faceSkinShift(faceColour.rgb), faceColour.a);
         }
         #endif`)
   }
@@ -342,7 +346,9 @@ async function loadPreset(name: string, url: string, physical: boolean, { useShe
     const drop: THREE.Object3D[] = [], add: Array<[THREE.Object3D, THREE.Object3D]> = []
     const textures: THREE.Texture[] = [] // made for this figure (the kit sheet belongs to looks.js, the face to faceTexture)
     const face = look?.face ?? null
-    const skin = face?.skin ?? look?.skin ?? null // with the face of the front view the rest of the skin takes its colour, so they meet without a seam
+    // with the face of the front view the rest of the skin takes the face's colour, so they meet without a seam; a tone measured in the
+    // video wins for both (the face is brought to it)
+    const skin = face?.target ?? face?.skin ?? look?.skin ?? null
     const hairMesh = `Hair_${meshes[`Hair_${kit.hairStyle}`] ? kit.hairStyle : HAIR_STYLE}`
     const hidden = hiddenGarments(sleevesOf(outfit), Object.keys(meshes)) // the shirt of the kit's sleeve length (sleeves.ts)
     model.traverse((o) => {
