@@ -21,7 +21,7 @@ motion and physics stay as they are.
 ### Session 2026-12-02
 
 - Q: Should the camera look be on from the start in the broadcast view, or only when switched on? → A: On in the broadcast view; off in close-ups, on the squad page and in the comparison view (each part switchable).
-- Q: Should the pages with single figures (player and squad page) get the scene's measured sky light, or keep their neutral studio light? → A: They keep their neutral studio light; the scene's sky light is for the match view (and the comparison view, which shows the match).
+- Q: Should the pages with single figures (player and squad page) get the scene's measured sky light, or keep their neutral studio light? → A: They keep their neutral studio light; the scene's sky light is for the match view. (The comparison view of feature 018 also has its own studio light and keeps it.)
 - Q: At which window size is the frame time measured on the owner's laptop? → A: Full screen on the laptop's own display at its normal resolution.
 
 ## Background
@@ -52,6 +52,12 @@ Still visibly artificial:
 
 The measured skin tone (`skinVideo`, PR #51) and the image-AI pictures stay as they are. Every effect here works on how the
 surfaces are lit and how the picture is formed, not on their colours.
+
+**Terms**:
+- **Match view**: the main page, which plays a scene. **Broadcast view** means the match view as it opens: all its camera modes, with the
+  camera look on (clarification 1).
+- **Close-ups**: the player page, and shots taken for judging. Close-up shots taken in the match view switch the camera look off
+  explicitly.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -174,7 +180,7 @@ Compare the shadow edge width with the measured softness.
 
 ### Functional Requirements
 
-- **FR-001**: In the match view (and the comparison view, which shows the match) the viewer MUST light every figure, the ball and the pitch with a sky light that has a direction and colour. It is derived from the scene's measured light: overcast or sun, sun direction, sky colour from the video backdrop when the scene has one, default sky otherwise. The player and squad pages keep their neutral studio light; the skin, hair and eye shading (FR-003, FR-005, FR-006) applies there too.
+- **FR-001**: In the match view the viewer MUST light every figure, the ball and the pitch with a sky light that has a direction and colour. It is derived from the scene's measured light: overcast or sun, sun direction, sky colour from the video backdrop when the scene has one, default sky otherwise. The player, squad and comparison pages keep their neutral studio light; the skin, hair and eye shading (FR-003, FR-005, FR-006) applies there too.
 - **FR-002**: Glossy surfaces (boots, eyes, wet-looking skin highlights, synthetic shirt fabric) MUST reflect the same sky faintly.
 - **FR-003**: Skin MUST let light enter it: soft, warm shadow edges and a warm glow where thin parts (ears, nose edges, fingers) are lit from behind. Only surfaces that are skin are affected.
 - **FR-004**: The skin effect MUST NOT change the skin's tone. The measured or image-AI skin stays the albedo. A face recoloured to the measured skin keeps its recolouring.
@@ -218,4 +224,5 @@ Compare the shadow edge width with the measured softness.
 - The fidelity report keeps measuring without the camera look (FR-008). Its colour measure is not expected to improve: it compares with the video's colour-cast pixels, which this feature does not copy.
 - Motion blur uses the motion the scene already has. No new motion data is needed.
 - Stories are delivered in priority order. Each one is judged on its own before the next is started, so a story that does not convince the owner can be dropped without blocking the others.
+- Matchspace is to be integrated into the club platform vereinsfunk later (owner, 2026-12-02). That platform is a responsive web app, also used on phones, and renders story and feed videos. This feature therefore keeps every effect a self-contained part of the scene rendering that degrades to "off" on weak devices, and it treats offline rendering of clips (no frame-time limit) as a use of the high level. The integration itself is a later feature.
 - Out of scope: new measurements from the video, position or depth accuracy, new body or face models, hair geometry other than the existing cards, physics, and the calibration cube (`docs/calibration-cube/`, PR #51).
