@@ -105,5 +105,7 @@ const seek = computed({
     >
       {{ t('viewer.topview.label') }}
     </UiButton>
+    <!-- further controls of the page (the camera look's switches) -->
+    <slot />
   </div>
 </template>

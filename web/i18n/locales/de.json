@@ -98,7 +98,22 @@
       "title": "Taktikansicht von oben"
     },
     "clock": "{period}. Hz  {time}",
-    "brand": "MatchSpace"
+    "brand": "MatchSpace",
+    "film": {
+      "label": "Kamera-Look",
+      "all": "Kamera-Look an",
+      "part": {
+        "softness": "Objektivweichheit",
+        "grain": "Bildrauschen",
+        "bloom": "Glühen heller Stellen",
+        "vignette": "Randabdunklung",
+        "dof": "Tiefenschärfe",
+        "motionBlur": "Bewegungsunschärfe"
+      },
+      "needsHigh": "Nur auf Qualität {level}",
+      "unavailable": "Auf Qualität {level} gibt es keinen Kamera-Look.",
+      "storeFailed": "Die Einstellung des Kamera-Looks konnte nicht gespeichert werden."
+    }
   },
   "player": {
     "title": "MatchSpace · Spieler einzeln",
