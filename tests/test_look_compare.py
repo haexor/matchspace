@@ -86,6 +86,11 @@ class SkinTest(unittest.TestCase):
         self.assertFalse(swapped["orderKept"])
         self.assertNotIn("c", swapped["skinDeltaE"])
 
+    def test_nearly_equal_players_may_swap(self):
+        before = {"skin": {"a": [45.82, 10.0, 18.0], "b": [45.84, 9.0, 17.0], "c": [29.0, 14.0, 24.0]}}
+        after = lc.compare({"skin": {"a": [45.64, 11.0, 19.0], "b": [45.57, 9.5, 19.0], "c": [29.0, 14.0, 24.0]}}, before)
+        self.assertTrue(after["orderKept"])
+
 
 if __name__ == "__main__":
     unittest.main()
