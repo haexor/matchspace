@@ -2,6 +2,8 @@
 // (vue-router's `route.query` fits) and never throws: a parameter that is missing or invalid gives its default.
 import { parseQuality } from './scene/quality'
 import type { Quality } from './scene/quality'
+import { LOOK_PARTS } from './scene/camera-look'
+import type { LookPart } from './scene/camera-look'
 
 /** The shape of vue-router's LocationQuery; a repeated parameter arrives as an array, a bare `?name` as null. */
 export type RawQuery = Record<string, string | null | Array<string | null> | undefined>
@@ -114,7 +116,23 @@ export interface MatchQuery extends SceneQuery {
   meter: boolean
   /** sky=0: today's hemisphere light instead of the sky light (022 US1), for before/after comparison. */
   sky: boolean
+  /** film=0/1: the camera look as a whole (022 US4); null when the address does not say, then the viewer's stored choice counts. */
+  film: boolean | null
+  /** film.<part>=0/1: one part of the camera look for this page load (softness, grain, bloom, vignette, dof, motionBlur). */
+  filmParts: Partial<Record<LookPart, boolean>>
+  /** mbSamples: sub-frames of the motion blur, 2 … 16 (default 4); only used when motion blur is on. */
+  mbSamples: number
   layer: Layer
+}
+
+/** The `film.<part>` parameters that are given as 0 or 1. */
+function filmParts(q: RawQuery): Partial<Record<LookPart, boolean>> {
+  const out: Partial<Record<LookPart, boolean>> = {}
+  for (const part of LOOK_PARTS) {
+    const raw = text(q, `film.${part}`)
+    if (raw === '0' || raw === '1') out[part] = raw === '1'
+  }
+  return out
 }
 
 export function parseMatchQuery(q: RawQuery): MatchQuery {
@@ -136,6 +154,9 @@ export function parseMatchQuery(q: RawQuery): MatchQuery {
     fidelity: text(q, 'fidelity') === '1',
     meter: text(q, 'meter') === '1',
     sky: text(q, 'sky') !== '0',
+    film: text(q, 'film') === '0' ? false : text(q, 'film') === '1' ? true : null,
+    filmParts: filmParts(q),
+    mbSamples: Math.min(16, Math.max(2, Math.round(numberParam(q, 'mbSamples', 4)))),
     layer: choice(q, 'layer', LAYERS, 'both'),
   }
 }

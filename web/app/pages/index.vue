@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { useElementSize, useEventListener, useWindowSize } from '@vueuse/core'
+import { toast } from 'vue-sonner'
+import CameraLookPanel from '~/components/viewer/CameraLookPanel.vue'
 import SceneInfo from '~/components/viewer/SceneInfo.vue'
 import ReferenceVideo from '~/components/viewer/ReferenceVideo.vue'
 import TransportBar from '~/components/viewer/TransportBar.vue'
@@ -13,6 +15,10 @@ import { isCameraMode, isLookMode, parseSpeed, playerChoices } from '~/lib/scene
 import type { MatchState } from '~/lib/scene/match-options'
 import { parseReference, referenceHeight } from '~/lib/scene/reference'
 import type { Track } from '~/lib/scene/track'
+import { loadStoredLook, readCameraLook, resolveParts, saveStoredLook } from '~/lib/scene/camera-look'
+import type { CameraLook, LookPart, StoredLook } from '~/lib/scene/camera-look'
+import { LEVELS } from '~/lib/scene/quality'
+import type { Stage } from '~/composables/useThreeStage'
 
 /** The match viewer: the scene of a match with the original video below it, and the controls at the bottom.
  *  ui=0 leaves only the scene (for videos); the scene itself is imperative (lib/scene/match-scene.ts). */
@@ -29,6 +35,32 @@ const scene = shallowRef<MatchScene | null>(null)
 const frame = ref(0)
 const view = reactive<MatchState>({ playing: false, mode: q.mode, selected: -1, look: q.look, speed: 1 })
 const showReference = ref(true)
+
+// ---------- Camera look (022 US4): address over the viewer's stored choice over the level; off for the fidelity hook ----------
+const effects = LEVELS[q.quality].effects
+const storage = (() => { try { return window.localStorage } catch { return null } })()
+const stored = ref<StoredLook>(q.ui ? loadStoredLook(storage) : { all: true, parts: {} })
+const filmAll = computed(() => q.film ?? stored.value.all)
+const parts = computed(() => resolveParts({
+  effects, film: filmAll.value, fidelity: q.fidelity, address: q.filmParts, stored: stored.value.parts, ui: q.ui,
+}))
+let setLook: Stage['setLook'] | null = null
+let cameraLook: CameraLook | null = null
+watch(parts, (p) => { if (setLook && cameraLook) setLook(cameraLook, p) })
+
+/** A switch of the panel: the whole look (`all`) or one part; applies at once and is kept for this viewer. */
+function onFilm(all: boolean | null, part: LookPart | null, on: boolean): void {
+  const next: StoredLook = { all: all ?? stored.value.all, parts: { ...stored.value.parts } }
+  if (part) next.parts[part] = on ? 'on' : 'off'
+  stored.value = next
+  try {
+    if (!storage) throw new Error('no local storage')
+    saveStoredLook(storage, next)
+  } catch (cause) {
+    console.error('the camera look settings could not be stored', cause)
+    toast.error(t('viewer.film.storeFailed'), { id: 'film-store' })
+  }
+}
 
 // fidelity=1 (tools/fidelity_report.py): seeded random numbers before the stage exists (the ambient occlusion's noise), loads counted
 const loads = q.fidelity ? trackLoading() : null
@@ -48,6 +80,9 @@ function syncReference(): void {
 const { status, slow, frameMs, gpu } = useThreeStage(host, async (stage) => {
   const loaded = await assets.load(stage.onDispose)
   track.value = loaded.track
+  cameraLook = readCameraLook(loaded.track.meta.cameraLook, loaded.track.meta.fps)
+  setLook = stage.setLook
+  setLook(cameraLook, parts.value)
   base.value = loaded.base
   const matchScene = createMatchScene(
     stage,
@@ -84,7 +119,7 @@ const { status, slow, frameMs, gpu } = useThreeStage(host, async (stage) => {
     }) })
   }
   return (dt) => matchScene.update(dt)
-}, { fx: q.fx, quality: q.quality })
+}, { fx: q.fx, quality: q.quality, film: !q.fidelity })
 onBeforeUnmount(() => {
   Reflect.deleteProperty(window, '__bake')
   Reflect.deleteProperty(window, '__figureCheck')
@@ -193,7 +228,9 @@ useEventListener(window, 'keydown', (e: KeyboardEvent) => {
           @update:look="onLook"
           @toggle-play="scene?.togglePlay()"
           @top-view="scene?.topView()"
-        />
+        >
+          <CameraLookPanel :parts="parts" :all="filmAll" :effects="effects" :quality="q.quality" @change="onFilm" />
+        </TransportBar>
       </div>
     </template>
   </div>
