@@ -226,7 +226,7 @@ figure, each attribute with its origin (SC-006).
 - [x] T072 Other scenes untuned (FR-019, quickstart 11): run `fidelity_report.py` on `veo-szene-wurf-foto` (and `veo-szene-722` if its inputs exist); record numbers only
 - [x] T073 Final report `--against baseline` on the demo scene; SC-003 against the confirmed targets; all numbers in `checks.md`
 - [ ] T074 Owner acceptance: SC-005 (10 moments rated on `/fidelity`), SC-004 close-ups, SC-007, SC-008 on the laptop, SC-009 on the squad page and in the demo scene
-- [ ] T075 Full checks: `.venv/bin/python -m unittest discover -s tests -t .`, `nix develop --command pnpm -C web typecheck`, `lint`, `test`; rebase onto `main`
+- [x] T075 Full checks: `.venv/bin/python -m unittest discover -s tests -t .`, `nix develop --command pnpm -C web typecheck`, `lint`, `test`; rebase onto `main`
 - [ ] T076 PR to `main` (push and PR with the haexor token, rebase merge, no attribution); the PR text holds numbers only, no images of players
 
 ---
