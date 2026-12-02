@@ -14,25 +14,30 @@ import skin_video as sv  # noqa: E402
 
 def face(frame, lightness, a=2.0, b=30.0):
     """A sample with a frontal face; a* 2, b* 30: the video's olive cast."""
-    return {"frame": frame, "faceSkin": [lightness, a, b], "limbSkin": None}
+    return {"frame": frame, "lens": "left", "faceSkin": [lightness, a, b], "limbSkin": None}
 
 
 def lab(rgb):
     return cv2.cvtColor(np.float32([[rgb]]) / 255.0, cv2.COLOR_RGB2Lab)[0, 0]
 
 
-TURF = {f: 21.0 for f in range(0, 40, 2)}
+TURF = {(f, "left"): 21.0 for f in range(0, 40, 2)}
 
 
 class RatioTest(unittest.TestCase):
     def test_brighter_frame_does_not_make_lighter_skin(self):
         dark_frames = [face(f, 20.0) for f in range(0, 16, 2)]
-        bright = {f: 30.0 for f in range(0, 16, 2)}     # the same face in an exposure that lifts face and turf alike
+        bright = {(f, "left"): 30.0 for f in range(0, 16, 2)}     # same face and turf in a brighter exposure
         bright_frames = [face(f, sv.lightness(sv.luminance(20.0) * sv.luminance(30.0) / sv.luminance(21.0))) for f in range(0, 16, 2)]
         self.assertAlmostEqual(sv.face_ratio(dark_frames, TURF)[0], sv.face_ratio(bright_frames, bright)[0], places=3)
 
     def test_frames_without_turf_do_not_count(self):
         self.assertEqual(sv.face_ratio([face(f, 20.0) for f in range(100, 120, 2)], TURF), (None, 0))
+
+    def test_face_uses_turf_from_the_same_lens(self):
+        sample = face(0, 30.0)
+        ratio, count = sv.face_ratio([sample] * sv.MIN_SAMPLES, {(0, "right"): 80.0})
+        self.assertEqual((ratio, count), (None, 0))
 
     def test_too_few_faces_give_none(self):
         self.assertEqual(sv.face_ratio([face(f, 20.0) for f in range(0, 2 * (sv.MIN_SAMPLES - 1), 2)], TURF)[0], None)

@@ -1,17 +1,18 @@
 #!/usr/bin/env python3
 """Skin tone of every player from the video: face lightness against the turf, a natural skin hue (owner decision 2026-12-02).
 
-    python tools/skin_video.py SCENE [--samples data/work/samples] [--level 0.175] [--dry-run]
+    python tools/skin_video.py SCENE --level PITCH_LEVEL [--samples data/work/samples] [--dry-run]
 
 The samples of tools/player_samples.py (OUT/SCENE/samples.json) hold per player and frame the median skin of a frontal face and per
 frame the median turf. What the video can tell reliably is how light a player's skin is compared with the others: the same camera, the
 same light. What it cannot tell is how light skin is in absolute terms (an underexposed video with a colour cast, faces 12–20 px wide
 with hair and shade mixed in), and kit or line colours differ from pitch to pitch. So:
 
-- exposure: per frame the face's luminance ÷ the turf's luminance in the same frame, the median over the player's frontal faces. The
+- exposure: per frame and lens the face's luminance ÷ the turf's luminance from that same frame and lens, the median over the player's frontal faces. The
   home pitch is artificial turf, whose colour stays for years, so this ratio means the same in every home game;
-- level: the skin's luminance = `--level` × that ratio, its L* limited to SKIN_LIGHTNESS. The level belongs to the pitch and the
-  camera, not to a player: until the calibration cube (docs/calibration-cube.md) measures it, it is the owner's judgement of a few own
+- level: the skin's luminance = `--level` × that ratio, its L* limited to SKIN_LIGHTNESS. Pass a level measured or judged for this
+  pitch; without one the tool leaves image-AI skin unchanged. The level belongs to the pitch and the
+  camera, not to a player: until the calibration cube (docs/calibration-cube/README.md) measures it, it is the owner's judgement of a few own
   players (LEVEL, LEVEL_SOURCE);
 - hue: from SKIN_HUE, a* and b* of measured human skin by lightness, not from the video (its colour cast makes skin olive or green)
   and not from the image-AI face (its light-skin hue turns orange when darkened).
@@ -75,8 +76,8 @@ def skin_colour(l_star) -> list:
 
 def face_ratio(samples, turf_by_frame) -> tuple:
     """(median face ÷ turf luminance over a player's frontal faces, count); (None, count) below MIN_SAMPLES."""
-    ratios = [luminance(s["faceSkin"][0]) / luminance(turf_by_frame[s["frame"]])
-              for s in samples if s.get("faceSkin") and turf_by_frame.get(s["frame"])]
+    ratios = [luminance(s["faceSkin"][0]) / luminance(turf_by_frame[(s["frame"], s["lens"])])
+              for s in samples if s.get("faceSkin") and turf_by_frame.get((s["frame"], s["lens"]))]
     if len(ratios) < MIN_SAMPLES:
         return None, len(ratios)
     return float(np.median(ratios)), len(ratios)
@@ -123,12 +124,15 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("scene")
     ap.add_argument("--samples", default="data/work/samples")
-    ap.add_argument("--level", type=float, default=LEVEL)
+    ap.add_argument("--level", type=float, help="skin luminance level measured or judged for this pitch")
     ap.add_argument("--dry-run", action="store_true")
     a = ap.parse_args(argv)
+    if a.level is None:
+        print("no pitch-specific level supplied; keeping image-AI skin unchanged")
+        return 0
     folder = ROOT / "web" / "data" / a.scene
     data = json.loads((ROOT / a.samples / a.scene / "samples.json").read_text())
-    turf = {t["frame"]: t["lab"][0] for t in data.get("turf", [])}
+    turf = {(t["frame"], t["lens"]): t["lab"][0] for t in data.get("turf", [])}
     if not turf:
         raise SystemExit("the samples have no turf: run tools/player_samples.py again")
     players = {p: s for p, s in data["players"].items() if not p.startswith("referee")}
