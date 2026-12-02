@@ -112,6 +112,8 @@ export interface MatchQuery extends SceneQuery {
   fidelity: boolean
   /** meter=1: show the mean frame time and the GPU in the scene info (022 R1). */
   meter: boolean
+  /** sky=0: today's hemisphere light instead of the sky light (022 US1), for before/after comparison. */
+  sky: boolean
   layer: Layer
 }
 
@@ -133,6 +135,7 @@ export function parseMatchQuery(q: RawQuery): MatchQuery {
     check: text(q, 'check') === '1',
     fidelity: text(q, 'fidelity') === '1',
     meter: text(q, 'meter') === '1',
+    sky: text(q, 'sky') !== '0',
     layer: choice(q, 'layer', LAYERS, 'both'),
   }
 }

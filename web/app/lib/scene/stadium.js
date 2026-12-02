@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 
 /** Builds turf, surroundings, backdrop and goals into the scene. Returns the backdrop walls: their opacity depends on the camera height. */
-export function buildStadium({ renderer, scene, meta, base, groundLight }) {
+export function buildStadium({ renderer, scene, meta, base, groundLight, physicalGround = false }) {
   const L = meta.pitch.length, W = meta.pitch.width;
   const BACKDROP = meta.pitch.backdrop ?? null;
   const GROUND_LIGHT = groundLight;
@@ -44,8 +44,14 @@ export function buildStadium({ renderer, scene, meta, base, groundLight }) {
 
   /** Turf material: image (aerial photo or drawn pitch) times turf texture; at the edges a transition into the surroundings.
    *  size: edge lengths in metres, fade: width of the transition per side in metres [left, right, far, near]. */
+  /** Ground lit like today's Lambert surface; with the sky light (022 US1) a physical one without gloss, which the environment lights
+   *  (it does not light Lambert materials) with the same diffuse light on a horizontal surface. */
+  const groundSurface = (params) => physicalGround
+    ? new THREE.MeshPhysicalMaterial({ ...params, roughness: 1, metalness: 0, specularIntensity: 0 })
+    : new THREE.MeshLambertMaterial(params);
+
   function groundMaterial(map, size, fade) {
-    const material = new THREE.MeshLambertMaterial({ map });
+    const material = groundSurface({ map });
     const uniforms = { detailMap: { value: DETAIL }, metres: { value: new THREE.Vector2(size[0], size[1]) },
       surround: { value: SURROUND }, fade: { value: new THREE.Vector4(...fade) } };
     material.onBeforeCompile = (shader) => {
@@ -68,7 +74,7 @@ export function buildStadium({ renderer, scene, meta, base, groundLight }) {
     buildGoals();
     // Surroundings: one large surface in a muted turf colour, just below the pitch
     const far = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000),
-      new THREE.MeshLambertMaterial({ color: SURROUND, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2 }));
+      groundSurface({ color: SURROUND, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2 }));
     const setSurround = () => far.material.color.copy(SURROUND);
     far.rotation.x = -Math.PI / 2;
     far.position.y = -0.03;

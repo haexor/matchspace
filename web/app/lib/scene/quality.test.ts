@@ -15,10 +15,18 @@ describe('parseQuality', () => {
 
 describe('LEVELS', () => {
   it('maps each level to occlusion resolution, multisampling, shadow map and materials', () => {
-    expect(LEVELS.high).toEqual({ postfx: { aoScale: 1, msaa: 4, smaa: true }, shadowMap: 4096, physical: true })
+    expect(LEVELS.high).toMatchObject({ postfx: { aoScale: 1, msaa: 4, smaa: true }, shadowMap: 4096, physical: true })
     expect(LEVELS.standard.postfx).toEqual({ aoScale: 0.5, msaa: 2, smaa: true })
     expect(LEVELS.standard.shadowMap).toBe(2048)
-    expect(LEVELS.low).toEqual({ postfx: null, shadowMap: 1024, physical: false })
+    expect(LEVELS.low).toMatchObject({ postfx: null, shadowMap: 1024, physical: false })
+  })
+})
+
+describe('022 effects per level (research R8)', () => {
+  it('offers everything at high, no depth of field or motion blur at standard, nothing at low', () => {
+    expect(LEVELS.high.effects).toEqual({ sky: true, skin: true, hair: true, eyes: true, pcss: 16, film: true, dof: true, motionBlur: true })
+    expect(LEVELS.standard.effects).toEqual({ sky: true, skin: true, hair: true, eyes: true, pcss: 8, film: true, dof: false, motionBlur: false })
+    expect(Object.values(LEVELS.low.effects).every((v) => v === false || v === 0)).toBe(true)
   })
 })
 
