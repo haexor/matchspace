@@ -36,7 +36,21 @@ Graph `graphify-out/2026-12-02/graph.json`, 6336 nodes, searched for each planne
 
 ## Before (T012)
 
-_pending_
+2026-12-02:
+- Build: main 4201da8 (copy of its `web/.output/public`).
+- Quality standard, rendered in the devShell (software WebGL). This is the same for before and after, so only the comparison counts.
+- Moments, proposed and to be confirmed by the owner: frames 12, 36, 66, 76, 112, 136, 162, 192, 224, 232.
+- Close-up players: own-15, own-5, own-1003, own-6.
+- 10 moment sheets (both lenses) and 4 close-up sheets under `data/work/look/veo-szene-nah-ki/before/`. They took 12 min.
+
+Render skin, median Lab over the moments (the SC-003 reference):
+
+| Player | L* | a* | b* |
+|---|---|---|---|
+| own-15 | 27.9 | 13.7 | 23.8 |
+| own-5 | 32.7 | 12.1 | 22.0 |
+| own-1003 | 45.8 | 10.2 | 17.6 |
+| own-6 | 45.8 | 8.5 | 16.6 |
 
 ## US1 sky light
 
