@@ -11,8 +11,9 @@ committed; only numbers go into `checks.md`.
 
 ## Step 0: baseline (before any change)
 
-1. Frame time, outside the devShell, at the display's native size, for `quality` in `low`, `standard`, `high`, three runs each:
-   `.venv/bin/python tools/viewer_shot.py veo-szene-nah-ki /tmp/x.png --frame-time --width W --height H --query "quality=standard&meter=1"`
+1. Once: `.venv/bin/python -m playwright install chromium` (browser for the GPU run). Then frame time, outside the devShell, with
+   `--headed`, at the display's native size, for `quality` in `low`, `standard`, `high`, three runs each:
+   `.venv/bin/python tools/viewer_shot.py veo-szene-nah-ki /tmp/x.png --frame-time --headed --width W --height H --query "quality=standard&meter=1"`
    - Expected: a frame time and a GPU string.
    - Record the median per level in `checks.md`.
    - Then the owner opens `/?match=veo-szene-nah-ki&meter=1` in full screen and reads the readout.
@@ -38,7 +39,7 @@ committed; only numbers go into `checks.md`.
 - **US3 hair, eyes**: a 3 s clip in the match view (`viewer_shot.py --clip`) plays without hair flicker. Close-ups show a moving eye
   highlight.
 - **US4 camera look**: first `nix develop --command bash -c ".venv/bin/python tools/camera_look.py veo-szene-nah-ki"`. Expected: every
-  measure within 25 % of the video (SC-004). Then `look=0` against `look=1`, and each `look.*` part off and on. The fidelity report is
+  measure within 25 % of the video (SC-004): sharpness and noise at standard, motion blur at high. Then `look=0` against `look=1`, and each `look.*` part off and on. The fidelity report is
   unaffected.
 - **US5 shadows**: in a scene with measured sun, the shadow edge width is within 25 % of `meta.light.softness.penumbraM` (SC-005). In
   the demo scene (overcast), no sharp cast shadows and a contact shadow under every foot.

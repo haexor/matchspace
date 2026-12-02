@@ -27,8 +27,13 @@ Rules:
 ## Player, squad and comparison pages
 
 - They keep their studio lights (clarification 2). The sky light is not used there.
+- They have no camera look: the stage option that adds its passes is set only by the match view.
 - Skin, hair and eye shading (US2, US3) is active at standard and high there, as in the match view.
-- No camera look and no look switches.
+- No look switches.
+
+## Play mode (`/play`)
+
+- Unchanged in this feature: its own lights, no camera look, no new shading (spec assumptions).
 
 ## Page hooks
 
