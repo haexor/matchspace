@@ -1,90 +1,79 @@
-"""Skin tone per player as the median of many video samples, brought to the viewer's light (tools/skin_video.py, owner request
-2026-12-02)."""
+"""Skin tone per player from the video (tools/skin_video.py, owner decision 2026-12-02): face lightness against the turf in the same
+frame, a level for the pitch, a natural skin hue; dark players dark, no olive or green skin from the video's colour cast."""
 import sys
 import unittest
 from pathlib import Path
 
+import cv2
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
-import looks_calibrate as lc  # noqa: E402
 import provenance  # noqa: E402
 import skin_video as sv  # noqa: E402
 
-DARK = lc.srgb_to_linear([90, 58, 30])      # dark skin in the video (L* about 27)
-LIGHT = lc.srgb_to_linear([170, 125, 95])
+
+def face(frame, lightness, a=2.0, b=30.0):
+    """A sample with a frontal face; a* 2, b* 30: the video's olive cast."""
+    return {"frame": frame, "faceSkin": [lightness, a, b], "limbSkin": None}
 
 
-def face(rgb_linear):
-    """A sample whose frontal face has this linear RGB skin (stored as Lab like tools/player_samples.py)."""
-    import cv2
-    srgb = np.float32([[lc.linear_to_srgb(rgb_linear) / 255.0]])
-    return {"faceSkin": [float(v) for v in cv2.cvtColor(srgb, cv2.COLOR_RGB2Lab)[0, 0]], "limbSkin": None}
+def lab(rgb):
+    return cv2.cvtColor(np.float32([[rgb]]) / 255.0, cv2.COLOR_RGB2Lab)[0, 0]
 
 
-def meta_with(players):
-    return {"entities": [{"id": p, "kind": "player", "team": "own"} for p in players],
-            "looks": {"skin": {p: [200, 150, 125] for p in players}, "face": {}, "fromPhoto": {}}}
+TURF = {f: 21.0 for f in range(0, 40, 2)}
 
 
-class VideoSkinTest(unittest.TestCase):
-    def test_median_ignores_single_outliers(self):
-        samples = [face(DARK)] * 7 + [face(LIGHT)] * 2
-        seen, n = sv.video_skin(samples)
-        self.assertEqual(n, 9)
-        np.testing.assert_allclose(seen, DARK, atol=2e-3)
+class RatioTest(unittest.TestCase):
+    def test_brighter_frame_does_not_make_lighter_skin(self):
+        dark_frames = [face(f, 20.0) for f in range(0, 16, 2)]
+        bright = {f: 30.0 for f in range(0, 16, 2)}     # the same face in an exposure that lifts face and turf alike
+        bright_frames = [face(f, sv.lightness(sv.luminance(20.0) * sv.luminance(30.0) / sv.luminance(21.0))) for f in range(0, 16, 2)]
+        self.assertAlmostEqual(sv.face_ratio(dark_frames, TURF)[0], sv.face_ratio(bright_frames, bright)[0], places=3)
+
+    def test_frames_without_turf_do_not_count(self):
+        self.assertEqual(sv.face_ratio([face(f, 20.0) for f in range(100, 120, 2)], TURF), (None, 0))
+
+    def test_too_few_faces_give_none(self):
+        self.assertEqual(sv.face_ratio([face(f, 20.0) for f in range(0, 2 * (sv.MIN_SAMPLES - 1), 2)], TURF)[0], None)
 
     def test_limbs_do_not_count(self):
-        cloth = {"faceSkin": None, "limbSkin": [0.2, 0.1, 0.05]}      # a base layer or sock taken for skin
-        seen, n = sv.video_skin([cloth] * 20 + [face(DARK)] * 3)
-        self.assertEqual(n, 3)
-        self.assertIsNone(seen)
-
-    def test_too_few_samples_give_none(self):
-        seen, n = sv.video_skin([face(DARK)] * (sv.MIN_SAMPLES - 1) + [{"faceSkin": None, "limbSkin": None}] * 10)
-        self.assertIsNone(seen)
-        self.assertEqual(n, sv.MIN_SAMPLES - 1)
+        cloth = [{"frame": f, "faceSkin": None, "limbSkin": [0.2, 0.1, 0.05]} for f in range(0, 40, 2)]
+        self.assertEqual(sv.face_ratio(cloth, TURF), (None, 0))
 
 
-class LightFactorTest(unittest.TestCase):
-    def test_factor_is_render_over_tint(self):
-        looks = {"skin": {p: [200, 150, 125] for p in "abc"}, "face": {}}
-        tint = lc.srgb_to_linear([200, 150, 125])
-        light = np.array([0.6, 0.55, 0.5])
-        samples = {(p, "skin"): [(tint * light, None)] * 8 for p in "abc"}
-        np.testing.assert_allclose(sv.light_factor(samples, looks), light, rtol=1e-6)
+class SkinTest(unittest.TestCase):
+    def test_level_turns_the_ratio_into_skin_lightness(self):
+        self.assertAlmostEqual(sv.luminance(sv.skin_lightness(2.0, 0.15)), 0.3, places=3)
 
-    def test_too_few_players_give_none(self):
-        looks = {"skin": {"a": [200, 150, 125]}, "face": {}}
-        self.assertIsNone(sv.light_factor({("a", "skin"): [(np.ones(3) * 0.3, None)] * 40}, looks))
+    def test_lightness_stays_human(self):
+        self.assertEqual(sv.skin_lightness(100.0), sv.SKIN_LIGHTNESS[1])
+        self.assertEqual(sv.skin_lightness(0.01), sv.SKIN_LIGHTNESS[0])
 
+    def test_hue_is_skin_not_the_video_cast(self):
+        for l_star in (30.0, 50.0, 70.0):
+            _, a, b = lab(sv.skin_colour(l_star))
+            hue = np.degrees(np.arctan2(b, a))
+            self.assertTrue(40.0 < hue < 65.0, (l_star, a, b))
+            self.assertGreater(a, 6.0)          # red enough: not olive
 
-class DecideTest(unittest.TestCase):
-    def test_dark_player_stays_dark_and_light_light(self):
-        factor = np.array([0.7, 0.7, 0.7])
-        d = sv.decide({"dark": [face(DARK)] * 8, "light": [face(LIGHT)] * 8}, factor)
-        self.assertEqual(d["dark"]["source"], "video")
+    def test_dark_player_darker_than_light_player(self):
+        d = sv.decide({"dark": [face(f, 20.6) for f in range(0, 16, 2)], "light": [face(f, 36.9) for f in range(0, 16, 2)]}, TURF)
+        self.assertLess(d["dark"]["lightness"], d["light"]["lightness"])
         self.assertLess(sum(d["dark"]["skin"]), sum(d["light"]["skin"]))
-        np.testing.assert_allclose(lc.srgb_to_linear(d["dark"]["skin"]) * factor, DARK, atol=0.004)
-
-    def test_green_is_no_skin(self):
-        d = sv.decide({"a": [face(lc.srgb_to_linear([60, 140, 60]))] * 8}, np.ones(3))
-        self.assertIsNone(d["a"]["skin"])
-        self.assertIn("not a skin colour", d["a"]["reason"])
-
-    def test_dark_skin_under_a_yellow_cast_is_skin(self):
-        self.assertTrue(sv.plausible([129, 96, 45]))
-        self.assertFalse(sv.plausible([110, 120, 40]))     # olive: grass at the face's edge
 
     def test_apply_writes_tone_and_drops_unmeasured(self):
-        m = meta_with(["a", "b"])
-        m["looks"]["skinVideo"] = {"b": [120, 90, 70]}
-        d = sv.decide({"a": [face(DARK)] * 8, "b": [face(DARK)] * 2}, np.ones(3))
-        sv.apply(m, d, np.ones(3), [5, 15])
+        m = {"entities": [{"id": p, "kind": "player", "team": "own"} for p in "ab"],
+             "looks": {"skin": {"a": [200, 150, 125], "b": [200, 150, 125]}, "face": {}, "fromPhoto": {},
+                       "skinVideo": {"b": [120, 90, 70]}}}
+        provenance.record(m, "b", "skin", "measured", "video-calibration")
+        d = sv.decide({"a": [face(f, 25.0) for f in range(0, 16, 2)], "b": [face(0, 25.0)]}, TURF)
+        sv.apply(m, d, 0.2, "owner-judgement", 21.0)
         self.assertIn("a", m["looks"]["skinVideo"])
         self.assertNotIn("b", m["looks"]["skinVideo"])
+        self.assertNotIn("skin", m["looks"]["origin"]["players"]["b"])
+        self.assertEqual(m["looks"]["skinLight"]["levelSource"], "owner-judgement")
         self.assertEqual(m["looks"]["skinLight"]["players"]["b"]["source"], "default")
-        self.assertEqual(m["looks"]["skinLight"]["frames"], [5, 15])
         self.assertEqual(provenance.origin_of(m, "a", "skin")["source"], "video-samples")
         del m["looks"]["origin"]
         self.assertIn(("a", "skin", "measured", "video-samples"), provenance.derive(m))
