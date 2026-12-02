@@ -5,6 +5,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js'
 import type { Layer } from '~/lib/query'
 import { fabricMaterial, skinMaterial, withKnitUv } from './fabric'
+import { addThickness, withSkinLight } from './skin-light'
 import { bootMaterial, collarBand, garmentUv, withCollarBand } from './garments.js'
 import { CREASE_BONES, CREASE_JOINTS, creaseAttribute, jointBends, withCreases } from './creases'
 import { FACE_SHIFT_GLSL, faceShift, setStandardFace, stageFaceTextures } from './face'
@@ -379,6 +380,7 @@ async function loadPreset(name: string, url: string, physical: boolean, { useShe
         tint(o.material, skin, skinMean)
         if (face) withFace(o.material, face, faces)
         else if (standardFace) setStandardFace(o, standardFace)
+        if (physical) { addThickness(o); withSkinLight(o.material) } // light entering the skin (022 US2), after the face
       } else if (sheet && SHEET[o.name]) {
         o.geometry = onSheet(o.name, o.geometry, sheet)
         o.material = physical ? fabricMaterial({ map: sheet.texture, vertexColors: true }) : new THREE.MeshStandardMaterial({ map: sheet.texture, vertexColors: true, roughness: 0.85, metalness: 0 })
