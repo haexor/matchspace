@@ -6,6 +6,7 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js'
 import type { Layer } from '~/lib/query'
 import { fabricMaterial, skinMaterial, withKnitUv } from './fabric'
 import { bootMaterial, collarBand, garmentUv, withCollarBand } from './garments.js'
+import { CREASE_BONES, CREASE_JOINTS, creaseAttribute, jointBends, withCreases } from './creases'
 import { setStandardFace, stageFaceTextures } from './face'
 import type { FaceTextures } from './face'
 import { disposeFigure } from './figure-dispose'
@@ -199,6 +200,24 @@ interface PresetSettings {
   faces: FaceTextures
 }
 
+/** The garments that fold at the joints (boots and gloves do not), with the crease attribute of creases.ts on their geometry. */
+function addCreases(meshes: Record<string, StandardMesh>): void {
+  for (const m of Object.values(meshes)) {
+    if (!m.name.startsWith('Garment_') || m.name === 'Garment_boots' || m.name === 'Garment_gloves') continue
+    const skinned = m as unknown as THREE.SkinnedMesh
+    const bones = skinned.skeleton.bones
+    const boneIndex = Object.fromEntries(bones.map((b, i) => [b.name, i]))
+    const head = (bone: string) => {
+      const i = boneIndex[bone]
+      if (i === undefined) return new THREE.Vector3(1e6, 1e6, 1e6)
+      const rest = skinned.skeleton.boneInverses[i]!.clone().invert() // the bone's rest matrix in the bind space
+      return new THREE.Vector3().setFromMatrixPosition(rest).applyMatrix4(skinned.bindMatrixInverse)
+    }
+    const joints = CREASE_JOINTS.map((j) => head(CREASE_BONES[j][1]))
+    m.geometry.setAttribute('crease', new THREE.BufferAttribute(creaseAttribute(m.geometry, boneIndex, joints), 3))
+  }
+}
+
 /** One preset (`name`, for the figures' `root.userData.preset`): the loaded model prepared for driving, and a create function. */
 async function loadPreset(name: string, url: string, physical: boolean, { useSheet = true, layer = 'both', faces }: PresetSettings) {
   const gltf = await new GLTFLoader().loadAsync(url)
@@ -226,6 +245,7 @@ async function loadPreset(name: string, url: string, physical: boolean, { useShe
     }
   }
   if (meshes.Eyes) eyeMaterial(meshes.Eyes.material)
+  if (physical) addCreases(meshes) // bend-driven creases of the garments (creases.ts), on the shared geometries once per preset
   const driver = poseDriver(template)
   curlFingers(template)
   const skull = measureSkull(template, body, Object.values(meshes).filter((m) => m.name.startsWith('Hair_')))
@@ -376,7 +396,20 @@ async function loadPreset(name: string, url: string, physical: boolean, { useShe
     })
     for (const o of drop) o.removeFromParent()
     for (const [parent, o] of add) parent.add(o)
-    const { setPose } = driver.attach(model, root, { skull })
+    const { setPose: drive } = driver.attach(model, root, { skull })
+    const bends: Array<{ value: Float32Array }> = []
+    if (physical) {
+      model.traverse((o) => {
+        if (isSkinned(o) && o.name.startsWith('Garment_') && o.geometry.attributes.crease) bends.push(withCreases(o.material as THREE.Material))
+      })
+    }
+    const bend = new Float32Array(CREASE_JOINTS.length)
+    const setPose: SetPose = (P, J) => {
+      drive(P, J)
+      if (!bends.length) return
+      jointBends(P, J, bend)
+      for (const b of bends) b.value.set(bend)
+    }
     // the garment geometries on a kit sheet are shared by the players of a team (onSheet) and stay with the preset
     return { root, setPose, dispose: () => disposeFigure(root, { shared, textures }) }
   }
