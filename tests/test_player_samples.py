@@ -32,6 +32,22 @@ class CropTest(unittest.TestCase):
         self.assertIsNone(ps.crop(np.zeros((5, 5, 3), np.uint8), np.zeros((5, 5), bool)))
 
 
+class TurfTest(unittest.TestCase):
+    def test_turf_outside_the_people_only(self):
+        image = np.zeros((60, 60, 3), np.uint8)
+        image[:] = (20, 90, 30)                       # BGR turf
+        image[10:50, 20:40] = (0, 0, 220)             # a red shirt
+        image[0:3, :] = (240, 240, 240)               # a line
+        mask = np.zeros((60, 60), bool)
+        mask[10:50, 20:40] = True
+        lab, n = ps.turf(image, [mask])
+        self.assertTrue(60 * 60 - 40 * 20 - 6 * 60 < n <= 60 * 60 - 40 * 20 - 3 * 60, n)   # the Lab is smoothed: edges blur
+        self.assertLess(lab[1], ps.TURF_A)
+
+    def test_too_little_turf_gives_none(self):
+        self.assertIsNone(ps.turf(np.full((10, 10, 3), (20, 90, 30), np.uint8), [])[0])
+
+
 class MeasureTest(unittest.TestCase):
     def test_nothing_measurable_without_keypoints(self):
         image = np.full((60, 30, 3), 120, np.uint8)
