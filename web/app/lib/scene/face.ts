@@ -100,3 +100,32 @@ export function setStandardFace(mesh: { morphTargetDictionary?: Record<string, n
   weights[index] = 1
   return true
 }
+
+/** Largest change of a channel of the face's skin (factor either way): a measured tone far beyond it is a measurement that went wrong. */
+export const FACE_SHIFT_LIMIT = 8
+
+/**
+ * Factor per linear channel that brings the skin of an image-AI face (`skin`, the face's own skin colour) to the skin tone measured in
+ * the video (`target`; tools/looks_calibrate.py `looks.skinVideo`): the image AI makes every player equally light, the video does not
+ * (owner decision 2026-12-02). (1, 1, 1) without a target or a skin colour.
+ */
+export function faceShift(target: THREE.Color | null | undefined, skin: THREE.Color | null | undefined): THREE.Vector3 {
+  if (!target || !skin) return new THREE.Vector3(1, 1, 1)
+  const f = (t: number, s: number) => Math.min(FACE_SHIFT_LIMIT, Math.max(1 / FACE_SHIFT_LIMIT, t / Math.max(s, 1e-4)))
+  return new THREE.Vector3(f(target.r, skin.r), f(target.g, skin.g), f(target.b, skin.b))
+}
+
+/**
+ * GLSL: `faceSkinShift(colour)` scales a face pixel by `faceShift` as far as it is of the face's skin colour: by the distance of its
+ * chromaticity (rgb / sum) to the skin's, full below 0.06, none above 0.2, so the whites of the eyes and the teeth keep their colour and
+ * the lips follow only in part. Uniforms `faceSkin` (linear) and `faceShift`.
+ */
+export const FACE_SHIFT_GLSL = `
+uniform vec3 faceSkin;
+uniform vec3 faceShift;
+vec3 faceSkinShift(vec3 colour) {
+  vec3 c = colour / max(colour.r + colour.g + colour.b, 1e-4);
+  vec3 s = faceSkin / max(faceSkin.r + faceSkin.g + faceSkin.b, 1e-4);
+  float skinLike = 1.0 - smoothstep(0.06, 0.2, length(c - s));
+  return colour * mix(vec3(1.0), faceShift, skinLike);
+}`

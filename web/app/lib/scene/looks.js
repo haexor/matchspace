@@ -5,6 +5,11 @@ import { faceUrl } from './face';
 import { numberPrint, printColour } from './number-print';
 import { sleevesOf } from './sleeves';
 
+/** A colour (RGB 0..255, sRGB) of the scene data as THREE.Color; null without one. */
+function srgbColour(rgb) {
+  return rgb ? new THREE.Color().setRGB(rgb[0] / 255, rgb[1] / 255, rgb[2] / 255, THREE.SRGBColorSpace) : null;
+}
+
 /**
  * State for a match: loads looks.png and provides appearance, hair colour and shirt per figure.
  * onWarning(code, cause): a texture could not be loaded ('looksMissing', 'kitMissing', 'backPatchMissing'); the figures fall back to the team colours.
@@ -88,16 +93,17 @@ export function createLooks(meta, base, onWarning = () => {}, options = {}) {
     const tile = [(k % LOOKS.columns) * LOOKS.tile, Math.floor(k / LOOKS.columns) * LOOKS.tile];
     const bp = LOOKS.backPatch, cell = bp?.players?.[entity.id];
     const back = backAtlas && cell !== undefined ? { map: backAtlas, cell: new THREE.Vector4((cell % bp.columns) * bp.cell, Math.floor(cell / bp.columns) * bp.cell, bp.cell, bp.half), y: bp.y, size: new THREE.Vector2(backAtlas.image.width, backAtlas.image.height) } : null;
-    const rgb = LOOKS.skin?.[entity.id];      // the player's skin colour (RGB 0..255, from the photo)
-    return { skin: rgb ? new THREE.Color().setRGB(rgb[0] / 255, rgb[1] / 255, rgb[2] / 255, THREE.SRGBColorSpace) : null, back, face: faceOf(entity), printKept: Boolean(LOOKS.cleaned?.printKept), photo: Boolean(LOOKS.fromPhoto?.[entity.id]?.front) && !LOOKS.faceFromModel, map: lookAtlas, tile, size: [lookAtlas.image.width, lookAtlas.image.height],
+    const rgb = LOOKS.skinVideo?.[entity.id] ?? LOOKS.skin?.[entity.id];      // the player's skin colour (RGB 0..255): from the video, else from the photo
+    return { skin: srgbColour(rgb), back, face: faceOf(entity), printKept: Boolean(LOOKS.cleaned?.printKept), photo: Boolean(LOOKS.fromPhoto?.[entity.id]?.front) && !LOOKS.faceFromModel, map: lookAtlas, tile, size: [lookAtlas.image.width, lookAtlas.image.height],
       rects: LOOKS.segments.map((s) => new THREE.Vector4(...s.rect)), ranges: LOOKS.segments.map((s) => new THREE.Vector2(...s.t)) };
   }
   /** The player's face from the image-AI front view on the template's skin texture (tools/face_atlas.py): image url (with the image's
-   *  content version, face.ts faceUrl), its rectangle in texture coordinates (u0, v0, u1, v1) and the skin colour of the face; null without one. */
+   *  content version, face.ts faceUrl), its rectangle in texture coordinates (u0, v0, u1, v1), the skin colour of the face and the skin tone
+   *  measured in the video it is brought to (tools/looks_calibrate.py looks.skinVideo); null without one. */
   function faceOf(entity) {
     const f = LOOKS?.face?.[entity.id];
     if (!f?.file || standardFaceOf(entity)) return null;      // the standard face instead (face=video, or too little in the video)
-    return { url: faceUrl(base, f.file, f.version), rect: new THREE.Vector4(...f.rect), skin: f.skin ? new THREE.Color().setRGB(f.skin[0] / 255, f.skin[1] / 255, f.skin[2] / 255, THREE.SRGBColorSpace) : null };
+    return { url: faceUrl(base, f.file, f.version), rect: new THREE.Vector4(...f.rect), skin: srgbColour(f.skin), target: srgbColour(LOOKS.skinVideo?.[entity.id]) };
   }
 
   /** The standard face of a figure (tools/face_standard.py, a morph target of the template body) when it is shown: with face=video for

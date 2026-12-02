@@ -7,14 +7,16 @@ SCENE is the folder under web/data/; camera, clip and detections come from the f
 scene is rendered through the viewer's fidelity hook (as tools/fidelity_report.py, one region per lens) on calibration frames that keep
 at least GAP frames away from the report moments, so the report stays a held-out measurement. Per player and attribute the median linear
 RGB of the render's region (skin without the head: the face is an image-AI picture) and of the part in the video, found by the person's
-keypoints (forearms, top of the head, below the ankles; not the render's pixels, which land on shirt or grass for thin parts), give a
+keypoints (forearms and knees, top of the head, below the ankles; not the render's pixels, which land on shirt or grass for thin parts), give a
 ratio per frame; the tint is multiplied by the median ratio (each channel, at most a factor MAX_STEP per round) and the scene rendered
 again, `--rounds` times. Attributes with fewer than MIN_FRAMES measurable frames keep their value and origin.
 
-Writes `looks.skin.<p>`, `looks.hair.<p>.colour`, `looks.kit.players.<p>.boots`, their origins (measured, video-calibration) and
-`looks.calibration = { frames, rounds }`, which the report lists. Tints of template materials only: kit sheets, image-AI views and
-image-AI faces are never touched (owner rule: AI pictures unchanged). --dry-run restores the scene afterwards. Tests:
-tests/test_looks_calibrate.py.
+Writes `looks.skinVideo.<p>` (the skin tone from the video; `looks.skin`, the image-AI one, stays), `looks.hair.<p>.colour`,
+`looks.kit.players.<p>.boots`, their origins (measured, video-calibration) and `looks.calibration = { frames, rounds }`, which the
+report lists. The image-AI pictures stay unchanged on disk; the viewer brings the skin of an image-AI face to `skinVideo` (owner decision
+2026-12-02: the image AI makes every player equally light, dark players must not get light skin). Run it after the colour grade
+(tools/light_estimate.py --apply-grade): the render then has the video's exposure, so the tint is the skin itself. --dry-run restores
+the scene afterwards. Tests: tests/test_looks_calibrate.py, tests/test_looks_calibrate_video.py, tests/test_looks_calibrate_skin.py.
 """
 from __future__ import annotations
 
@@ -50,7 +52,7 @@ MAX_STEP = 1.6       # largest change of a channel per round (factor)
 CONF = 0.5           # keypoint confidence
 SKIN_HUE = (40.0, 85.0)     # hue angle h_ab (°) of human skin in daylight; saturated red shirts lie below, grass far above
 SKIN_CHROMA = (6.0, 45.0)   # chroma C*ab of skin; a red shirt is more saturated
-SKIN_L = 15.0               # L* below which a pixel is shadow, not measurable skin
+SKIN_L = 8.0                # L* below which a pixel is shadow, not measurable skin (dark skin in an underexposed video lies near 20)
 HAIR_A = -2.0               # hair is never green: a* below this is grass at the head's edge
 TINT_HUE = (35.0, 75.0)     # hue angle of a whole skin tint (narrower than for single pixels: light to dark skin lies at 45-70°)
 TINT_CHROMA = (10.0, 45.0)  # chroma of a whole skin tint (a grey-beige of 12 at hue 80° is no skin)
@@ -107,7 +109,8 @@ def _poly(shape, polygon):
 
 def video_parts(shape, kp) -> dict:
     """{attribute: (H, W) bool} where the video shows the part, from the person's keypoints (COCO): skin on the forearms (elbow → wrist,
-    30–95 %: no gloves), hair above the eyes inside the head's width, boots below the ankles (100–130 % of the shank)."""
+    30–95 %: no gloves) and around the knees (hip → knee 75–100 %, knee → ankle 0–15 %: between shorts and socks), hair above the eyes
+    inside the head's width, boots below the ankles (100–130 % of the shank)."""
     kp = np.asarray(kp, float)
     out = {}
     skin = np.zeros(shape, bool)
@@ -115,6 +118,11 @@ def video_parts(shape, kp) -> dict:
         if _ok(kp, e, w):
             length = float(np.hypot(*(kp[w, :2] - kp[e, :2])))
             skin |= _poly(shape, keeper_role._band(kp[e, :2], kp[w, :2], 0.3, 0.95, max(1.5, 0.15 * length)))
+    for h, k, a in ((11, 13, 15), (12, 14, 16)):
+        if _ok(kp, h, k, a):
+            width = max(1.5, 0.12 * float(np.hypot(*(kp[k, :2] - kp[h, :2]))))
+            skin |= _poly(shape, keeper_role._band(kp[h, :2], kp[k, :2], 0.75, 1.0, width))
+            skin |= _poly(shape, keeper_role._band(kp[k, :2], kp[a, :2], 0.0, 0.15, width))
     out["skin"] = skin
     boots = np.zeros(shape, bool)
     for k, a in ((13, 15), (14, 16)):
@@ -140,9 +148,10 @@ def video_parts(shape, kp) -> dict:
 def video_medians(image, lab, mask, kp, wanted=ATTRIBUTES) -> dict:
     """{attribute: video linear RGB} of one person, found by their keypoints and not by the render's pixels (the silhouettes overlap too
     little for thin parts such as forearms: research R10). Skin keeps only pixels of skin colour (SKIN_HUE, SKIN_CHROMA, SKIN_L) that
-    differ from the shirt by more than SLEEVE_DE (sleeves, an arm in front of the shirt); hair drops green pixels (HAIR_A)."""
+    differ from the shirt, shorts and socks by more than SLEEVE_DE (sleeves, hems, an arm in front of the shirt); hair drops green
+    pixels (HAIR_A)."""
     parts = video_parts(mask.shape, kp)
-    shirt = keeper_role.part_colours(lab, mask, kp).get("shirt")
+    garments = [c for c in keeper_role.part_colours(lab, mask, kp).values() if c is not None]   # shirt, shorts, socks
     lab = cv2.cvtColor(np.asarray(image, np.float32) / 255.0, cv2.COLOR_BGR2Lab)   # per pixel unsmoothed: red next to grass blurs to skin
     chroma = np.hypot(lab[..., 1], lab[..., 2])
     hue = np.degrees(np.arctan2(lab[..., 2], lab[..., 1]))
@@ -154,9 +163,10 @@ def video_medians(image, lab, mask, kp, wanted=ATTRIBUTES) -> dict:
         if attr == "skin":
             sel &= (lab[..., 0] > SKIN_L) & (chroma > SKIN_CHROMA[0]) & (chroma < SKIN_CHROMA[1])
             sel &= (hue > SKIN_HUE[0]) & (hue < SKIN_HUE[1])
-            if shirt is not None and sel.any():
-                ys, xs = np.nonzero(sel)
-                sel[ys, xs] = fm.ciede2000(lab[ys, xs], shirt) > SLEEVE_DE
+            for garment in garments:
+                if sel.any():
+                    ys, xs = np.nonzero(sel)
+                    sel[ys, xs] = fm.ciede2000(lab[ys, xs], garment) > SLEEVE_DE
         if sel.sum() >= MIN_PIXELS:
             out[attr] = srgb_to_linear(np.median(image[sel][:, ::-1], axis=0))
     return out
@@ -175,9 +185,11 @@ def hex_to_rgb(h):
 
 
 def get_tint(looks, attr, pid):
-    """Current tint (sRGB 0..255) or None when the scene has none for the player."""
+    """Current tint (sRGB 0..255) or None when the scene has none for the player. Skin: the video's tone, else the one the figure shows
+    (its image-AI face's skin, else the image-AI skin)."""
     if attr == "skin":
-        return looks.get("skin", {}).get(pid)
+        face = (looks.get("face", {}).get(pid) or {}).get("skin")
+        return looks.get("skinVideo", {}).get(pid) or face or looks.get("skin", {}).get(pid)
     if attr == "hair":
         return (looks.get("hair", {}).get(pid) or {}).get("colour")
     boots = ((looks.get("kit", {}).get("players", {}) or {}).get(pid) or {}).get("boots")
@@ -187,7 +199,7 @@ def get_tint(looks, attr, pid):
 def set_tint(looks, attr, pid, rgb):
     rgb = [int(round(float(v))) for v in np.clip(rgb, 0, 255)]
     if attr == "skin":
-        looks.setdefault("skin", {})[pid] = rgb
+        looks.setdefault("skinVideo", {})[pid] = rgb
     elif attr == "hair":
         looks["hair"][pid]["colour"] = rgb
     else:

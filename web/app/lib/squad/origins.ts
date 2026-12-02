@@ -36,7 +36,7 @@ export function attributeValue(looks: unknown, entity: PlayerEntity, attribute: 
     case 'girth': value.text = build.girth != null && typeof build.girthClass === 'string' ? `${build.girthClass} (${round(build.girth)})` : undefined; break
     case 'hairStyle': value.text = typeof hair.style === 'string' ? hair.style : undefined; break
     case 'hairColour': value.colour = hex(hair.colour); break
-    case 'skin': value.colour = hex(rec(l.skin)[id]); break
+    case 'skin': value.colour = hex(rec(l.skinVideo)[id] ?? rec(l.skin)[id]); break
     case 'shirt': case 'shorts': case 'socks': value.colour = hex(own?.[attribute]); break
     case 'sleeves': value.text = !own && typeof team.sleeves === 'string' ? team.sleeves : undefined; break
     case 'baseLayer': case 'gloves': case 'boots': value.colour = hex(worn[attribute]); break
