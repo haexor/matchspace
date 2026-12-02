@@ -71,7 +71,19 @@ Render skin, median Lab over the moments (the SC-003 reference):
 
 ## US2 skin
 
-_pending_
+2026-12-03, branch `022-skin-light` (on top of `022-sky-light`):
+
+| Gate | Result |
+|---|---|
+| Frame time NVIDIA, median of 3 | standard 14.4 ms (sky light 14.2), high 19.9 ms (sky light 20.4): within the runs' spread |
+| Fidelity report against baseline | worse: none. ΔE all 16.88, pitch ΔE 2.79, skin 21.82 (change +0.66, tolerance 0.90), shirt 11.89, socks 22.07 |
+| Skin vs before (SC-003) | ΔE own-15 1.02, own-5 1.36, own-1003 1.26, own-6 1.51 (limit 3); order kept |
+| Sheets | `data/work/look/veo-szene-nah-ki/after-skin/` |
+
+- Player page, side view (studio light): the difference map changes exactly face, neck, ears and hands; the shadow side at neck and jaw
+  gets softer and warmer. From the front hardly any difference.
+- Owner verdict (2026-12-02): the effect is subtle, like the sky light, because both only change the direct sun light and the scene is
+  overcast. Submit it as the groundwork (it costs nothing and pays off in sunny scenes); the camera look (US4) moves before hair and eyes.
 
 ## US3 hair and eyes
 
