@@ -23,6 +23,7 @@ motion and physics stay as they are.
 - Q: Should the camera look be on from the start in the broadcast view, or only when switched on? → A: On in the broadcast view; off in close-ups, on the squad page and in the comparison view (each part switchable).
 - Q: Should the pages with single figures (player and squad page) get the scene's measured sky light, or keep their neutral studio light? → A: They keep their neutral studio light; the scene's sky light is for the match view. (The comparison view of feature 018 also has its own studio light and keeps it.)
 - Q: At which window size is the frame time measured on the owner's laptop? → A: Full screen on the laptop's own display at its normal resolution.
+- Q: Which GPU do the frame-time targets apply to, given that the browser runs on the Intel GPU by default (standard: 78 ms there today, 14 ms on the NVIDIA GPU)? → A: The NVIDIA GPU. The owner starts the browser on it; on the Intel GPU the viewer suggests low.
 
 ## Background
 
@@ -213,7 +214,7 @@ Compare the shadow edge width with the measured softness.
 - **SC-003**: The lit skin of the four own players with measured skin keeps its order from dark to light. Its average colour differs from the old shading under the same light by at most 3 colour-difference units: the effect changes how skin is lit, not its tone.
 - **SC-004**: With the camera look on, sharpness and noise level of the render each lie within 25 % of the video at the 10 moments of SC-001 at the standard level. The motion-blur length lies within 25 % at the high level and in rendered clips.
 - **SC-005**: In a scene with measured sun, the shadow edge width of players lies within 25 % of the measured penumbra. In the overcast demo scene, no player shows a sharp cast shadow.
-- **SC-006**: Frame times on the owner's laptop for the demo scene, in full screen on the laptop's own display at its normal resolution: at standard below 33 ms (at least 30 frames per second), at high below 50 ms; low no slower than today. The frame-time measurement left open in feature 019 (SC-008) is done as part of this.
+- **SC-006**: Frame times on the owner's laptop for the demo scene, on its NVIDIA GPU, in full screen on the laptop's own display at its normal resolution: at standard below 33 ms (at least 30 frames per second), at high below 50 ms; low no slower than today. The frame-time measurement left open in feature 019 (SC-008) is done as part of this.
 - **SC-007**: Old scenes without measured light open without errors and without black, white or noisy figures.
 
 ## Assumptions
