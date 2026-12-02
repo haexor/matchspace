@@ -31,6 +31,7 @@ Graph `graphify-out/2026-12-02/graph.json`, 6336 nodes, searched for each planne
 - The browser lands on the Intel GPU by default (also the system Chromium). The NVIDIA GPU needs PRIME offload and
   `--ozone-platform=x11`.
 - With vsync on, the NVIDIA runs sit at the panel's 16.7 ms.
+- Target GPU (owner, 2026-12-02): NVIDIA. The browser has to be started on it (PRIME offload). On the Intel GPU the viewer suggests low.
 - Owner's own browser (T011): _pending_
 
 ## Before (T012)
