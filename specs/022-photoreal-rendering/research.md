@@ -20,7 +20,7 @@ Intel UHD 770 plus NVIDIA RTX A2000 8 GB Laptop GPU (this machine, chassis "lapt
 - **Alternatives**: Only the owner reading numbers by hand: not repeatable after every story. The devShell's software WebGL: measures
   the CPU, not the GPU (8–20× slower, says nothing about SC-006).
 - **Hybrid graphics**: The browser may run on the Intel GPU. The baseline records which GPU served the page (`WEBGL_debug_renderer_info`
-  in the readout and the tool output). The target holds for the GPU the owner's browser uses.
+  in the readout and the tool output). SC-006 applies to the NVIDIA GPU; Intel measurements do not count toward that target.
 
 ## R2 Sky light (US1)
 
