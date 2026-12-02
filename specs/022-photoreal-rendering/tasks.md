@@ -74,10 +74,10 @@ it before the next story starts (plan: Delivery per Story).
 - [ ] T010 Install the browser for the `.venv` Playwright client: `.venv/bin/python -m playwright install chromium`. Check with one
   `--frame-time --headed` run that `data-gpu` names the NVIDIA GPU; if it names the Intel GPU or a software renderer, find out why
   (hybrid graphics, launch flags) before going on. Record the GPU string in `checks.md`. Then the frame-time baseline, outside the devShell, at the laptop display's native size: three runs per level (low, standard, high)
-  with `.venv/bin/python tools/viewer_shot.py veo-szene-nah-ki <out> --frame-time --headed --width W --height H --query "quality=<level>&meter=1"`.
+  with `.venv/bin/python tools/viewer_shot.py veo-szene-nah-ki <out> --frame-time --headed --prime --width W --height H --query "quality=<level>&meter=1"`.
   Record the medians and the GPU string in `checks.md`.
 - [ ] T011 Ask the owner to open `/?match=veo-szene-nah-ki&meter=1` in full screen at standard and high and to report the readout.
-  Record it next to T010. If the browser runs on the Intel GPU, note it: SC-006 holds for the GPU the owner's browser uses.
+  Record it next to T010. The readout must name the NVIDIA GPU; if it names the Intel GPU, restart the browser with NVIDIA offload.
 - [ ] T012 Ask the owner for the 10 moments (and to confirm the four close-up players). Write them to
   `data/work/look/veo-szene-nah-ki/moments.json` and run `python tools/look_compare.py veo-szene-nah-ki --label before --build
   data/work/look/build-before`. Record "before" in `checks.md`.

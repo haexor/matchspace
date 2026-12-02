@@ -13,7 +13,7 @@ committed; only numbers go into `checks.md`.
 
 1. Once: `.venv/bin/python -m playwright install chromium` (browser for the GPU run). Then frame time, outside the devShell, with
    `--headed`, at the display's native size, for `quality` in `low`, `standard`, `high`, three runs each:
-   `.venv/bin/python tools/viewer_shot.py veo-szene-nah-ki frame.png --frame-time --headed --width W --height H --query "quality=standard&meter=1"`
+   `.venv/bin/python tools/viewer_shot.py veo-szene-nah-ki frame.png --frame-time --headed --prime --width W --height H --query "quality=standard&meter=1"`
    - Expected: a frame time and a GPU string.
    - Record the median per level in `checks.md`.
    - Then the owner opens `/?match=veo-szene-nah-ki&meter=1` in full screen and reads the readout.

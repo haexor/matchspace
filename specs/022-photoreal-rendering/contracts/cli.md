@@ -41,12 +41,13 @@ python tools/look_compare.py SCENE --label before|after-<story>|final [--moments
 ## tools/viewer_shot.py --frame-time (existing, R1)
 
 ```text
-.venv/bin/python tools/viewer_shot.py SCENE OUT.png --frame-time --headed --width W --height H [--query "quality=standard&meter=1"]
+.venv/bin/python tools/viewer_shot.py SCENE OUT.png --frame-time --headed [--prime] --width W --height H [--query "quality=standard&meter=1"]
 ```
 
 - Run outside the devShell, with the browser installed for the `.venv` Playwright client (`.venv/bin/python -m playwright install
   chromium`) and the new `--headed` option, so the page runs on the GPU. W×H is the laptop display's native size.
-- The run is void unless the printed GPU string names the GPU the owner's browser uses.
+- For SC-006, the run is valid only when the printed GPU string names the NVIDIA target GPU. On hybrid-graphics laptops, use `--prime`
+  to request NVIDIA render offload.
 - Prints the mean frame time and, new, the GPU string (`data-gpu`).
 - Three runs per level; the median goes into `checks.md`.
 
