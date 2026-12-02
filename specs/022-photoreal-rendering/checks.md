@@ -65,7 +65,9 @@ Render skin, median Lab over the moments (the SC-003 reference):
 
 - T020 (environment reflection on boots and shirt fabric): the physical materials reflect the environment at the default strength 1. No
   extra tuning was needed for this story.
-- Owner verdict: _pending_
+- Owner verdict (2026-12-02): "kann ehrlich gesagt keinen großen Unterschied erkennen, aber es ist offenbar auch nicht schlechter geworden".
+  Accepted as the groundwork for the following stories. The owner's screenshot shows two players interpenetrating (head in shoulder);
+  that is position and motion, out of scope here, and becomes feature 023 after the rendering stories.
 
 ## US2 skin
 
