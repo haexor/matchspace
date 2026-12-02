@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Skin, hair and boot colours of the players matched to the video (019 US2, FR-009, research R10).
 
-    python tools/looks_calibrate.py SCENE [--rounds 2] [--attributes skin,hair,boots] [--frames 10] [--quality high] [--dry-run]
+    python tools/looks_calibrate.py SCENE [--rounds 2] [--attributes hair,boots] [--frames 10] [--quality high] [--dry-run]
 
 SCENE is the folder under web/data/; camera, clip and detections come from the fidelity report's inputs (fidelity/inputs.json). The
 scene is rendered through the viewer's fidelity hook (as tools/fidelity_report.py, one region per lens) on calibration frames that keep
@@ -14,9 +14,11 @@ again, `--rounds` times. Attributes with fewer than MIN_FRAMES measurable frames
 Writes `looks.skinVideo.<p>` (the skin tone from the video; `looks.skin`, the image-AI one, stays), `looks.hair.<p>.colour`,
 `looks.kit.players.<p>.boots`, their origins (measured, video-calibration) and `looks.calibration = { frames, rounds }`, which the
 report lists. The image-AI pictures stay unchanged on disk; the viewer brings the skin of an image-AI face to `skinVideo` (owner decision
-2026-12-02: the image AI makes every player equally light, dark players must not get light skin). Run it after the colour grade
-(tools/light_estimate.py --apply-grade): the render then has the video's exposure, so the tint is the skin itself. --dry-run restores
-the scene afterwards. Tests: tests/test_looks_calibrate.py, tests/test_looks_calibrate_video.py, tests/test_looks_calibrate_skin.py.
+2026-12-02: the image AI makes every player equally light, dark players must not get light skin). The skin is better taken from
+tools/skin_video.py (the median of many video frames, one render for the light); `--attributes skin` stays for comparison. Run it after
+the colour grade (tools/light_estimate.py --apply-grade): the render then has the video's exposure, so the tint is the skin
+itself. --dry-run restores the scene afterwards.
+Tests: tests/test_looks_calibrate.py, tests/test_looks_calibrate_video.py, tests/test_looks_calibrate_skin.py.
 """
 from __future__ import annotations
 
@@ -274,7 +276,7 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("scene")
     ap.add_argument("--rounds", type=int, default=2)
-    ap.add_argument("--attributes", default=",".join(ATTRIBUTES))
+    ap.add_argument("--attributes", default="hair,boots")   # skin: tools/skin_video.py (median of many frames, no step limit)
     ap.add_argument("--frames", type=int, default=10)
     ap.add_argument("--quality", choices=("high", "standard", "low"), default="high")
     ap.add_argument("--dry-run", action="store_true")

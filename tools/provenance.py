@@ -104,7 +104,9 @@ def derive(meta: dict) -> list:
         hair_origin = _source_origin(h.get("source"))
         rules["hairStyle"] = (hair_origin, h["source"]) if hair_origin else ("default", "template")
         rules["hairColour"] = rules["hairStyle"]
-        rules["skin"] = ("measured", "video-calibration") if p in looks.get("skinVideo", {}) else ("image-ai", "ai-views") if p in photo \
+        sampled = p in (looks.get("skinLight") or {}).get("players", {})   # tools/skin_video.py, else tools/looks_calibrate.py
+        rules["skin"] = ("measured", "video-samples" if sampled else "video-calibration") if p in looks.get("skinVideo", {}) \
+            else ("image-ai", "ai-views") if p in photo \
             else (("measured", "video-texture") if p in skin else ("default", "template"))
         if e.get("kit"):
             garments = ("measured", "video-mask")
