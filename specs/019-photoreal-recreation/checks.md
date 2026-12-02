@@ -192,3 +192,18 @@ Numbers only, first runs (no baseline), same code and settings as the demo scene
 - The same pattern as on the demo scene: the error lies along the viewing ray (depth), not across it; skin is the largest colour error.
 - veo-szene-722 has no person mask at 147 of 200 player moments; why (a clip that does not match the scene's time, or players outside
   the video crop) is not examined here (untuned on purpose). wurf-foto took 10.5 minutes per lens region, just above SC-001's 10.
+
+## Final report of the night (T073, 2026-12-02, with creases and boot materials)
+
+- `--against baseline` (958 s): ΔE all 18.98 → **16.93** (−2.06), shirt 17.93 → 11.98, hair 15.17 → 13.12, shorts 16.99 → 16.60,
+  skin 21.16 → 21.54, socks 22.48 → 22.56; overlap 0.462 → 0.467; position 0.551 m (across 0.069, along 0.537); pitch ΔE 2.90, contrast
+  1.16, stripes 0.98; camera 1.12 px; worse: none. Creases and the boot upper change no measure (normals and gloss only), as expected.
+- **SC-003 not reached**: colour target ΔE ≤ 13.29 (now 16.93), overlap target ≥ 0.512 (now 0.467). What is left is mostly geometry:
+  the along-ray (depth) error of 0.54 m and the overlap of 0.47 put thin parts (forearms, knees, socks) on kit and grass in the
+  pixel-by-pixel comparison, which is what keeps skin and socks above 21. Colour work alone will not close the gap.
+- Origins (T070): `provenance.py --derive` on the demo scene (287 + 2 entries), `--summary` 26.9 % measured, 32.8 % image-AI, 40.3 %
+  default, nothing unrecorded; the report's `summary.origins` holds the same shares and the squad page's origins sheet shows 27 / 33 /
+  40 % (screenshot under data/work/faces019/). A source token "default" had been read as measured for two entries: fixed.
+- Close-ups (T047): front and back of all 20 figures at scale 3 under `data/work/closeups/` (local, minors) for the owner's check.
+- Checks: 1225 Python tests, 364 web tests, typecheck and lint clean; kit_sheet.py back under 500 lines (prompt and team preset
+  helpers moved out); template_garments.py (664, from main) stays above.
