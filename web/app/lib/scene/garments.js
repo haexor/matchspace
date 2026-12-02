@@ -571,7 +571,7 @@ export function bootMaterial(colour, zones = null) {
   const light = luma > LIGHT_BOOT;
   const sole = new THREE.Color(zones?.sole ?? (light ? '#2a2a2a' : '#e6e6e6')), studs = new THREE.Color('#1b1b1b');
   const laces = upper.clone().lerp(new THREE.Color(light ? '#000000' : '#ffffff'), 0.28);
-  const material = new THREE.MeshStandardMaterial({ color: upper, roughness: 0.55, metalness: 0, side: THREE.DoubleSide });
+  const material = new THREE.MeshStandardMaterial({ color: upper, roughness: 0.35, metalness: 0, side: THREE.DoubleSide });      // smooth synthetic upper, matt sole (019 T058)
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, { uSole: { value: sole }, uStuds: { value: studs }, uLaces: { value: laces },
       uZones: { value: new THREE.Vector3(zones?.studs ?? SOLE.studs, zones?.height ?? SOLE.height, zones?.laces ?? 0.06) },
@@ -591,7 +591,9 @@ export function bootMaterial(colour, zones = null) {
         diffuseColor.rgb = mix(diffuseColor.rgb, uLaces, 0.5 * onTop);
       }
       diffuseColor.rgb = mix(uSole, diffuseColor.rgb, smoothstep(uZones.y - e, uZones.y + e, vRestY));
-      diffuseColor.rgb = mix(uStuds, diffuseColor.rgb, smoothstep(uZones.x - e, uZones.x + e, vRestY));`);
+      diffuseColor.rgb = mix(uStuds, diffuseColor.rgb, smoothstep(uZones.x - e, uZones.x + e, vRestY));`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+      roughnessFactor = mix(0.8, roughnessFactor, smoothstep(uZones.y - 0.0015, uZones.y + 0.0015, vRestY));`);
   };
   return material;
 }
