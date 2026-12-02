@@ -123,7 +123,7 @@ SC-001's 600 s (two regions, each about as long as the single one before); camer
 | 2 | Kit colour gap: marked per-team correction, regeneration with measured colours, or accept | open |
 | 3 | Video-only face: generic template face (marked default) or featureless | 2026-12-01: a few standard faces (default); an individual face only with enough image information; stored for reuse in other matches in feature 020 (proposed from team and read number, confirmed by the owner) |
 | 4 | Girth in three preset classes | 2026-12-01: yes (youth-14-male-slim and -broad built locally) |
-| 5 | Paid regeneration of failing kit sheets and a long-sleeved sheet | open |
+| 5 | Paid regeneration of failing kit sheets and a long-sleeved sheet | 2026-12-02: not needed (both sheets pass, no long-sleeved team shirt) |
 | 7 | Run time with two lens regions (SC-001) | 2026-12-01: under 10 minutes per lens region |
 | 6 | Moments: 10 evenly spread or the owner's own 10 | 2026-12-01: 10 evenly spread (12, 38, …, 238) |
 
