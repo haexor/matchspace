@@ -10,6 +10,11 @@ Intel UHD 770 plus NVIDIA RTX A2000 8 GB Laptop GPU (this machine, chassis "lapt
   ratio 1 (`--width/--height` = native resolution), three runs per level, the median kept. Cross-check once in the owner's own browser,
   full screen. For that, add a frame-time readout in the scene info panel: `meter=1` in the address, i18n label, read from the existing
   `<html data-frame-ms>`.
+- **Browser for the GPU run**: Outside the devShell, the Playwright client in `.venv` has no browser of its own: a run on 2026-12-02
+  failed with "Executable doesn't exist at …/ms-playwright/chromium_headless_shell-…". Inside the devShell it renders in software. So
+  step 0 first provides a browser that uses the GPU: `.venv/bin/python -m playwright install chromium` for the client's version, run
+  headed (`--headed`) so the compositor and the GPU are the ones the owner's browser uses. Check `data-gpu` for the NVIDIA renderer
+  string before taking any number.
 - **Rationale**: The headless measurement is repeatable and scriptable for every story (FR-010, SC-006). The readout proves that it
   matches what the owner sees in full screen (clarification: full screen, native resolution). The frame meter (5 s windows) exists already.
 - **Alternatives**: Only the owner reading numbers by hand: not repeatable after every story. The devShell's software WebGL: measures

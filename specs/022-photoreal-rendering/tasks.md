@@ -49,13 +49,14 @@ it before the next story starts (plan: Delivery per Story).
 **⚠️ CRITICAL**: No story starts before T012 (baseline numbers recorded).
 
 - [ ] T004 [P] Write `<html data-gpu>` in the stage. It holds the unmasked WebGL renderer string from `WEBGL_debug_renderer_info`, or
-  `unknown`. Put it in `web/app/composables/useThreeStage.ts`, next to `data-frame-ms`. Test it in
-  `web/app/composables/gpu-name.test.ts`, with the string helper extracted to `web/app/lib/scene/gpu-name.ts`.
+  `unknown`. Put it in `web/app/composables/useThreeStage.ts`, next to `data-frame-ms`, with the string helper in
+  `web/app/lib/scene/gpu-name.ts`. Test it in `web/app/lib/scene/gpu-name.test.ts`.
 - [ ] T005 [P] Add the frame-time readout to `web/app/components/viewer/SceneInfo.vue`. It shows the mean ms and the GPU when the
   address has `meter=1` (parse in `web/app/lib/query.ts`). Add i18n keys `viewer.meter.frameTime` and `viewer.meter.gpu` to
   `web/i18n/locales/de.json` and `en.json`. Tests: `web/app/lib/query-meter.test.ts`; the existing i18n catalogue test must pass.
-- [ ] T006 Make `tools/viewer_shot.py --frame-time` also print the GPU string (`data-gpu`). Test it in
-  `tests/test_viewer_shot_gpu.py` (parsing of the printed line).
+- [ ] T006 Make `tools/viewer_shot.py --frame-time` also print the GPU string (`data-gpu`), and add `--headed` (a visible browser
+  window, so the page runs on the GPU and the compositor the owner's browser uses). Test the printed line's parsing and the option in
+  `tests/test_viewer_shot_gpu.py`.
 - [ ] T007 Create `tools/look_compare.py` (contracts/cli.md):
   - `SCENE --label before|after-<story> [--moments FILE] [--web DIR]`;
   - renders the owner's moments in the match view and the four close-up players with `look=0`, using `viewer_shot.py`;
@@ -69,8 +70,10 @@ it before the next story starts (plan: Delivery per Story).
   - output paths stay under `data/work/`.
 - [ ] T009 Build the viewer of the unchanged branch (`nix develop --command pnpm -C web generate`). Keep a copy of
   `web/.output/public` as the `before` build under `data/work/look/build-before/`, for `--web`.
-- [ ] T010 Frame-time baseline, outside the devShell, at the laptop display's native size: three runs per level (low, standard, high)
-  with `.venv/bin/python tools/viewer_shot.py veo-szene-nah-ki <out> --frame-time --width W --height H --query "quality=<level>&meter=1"`.
+- [ ] T010 Install the browser for the `.venv` Playwright client: `.venv/bin/python -m playwright install chromium`. Check with one
+  `--frame-time --headed` run that `data-gpu` names the NVIDIA GPU; if it names the Intel GPU or a software renderer, find out why
+  (hybrid graphics, launch flags) before going on. Record the GPU string in `checks.md`. Then the frame-time baseline, outside the devShell, at the laptop display's native size: three runs per level (low, standard, high)
+  with `.venv/bin/python tools/viewer_shot.py veo-szene-nah-ki <out> --frame-time --headed --width W --height H --query "quality=<level>&meter=1"`.
   Record the medians and the GPU string in `checks.md`.
 - [ ] T011 Ask the owner to open `/?match=veo-szene-nah-ki&meter=1` in full screen at standard and high and to report the readout.
   Record it next to T010. If the browser runs on the Intel GPU, note it: SC-006 holds for the GPU the owner's browser uses.
@@ -217,8 +220,8 @@ flicker.
   `hair`. Leave the old `avatar.js` figure as it is.
 - [ ] T036 [US3] Create `web/app/lib/scene/eye-shading.ts` (research R5): clear coat, limbal ring, iris parallax. Wire it in place of or
   inside `eyeMaterial` in `web/app/lib/scene/template.ts`, when `quality` has `eyes`.
-- [ ] T037 [US3] Gates as T021 with `--label after-hair-eyes`, plus a 3 s clip `viewer_shot.py --clip` checked for flicker. Record in
-  `checks.md`.
+- [ ] T037 [US3] Gates as T021 with `--label after-hair-eyes`, plus a 3 s clip `viewer_shot.py --clip` checked for flicker. Add a
+  moment where figures overlap: hair and eye effects of a figure behind must not show through the one in front. Record in `checks.md`.
 - [ ] T038 [US3] PR "feat(viewer): hair highlights and wet eyes". Owner verdict in `checks.md`.
 
 **Checkpoint**: US3 accepted or reverted. Then US4.
@@ -246,7 +249,8 @@ fidelity and the id passes (FR-007, FR-008, FR-011).
   Also: a missing block gives the defaults; `auto` follows the level (R8); `ui=0` ignores local storage; `fidelity=1` forces every
   part off.
 - [ ] T040 [P] [US4] `web/app/lib/scene/postfx-look.test.ts`: pass plan order. Render, AO, DoF, bloom, output, grade, SMAA, softness,
-  grain, vignette. Parts that are off are absent. Low has none.
+  grain, vignette. Parts that are off are absent. Low has none. A stage created without the `look` option (player, squad, comparison,
+  play pages) has none of the look's passes at any level.
 - [ ] T041 [P] [US4] `web/app/lib/scene/motion-blur.test.ts`: K sub-frame times spread evenly over `shutter` and centred on the frame
   time. `mbSamples` clamped to 2 … 16. Off below high unless the address asks for it.
 - [ ] T042 [P] [US4] `tests/test_camera_look.py`:
@@ -263,7 +267,9 @@ fidelity and the id passes (FR-007, FR-008, FR-011).
   - look options: meta clamping, defaults, `auto` per level, address overrides `look` and `look.*`, local storage;
   - the softness, grain (seeded per frame) and vignette shaders.
 - [ ] T044 [US4] Insert the look's passes into `web/app/lib/scene/postfx.ts` (`passPlan` and `createPostfx`): BokehPass and
-  UnrealBloomPass before output, softness, grain and vignette after SMAA. `fidelity=1` forces them off. Keep `postfx.ts` ≤ 500 lines.
+  UnrealBloomPass before output, softness, grain and vignette after SMAA. Add them only when the stage asks for them: a new `look`
+  option of `web/app/composables/useThreeStage.ts` that only the match view (`web/app/pages/index.vue`) sets. All pages share this
+  stage. `fidelity=1` forces them off. Keep `postfx.ts` ≤ 500 lines.
 - [ ] T045 [US4] Create `web/app/lib/scene/motion-blur.ts`: accumulate K sub-frames with the poses sampled at the sub-frame times
   through the match scene's frame sampling. Wire it in `web/app/lib/scene/match-scene.ts` for high and offline clips (`mbSamples`).
 - [ ] T046 [US4] Create `web/app/components/viewer/CameraLookPanel.vue` with haex-ui switches. Behaviour:
@@ -279,7 +285,8 @@ fidelity and the id passes (FR-007, FR-008, FR-011).
 - [ ] T049 [US4] Run `nix develop --command bash -c ".venv/bin/python tools/camera_look.py veo-szene-nah-ki"`. Record video, render and
   chosen values in `checks.md` (SC-004).
 - [ ] T050 [US4] Gates as T021 with `--label after-look`. The fidelity report must be unchanged against the US3 state (look off there).
-  Record in `checks.md`.
+  Add a moment with a player close to the camera at the high level: depth of field and motion blur must not smear them into the
+  background. Check that the player, squad and comparison pages show no look. Record in `checks.md`.
 - [ ] T051 [US4] PR "feat(viewer): camera look tuned to the video". Owner verdict in `checks.md`.
 
 **Checkpoint**: US4 accepted or reverted. Then US5.
@@ -325,7 +332,8 @@ sharp cast shadows.
 - [ ] T059 Final owner acceptance (SC-001): `look_compare.py --label final`. The owner rates the 10 moments and the 4 close-ups against
   `before` (≥ 8 of 10 and 4 of 4). Record the result in `checks.md`.
 - [ ] T060 Full checks before the last PR: `.venv/bin/python -m unittest discover -s tests`, `pnpm -C web test`, typecheck, lint, every
-  file ≤ 500 lines, no images or absolute paths in the diff.
+  file ≤ 500 lines, no images or absolute paths in the diff, and no new binary or downloaded asset: sky, noise and shading are generated
+  in code (FR-013).
 
 ---
 

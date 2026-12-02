@@ -141,9 +141,9 @@ Compare sharpness, noise and blur of render and video at those moments.
 
 **Acceptance Scenarios**:
 
-1. **Given** the broadcast view of the demo scene, **When** the camera look is on, **Then** the render's sharpness, noise and motion blur match the video at the same moments within a set margin.
+1. **Given** the broadcast view of the demo scene, **When** the camera look is on, **Then** the render's sharpness and noise match the video at the same moments within a set margin. Motion blur and depth of field, which cost too much for the standard level, match it at the high level and in rendered clips.
 2. **Given** the camera look is on, **When** the owner switches one of its parts off, **Then** only that part disappears, and the choice is kept for that viewer.
-3. **Given** close-ups, the squad page or the comparison view, **When** they open, **Then** the camera look is off by default there.
+3. **Given** the player, squad or comparison page, **When** it opens, **Then** it has no camera look; close-up shots in the match view switch it off.
 
 ---
 
@@ -187,7 +187,7 @@ Compare the shadow edge width with the measured softness.
 - **FR-005**: Hair MUST show a highlight along the strands that moves with light and view, darker roots near the scalp, and depth between strands. This works on the existing hair of every figure.
 - **FR-006**: Eyes MUST show a wet highlight that follows light and view, and depth between the clear front and the iris.
 - **FR-007**: The broadcast view MUST offer a camera look with these parts: lens softness, depth of field, motion blur, sensor noise, glow around bright areas, darker corners. Its strengths MUST be tuned to the source video (US4 scenario 1). Each part MUST be switchable.
-- **FR-008**: The camera look MUST be off by default in close-ups, on the squad page and in the comparison view. It MUST always be off in the renders of the fidelity report and the hidden-object passes.
+- **FR-008**: The player, squad and comparison pages MUST have no camera look, and close-up shots in the match view MUST switch it off. It MUST always be off in the renders of the fidelity report and the hidden-object passes.
 - **FR-009**: Sun shadow softness MUST follow the scene's measured light (penumbra and overcast share). Feet MUST stand in a contact shadow in every light.
 - **FR-010**: The quality levels MUST stay:
   - low looks and costs as today;
@@ -211,7 +211,7 @@ Compare the shadow edge width with the measured softness.
 - **SC-001**: The owner rates the demo scene as clearly more realistic than before. The rating covers close-ups of 4 own players in the match view and broadcast-view stills at 10 moments the owner chooses, each shown next to the video. The owner prefers the new version in at least 8 of the 10 moments and in all 4 close-ups.
 - **SC-002**: The fidelity report against the baseline shows no measure worse beyond its tolerance (positions, overlap, colour difference per body region, pitch).
 - **SC-003**: The lit skin of the four own players with measured skin keeps its order from dark to light. Its average colour differs from the old shading under the same light by at most 3 colour-difference units: the effect changes how skin is lit, not its tone.
-- **SC-004**: With the camera look on, sharpness, noise level and motion-blur length of the render each lie within 25 % of the video at the 10 moments of SC-001.
+- **SC-004**: With the camera look on, sharpness and noise level of the render each lie within 25 % of the video at the 10 moments of SC-001 at the standard level. The motion-blur length lies within 25 % at the high level and in rendered clips.
 - **SC-005**: In a scene with measured sun, the shadow edge width of players lies within 25 % of the measured penumbra. In the overcast demo scene, no player shows a sharp cast shadow.
 - **SC-006**: Frame times on the owner's laptop for the demo scene, in full screen on the laptop's own display at its normal resolution: at standard below 33 ms (at least 30 frames per second), at high below 50 ms; low no slower than today. The frame-time measurement left open in feature 019 (SC-008) is done as part of this.
 - **SC-007**: Old scenes without measured light open without errors and without black, white or noisy figures.
@@ -225,4 +225,5 @@ Compare the shadow edge width with the measured softness.
 - Motion blur uses the motion the scene already has. No new motion data is needed.
 - Stories are delivered in priority order. Each one is judged on its own before the next is started, so a story that does not convince the owner can be dropped without blocking the others.
 - Matchspace is to be integrated into the club platform vereinsfunk later (owner, 2026-12-02). That platform is a responsive web app, also used on phones, and renders story and feed videos. This feature therefore keeps every effect a self-contained part of the scene rendering that degrades to "off" on weak devices, and it treats offline rendering of clips (no frame-time limit) as a use of the high level. The integration itself is a later feature.
+- The play mode (`/play`, controlling a player) stays as it is in this feature: its own lights, no camera look, no new shading. It follows when the effects have been accepted in the match view.
 - Out of scope: new measurements from the video, position or depth accuracy, new body or face models, hair geometry other than the existing cards, physics, and the calibration cube (`docs/calibration-cube/`, PR #51).

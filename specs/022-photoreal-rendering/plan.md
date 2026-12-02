@@ -60,7 +60,7 @@ by the quality level (R8) and is off on low, so it can later be embedded in vere
 
 | Principle (spaex constitution, project rules in memory) | Status |
 |---|---|
-| Work in a dedicated worktree on a topic branch, PR to main, no squash merge | ✅ worktree `022-photoreal-rendering`, PR per story group, rebase merge |
+| Work in a dedicated worktree on a topic branch, PR to main, no squash merge | ✅ worktree `022-photoreal-rendering`, one PR per story, rebase merge |
 | Conventional Commits; no agent references in commits or files | ✅ |
 | Files ≤ 500 LoC, one reason to change per file | ✅ new modules per effect (Project Structure); `template.ts` and `postfx.ts` only get hooks |
 | Tests in separate files from production code | ✅ `*.test.ts` and `tests/test_*.py` of their own per behaviour change |
@@ -107,7 +107,7 @@ web/app/lib/scene/
 ├── camera-look.ts        # NEW  R6: look options from meta + switches, pass plan of the camera look, grain/softness/vignette shaders
 ├── motion-blur.ts        # NEW  R6: sub-frame accumulation (high, offline)
 ├── soft-shadows.ts       # NEW  R7: PCSS shadow chunk, light size from measured penumbra
-├── postfx.ts             # hooks: camera-look passes in the plan; fidelity forces them off
+├── postfx.ts             # hooks: camera-look passes in the plan, only when the stage asks for them (match view); fidelity forces them off
 ├── quality.ts            # levels get the R8 matrix
 ├── lighting.ts           # match view: sky light instead of the hemisphere
 ├── fabric.ts, template.ts # hooks: skin-light, hair-shading, eye-shading
@@ -124,6 +124,9 @@ tests/
 ├── test_camera_look.py   # NEW
 └── test_look_compare.py  # NEW
 ```
+
+**Shared stage**: Every page builds its post-processing through `web/app/composables/useThreeStage.ts`. The camera look is therefore
+a stage option that only the match view sets. Player, squad, comparison and play pages never get it (contracts/viewer.md).
 
 **Structure Decision**: Existing layout. Viewer modules in `web/app/lib/scene/` (pure TypeScript, three.js only, no page coupling, so
 they can be embedded in vereinsfunk). Pages and components only wire them. Measuring tools in `tools/`.
