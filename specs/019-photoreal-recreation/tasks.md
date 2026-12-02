@@ -214,7 +214,7 @@ figure, each attribute with its origin (SC-006).
 
 - [x] T068 [US5] Implement `tools/provenance.py --derive [--dry-run]` and `--summary`
 - [x] T069 [US5] Implement the origins sheet `web/app/components/squad/SquadOrigins.vue` (`ShadcnSheet`): scene summary, figure select (`UiSelect`), attributes with value (height in m, girth class, colour swatches) and origin badge, `default`/`unrecorded` shown as such; button in `SquadBar.vue`; query `origins=1`; texts `squad.origins.*` in de and en
-- [ ] T070 [US5] Run `--derive` and `--summary` on the demo scene, open `/squad?match=veo-szene-nah-ki&origins=1` (screenshot under `data/work/`), check that the report's `summary.origins` equals the page's shares; record in `checks.md`
+- [x] T070 [US5] Run `--derive` and `--summary` on the demo scene, open `/squad?match=veo-szene-nah-ki&origins=1` (screenshot under `data/work/`), check that the report's `summary.origins` equals the page's shares; record in `checks.md`
 
 **Checkpoint**: all user stories work on their own.
 
@@ -224,7 +224,7 @@ figure, each attribute with its origin (SC-006).
 
 - [x] T071 [P] Docs: `README.md` (fidelity report, provenance, girth, light, faces tools) and `web/README.md` (`/fidelity`, `window.__fidelity`, `quality`, `face`, `origins`, `meta.light`, frozen interfaces `createLighting`, `postfxOptions`, query parsers)
 - [x] T072 Other scenes untuned (FR-019, quickstart 11): run `fidelity_report.py` on `veo-szene-wurf-foto` (and `veo-szene-722` if its inputs exist); record numbers only
-- [ ] T073 Final report `--against baseline` on the demo scene; SC-003 against the confirmed targets; all numbers in `checks.md`
+- [x] T073 Final report `--against baseline` on the demo scene; SC-003 against the confirmed targets; all numbers in `checks.md`
 - [ ] T074 Owner acceptance: SC-005 (10 moments rated on `/fidelity`), SC-004 close-ups, SC-007, SC-008 on the laptop, SC-009 on the squad page and in the demo scene
 - [ ] T075 Full checks: `.venv/bin/python -m unittest discover -s tests -t .`, `nix develop --command pnpm -C web typecheck`, `lint`, `test`; rebase onto `main`
 - [ ] T076 PR to `main` (push and PR with the haexor token, rebase merge, no attribution); the PR text holds numbers only, no images of players
