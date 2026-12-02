@@ -353,6 +353,7 @@ def main():
     ap.add_argument("--page", default="", help="route of the page (player, squad, play); default: the match viewer")
     ap.add_argument("--query", default="", help="further query parameters, for example \"turn=0&side=back\"")
     ap.add_argument("--web", help="web folder that serves /data/ and /models/ (default: web/ of this checkout)")
+    ap.add_argument("--build", help="viewer build to serve (a copy of web/.output/public, e.g. for before/after shots); default this checkout's")
     ap.add_argument("--scale", type=float, default=1.0, help="device pixel ratio of the screenshot (3 for close-ups)")
     ap.add_argument("--frame-time", action="store_true", help="also print the mean frame time the page measures (<html data-frame-ms>, 5 s windows)")
     ap.add_argument("--headed", action="store_true", help="a visible browser window: the page runs on the GPU and compositor the owner's browser uses (frame times)")
@@ -369,7 +370,7 @@ def main():
     if clip is not None and a.page.strip("/") != "compare":
         raise SystemExit("--clip needs --page compare")
     from playwright.sync_api import sync_playwright
-    server = serve(a.web)
+    server = serve(a.web, a.build)
     args, env = browser_options(os.environ)
     if a.prime:
         env, args = prime_env(env), args + PRIME_ARGS
