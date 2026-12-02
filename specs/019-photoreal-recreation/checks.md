@@ -172,3 +172,23 @@ SC-001's 600 s (two regions, each about as long as the single one before); camer
   position 0.551 m; camera 1.08 px; worse: none. Largest single change own-1008 shirt at frame 212 (21.3 → 38.8 since the girth run;
   overlap 0.35, the render's shirt lies beside the video's: a position and pose matter, as noted under US2); the pitch is unchanged
   (ΔE 4.41, contrast ratio 1.19, stripes 0.98).
+
+## After the rebase onto main (2026-12-02, night)
+
+- Presets rebuilt with main's garment fixes (#49), the standard faces and the skin maps (outside the devShell: inside it the build's own
+  nix calls fail on the devShell's glibc). Penetration check (step 5): **PASS, 0 of 20 figures** at or above 1 % (before: 3).
+- Report `--against baseline` (932 s): ΔE all 18.98 → 16.93, hair 13.12, shirt 11.98, shorts 16.60, skin 21.54, socks 22.56; overlap
+  0.462 → 0.467; position 0.551 m; pitch ΔE 2.90, contrast ratio 1.16, stripes 0.98; camera 1.12 px; worse: none.
+
+## Other scenes, untuned (T072, FR-019)
+
+Numbers only, first runs (no baseline), same code and settings as the demo scene:
+
+| Scene | ΔE all | shirt / shorts / socks / skin / hair | overlap | position m (across / along) | pitch ΔE / contrast | not measurable | run time |
+|---|---|---|---|---|---|---|---|
+| veo-szene-wurf-foto | 16.14 | 12.82 / 13.50 / 19.76 / 19.88 / 15.99 | 0.479 | 0.476 (0.052 / 0.467) | 1.40 / 1.09 | 47 of 214 (noMask 32, occluded 11, noPose 4) | 1260 s, 2 regions |
+| veo-szene-722 | 15.03 | 8.96 / 14.50 / 15.83 / 27.46 / 6.74 | 0.511 | 0.750 (0.094 / 0.735) | 1.31 / 1.04 | 153 of 200 (noMask 147, cutOff 3, occluded 3) | 847 s, 2 regions |
+
+- The same pattern as on the demo scene: the error lies along the viewing ray (depth), not across it; skin is the largest colour error.
+- veo-szene-722 has no person mask at 147 of 200 player moments; why (a clip that does not match the scene's time, or players outside
+  the video crop) is not examined here (untuned on purpose). wurf-foto took 10.5 minutes per lens region, just above SC-001's 10.
