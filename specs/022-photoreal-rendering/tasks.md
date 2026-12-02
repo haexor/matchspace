@@ -285,7 +285,7 @@ fidelity and the id passes (FR-007, FR-008, FR-011).
   first. At most 500 lines.
 - [ ] T049 [US4] Run `nix develop --command bash -c ".venv/bin/python tools/camera_look.py veo-szene-nah-ki"`. Record video, render and
   chosen values in `checks.md` (SC-004).
-- [ ] T050 [US4] Gates as T021 with `--label after-look`. The fidelity report must be unchanged against the US3 state (look off there).
+- [ ] T050 [US4] Gates as T021 with `--label after-look`. The fidelity report must be unchanged against the state before US4 (look off there).
   Add a moment with a player close to the camera at the high level: depth of field and motion blur must not smear them into the
   background. Check that the player, squad and comparison pages show no look. Record in `checks.md`.
 - [ ] T051 [US4] PR "feat(viewer): camera look tuned to the video". Owner verdict in `checks.md`.
@@ -340,11 +340,13 @@ sharp cast shadows.
 
 ## Dependencies & Execution Order
 
-- **Phase 1 → Phase 2 → US1 → US2 → US3 → US4 → US5 → Phase 8.** The stories are technically independent; the order is the owner's
-  wish (judge each before the next).
+- **Phase 1 → Phase 2 → US1 → US2 → US4 → US3 → US5 → Phase 8.** The stories are technically independent; the order is the owner's
+  wish (judge each before the next). Owner, 2026-12-02, after US2: the camera look (US4) moves before hair and eyes (US3), because sky
+  and skin light changed little under the overcast sky and the too clean image is the larger gap.
 - US2 and US3 look best under the US1 sky light but work under studio light too, so they stay testable if US1 is dropped.
 - US4 depends on nothing in US1–US3. Its `camera_look.py` measures the render with the look off, so run it after the last accepted
-  shading story.
+  shading story. With US4 before US3 it runs on the US2 state; after US3 run it once more and keep the new values only if they move
+  by more than their rounding.
 - US5 is independent. Its PCSS also affects the studio pages' sun, if one casts shadows there.
 - Inside a story: tests ([P]) first and failing, then modules, then wiring, then gates, then PR.
 
