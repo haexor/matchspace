@@ -18,7 +18,20 @@ Graph `graphify-out/2026-12-02/graph.json`, 6336 nodes, searched for each planne
 
 ## Frame-time baseline (T010, T011)
 
-_pending_
+2026-12-02, demo scene, viewer of main plus the readout (no rendering change), 2560 × 1600 (native panel), headed Chromium 1248
+(Playwright 1.64.1), no vsync, 1 warm-up window dropped, median of 4 windows of 5 s per run, median of 3 runs:
+
+| Level | Intel UHD 770 (default GPU of the browser) | NVIDIA RTX A2000 8 GB Laptop (PRIME offload via XWayland) |
+|---|---|---|
+| low | 29.0 ms | 6.1 ms |
+| standard | 77.5 ms | 13.9 ms |
+| high | 122.0 ms | 19.5 ms |
+
+- Runs agree within ±3 % (Intel high ±5 %).
+- The browser lands on the Intel GPU by default (also the system Chromium). The NVIDIA GPU needs PRIME offload and
+  `--ozone-platform=x11`.
+- With vsync on, the NVIDIA runs sit at the panel's 16.7 ms.
+- Owner's own browser (T011): _pending_
 
 ## Before (T012)
 
