@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { SceneLoadError } from '~/lib/scene/track'
 import { createPostfx, postfxOptions } from '~/lib/scene/postfx'
 import type { Grade } from '~/lib/scene/postfx'
+import type { CameraLook, LookParts } from '~/lib/scene/camera-look'
 import { isSlow, LEVELS } from '~/lib/scene/quality'
 import type { Quality } from '~/lib/scene/quality'
 import { createFrameMeter } from '~/lib/scene/frame-meter'
@@ -21,6 +22,8 @@ export interface Stage {
   onResize: (fn: (width: number, height: number) => void) => void
   /** The scene's colour grade after the output pass (fx=1 only; without post-processing nothing happens). */
   setGrade: (grade: Grade | null) => void
+  /** The camera look's strengths and parts (022 US4); nothing happens on a stage without the `film` option or post-processing. */
+  setLook: (look: CameraLook, parts: LookParts) => void
 }
 
 /** Called once per animation frame before the scene is rendered: `dt` in seconds since the last frame, `now` in ms. */
@@ -34,6 +37,8 @@ export interface StageOptions {
   fx?: boolean
   /** quality of the address (lib/scene/quality.ts): the post-processing settings of the level; default standard. */
   quality?: Quality
+  /** The camera look's passes (022 US4). Only the match view sets it; every other page keeps the plain picture. */
+  film?: boolean
 }
 
 /**
@@ -108,7 +113,8 @@ export function useThreeStage(
     observer.observe(el)
     resize()
 
-    const fx = postfxOptions(options.fx ?? false, LEVELS[options.quality ?? 'standard'].postfx ?? {})
+    const level = LEVELS[options.quality ?? 'standard']
+    const fx = postfxOptions(options.fx ?? false, { ...level.postfx, film: (options.film ?? false) && level.effects.film, dof: level.effects.dof })
     const postfx = fx ? createPostfx(r, scene, camera, fx) : null
     if (postfx) {
       resizers.unshift((width, height) => postfx.setSize(width, height))
@@ -122,6 +128,7 @@ export function useThreeStage(
       onDispose: (fn) => (disposed ? fn() : disposers.push(fn)),
       onResize: (fn) => resizers.push(fn),
       setGrade: (grade) => postfx?.setGrade(grade),
+      setLook: (look, parts) => postfx?.setLook(look, parts),
     })
     if (disposed) return
     let last = performance.now()

@@ -1,5 +1,7 @@
 // Post-processing of the 3D pages (fx=1): ambient occlusion (GTAO: shade in folds, armpits, under the hem, where figures touch the ground),
 // multisampling plus SMAA against jagged edges, then tone mapping and colour space as the plain renderer does them. fx=0 renders as before.
+// The match view adds the camera look (022 US4, camera-look.ts): depth of field and bloom in linear light, softness, grain and vignette
+// after the edge smoothing, which would otherwise wipe them out.
 import * as THREE from 'three'
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js'
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js'
@@ -7,6 +9,10 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js'
 import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js'
+import { BokehPass } from 'three/addons/postprocessing/BokehPass.js'
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
+import { GRAIN_SHADER, SOFTNESS_SHADER, VIGNETTE_SHADER, softnessTexels } from './camera-look'
+import type { CameraLook, LookParts } from './camera-look'
 
 export interface PostfxOptions {
   /** Ambient occlusion on or off. */
@@ -20,9 +26,12 @@ export interface PostfxOptions {
   msaa: number
   /** SMAA after tone mapping. */
   smaa: boolean
+  /** Passes of the camera look (match view, a level that offers it); `dof` also needs a level with depth of field. */
+  film?: boolean
+  dof?: boolean
 }
 
-export type PassName = 'render' | 'ao' | 'output' | 'grade' | 'smaa'
+export type PassName = 'render' | 'ao' | 'dof' | 'bloom' | 'output' | 'grade' | 'smaa' | 'softness' | 'grain' | 'vignette'
 
 export const DEFAULT_POSTFX: PostfxOptions = { ao: true, aoScale: 1, aoRadius: 0.3, aoIntensity: 0.85, msaa: 4, smaa: true }
 
@@ -36,7 +45,31 @@ export function postfxOptions(fx: boolean, overrides: Partial<PostfxOptions> = {
 /** Passes in order: the scene, its occlusion, tone mapping and colour space (OutputPass), the scene's colour grade (off until a scene
  *  sets one, `Postfx.setGrade`), edge smoothing on the finished colours. */
 export function passPlan(options: PostfxOptions): PassName[] {
-  return ['render', ...(options.ao ? ['ao' as const] : []), 'output', 'grade', ...(options.smaa ? ['smaa' as const] : [])]
+  const film = options.film === true
+  return [
+    'render',
+    ...(options.ao ? ['ao' as const] : []),
+    ...(film && options.dof ? ['dof' as const] : []),
+    ...(film ? ['bloom' as const] : []),
+    'output',
+    'grade',
+    ...(options.smaa ? ['smaa' as const] : []),
+    ...(film ? ['softness' as const, 'grain' as const, 'vignette' as const] : []),
+  ]
+}
+
+/** BokehPass aperture (blur in picture widths per metre off the focus) of a thin lens near its focus: A·f / s², with the focal length
+ *  f in picture heights from the vertical field of view. Its largest blur from px at 1080 lines. */
+export function bokehUniforms(focus: CameraLook['focus'], focusM: number, fovDeg: number, aspect: number): { aperture: number, maxblur: number } {
+  const fHeights = 1 / (2 * Math.tan((fovDeg * Math.PI) / 360))
+  const s = Math.max(0.5, focusM)
+  return { aperture: (focus.apertureMm / 1000) * fHeights / (s * s * aspect), maxblur: focus.maxBlurPx / (1080 * aspect) }
+}
+
+/** Distance to the view target: where the view's centre ray meets the ground, or `fallback` when it looks above the horizon. */
+export function focusDistance(position: THREE.Vector3, direction: THREE.Vector3, fallback = 40): number {
+  if (direction.y >= -1e-3) return fallback
+  return Math.min(1000, -position.y / direction.y)
 }
 
 /** Colour grade of a scene (tools/light_grade.py, `meta.light.grade`): output = matrix · rgb + offset on the display colours (sRGB 0..1). */
@@ -84,6 +117,8 @@ export interface Postfx {
   setSize: (width: number, height: number) => void
   /** The scene's colour grade, or null for none. */
   setGrade: (grade: Grade | null) => void
+  /** The camera look's strengths and which parts are on; parts without a pass stay off. */
+  setLook: (look: CameraLook, parts: LookParts) => void
   dispose: () => void
 }
 
@@ -95,6 +130,7 @@ export function createPostfx(renderer: THREE.WebGLRenderer, scene: THREE.Scene, 
   let ao: GTAOPass | null = null
   const gradePass = new ShaderPass(GRADE_SHADER)
   gradePass.enabled = false
+  const film = createFilmPasses(scene, camera, size, ratio, options)
   for (const name of passPlan(options)) {
     if (name === 'render') composer.addPass(new RenderPass(scene, camera))
     else if (name === 'ao') {
@@ -117,11 +153,13 @@ export function createPostfx(renderer: THREE.WebGLRenderer, scene: THREE.Scene, 
       composer.addPass(pass)
     } else if (name === 'output') composer.addPass(new OutputPass())
     else if (name === 'grade') composer.addPass(gradePass)
-    else composer.addPass(new SMAAPass(size.x * ratio, size.y * ratio))
+    else if (name === 'smaa') composer.addPass(new SMAAPass(size.x * ratio, size.y * ratio))
+    else for (const pass of film.passes[name]) composer.addPass(pass)
   }
   const shown = new THREE.Color()      // the background drawn in place of the real one (reused every frame)
   return {
     render: () => {
+      film.beforeRender(renderer)
       const background = scene.background
       if (background instanceof THREE.Color && renderer.toneMapping === THREE.NeutralToneMapping) {
         scene.background = shown.setRGB(...untoned([background.r, background.g, background.b], renderer.toneMappingExposure))
@@ -140,10 +178,71 @@ export function createPostfx(renderer: THREE.WebGLRenderer, scene: THREE.Scene, 
       ;(gradePass.uniforms.grade!.value as THREE.Matrix3).fromArray(u.matrix)
       ;(gradePass.uniforms.offset!.value as THREE.Vector3).fromArray(u.offset)
     },
+    setLook: film.setLook,
     dispose: () => {
+      film.dispose()
       gradePass.dispose()
       ao?.dispose()
       composer.dispose()
+    },
+  }
+}
+
+type FilmPassName = 'dof' | 'bloom' | 'softness' | 'grain' | 'vignette'
+
+/** The camera look's passes, all off until `setLook`. Softness and grain follow the picture's size in pixels. */
+function createFilmPasses(scene: THREE.Scene, camera: THREE.PerspectiveCamera, size: THREE.Vector2, ratio: number, options: PostfxOptions) {
+  const dof = options.film && options.dof ? new BokehPass(scene, camera, { focus: 40, aperture: 0, maxblur: 0 }) : null
+  const bloom = options.film ? new UnrealBloomPass(new THREE.Vector2(size.x * ratio, size.y * ratio), 0, 0, 1) : null
+  const across = new ShaderPass(SOFTNESS_SHADER), down = new ShaderPass(SOFTNESS_SHADER)
+  const grain = new ShaderPass(GRAIN_SHADER), vignette = new ShaderPass(VIGNETTE_SHADER)
+  const all = [dof, bloom, across, down, grain, vignette].filter((p) => p !== null)
+  for (const pass of all) pass.enabled = false
+  let look: CameraLook | null = null
+  let parts: LookParts | null = null
+  let seed = 0
+  const target = new THREE.Vector2()
+  const direction = new THREE.Vector3()
+  return {
+    passes: {
+      dof: dof ? [dof] : [], bloom: bloom ? [bloom] : [], softness: [across, down], grain: [grain], vignette: [vignette],
+    } satisfies Record<FilmPassName, Array<{ enabled: boolean }>>,
+    setLook: (l: CameraLook, p: LookParts) => {
+      look = l
+      parts = p
+      if (dof) dof.enabled = p.dof && l.focus.apertureMm > 0
+      if (bloom) {
+        bloom.enabled = p.bloom && l.bloom.strength > 0
+        Object.assign(bloom, { threshold: l.bloom.threshold, strength: l.bloom.strength, radius: l.bloom.radius })
+      }
+      across.enabled = down.enabled = options.film === true && p.softness && l.softness > 0
+      grain.enabled = options.film === true && p.grain && l.noise > 0
+      vignette.enabled = options.film === true && p.vignette && l.vignette > 0
+      grain.uniforms.amount!.value = l.noise
+      vignette.uniforms.amount!.value = l.vignette
+    },
+    /** Per frame: the softness step and grain cells in the picture's pixels, a new grain pattern, the focus at the view target. */
+    beforeRender: (renderer: THREE.WebGLRenderer) => {
+      if (!look || !parts) return
+      renderer.getDrawingBufferSize(target)
+      const step = softnessTexels(look.softness, target.y)
+      across.uniforms.direction!.value = [step / Math.max(1, target.x), 0]
+      down.uniforms.direction!.value = [0, step / Math.max(1, target.y)]
+      grain.uniforms.resolution!.value = [target.x, target.y]
+      grain.uniforms.cell!.value = Math.max(1, target.y / 1080)
+      grain.uniforms.seed!.value = (seed = (seed + 1) % 997)
+      if (dof?.enabled) {
+        const u = dof.uniforms as Record<string, { value: number }>
+        const focusM = focusDistance(camera.position, camera.getWorldDirection(direction))
+        const b = bokehUniforms(look.focus, focusM, camera.fov, camera.aspect)
+        u.focus!.value = focusM
+        u.aperture!.value = b.aperture
+        u.maxblur!.value = b.maxblur
+        u.aspect!.value = camera.aspect
+      }
+    },
+    dispose: () => {
+      for (const pass of all) pass.dispose()
     },
   }
 }
