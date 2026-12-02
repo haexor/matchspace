@@ -8,6 +8,8 @@ const props = defineProps<{
   track: Track | null
   status: StageStatus
   canOpenAnyway: boolean
+  /** meter=1: the mean frame time (null until the first 5 s window) and the GPU that renders. */
+  meter?: { frameMs: number | null, gpu: string } | null
 }>()
 defineEmits<{ openAnyway: [] }>()
 
@@ -39,6 +41,9 @@ const info = computed(() => {
       <p class="opacity-85">
         <template v-if="status === 'loading'">{{ t('scene.loading') }}</template>
         <template v-else>{{ info }}</template>
+      </p>
+      <p v-if="meter" class="opacity-85" data-meter>
+        {{ meter.frameMs === null ? t('viewer.meter.waiting', { gpu: meter.gpu }) : t('viewer.meter.line', { ms: round1(meter.frameMs), gpu: meter.gpu }) }}
       </p>
       <UiButton
         v-if="canOpenAnyway"

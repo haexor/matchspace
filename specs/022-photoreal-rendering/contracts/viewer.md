@@ -5,11 +5,11 @@
 | Parameter | Values | Default | Effect |
 |---|---|---|---|
 | `quality` | `high` \| `standard` \| `low` | `standard` | as today; the level also selects the effects of research R8 |
-| `look` | `1` \| `0` | `1` | camera look as a whole (FR-007); `0` switches every part off |
-| `look.softness`, `look.dof`, `look.motionBlur`, `look.grain`, `look.bloom`, `look.vignette` | `1` \| `0` | from local storage, else `auto` | one part of the look; overrides the viewer's stored choice for this page load |
+| `film` | `1` \| `0` | `1` | camera look as a whole (FR-007); `0` switches every part off. (`look` already chooses the figure display.) |
+| `film.softness`, `film.dof`, `film.motionBlur`, `film.grain`, `film.bloom`, `film.vignette` | `1` \| `0` | from local storage, else `auto` | one part of the look; overrides the viewer's stored choice for this page load |
 | `sky` | `1` \| `0` | `1` | sky light (US1); `0` brings back today's sky-and-sun lights, for before/after comparison |
 | `meter` | `1` | off | shows the mean frame time (5 s windows) and the GPU that serves the page in the scene info panel (R1) |
-| `fidelity` | `1` | off | the fidelity hook, as in 019. Forces `look=0` and keeps every picture a pure function of (frame, view, pass, shift) |
+| `fidelity` | `1` | off | the fidelity hook, as in 019. Forces `film=0` and keeps every picture a pure function of (frame, view, pass, shift) |
 
 Rules:
 - `auto` means:
@@ -21,7 +21,7 @@ Rules:
 
 - One switch per part, plus one for the whole look.
 - A switch applies on selection: no save button, no success message in the panel. The choice is kept in local storage for that viewer.
-- Texts come from i18n keys `viewer.look.*` (de, en). Loading or storage errors show as a toast.
+- Texts come from i18n keys `viewer.film.*` (de, en). Loading or storage errors show as a toast.
 - Parts the current quality level does not offer are shown disabled, with a hint naming the level that has them.
 
 ## Player, squad and comparison pages
@@ -40,5 +40,5 @@ Rules:
 - `window.__fidelity` (019 contract) is unchanged. With `fidelity=1` the camera look is off whatever other parameters say.
 - `<html data-frame-ms>` (existing) is joined by `<html data-gpu>`: the unmasked WebGL renderer string, or `unknown`, read by
   `tools/viewer_shot.py --frame-time`.
-- Offline clips (`tools/viewer_shot.py --clip`) may set `quality=high&look.motionBlur=1&mbSamples=8`. `mbSamples` (2 … 16, default 4)
+- Offline clips (`tools/viewer_shot.py --clip`) may set `quality=high&film.motionBlur=1&mbSamples=8`. `mbSamples` (2 … 16, default 4)
   is honoured only when motion blur is on.

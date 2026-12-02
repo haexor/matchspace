@@ -110,6 +110,8 @@ export interface MatchQuery extends SceneQuery {
   check: boolean
   /** fidelity=1: expose window.__fidelity for tools/fidelity_report.py (the scene runs deterministically, the camera is set from outside). */
   fidelity: boolean
+  /** meter=1: show the mean frame time and the GPU in the scene info (022 R1). */
+  meter: boolean
   layer: Layer
 }
 
@@ -130,6 +132,7 @@ export function parseMatchQuery(q: RawQuery): MatchQuery {
     bake: has(q, 'bake'),
     check: text(q, 'check') === '1',
     fidelity: text(q, 'fidelity') === '1',
+    meter: text(q, 'meter') === '1',
     layer: choice(q, 'layer', LAYERS, 'both'),
   }
 }

@@ -58,9 +58,10 @@ it before the next story starts (plan: Delivery per Story).
   window, so the page runs on the GPU and the compositor the owner's browser uses). Test the printed line's parsing and the option in
   `tests/test_viewer_shot_gpu.py`.
 - [ ] T007 Create `tools/look_compare.py` (contracts/cli.md):
-  - `SCENE --label before|after-<story> [--moments FILE] [--web DIR]`;
-  - renders the owner's moments in the match view and the four close-up players with `look=0`, using `viewer_shot.py`;
-  - puts each video frame of the same moment and view next to the render (`fidelity_video.read_region` with the camera's region);
+  - `SCENE --label before|after-<story>|final [--moments FILE] [--build DIR] [--quality standard]`;
+  - renders the owner's moments from the video lens through the fidelity hook (`fidelity_render.RenderSession`, which gets a `build`
+    argument), so render and video have the same framing; close-ups are the four players' silhouette boxes from both;
+  - puts each video frame of the same moment and region next to the render (`fidelity_video.read_region`);
   - writes PNG sheets to `data/work/look/<scene>/<label>/` and `numbers-<label>.json`;
   - at most 500 lines.
 - [ ] T008 [P] Tests for T007 in `tests/test_look_compare.py`:
@@ -69,7 +70,7 @@ it before the next story starts (plan: Delivery per Story).
   - skin colour difference computation against a `before` numbers file;
   - output paths stay under `data/work/`.
 - [ ] T009 Build the viewer of the unchanged branch (`nix develop --command pnpm -C web generate`). Keep a copy of
-  `web/.output/public` as the `before` build under `data/work/look/build-before/`, for `--web`.
+  `web/.output/public` as the `before` build under `data/work/look/build-before/`, for `--build`.
 - [ ] T010 Install the browser for the `.venv` Playwright client: `.venv/bin/python -m playwright install chromium`. Check with one
   `--frame-time --headed` run that `data-gpu` names the NVIDIA GPU; if it names the Intel GPU or a software renderer, find out why
   (hybrid graphics, launch flags) before going on. Record the GPU string in `checks.md`. Then the frame-time baseline, outside the devShell, at the laptop display's native size: three runs per level (low, standard, high)
@@ -78,7 +79,7 @@ it before the next story starts (plan: Delivery per Story).
 - [ ] T011 Ask the owner to open `/?match=veo-szene-nah-ki&meter=1` in full screen at standard and high and to report the readout.
   Record it next to T010. If the browser runs on the Intel GPU, note it: SC-006 holds for the GPU the owner's browser uses.
 - [ ] T012 Ask the owner for the 10 moments (and to confirm the four close-up players). Write them to
-  `data/work/look/veo-szene-nah-ki/moments.json` and run `python tools/look_compare.py veo-szene-nah-ki --label before --web
+  `data/work/look/veo-szene-nah-ki/moments.json` and run `python tools/look_compare.py veo-szene-nah-ki --label before --build
   data/work/look/build-before`. Record "before" in `checks.md`.
 
 **Checkpoint**: Baseline numbers and before sheets exist. Open the PR for phases 1–2 (readout, GPU string, `look_compare.py`) and get
@@ -119,7 +120,7 @@ time within SC-006.
   - returns `{ texture, scale, dispose }`;
   - at most 500 lines.
 - [ ] T017 [US1] Extend `web/app/lib/scene/quality.ts` with the effect switches of research R8 (`sky`, `skin`, `hair`, `eyes`, `pcss`,
-  `look`, `dof`, `motionBlur`), keeping the existing fields. Extend `web/app/lib/scene/quality.test.ts` for the matrix.
+  `film`, `dof`, `motionBlur`), keeping the existing fields. Extend `web/app/lib/scene/quality.test.ts` for the matrix.
 - [ ] T018 [US1] Use the sky environment in the match view in `web/app/lib/scene/lighting.ts` (`createLighting` option `sky`):
   - drop the hemisphere light;
   - scale environment and sun so the ground irradiance stays today's;
@@ -233,7 +234,7 @@ flicker.
 **Goal**: The broadcast view looks filmed by the source camera. Each part can be switched. The look is off in close-ups, studio pages,
 fidelity and the id passes (FR-007, FR-008, FR-011).
 
-**Independent Test**: `camera_look.py` within 25 % (SC-004). `look=0/1` and each `look.*` part. The fidelity report is unaffected.
+**Independent Test**: `camera_look.py` within 25 % (SC-004). `film=0/1` and each `film.*` part. The fidelity report is unaffected.
 
 ### Tests for User Story 4
 
@@ -249,7 +250,7 @@ fidelity and the id passes (FR-007, FR-008, FR-011).
   Also: a missing block gives the defaults; `auto` follows the level (R8); `ui=0` ignores local storage; `fidelity=1` forces every
   part off.
 - [ ] T040 [P] [US4] `web/app/lib/scene/postfx-look.test.ts`: pass plan order. Render, AO, DoF, bloom, output, grade, SMAA, softness,
-  grain, vignette. Parts that are off are absent. Low has none. A stage created without the `look` option (player, squad, comparison,
+  grain, vignette. Parts that are off are absent. Low has none. A stage created without the `film` option (player, squad, comparison,
   play pages) has none of the look's passes at any level.
 - [ ] T041 [P] [US4] `web/app/lib/scene/motion-blur.test.ts`: K sub-frame times spread evenly over `shutter` and centred on the frame
   time. `mbSamples` clamped to 2 … 16. Off below high unless the address asks for it.
@@ -264,10 +265,10 @@ fidelity and the id passes (FR-007, FR-008, FR-011).
 ### Implementation for User Story 4
 
 - [ ] T043 [US4] Create `web/app/lib/scene/camera-look.ts`:
-  - look options: meta clamping, defaults, `auto` per level, address overrides `look` and `look.*`, local storage;
+  - look options: meta clamping, defaults, `auto` per level, address overrides `film` and `film.*` (the existing `look` parameter chooses the figure display), local storage;
   - the softness, grain (seeded per frame) and vignette shaders.
 - [ ] T044 [US4] Insert the look's passes into `web/app/lib/scene/postfx.ts` (`passPlan` and `createPostfx`): BokehPass and
-  UnrealBloomPass before output, softness, grain and vignette after SMAA. Add them only when the stage asks for them: a new `look`
+  UnrealBloomPass before output, softness, grain and vignette after SMAA. Add them only when the stage asks for them: a new `film`
   option of `web/app/composables/useThreeStage.ts` that only the match view (`web/app/pages/index.vue`) sets. All pages share this
   stage. `fidelity=1` forces them off. Keep `postfx.ts` ≤ 500 lines.
 - [ ] T045 [US4] Create `web/app/lib/scene/motion-blur.ts`: accumulate K sub-frames with the poses sampled at the sub-frame times
@@ -277,8 +278,8 @@ fidelity and the id passes (FR-007, FR-008, FR-011).
   - errors show as a toast;
   - parts the level lacks are disabled, with a hint.
 
-  Add i18n keys `viewer.look.*` to `web/i18n/locales/de.json` and `en.json`. Mount it in the match view's settings.
-- [ ] T047 [US4] Parse `look`, `look.*` and `mbSamples` in `web/app/lib/query.ts`. Test it in `web/app/lib/query-look.test.ts`.
+  Add i18n keys `viewer.film.*` to `web/i18n/locales/de.json` and `en.json`. Mount it in the match view's settings.
+- [ ] T047 [US4] Parse `film`, `film.*` and `mbSamples` in `web/app/lib/query.ts`. Test it in `web/app/lib/query-film.test.ts`.
 - [ ] T048 [US4] Create `tools/camera_look.py` (contracts/cli.md, research R6). It measures video and render (look off) at frames away
   from the report moments, picks values within 25 %, and writes `meta.cameraLook` with `measured` and `source`, backing up the meta
   first. At most 500 lines.
@@ -327,7 +328,7 @@ sharp cast shadows.
 
 - [ ] T057 [P] Old scenes (SC-007): open at least two scenes without `meta.light` and without `cameraLook` at all three levels. No
   console errors and no black, white or noisy figures. Record in `checks.md`.
-- [ ] T058 [P] README: describe `quality` effects, `sky`, `look`, `look.*`, `meter`, `mbSamples`, `tools/camera_look.py` and
+- [ ] T058 [P] README: describe `quality` effects, `sky`, `film`, `film.*`, `meter`, `mbSamples`, `tools/camera_look.py` and
   `tools/look_compare.py` in the viewer and tools sections of `README.md`.
 - [ ] T059 Final owner acceptance (SC-001): `look_compare.py --label final`. The owner rates the 10 moments and the 4 close-ups against
   `before` (≥ 8 of 10 and 4 of 4). Record the result in `checks.md`.
