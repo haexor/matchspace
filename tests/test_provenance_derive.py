@@ -45,6 +45,10 @@ class Derive(unittest.TestCase):
         self.assertEqual(e[("own-1003", "number")], ("default", "unreadable"))  # a label instead of a read number
         self.assertEqual(e[("own-1003", "skin")], ("measured", "video-texture"))
         self.assertEqual(e[("own-1003", "faceDetail")], ("default", "template"))
+        m = scene()
+        m["looks"]["hair"]["own-6"]["source"] = "default"                     # a tool's own word for "not measured"
+        derived = {(w, at): (o, s) for w, at, o, s in provenance.derive(m)}
+        self.assertEqual(derived[("own-6", "hairStyle")], ("default", "template"))
         self.assertEqual(e[("opponent-1002", "shirt")], ("measured", "video-mask"))
         self.assertEqual(e[("opponent-1002", "numberPrint")], ("default", "template"))
         self.assertEqual(e[("scene", "pitch")], ("measured", "aerial-median"))

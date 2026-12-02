@@ -81,7 +81,7 @@ def shares(meta: dict) -> dict:
 
 def _source_origin(source):
     """Origin of a `source` token written by the looks tools: ai-* is image-AI, an empty one default, anything else measured."""
-    if not source:
+    if not source or source in ("default", "template", "none"):
         return None
     return "image-ai" if str(source).startswith("ai-") else "measured"
 
