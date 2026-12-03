@@ -1,0 +1,17 @@
+[Unit]
+Description=MatchSpace live unit: record the camera
+After=local-fs.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/matchspace
+# LIVE_DEVICE, LIVE_OUT and LIVE_UNIT_ID are set in this file on the unit; no secrets are needed to record
+EnvironmentFile=/etc/matchspace-live/unit.env
+ExecStart=/opt/matchspace/.venv/bin/python -m live.unit record --device ${LIVE_DEVICE} --out ${LIVE_OUT} --unit-id ${LIVE_UNIT_ID}
+Restart=on-failure
+RestartSec=2
+KillSignal=SIGTERM
+TimeoutStopSec=15
+
+[Install]
+WantedBy=multi-user.target
