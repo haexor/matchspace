@@ -28,12 +28,23 @@ class RecordCommandTests(unittest.TestCase):
     def test_record_writes_a_recording_and_the_index(self):
         with tempfile.TemporaryDirectory() as tmp:
             source = ListSource(6)
-            code = unit_main.main(["record", "--device", "/dev/video2", "--out", tmp, "--unit-id", "U1"],
-                                  source_factory=lambda args: source, muxer_factory=lambda p: _Sink(p))
+            stop = unit_main.StopFlag()
+            written = []
+            code = unit_main.main(["record", "--device", "/dev/video2", "--out", tmp, "--unit-id", "U1"], source_factory=lambda args: source,
+                                  muxer_factory=lambda p: _Sink(p, on_write=lambda: (written.append(1), len(written) >= 6 and stop.set())), stop=stop)
             rows = recorder.read_index(Path(tmp) / "U1" / "index.csv")
         self.assertEqual(code, 0)
         self.assertEqual(len(rows), 6)
         self.assertTrue(source.opened and source.closed)
+
+    def test_a_source_that_ends_without_a_stop_request_is_a_failure(self):
+        """A camera that stops delivering frames must end with an error so that systemd restarts the recording."""
+        with tempfile.TemporaryDirectory() as tmp:
+            source = ListSource(3)
+            code = unit_main.main(["record", "--device", "/dev/video2", "--out", tmp, "--unit-id", "U1"], source_factory=lambda args: source,
+                                  muxer_factory=lambda p: _Sink(p), stop=unit_main.StopFlag())
+        self.assertEqual(code, 1)
+        self.assertTrue(source.closed)
 
     def test_bad_arguments_exit_with_two(self):
         with self.assertRaises(SystemExit) as ctx:
