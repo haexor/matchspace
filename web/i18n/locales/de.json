@@ -107,8 +107,7 @@
         "grain": "Bildrauschen",
         "bloom": "Glühen heller Stellen",
         "vignette": "Randabdunklung",
-        "dof": "Tiefenschärfe",
-        "motionBlur": "Bewegungsunschärfe"
+        "dof": "Tiefenschärfe"
       },
       "needsHigh": "Nur auf Qualität {level}",
       "unavailable": "Auf Qualität {level} gibt es keinen Kamera-Look.",

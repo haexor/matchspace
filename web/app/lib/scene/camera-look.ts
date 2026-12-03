@@ -3,7 +3,11 @@
 // when read; without it the defaults below. Only the match view asks for the look (stage option `film`); the fidelity hook forces it off.
 import type { QualityEffects } from './quality'
 
-export const LOOK_PARTS = ['softness', 'grain', 'bloom', 'vignette', 'dof', 'motionBlur'] as const
+// Motion blur (R6) follows with its own pass; until then it has no switch.
+export const LOOK_PARTS = ['softness', 'grain', 'bloom', 'vignette', 'dof'] as const
+/** Parts that `auto` leaves off even where the level offers them. Depth of field (owner, 2026-12-03): at broadcast distance it changes
+ *  nothing visible and costs a second scene render; a viewer can still switch it on at high. */
+const AUTO_OFF: readonly LookPart[] = ['dof']
 export type LookPart = typeof LOOK_PARTS[number]
 export type LookParts = Record<LookPart, boolean>
 /** A viewer's stored choice for one part: `auto` follows the quality level. */
@@ -63,10 +67,9 @@ export function readCameraLook(block: unknown, fps = 25): CameraLook {
   }
 }
 
-/** Whether a level offers a part at all (research R8): depth of field and motion blur on high only, the rest from standard on. */
+/** Whether a level offers a part at all (research R8): depth of field on high only, the rest from standard on. */
 export function offered(part: LookPart, effects: QualityEffects): boolean {
   if (part === 'dof') return effects.dof
-  if (part === 'motionBlur') return effects.motionBlur
   return effects.film
 }
 
@@ -83,8 +86,8 @@ export interface PartsInput {
   ui: boolean
 }
 
-/** Which parts are on. `auto` and `on` follow what the level offers (the panel disables the rest); the address can force a part on any
- *  level with the look, for offline clips (`film.motionBlur=1`). */
+/** Which parts are on. `on` and `auto` follow what the level offers (the panel disables the rest), `auto` without AUTO_OFF; the
+ *  address can force a part on any level with the look. */
 export function resolveParts(o: PartsInput): LookParts {
   const anyFilm = o.effects.film
   const out = {} as LookParts
@@ -93,7 +96,7 @@ export function resolveParts(o: PartsInput): LookParts {
     const forced = o.address[part]
     if (forced !== undefined) { out[part] = forced; continue }
     const stored = o.ui ? o.stored[part] : undefined
-    out[part] = offered(part, o.effects) && stored !== 'off'
+    out[part] = offered(part, o.effects) && (stored === 'on' || (stored !== 'off' && !AUTO_OFF.includes(part)))
   }
   return out
 }
