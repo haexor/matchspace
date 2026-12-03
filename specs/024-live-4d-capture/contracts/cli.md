@@ -58,9 +58,13 @@ python -m live.enrol retention [--dry-run]       # deletes unaccepted raw images
 ## Evaluation (`live/eval`)
 
 ```text
-python -m live.eval report --recordings A.mkv B.mkv --calibrations A.json B.json --reference FILE --board NAME --out REPORT.json
+python -m live.eval report --recordings DIR_A DIR_B --calibrations A.json B.json --intrinsics LENS_A.json LENS_B.json \
+    --reference FILE --board NAME --model POSE.onnx [--ball-model DETECT.onnx] [--backend onnx] [--input-size 1280] \
+    [--bench-seconds 5400] [--stride 1] --out REPORT.json
 python -m live.eval compare REPORT_1.json REPORT_2.json ...
 ```
 
-`report` runs the detector and pose model of the named board, writes the EvaluationReport and exits 3 when SC-005 or SC-006 is missed.
-`compare` prints one line per board.
+`--recordings` are unit folders as `live.unit record` writes them (`rec-NNNNNN.mkv` and `index.csv`); the flash marks in them put the
+units on one timeline. `report` runs the detector and pose model of the named board on the frames around the reference points, benchmarks
+the same model for `--bench-seconds` (the pilot uses 90 minutes), writes the EvaluationReport and exits 3 when SC-005 or SC-006 is missed
+(2 for arguments that do not fit together, 1 for unreadable input or an unavailable backend). `compare` prints one line per board.
