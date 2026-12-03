@@ -250,8 +250,16 @@ def penetration_verdict(result):
 
 
 def penetration_exit(result):
-    """Exit status for a check result: 0 pass, 1 target missed, 3 incomplete."""
-    return PENETRATION_EXIT[penetration_verdict(result)]
+    """Exit status for the body and shorts checks: 0 pass, 1 target missed, 3 incomplete."""
+    verdicts = [penetration_verdict(result)]
+    shorts_verdict = result.get("shortsVerdict")
+    if shorts_verdict is not None:
+        verdicts.append(shorts_verdict)
+    if "incomplete" in verdicts:
+        return PENETRATION_EXIT["incomplete"]
+    if "fail" in verdicts:
+        return PENETRATION_EXIT["fail"]
+    return PENETRATION_EXIT["pass"]
 
 
 def _short(name):

@@ -18,6 +18,15 @@ class ShortsReportTest(unittest.TestCase):
         self.assertEqual(vs.shorts_lines(_result(_figure("a", 0.0))), [])
         self.assertEqual(vs.penetration_lines(_result(_figure("a", 0.0)))[-1], "verdict: PASS (0 of 1 figures at or above 1%)")
 
+    def test_exit_status_includes_the_shorts_verdict(self):
+        result = _result(_figure("a", 0.0))
+        result["shortsVerdict"] = "fail"
+        self.assertEqual(vs.penetration_exit(result), 1)
+        result["shortsVerdict"] = "incomplete"
+        self.assertEqual(vs.penetration_exit(result), 3)
+        result["shortsVerdict"] = "pass"
+        self.assertEqual(vs.penetration_exit(result), 0)
+
     def test_lists_figures_with_violations_worst_first_and_ends_with_its_verdict(self):
         worst = {"depth": 0.0051, "frame": 114, "garment": "Garment_shirt", "vertex": 10584, "bone": "thigh_l"}
         result = _result(_layered("own-6", 0.016, 4), _layered("own-15", 0.052, 13, worst), _layered("own-5", 0.0))
