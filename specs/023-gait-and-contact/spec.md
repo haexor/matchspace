@@ -16,11 +16,13 @@ player's head inside another player's shoulder.
 Feature 018 made the upper body lively (feints, hip and shoulder drops) and holds planted feet. What still looks wrong is how the body
 travels over the pitch. Measured on the demo scene `veo-szene-nah-ki` (25 frames per second, 20 players):
 
-- **No bounce**: while running faster than 2.5 m/s, the pelvis rises and falls 0–3 cm per step above the lowest foot, and for 6 of 11
-  measurable runners not at all. A running person rises and falls about 5–8 cm per step, lowest when the foot is under the body and
-  highest in the flight between two steps.
-- **Gliding**: the body moves along its measured path at an even speed while the legs swing. Legs and ground speed are not tied: steps do
-  not carry the body forward. A planted foot still slips 0.17–0.22 m/s.
+- **Feet that rarely stand**: while a player moves faster than 1.5 m/s, each foot counts as planted only 2–38 % of the time (median
+  about 17 %); a jogging person has each foot on the ground about 35–40 % of the time, a walking one about 60 %. The rest of the time
+  the foot is not held and travels with the body, and even in the frames counted as planted it slips 0.10–0.81 m/s (median per player).
+  Legs and ground speed are not tied: the body glides while the legs swing.
+- **Steps that do not fit the pace**: step rate and stride length disagree with the speed by up to about 40 % for single players.
+- **Bounce**: the pelvis does rise and fall with the steps (4–13 cm peak to peak when running faster than 3 m/s, 1.5–4 cm when walking),
+  but whether its lowest point falls into the stance is not known while the stance itself is hardly there.
 - **Jitter**: the path shakes 0.6–1.2 cm from frame to frame, knees and hands 1–1.5 cm.
 - **Bodies inside each other**: only the centres of two players' pelvises are kept 0.30 m apart. Heads, shoulders, arms and legs of
   players in a duel can still pass into each other.
@@ -29,6 +31,16 @@ What is already in place and is extended, not rebuilt: the measurement of how li
 readings, joint limits and fixed bone lengths, the lowest body point on the grass, planted feet, a gait pattern for players without body
 readings, falling and getting up, the minimum pelvis distance, gap filling (nothing disappears), and the before/after comparison of a
 previous motion.
+
+## Clarifications
+
+### Session 2026-12-03
+
+- Q: Should the contact between players (story 3) come before the bounce and steps (story 2)? → A: The owner has no preference; the
+  order stays by visible gain: steps and bounce first (every running player), contact second.
+- Correction while planning (2026-12-03): the first bounce figure (0–3 cm) measured the lowest foot, not the pelvis above it. Measured
+  correctly, the pelvis does bounce; the gliding comes from feet that are planted far too seldom and slip when they are. Background, US1,
+  FR-001, FR-007, SC-001 and SC-003 were corrected.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -52,9 +64,9 @@ run.
 
 **Acceptance Scenarios**:
 
-1. **Given** a scene with motion, **When** the measurement runs, **Then** for every player who runs or walks it reports the bounce per
-   step against the pace, the median slip of planted feet, and the agreement of stride length times step rate with the speed over the
-   ground.
+1. **Given** a scene with motion, **When** the measurement runs, **Then** for every player who runs or walks it reports the share of the
+   time each foot is planted, the median slip of planted feet, the bounce per step against the pace, and the agreement of stride length
+   times step rate with the speed over the ground.
 2. **Given** the same scene, **When** the measurement runs, **Then** it reports, for every pair of players that comes close, the deepest
    interpenetration of their bodies, the body parts involved, how many frames it lasts and the video time.
 3. **Given** a scene with a previous motion, **When** the measurement runs with the comparison, **Then** each number is shown before and
@@ -65,7 +77,8 @@ run.
 ### User Story 2 - Steps carry the body (Priority: P2)
 
 A running or walking player moves over the pitch through their steps. The body rises and falls with each step, by an amount that follows
-the pace (small when walking, larger when running), lowest when the foot is under the body and highest in the flight. The body travels
+the pace (small when walking, larger when running). A runner is lowest when the foot is under the body and highest in the flight; a walker
+is highest over the upright supporting leg and lowest when both feet are on the ground. The body travels
 forward over the planted foot, and stride length and step rate fit the speed, so legs and ground speed agree: no gliding, no running on
 the spot, no moonwalk. Changes of speed happen through the steps.
 
@@ -79,7 +92,8 @@ player with the previous motion next to the new one and the video. The measureme
 
 1. **Given** a player running faster than 3 m/s, **When** the scene plays, **Then** the body rises and falls once per step by 4–9 cm,
    lowest while a foot is under the body.
-2. **Given** a player walking, **When** the scene plays, **Then** the body rises and falls by 1–4 cm per step.
+2. **Given** a player walking, **When** the scene plays, **Then** the body rises and falls by 1–4 cm per step, highest over the upright
+   supporting leg.
 3. **Given** a planted foot, **When** the body moves forward, **Then** the foot stays in its place on the grass until it lifts off and the
    body passes over it.
 4. **Given** a player who speeds up or slows down, **When** the scene plays, **Then** the change of speed shows in longer or shorter, faster
@@ -149,18 +163,20 @@ the movement kept as in 018 (SC-006).
 
 ### Functional Requirements
 
-- **FR-001**: The motion measurement MUST report per player, for running and walking: the bounce per step (rise and fall of the body
-  above the lowest foot) against the pace, the phase of its lowest point within the step, the median slip of planted feet, and the
-  agreement of stride length times step rate with the speed over the ground.
+- **FR-001**: The motion measurement MUST report per player, for running and walking: the share of the time each foot is planted, the
+  median slip of planted feet, the bounce per step (rise and fall of the body above the lowest foot) against the pace, the phase of its
+  lowest point within the step, and the agreement of stride length times step rate with the speed over the ground.
 - **FR-002**: The motion measurement MUST report the frame-to-frame jitter of the path and of knees, ankles, elbows and hands per player.
 - **FR-003**: The motion measurement MUST report, for every pair of players, the interpenetration of their bodies (head, trunk, upper and
   lower arms, thighs, shins, feet as body-part volumes sized to the player): deepest depth, body parts, number of frames and video time.
 - **FR-004**: The measurement MUST compare each number with a previous motion when one is kept, and give the same result on every run.
-- **FR-005**: A running or walking player's body MUST rise and fall once per step, by an amount that grows with the pace, lowest when the
-  supporting foot is under the body and highest in the flight or the double-support phase.
+- **FR-005**: A running or walking player's body MUST rise and fall once per step, by an amount that grows with the pace: a runner lowest
+  when the supporting foot is under the body and highest in the flight, a walker highest over the upright supporting leg and lowest in
+  the double support.
 - **FR-006**: The body MUST travel forward over the planted foot. Stride length and step rate MUST fit the speed over the ground, and a
   change of speed MUST show in the steps.
-- **FR-007**: A planted foot MUST stay in its place on the grass until it lifts off.
+- **FR-007**: Each foot MUST be planted for the share of the step that fits the pace, and a planted foot MUST stay in its place on the
+  grass until it lifts off.
 - **FR-008**: The same gait rules MUST apply to players and moments whose motion comes from the gait pattern (no body reading).
 - **FR-009**: Standing, shuffling (< 1 m/s), jumping, falling, lying and getting up MUST keep their own motion; the bounce applies to
   walking and running only.
@@ -171,8 +187,9 @@ the movement kept as in 018 (SC-006).
 - **FR-012**: The reconstructed position of every player MUST stay within a bound of the position measured from the video (SC-007); the
   fidelity report (position error and silhouette overlap against the 019 baseline) MUST not get worse beyond its tolerance.
 - **FR-013**: Every pose MUST stay physically possible (joint limits, bone lengths, balance), and no player or ball may disappear.
-- **FR-014**: Information MUST come from the video only. Gait and contact rules MAY use general human gait knowledge built into own
-  procedural models; no recorded motion of real people and no purchased animation.
+- **FR-014**: Information about the players MUST come from the video only. Gait and contact rules MAY use general human gait knowledge
+  built into own procedural models and the existing gait pattern of the figure model; no new recorded motion libraries and no purchased
+  animation.
 - **FR-015**: Old and new motion MUST be comparable side by side with the video on the existing comparison page, through the kept
   previous motion.
 - **FR-016**: Any new viewer switch MUST be labelled through the translation files (German and English) and apply on selection; errors
@@ -194,11 +211,13 @@ the movement kept as in 018 (SC-006).
 
 ### Measurable Outcomes
 
-- **SC-001**: The measurement reproduces today's numbers on the demo scene (bounce 0–3 cm for runners, path jitter 0.6–1.2 cm, knees and
-  hands 1–1.5 cm, foot slip 0.17–0.22 m/s) within their rounding and lists every interpenetration deeper than 2 cm with its video time.
-- **SC-002**: Runners faster than 3 m/s bounce 4–9 cm per step and walkers 1–4 cm, each in at least 80 % of their steps, with the lowest
-  point within the middle third of the stance.
-- **SC-003**: Planted feet slip less than 0.05 m/s (median per player).
+- **SC-001**: The measurement reproduces today's numbers on the demo scene (planted share per foot 2–38 %, slip in stance 0.10–0.81 m/s,
+  bounce 4–13 cm for runners, path jitter 0.6–1.2 cm, knees and hands 1–1.5 cm) within their rounding and lists every interpenetration
+  deeper than 2 cm with its video time.
+- **SC-002**: Runners faster than 3 m/s bounce 4–9 cm per step and walkers 1–4 cm, each in at least 80 % of their steps, with the runners'
+  lowest point and the walkers' highest point within the middle third of the stance.
+- **SC-003**: Each foot is planted for the share of the time that fits the pace (about 60 % walking, 35–40 % jogging, 25–30 % sprinting)
+  within 10 percentage points for every moving player, and planted feet slip less than 0.05 m/s (median per player).
 - **SC-004**: Stride length times step rate matches the speed over the ground within 15 % in at least 80 % of the steps.
 - **SC-005**: No two players' bodies overlap deeper than 1 cm in any frame of the demo scene and the foul scene `veo-szene-722`, and no
   correction moves a player by more than 2 cm from one frame to the next.
