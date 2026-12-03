@@ -300,6 +300,32 @@ def penetration_lines(result):
     else:
         failed = sum(f["share"] >= target for f in result["figures"])
         lines.append(f"verdict: {verdict.upper()} ({failed} of {count} figures at or above {target:.0%})")
+    lines += shorts_lines(result)
+    return lines
+
+
+def shorts_lines(result):
+    """The shorts under the shirt (window.__figureCheck's `shortsInShirt` per figure): one line per figure with violations, and the verdict."""
+    layered = [f for f in result["figures"] if f.get("shortsInShirt")]
+    if not layered:
+        return []
+    target = result["target"]
+    lines = ["shorts in the shirt (shorts vertices the shirt covers at rest that come out of it when posed):"]
+    width = max(len(f["id"]) for f in layered)
+    for f in sorted(layered, key=lambda f: (-f["shortsInShirt"]["share"], f["id"])):
+        s = f["shortsInShirt"]
+        if not s["violations"]:
+            continue
+        mark = "FAIL" if s["share"] >= target else "ok  "
+        line = f"  {mark} {f['id']:<{width}}  {s['violations']:>3}/{s['frames']:<3} frames {s['share']:6.1%}  covered {s['covered']}, through at rest {s.get('throughAtRest', '?')}"
+        if s["worst"]:
+            w = s["worst"]
+            line += f"  deepest {w['depth'] * 1000:.1f} mm at frame {w['frame']} (vertex {w['vertex']}, {w['bone']})"
+        lines.append(line)
+    failed = sum(f["shortsInShirt"]["share"] >= target for f in layered)
+    clean = sum(not f["shortsInShirt"]["violations"] for f in layered)
+    lines.append(f"shorts verdict: {result.get('shortsVerdict', '?').upper()} ({failed} of {len(layered)} figures at or above {target:.0%}, "
+                 f"{clean} without any)")
     return lines
 
 
