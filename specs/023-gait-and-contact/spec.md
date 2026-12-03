@@ -211,9 +211,9 @@ the movement kept as in 018 (SC-006).
 
 ### Measurable Outcomes
 
-- **SC-001**: The measurement reproduces today's numbers on the demo scene (planted share per foot 2–38 %, slip in stance 0.10–0.81 m/s,
-  bounce 4–13 cm for runners, path jitter 0.6–1.2 cm, knees and hands 1–1.5 cm) within their rounding and lists every interpenetration
-  deeper than 2 cm with its video time.
+- **SC-001**: The measurement gives the numbers of the background section for today's demo scene (planted share well below the pace's,
+  slip in stance far above 0.05 m/s, steps that disagree with the pace, jitter of path and joints), records them as the baseline in
+  `checks.md`, lists every interpenetration deeper than 2 cm with its video time, and is byte-identical on a second run.
 - **SC-002**: Runners faster than 3 m/s bounce 4–9 cm per step and walkers 1–4 cm, each in at least 80 % of their steps, with the runners'
   lowest point and the walkers' highest point within the middle third of the stance.
 - **SC-003**: Each foot is planted for the share of the time that fits the pace (about 60 % walking, 35–40 % jogging, 25–30 % sprinting)
