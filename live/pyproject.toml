@@ -1,0 +1,56 @@
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "matchspace-live"
+version = "0.1.0"
+description = "Live 4D match capture: edge units, fusion node, relay, enrolment and evaluation"
+requires-python = ">=3.12"
+dependencies = []
+
+# One extra per role, so a unit installs only what it runs. Versions are pinned.
+[project.optional-dependencies]
+unit = [
+    "numpy==2.5.5",
+    "opencv-python-headless==5.1.0.95",
+    "msgpack==1.2.4",
+    "websockets==17.4",
+    "onnxruntime==1.32.0",
+]
+fusion = [
+    "numpy==2.5.5",
+    "scipy==1.18.1",
+    "opencv-python-headless==5.1.0.95",
+    "msgpack==1.2.4",
+    "websockets==17.4",
+]
+relay = [
+    "websockets==17.4",
+]
+enrol = [
+    "numpy==2.5.5",
+    "opencv-python-headless==5.1.0.95",
+]
+eval = [
+    "numpy==2.5.5",
+    "scipy==1.18.1",
+    "opencv-python-headless==5.1.0.95",
+    "msgpack==1.2.4",
+    "onnxruntime==1.32.0",
+]
+
+[tool.setuptools]
+packages = [
+    "live",
+    "live.common",
+    "live.unit",
+    "live.calib",
+    "live.fusion",
+    "live.enrol",
+    "live.relay",
+    "live.eval",
+]
+
+[tool.setuptools.package-dir]
+live = "."
