@@ -6,6 +6,7 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js'
 import type { Layer } from '~/lib/query'
 import { fabricMaterial, skinMaterial, withKnitUv } from './fabric'
 import { bootMaterial, collarBand, garmentUv, withCollarBand } from './garments.js'
+import { tuckUnder } from './garment-tuck'
 import { CREASE_BONES, CREASE_JOINTS, creaseAttribute, jointBends, withCreases } from './creases'
 import { FACE_SHIFT_GLSL, faceShift, setStandardFace, stageFaceTextures } from './face'
 import type { FaceTextures } from './face'
@@ -402,6 +403,11 @@ async function loadPreset(name: string, url: string, physical: boolean, { useShe
     })
     for (const o of drop) o.removeFromParent()
     for (const [parent, o] of add) parent.add(o)
+    // the shorts move with the shirt where it covers them (garment-tuck.ts)
+    const worn = new Map<string, THREE.SkinnedMesh>()
+    model.traverse((o) => { if (isSkinned(o) && o.name.startsWith('Garment_')) worn.set(o.name, o) })
+    const shirtMesh = worn.get('Garment_shirt') ?? worn.get('Garment_shirtLong'), shortsMesh = worn.get('Garment_shorts')
+    if (shirtMesh && shortsMesh) tuckUnder(shortsMesh, shirtMesh)
     const { setPose: drive } = driver.attach(model, root, { skull })
     const bends: Array<{ value: Float32Array }> = []
     if (physical) {
