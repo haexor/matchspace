@@ -41,11 +41,10 @@ from scipy.spatial.transform import Rotation
 
 import atomic_write
 import video_io
+from pitch_model import BOX, BOX_W, GOAL_H, GOAL_W, RADIUS, SIX, SIX_W, SPOT, model_lines   # noqa: F401  (the pitch geometry moved to pitch_model.py)
 
 LENSES = ("left", "right")
 LENS_SIZE = (2048, 1024)   # width, height in pixels of one lens image (the size of a camera file is cam["lensSize"]; this is the default)
-BOX, BOX_W, SIX, SIX_W, RADIUS, SPOT = 16.5, 40.32, 5.5, 18.32, 9.15, 11.0
-GOAL_W, GOAL_H = 7.32, 2.44
 MAP_START = (0.0, 1.895, 0.0, 1.476, 608.7, 2.011)  # offset u, scale u, offset v, scale v, kink row, compression
                                                     # (measured on the match of 2026-11-01, image half 2048 × 1024)
 BOUNDARY = ("touch-", "touch+", "goalL", "goalR")
@@ -148,36 +147,6 @@ def read_veo(path):
 
 
 # ---------------------------------------------------------------- Standard pitch and lines in the image
-
-def model_lines(length, width, step=0.05):
-    """Lines of the standard pitch and the crossbars as point sequences (n, 3), point spacing step in metres."""
-    hl, hw = length / 2, width / 2
-
-    def seg(a, b):
-        a, b = np.array(a, float), np.array(b, float)
-        n = int(np.linalg.norm(b - a) / step) + 2
-        p = a + np.linspace(0, 1, n)[:, None] * (b - a)
-        return p if p.shape[1] == 3 else np.column_stack([p, np.zeros(n)])
-
-    def arc(cx, a0, a1):
-        ang = np.linspace(a0, a1, int(abs(a1 - a0) * RADIUS / step) + 2)
-        return np.column_stack([cx + RADIUS * np.cos(ang), RADIUS * np.sin(ang), np.zeros(len(ang))])
-
-    lines = {"touch-": seg((-hl, -hw), (hl, -hw)), "touch+": seg((-hl, hw), (hl, hw)), "half": seg((0, -hw), (0, hw)),
-             "circle": arc(0, 0, 2 * np.pi)}
-    half = np.arccos((BOX - SPOT) / RADIUS)
-    for s, tag in ((-1, "L"), (1, "R")):
-        g = s * hl
-        lines["goal" + tag] = seg((g, -hw), (g, hw))
-        for name, depth, wide in (("box", BOX, BOX_W), ("six", SIX, SIX_W)):
-            lines[name + tag + "a"] = seg((g, -wide / 2), (g - s * depth, -wide / 2))
-            lines[name + tag + "b"] = seg((g - s * depth, -wide / 2), (g - s * depth, wide / 2))
-            lines[name + tag + "c"] = seg((g - s * depth, wide / 2), (g, wide / 2))
-        turn = np.pi if s == 1 else 0.0
-        lines["arc" + tag] = arc(g - s * SPOT, turn - half, turn + half)
-        lines["bar" + tag] = seg((g, -GOAL_W / 2, GOAL_H), (g, GOAL_W / 2, GOAL_H))
-    return lines
-
 
 def background(video, samples=41):
     cap = video_io.open_video(video)
