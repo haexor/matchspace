@@ -107,8 +107,7 @@
         "grain": "Sensor grain",
         "bloom": "Glow of bright areas",
         "vignette": "Corner darkening",
-        "dof": "Depth of field",
-        "motionBlur": "Motion blur"
+        "dof": "Depth of field"
       },
       "needsHigh": "Only at quality {level}",
       "unavailable": "Quality {level} has no camera look.",

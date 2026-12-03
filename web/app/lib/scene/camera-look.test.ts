@@ -40,8 +40,8 @@ describe('resolveParts', () => {
   const base: PartsInput = { effects: LEVELS.high.effects, film: true, fidelity: false, address: {}, stored: {}, ui: true }
   const on = (input: Partial<PartsInput>) => LOOK_PARTS.filter((p) => resolveParts({ ...base, ...input })[p])
 
-  it('auto follows the level: everything on high, no depth of field or motion blur on standard, nothing on low', () => {
-    expect(on({})).toEqual([...LOOK_PARTS])
+  it('auto follows the level: all but depth of field on high and standard, nothing on low', () => {
+    expect(on({})).toEqual(['softness', 'grain', 'bloom', 'vignette'])
     expect(on({ effects: LEVELS.standard.effects })).toEqual(['softness', 'grain', 'bloom', 'vignette'])
     expect(on({ effects: LEVELS.low.effects })).toEqual([])
   })
@@ -56,10 +56,14 @@ describe('resolveParts', () => {
     expect(on({ stored: { grain: 'off' }, ui: false })).toContain('grain')
   })
 
-  it('lets the address win over the stored choice, and force a part the level lacks (offline clips)', () => {
-    expect(on({ stored: { grain: 'off' }, address: { grain: true } })).toContain('grain')
-    expect(on({ effects: LEVELS.standard.effects, address: { motionBlur: true } })).toContain('motionBlur')
+  it('switches depth of field on at high when the viewer asks for it, never at standard', () => {
+    expect(on({ stored: { dof: 'on' } })).toContain('dof')
     expect(on({ effects: LEVELS.standard.effects, stored: { dof: 'on' } })).not.toContain('dof')
+  })
+
+  it('lets the address win over the stored choice', () => {
+    expect(on({ stored: { grain: 'off' }, address: { grain: true } })).toContain('grain')
+    expect(on({ address: { dof: true } })).toContain('dof')
   })
 })
 
