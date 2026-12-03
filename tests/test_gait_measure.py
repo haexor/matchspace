@@ -80,6 +80,20 @@ class GaitTest(unittest.TestCase):
         self.assertFalse(gm.planted_ok(0.2, "jog"))
         self.assertTrue(gm.planted_ok(None, "walk"))
 
+    def test_a_heel_rising_about_the_standing_toe_is_standing_and_not_slip(self):
+        n = 20
+        body = np.column_stack([3.0 * np.arange(n) / FPS, np.zeros(n)])
+        toe = np.tile([0.5, 0.0, 0.0], (n, 1))
+        rise = np.clip((np.arange(n) - 8) / 10, 0, 1) * 0.6                  # radians, from frame 8
+        heel = toe - 0.19 * np.column_stack([np.cos(rise), np.zeros(n), -np.sin(rise)])
+        stand, slip = gm.standing(heel, toe, body, FPS)
+        self.assertTrue(stand[2:].all())
+        self.assertEqual(float(np.nanmax(slip)), 0.0)
+        heel[:, 0] += 0.04 * np.arange(n)                                    # both ends slide: that is slip
+        toe[:, 0] += 0.04 * np.arange(n)
+        _, slid = gm.standing(heel, toe, body, FPS)
+        self.assertAlmostEqual(float(np.nanmin(slid[1:])), 1.0, places=6)
+
     def test_bands(self):
         self.assertEqual([gm.band_of(v) for v in (0.5, 1.5, 3.0, 6.0)], [None, "walk", "jog", "sprint"])
 

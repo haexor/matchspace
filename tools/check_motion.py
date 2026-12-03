@@ -42,6 +42,8 @@ import track_file  # noqa: E402
 DEG = np.pi / 180
 MAX_SPEED, MAX_ACCEL, MAX_STEP = 9.0, 9.0, 0.5
 ARM_IN_TORSO = 0.03          # m: how deep an arm may reach into the torso
+SOLE_SUPPORT = 0.06          # m: a foot whose sole is this low carries the body (023: was the ankle below 0.13 m, blind to a rising heel)
+ANKLE_SUPPORT = 0.13         # m: the older rule on the ankle, kept for tools/pose_limits.balance_depth
 RULES = ("Speed", "Acceleration", "Jump", "Bone length", "Ground", "Knee", "Hip", "Neck", "Trunk twist", "Body turn", "Bone spin", "Floating", "Balance", "Arm in trunk")
 MASS = (("pelvis", "neck", 0.50), ("head", "head", 0.08), ("lShoulder", "lElbow", 0.027), ("rShoulder", "rElbow", 0.027), ("lElbow", "lWrist", 0.022),
         ("rElbow", "rWrist", 0.022), ("lHip", "lKnee", 0.10), ("rHip", "rKnee", 0.10), ("lKnee", "lAnkle", 0.047), ("rKnee", "rAnkle", 0.047),
@@ -92,7 +94,7 @@ def _acceleration(world, fps):
     return out
 
 
-def balance(j, n, xy, fps):
+def balance(j, n, xy, fps, sole=True):
     """Distance (m) between the point over which the body would be in balance and the centre of the standing feet.
 
     j: joints (T, P, 20, 3) relative to the ground point, n: name -> index, xy: ground points (T, P, 2).
@@ -105,8 +107,11 @@ def balance(j, n, xy, fps):
     acc = _acceleration(world, fps)
     zmp = world - com[..., 2:3] / 9.81 * acc
     feet, weight = np.zeros_like(world), np.zeros(world.shape[:2] + (1,))
-    for s in "lr":
-        down = (j[:, :, n[s + "Ankle"], 2] < 0.13)[..., None]
+    for s in "lr":   # a foot supports while its sole (the lower of heel and toe) is on the grass: also on the toe, with the heel up
+        if sole:
+            down = (np.minimum(j[:, :, n[s + "Heel"], 2], j[:, :, n[s + "Toe"], 2]) < SOLE_SUPPORT)[..., None]
+        else:   # the ankle rule tools/pose_limits.balance_depth was tuned with (018); it leans the body and moves its ground point
+            down = (j[:, :, n[s + "Ankle"], 2] < ANKLE_SUPPORT)[..., None]
         feet += np.where(down, (j[:, :, n[s + "Heel"], :2] + j[:, :, n[s + "Toe"], :2]) / 2 + xy, 0)
         weight += down
     support = np.where(weight > 0, feet / np.maximum(weight, 1), np.nan)

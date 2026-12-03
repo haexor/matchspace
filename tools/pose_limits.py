@@ -445,7 +445,7 @@ def balance_depth(d, lengths, positions, eye, fps, skip=None, rounds=3):
     for _ in range(rounds):
         joints = build(out, lengths)
         with np.errstate(invalid="ignore"):
-            _, off = check_motion.balance(joints[:, None], names, np.where(ok[:, None], positions, np.nan)[:, None], fps)
+            _, off = check_motion.balance(joints[:, None], names, np.where(ok[:, None], positions, np.nan)[:, None], fps, sole=False)
         error = off[:, 0] if view is None else (off[:, 0] * view).sum(axis=1, keepdims=True) * view
         slope = -error / np.maximum(joints[:, I["pelvis"], 2:3], 0.4)                    # shift per metre of height (T, 2)
         slope = np.where(np.isnan(slope) | ~ok[:, None], 0.0, slope)
