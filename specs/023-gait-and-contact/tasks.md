@@ -91,7 +91,7 @@ in each story.
   `checks.md`. It must reproduce SC-001 within rounding; if a value differs from research R1, say why. Also note:
   - the contact events deeper than 2 cm with their video times (the moments for the owner);
   - the jitter split into path, legs and arms (input for US4).
-- [ ] T013 [US1] PR "feat(motion): measure gait and contact". Show the owner the baseline numbers and the contact moments.
+- [x] T013 [US1] PR "feat(motion): measure gait and contact". Show the owner the baseline numbers and the contact moments.
 
 **Checkpoint**: baseline recorded; the owner knows where to look.
 
