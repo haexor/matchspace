@@ -115,7 +115,14 @@ not yet):
 | Fidelity report against baseline | worse: none (unchanged against US2: the look is off for the fidelity hook) |
 | Grain pattern | the first hash left column stripes; replaced by an integer hash (PCG), checked on crops |
 
-- Owner verdict: _pending_
+- Owner verdict (2026-12-03): "das wird schon immer besser". Decisions on the proposal:
+  - submit the look as measured (mostly a fine grain), every part switchable;
+  - depth of field stays a switch at high but is off by default (no visible change at broadcast distance, a second scene render):
+    high with the look then takes 22.1 ms (median of 3, NVIDIA, 2560 × 1600);
+  - motion blur (part b), hair and eyes (US3) and soft shadows (US5) are deferred; the motion blur switch is removed until it exists;
+  - next: a fix for shorts poking through the shirt, then feature 023 gait and contact (a pelvis that bounces with the steps, progress
+    through the steps, less jitter, collisions between players). Measured on the demo scene: running players' pelvis height swings
+    0–3 cm per step (real runners about 5–8 cm), the path jitters 0.6–1.2 cm and knees and hands 1–1.5 cm from frame to frame.
 
 ## US5 soft shadows
 
