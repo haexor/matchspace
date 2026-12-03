@@ -50,9 +50,9 @@ fusion-to-relay and relay-to-viewer links; absent poses compress to almost nothi
 
 | `t` | Fields | When |
 |---|---|---|
-| `status` | `state` (`live`, `paused`, `ended`), `units` (ids contributing), `coverage` (list of pitch zones with fewer than two units) | on change and every 5 s |
+| `status` | `state` (`live`, `ended`), `units` (ids contributing), `coverage` (list of pitch zones with fewer than two units), `lightPoor` (boolean) | on change and every 5 s |
 | `identity` | `slot`, `avatar` (id or null), `confidence`, `source` | when an assignment changes |
-| `avatars` | the `personal` list of `meta.live.avatars` | before kick-off and when an avatar becomes ready (FR-029) |
+| `avatars` | the current `personal` list of `meta.live.avatars` | before kick-off, when an avatar becomes ready, and when consent withdrawal removes one (FR-028, FR-029); viewers release removed assets and use the synthetic avatar |
 | `clock` | `serverTime`, `frame` | every 5 s, so the viewer can place itself in time |
 | `end` | `frames` | when the match ends |
 

@@ -7,7 +7,7 @@ All three are pages of the existing Nuxt app (`web/`). Texts come from `web/i18n
 
 | Part | Rule |
 |---|---|
-| Address | `/live?match=<id>` plus the optional fragment `#pw=<password>`. Further parameters as on `/`: `mode`, `player`, `zoom`, `orbit`, `tilt`, `view`, `ui`, `labels`, and `quality=low|standard|high` |
+| Address | `/live?match=<id>` plus the optional fragment `#pw=<password>`. Further parameters as on `/`: `mode`, `player`, `zoom`, `orbit`, `tilt`, `view`, `ui`, `labels`, and `quality=low\|standard\|high` |
 | Password | read from the fragment, sent in the first socket message, then removed from the address bar; if absent or wrong the page shows a password field (FR-033); the page refuses an unencrypted connection except on localhost (FR-037) |
 | States | `connecting`, `needPassword`, `denied` (with the wait time), `live`, `delayed` (no segment for 2 s), `reconnecting`, `ended`, `full` |
 | Status bar | state, units contributing, a hint where coverage is below two units, a note where light is poor (FR-019) |
@@ -31,8 +31,10 @@ Reachable only through the laptop's local address with a token printed when fusi
 3. **Start and stop all units**; a button that writes a time mark to every unit (the flash test, R6).
 4. **Flags**: entities with an uncertain identity; selecting one shows the candidates (enrolled players of the team by score) and a
    button to assign or to keep the synthetic avatar (FR-030).
-5. **Share**: the link with the fragment password, a QR code of it, a button to rotate the password and one to end access (FR-033,
-   FR-034).
+5. **Share**: copy the link with its fragment password or show its QR code; rotate the password; end the match for replay; or end viewer
+   access (FR-033, FR-034). The operator UI holds the current plaintext only in memory after match creation or password rotation; it is cleared
+   on console reload or fusion restart. After either, Share requires a password rotation and uses the newly returned password. The relay never
+   offers the old password again. Ending the match allows authenticated replay; ending viewer access blocks new sessions and closes current ones.
 6. **Uplink**: mobile uplink rate, newest segment age on the relay, backlog to upload.
 
 ## `/enrol` (served by the fusion node, used on a tablet or the laptop)

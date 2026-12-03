@@ -8,9 +8,11 @@ One process. Configuration comes from environment variables (never from files in
 | Call | Body | Result |
 |---|---|---|
 | `POST /api/matches` | `{ "title": "…" }` | `{ "matchId": "…", "password": "…" }`; the password is generated and shown once |
-| `POST /api/matches/<id>/password` | `{}` or `{ "password": "…" }` | rotates; closes all viewer sessions within 60 s |
-| `POST /api/matches/<id>/end` | `{}` | ends access for new viewers and marks the match `ended`; stored segments stay |
-| `DELETE /api/avatars/<avatarId>` | | removes an avatar asset (consent withdrawn); viewers fall back to the synthetic avatar |
+| `POST /api/matches/<id>/password` | `{}` or `{ "password": "…" }` | rotates and returns `{ "password": "…" }` (generated when the body is `{}`); closes all viewer sessions within 60 s; stores only the new salted hash |
+| `POST /api/matches/<id>/end` | `{}` | ends the live match, refuses new live publishers, sends the `end` control message to connected viewers and closes current live sessions within 60 s; marks status `ended`; authenticated viewers can reconnect for stored replay |
+| `POST /api/matches/<id>/access/end` | `{}` | ends viewer access: refuses new viewer sessions and closes existing sessions within 60 s; sets `accessEndedAt`; stored segments remain until match deletion |
+| `DELETE /api/matches/<id>` | | operator only; allowed only after status is `ended`; deletes that match's stored segments and match-scoped avatar assets |
+| `DELETE /api/avatars/<avatarId>` | | removes the avatar asset for every match (consent withdrawn) and broadcasts the updated `avatars` list; connected viewers release the loaded asset and fall back to the synthetic avatar |
 | `PUT /api/matches/<id>/assets/<avatarId>/<file>` | binary | uploads an avatar asset before kick-off |
 
 ## Publisher socket
@@ -26,7 +28,7 @@ the first; the relay keeps the highest segment index and asks the new publisher 
 1. The client sends within 5 s `{ "t": "auth", "pw": "…" }`. Nothing else is accepted first.
 2. Success: `{ "t": "ok", "token": "<session token>", "state": "live" | "ended" }`, then `meta`, the current `avatars` and `identity`
    state, and the newest segments, then the live stream (FR-018: current state within 5 s of joining). The token is random, kept in
-   memory, valid until the password is rotated or access ends.
+   memory, valid until the password is rotated or access ends; ending the live match closes current live sessions, but permits re-authentication for replay until access is explicitly ended.
 3. Failure: `{ "t": "denied", "retryAfterS": n }` and close code 4401. Wrong passwords from one address are slowed down: 1 s doubling
    to 5 min; the counter resets after a success (FR-034).
 4. After the match (`state` `ended`) the client may send `{ "t": "seek", "frame": n }`; the relay replays stored segments from there at the
@@ -36,8 +38,8 @@ The password is sent only in the first socket message, never in an address, a he
 
 ## Assets
 
-`GET /assets/<id>/<avatarId>/<file>` with header `Authorization: Bearer <session token>`. Without a valid token: 401. Files are served with
-`Cache-Control: private, max-age=3600`.
+`GET /assets/<matchId>/<avatarId>/<file>` with header `Authorization: Bearer <session token>`. The token must be valid and bound to the same `matchId` in the path; missing, invalid, or differently bound tokens receive 401. Files are served with
+`Cache-Control: no-store`; viewers clear any in-memory copy when an `avatars` update removes the asset.
 
 ## Transport security (FR-037)
 
@@ -54,5 +56,4 @@ notes are in `docs/live-capture/relay-deployment.md`.
 
 ## Retention
 
-Segments stay until the operator deletes the match. Avatar assets are deleted on `DELETE` and when a match is deleted. Passwords are kept
-only as scrypt hashes.
+Segments stay until the operator deletes the ended match. Match deletion also removes that match's avatar assets; consent withdrawal removes all copies of the avatar and notifies connected viewers. Passwords are kept only as scrypt hashes; the plaintext is returned only by match creation and password rotation.
