@@ -35,8 +35,13 @@ class Recorder:
         self._factory = muxer_factory or (lambda path: FfmpegMuxer(path, fps))
         self._muxer = None
         self._in_file = 0
-        self._file_index = -1
-        self._index = open(self.folder / INDEX_NAME, "a", encoding="utf-8")
+        existing_indices = [int(path.stem[4:]) for path in self.folder.glob("rec-??????.mkv") if path.stem[4:].isdigit()]
+        self._file_index = max(existing_indices, default=-1)
+        index_path = self.folder / INDEX_NAME
+        existing_rows = read_index(index_path) if index_path.exists() and index_path.stat().st_size else []
+        self._last_frame = existing_rows[-1][0] if existing_rows else -1
+        self._frame_offset = None
+        self._index = open(index_path, "a", encoding="utf-8")
         if self._index.tell() == 0:
             self._index.write("frame,time_ns\n")
 
@@ -47,8 +52,12 @@ class Recorder:
             self._rotate()
         self._muxer.write(frame.jpeg)
         self._in_file += 1
-        self._index.write(f"{frame.number},{frame.time_ns}\n")
+        if self._frame_offset is None:
+            self._frame_offset = max(0, self._last_frame + 1 - frame.number)
+        frame_number = frame.number + self._frame_offset
+        self._index.write(f"{frame_number},{frame.time_ns}\n")
         self._index.flush()
+        self._last_frame = frame_number
 
     def _rotate(self):
         if self._muxer is not None:
