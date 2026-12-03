@@ -58,14 +58,26 @@ class RotatingFiles:
         """Writes data and returns (file index, offset in that file)."""
         if self._file is None or (self._size and self._size + len(data) > self.max_bytes):
             if self._file is not None:
-                self._file.close()
-            self._index += 1
-            self._file = open(self._path(self._index), "ab")
+                retired, self._file = self._file, None
+                retired.close()
+            next_index = self._index + 1
+            next_file = open(self._path(next_index), "ab")
+            self._file = next_file
+            self._index = next_index
             self._size = 0
         offset = self._size
-        self._file.write(data)
-        self._file.flush()
-        os.fsync(self._file.fileno())
+        try:
+            self._file.write(data)
+            self._file.flush()
+            os.fsync(self._file.fileno())
+        except BaseException:
+            failed_file, self._file = self._file, None
+            self._size = 0
+            try:
+                failed_file.close()
+            except OSError:
+                pass
+            raise
         self._size += len(data)
         return self._index, offset
 

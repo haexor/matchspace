@@ -1,4 +1,5 @@
 """One interface for frames, two sources: a V4L2 camera and a recorded file for replay. Every frame has a number and a capture time."""
+import math
 import time
 from dataclasses import dataclass
 
@@ -75,8 +76,12 @@ class FileSource(_CvSource):
             raise FileNotFoundError(self.path)
         self._cap = self._factory(self.path)
         if hasattr(self._cap, "isOpened") and not self._cap.isOpened():
+            self.close()
             raise OSError(f"cannot open {self.path}")
         self._fps = self._cap.get(cv2.CAP_PROP_FPS) or 0.0
+        if self.times_ns is None and (not math.isfinite(self._fps) or self._fps <= 0):
+            self.close()
+            raise OSError(f"video has no valid frame rate: {self.path}")
         self._number = 0
 
     def read(self):
@@ -103,6 +108,9 @@ class CameraSource(_CvSource):
 
     def open(self):
         cap = self._factory(self.device)
+        if hasattr(cap, "isOpened") and not cap.isOpened():
+            cap.release()
+            raise OSError(f"cannot open camera {self.device}")
         cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"MJPG"))
         cap.set(cv2.CAP_PROP_FRAME_WIDTH, self.width)
         cap.set(cv2.CAP_PROP_FRAME_HEIGHT, self.height)
