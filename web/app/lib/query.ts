@@ -118,10 +118,8 @@ export interface MatchQuery extends SceneQuery {
   sky: boolean
   /** film=0/1: the camera look as a whole (022 US4); null when the address does not say, then the viewer's stored choice counts. */
   film: boolean | null
-  /** film.<part>=0/1: one part of the camera look for this page load (softness, grain, bloom, vignette, dof, motionBlur). */
+  /** film.<part>=0/1: one part of the camera look for this page load (softness, grain, bloom, vignette, dof). */
   filmParts: Partial<Record<LookPart, boolean>>
-  /** mbSamples: sub-frames of the motion blur, 2 … 16 (default 4); only used when motion blur is on. */
-  mbSamples: number
   layer: Layer
 }
 
@@ -156,7 +154,6 @@ export function parseMatchQuery(q: RawQuery): MatchQuery {
     sky: text(q, 'sky') !== '0',
     film: text(q, 'film') === '0' ? false : text(q, 'film') === '1' ? true : null,
     filmParts: filmParts(q),
-    mbSamples: Math.min(16, Math.max(2, Math.round(numberParam(q, 'mbSamples', 4)))),
     layer: choice(q, 'layer', LAYERS, 'both'),
   }
 }

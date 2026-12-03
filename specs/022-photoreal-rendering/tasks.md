@@ -292,6 +292,9 @@ fidelity and the id passes (FR-007, FR-008, FR-011).
 
 **Checkpoint**: US4 accepted or reverted. Then US5.
 
+Owner, 2026-12-03: US4 delivered without motion blur (T041, T045 and the `motionBlur` switch deferred); depth of field off by
+default. US3, US5 and the polish phase are deferred behind feature 023 (gait and contact). See `checks.md`.
+
 ---
 
 ## Phase 7: User Story 5 - Soft shadows as measured (Priority: P5)
