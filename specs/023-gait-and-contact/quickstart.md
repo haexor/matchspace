@@ -36,7 +36,7 @@ Expected:
 | US2 | SC-002 (bounce bands and phase), SC-003 (planted share and slip), SC-004 (cadence) report `ok`; `Path bound` within 0.15 m and 0.05 m (SC-007) |
 | US3 | SC-005 `ok` (no overlap deeper than 1 cm, no contact step above 2 cm per frame) |
 | US4 | SC-006 `ok` (jitter halved, the 018 quick share down by at most 5 points) |
-| every story | fidelity report `worse: none` beyond tolerance; balance violations at most 0.66 % (SC-008) |
+| every story | fidelity report `worse: none` beyond tolerance; balance violations at most 0.66 %; no player or ball missing (SC-008) |
 
 ## 3. Owner judgement (SC-009)
 
