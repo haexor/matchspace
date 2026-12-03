@@ -38,7 +38,7 @@ in each story.
   clamped. `plant_feet` calls it. The existing `tests/test_foot_planting.py` must pass unchanged; new edge cases (target out of reach,
   target at the hip) go in `tests/test_reach_leg.py`.
 - [ ] T005 [P] Create `tools/body_volumes.py` (research R5, data-model "Body volume"):
-  - `capsules(joints, lengths)` returns per frame the end points and radii of the 13 parts (head sphere, 12 capsules). Radii come from the bone lengths, scaled by
+  - `capsules(joints, lengths)` returns per frame the end points and radii of the 12 parts (head sphere, 11 capsules). Radii come from the bone lengths, scaled by
     stature / 1.75 m.
   - `overlap(a, b)` gives, for two players' capsules in one frame, the deepest overlap (depth, parts, horizontal direction a → b).
 
