@@ -98,12 +98,14 @@ class FileSource(_CvSource):
 
 
 class CameraSource(_CvSource):
-    """A V4L2 camera asked for MJPEG at width x height and fps. A frame's capture time is the clock reading right after the grab."""
+    """A V4L2 camera asked for MJPEG at width x height and fps. A frame's capture time is the clock reading right after the grab.
+    With raw=True the camera's MJPEG bytes are passed on undecoded in Frame.jpeg (image is None), which is what the recorder copies."""
 
-    def __init__(self, device, width, height, fps, capture_factory=None, clock=time.time_ns):
+    def __init__(self, device, width, height, fps, capture_factory=None, clock=time.time_ns, raw=False):
         super().__init__(capture_factory or (lambda d: cv2.VideoCapture(d, cv2.CAP_V4L2)))
         self.device = device
         self.width, self.height, self.fps = width, height, fps
+        self.raw = raw
         self._clock = clock
 
     def open(self):
@@ -115,6 +117,8 @@ class CameraSource(_CvSource):
         cap.set(cv2.CAP_PROP_FRAME_WIDTH, self.width)
         cap.set(cv2.CAP_PROP_FRAME_HEIGHT, self.height)
         cap.set(cv2.CAP_PROP_FPS, self.fps)
+        if self.raw:
+            cap.set(cv2.CAP_PROP_CONVERT_RGB, 0)       # V4L2 then returns the compressed frame as a 1 x N byte array
         self._cap = cap
         self._number = 0
 
@@ -125,4 +129,6 @@ class CameraSource(_CvSource):
         t = self._clock()
         number = self._number
         self._number += 1
+        if self.raw:
+            return Frame(number, t, None, jpeg=bytes(image.reshape(-1)))
         return Frame(number, t, image)
