@@ -7,9 +7,10 @@ Renders calibration frames (away from the fidelity report's moments) from the vi
 is off, and compares the free pitch (no player or ball in the render, eroded, pixel pairs that are pitch on both sides) with the video
 crop of the same frame:
 
-- sharpness: E|∇I|² / E|∇(G_s * I)|², the gradient energy against that of a coarser copy. It does not depend on the contrast (pitch
-  lines in the render are a little brighter than in the video) and falls as the picture gets softer.
-- noise: robust standard deviation (1.4826 · MAD) of the luminance minus its 3 × 3 median, on flat turf (low local spread).
+- sharpness: the fine gradient energy against that of a coarser copy, weighted by the coarse edge strength (pitch lines count, flat
+  turf hardly). It does not depend on the contrast (lines in the render are a little brighter than in the video) and falls as the
+  picture gets softer.
+- noise: trimmed standard deviation of the luminance minus a Gaussian copy, on flat turf (low local spread).
 - corner falloff: the turf's video / render luminance ratio fitted as c · (1 − v · r² / 2), r = 1 at the sides' middle as in the
   vignette shader.
 
@@ -18,6 +19,7 @@ uniform grain of the same standard deviation, vignette), which is what the passe
 sharpness and noise come within 25 % of the video (SC-004). Bloom and depth of field have no measure here and keep their defaults; motion
 blur (`shutter`) is measured with the motion-blur pass.
 
+The rendered pairs are kept in data/work/look/SCENE/camera-look-pairs.npz; `--reuse` measures them again without rendering.
 Units: the lenses have 1024 lines; the viewer's values are given at 1080 lines (`camera-look.ts`), so the softness in lens pixels is
 scaled by 1080/1024. Writes `meta.cameraLook` (data-model.md) after copying the meta to `meta.before-camera-look.json`; `--dry-run` prints
 and writes nothing. Exit 2 with too few usable pixels (then `source: default` with the viewer's defaults, unless `--dry-run`).
@@ -39,11 +41,13 @@ import atomic_write  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 COARSE_SIGMA = 2.0         # px: the coarser copy of the sharpness measure
+NOISE_TRIM = 0.01          # noise: share cut off on either side of the residual (left-over edges, specks)
 FREE_ERODE = 9             # px: the free pitch is eroded by this (players drawn a little off in the video)
 OUTLIER_DE = 25.0          # ΔE00 of a pixel pair above which it is no pitch on both sides
 FLAT_SHARE = 0.5           # noise: the flattest share of the free pitch (local standard deviation below this quantile)
 FLAT_WINDOW = 7            # px: window of that local standard deviation
 MIN_PIXELS = 20_000        # usable pixels over all frames below which the look is not measured
+ROUNDS = 3                 # alternating choices of softness and grain (contracts/cli.md: at most 3 rounds)
 WITHIN = 0.25              # SC-004: a measure counts as matched within 25 % of the video
 LENS_LINES = 1024          # lines of a lens image (veo_camera.LENS_SIZE)
 VIEWER_LINES = 1080        # the lines the viewer's values are given at
@@ -67,10 +71,12 @@ def _grad2(lum):
 
 
 def sharpness(lum, mask):
-    """E|∇I|² / E|∇(G_s * I)|² over the mask; 1 for a flat picture."""
-    fine = _grad2(lum)[mask].mean()
-    coarse = _grad2(cv2.GaussianBlur(lum, (0, 0), COARSE_SIGMA))[mask].mean()
-    return float(fine / coarse) if coarse > 1e-12 else 1.0
+    """Σ c·|∇I|² / Σ c², c = |∇(G_s * I)|², over the mask: the fine gradient energy against the coarse one, weighted by the coarse edge
+    strength, so the pitch lines count and grain and compression noise on flat turf hardly do. The weights cancel any contrast;
+    1 for a flat picture."""
+    c = _grad2(cv2.GaussianBlur(lum, (0, 0), COARSE_SIGMA))[mask]
+    den = float((c * c).sum())
+    return float((c * _grad2(lum)[mask]).sum() / den) if den > 1e-20 else 1.0
 
 
 def flat_mask(lum, mask, share=FLAT_SHARE):
@@ -84,10 +90,13 @@ def flat_mask(lum, mask, share=FLAT_SHARE):
 
 
 def noise(lum, mask):
-    """Robust standard deviation of the luminance minus its 3 × 3 median on the mask."""
-    residual = lum - cv2.medianBlur(lum.astype(np.float32), 3)
-    r = residual[mask]
-    return float(1.4826 * np.median(np.abs(r - np.median(r)))) if r.size else 0.0
+    """Standard deviation of the luminance minus a Gaussian copy (σ 1 px) on the mask, without the outer NOISE_TRIM on either side.
+    (A median-based spread fails on 8-bit video: most flat pixels equal their neighbours exactly.)"""
+    r = (lum - cv2.GaussianBlur(lum, (0, 0), 1.0))[mask]
+    if r.size < 2:
+        return 0.0
+    lo, hi = np.quantile(r, [NOISE_TRIM, 1 - NOISE_TRIM])
+    return float(r[(r >= lo) & (r <= hi)].std())
 
 
 def radius2(shape):
@@ -137,12 +146,14 @@ def choose(pairs):
     flat = [((v, r), flat_mask(r, m)) for v, r, m in pairs]
     video_sharp = float(np.median([sharpness(v, m) for (v, _), m in pairs_masks]))
     render_sharp = float(np.median([sharpness(r, m) for (_, r), m in pairs_masks]))
-    soft = _bisect(lambda s: float(np.median([sharpness(apply_look(r, softness_px=s), m) for (_, r), m in pairs_masks])),
-                   video_sharp, 0.0, MAX_SOFTNESS)
     video_noise = float(np.median([noise(v, m) for (v, _), m in flat]))
     render_noise = float(np.median([noise(r, m) for (_, r), m in flat]))
-    grain = _bisect(lambda n: float(np.median([noise(apply_look(r, softness_px=soft, noise_sd=n), m) for (_, r), m in flat])),
-                    video_noise, 0.0, MAX_NOISE, falling=False)
+    soft, grain = 0.0, 0.0
+    for _ in range(ROUNDS):          # grain adds fine detail and softness removes it: each is chosen with the other's last value
+        soft = _bisect(lambda s: float(np.median([sharpness(apply_look(r, softness_px=s, noise_sd=grain), m) for (_, r), m in pairs_masks])),
+                       video_sharp, 0.0, MAX_SOFTNESS)
+        grain = _bisect(lambda n: float(np.median([noise(apply_look(r, softness_px=soft, noise_sd=n), m) for (_, r), m in flat])),
+                        video_noise, 0.0, MAX_NOISE, falling=False)
     vignette = float(np.clip(np.median([falloff(v, r, m) for v, r, m in pairs]), 0, MAX_VIGNETTE))
     after_sharp = float(np.median([sharpness(apply_look(r, softness_px=soft, noise_sd=grain), m) for (_, r), m in pairs_masks]))
     after_noise = float(np.median([noise(apply_look(r, softness_px=soft, noise_sd=grain), m) for (_, r), m in flat]))
@@ -196,6 +207,28 @@ def free_pixels(render_bgr, ids_bgr, video_bgr):
     return free
 
 
+def pairs_file(scene):
+    """data/work/look/SCENE/camera-look-pairs.npz: the measured pairs, for --reuse (pictures of minors: stays under data/work/)."""
+    return ROOT / "data" / "work" / "look" / scene / "camera-look-pairs.npz"
+
+
+def save_pairs(path, frames, pairs):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    arrays = {"frames": np.asarray(frames)}
+    for i, (v, r, m) in enumerate(pairs):
+        arrays[f"v{i}"] = np.round(v * 255).astype(np.uint8)
+        arrays[f"r{i}"] = np.round(r * 255).astype(np.uint8)
+        arrays[f"m{i}"] = m
+    np.savez_compressed(path, **arrays)
+
+
+def load_pairs(path):
+    data = np.load(path)
+    n = sum(1 for k in data.files if k.startswith("v"))
+    pairs = [(data[f"v{i}"].astype(np.float32) / 255, data[f"r{i}"].astype(np.float32) / 255, data[f"m{i}"]) for i in range(n)]
+    return [int(f) for f in data["frames"]], pairs
+
+
 def collect(folder, meta, cam, frames_wanted, quality="high"):
     import fidelity_camera as fc
     import fidelity_render
@@ -235,6 +268,7 @@ def main(argv=None) -> int:
     ap.add_argument("scene")
     ap.add_argument("--frames", type=int, default=10)
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--reuse", action="store_true", help="measure the pairs of the last run again (camera-look-pairs.npz) instead of rendering")
     a = ap.parse_args(argv)
     import scene_reference
     import veo_camera
@@ -242,7 +276,11 @@ def main(argv=None) -> int:
     folder = ROOT / "web" / "data" / a.scene
     meta, _ = scene_reference.load_scene(folder)
     cam = veo_camera.load(ROOT / fr.resolve_inputs(folder)["camera"])
-    frames, pairs = collect(folder, meta, cam, a.frames)
+    if a.reuse:
+        frames, pairs = load_pairs(pairs_file(a.scene))
+    else:
+        frames, pairs = collect(folder, meta, cam, a.frames)
+        save_pairs(pairs_file(a.scene), frames, pairs)
     usable = int(sum(m.sum() for _, _, m in pairs))
     if usable < MIN_PIXELS:
         print(f"too few usable pixels: {usable} (need {MIN_PIXELS})")
