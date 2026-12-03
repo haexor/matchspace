@@ -13,14 +13,18 @@ from live.calib import extrinsics, intrinsics, report
 IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".bmp"}
 
 
-def _pair(text):
-    """'105x68' -> (105.0, 68.0); '9x6' -> (9.0, 6.0)."""
+def _pair(text, integral=False):
+    """'105x68' -> (105.0, 68.0); '9x6' -> (9, 6) when integral=True."""
     try:
         first, second = (float(v) for v in text.lower().split("x"))
     except ValueError:
         raise argparse.ArgumentTypeError("expected two numbers like 105x68") from None
     if not math.isfinite(first) or not math.isfinite(second) or first <= 0 or second <= 0:
         raise argparse.ArgumentTypeError("both numbers must be finite and positive")
+    if integral:
+        if not first.is_integer() or not second.is_integer() or first < 2 or second < 2:
+            raise argparse.ArgumentTypeError("both corner counts must be whole numbers of at least 2")
+        return int(first), int(second)
     return first, second
 
 
@@ -30,7 +34,7 @@ def _parser():
     intr = sub.add_parser("intrinsics", help="lens intrinsics from checkerboard images")
     intr.add_argument("images", nargs="+")
     intr.add_argument("--out", required=True)
-    intr.add_argument("--board", type=_pair, default=(9, 6), help="inner corners across x down")
+    intr.add_argument("--board", type=lambda text: _pair(text, integral=True), default=(9, 6), help="inner corners across x down")
     intr.add_argument("--square-mm", type=float, default=25.0)
     intr.add_argument("--camera-serial", default="")
     ext = sub.add_parser("extrinsics", help="camera pose from the pitch lines")
@@ -75,7 +79,7 @@ def _intrinsics(args):
             print(f"warning: cannot read {path}", file=sys.stderr)
         else:
             images.append(image)
-    board = (int(args.board[0]), int(args.board[1]))
+    board = args.board
     result = intrinsics.calibrate(images, board=board, square_mm=args.square_mm, camera_serial=args.camera_serial)
     path = intrinsics.save(result, args.out)
     print(json.dumps({"cameraSerial": result.camera_serial, "rmsPixels": result.rms_pixels, "out": str(path)}))
@@ -85,6 +89,9 @@ def _intrinsics(args):
 def _extrinsics(args):
     intr = intrinsics.load(args.intrinsics)
     image = read_background(args.video)
+    image_size = (image.shape[1], image.shape[0])
+    if image_size != tuple(intr.image_size):
+        raise ValueError(f"image size {image_size} does not match intrinsics size {tuple(intr.image_size)}")
     k, dist = intr.camera_matrix(), intr.dist_coeffs()
     length, width = args.pitch
     if args.side is None:
@@ -100,10 +107,10 @@ def main(argv=None):
     args = _parser().parse_args(argv)
     try:
         return _intrinsics(args) if args.command == "intrinsics" else _extrinsics(args)
-    except extrinsics.ExtrinsicsError as exc:
+    except (extrinsics.ExtrinsicsError, intrinsics.IntrinsicsError) as exc:
         print(f"calibration failed: {exc}", file=sys.stderr)
         return 3
-    except (intrinsics.IntrinsicsError, OSError, KeyError, ValueError) as exc:
+    except (OSError, KeyError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
 
