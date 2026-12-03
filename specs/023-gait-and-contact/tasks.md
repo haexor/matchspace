@@ -18,11 +18,11 @@ in each story.
 
 **Purpose**: Record file and the baseline scene state.
 
-- [ ] T001 Create `specs/023-gait-and-contact/checks.md` with sections: graphify outcome (copy of research R9), baseline (US1), one
+- [x] T001 Create `specs/023-gait-and-contact/checks.md` with sections: graphify outcome (copy of research R9), baseline (US1), one
   section per story (report verdicts, path bound, fidelity, balance, owner verdict). Numbers only.
-- [ ] T002 [P] Check that the worktree links `web/data`, `web/models`, `models`, `data/raw`, `data/work` and `.venv` point at the main
+- [x] T002 [P] Check that the worktree links `web/data`, `web/models`, `models`, `data/raw`, `data/work` and `.venv` point at the main
   checkout and are git-ignored. `git status` must stay clean.
-- [ ] T003 [P] Find the `tools/veo_scene.py` arguments of the demo and foul scenes' runs (`specs/018-natural-motion/checks.md`,
+- [x] T003 [P] Find the `tools/veo_scene.py` arguments of the demo and foul scenes' runs (`specs/018-natural-motion/checks.md`,
   `meta.motion`, `meta.source`) and write them into `checks.md`, so every rebuild uses the same run.
 
 ---
@@ -33,11 +33,11 @@ in each story.
 
 **⚠️ CRITICAL**: US2 and US3 need T004 and T005.
 
-- [ ] T004 [P] Extract the two-bone leg solve from `plant_feet` in `tools/foot_planting.py` into `reach_leg(world, side, target,
+- [x] T004 [P] Extract the two-bone leg solve from `plant_feet` in `tools/foot_planting.py` into `reach_leg(world, side, target,
   lengths)`, which returns the new knee and ankle. It keeps the rules: knee in front of the hip-ankle line, turned at most 45°, reach
   clamped. `plant_feet` calls it. The existing `tests/test_foot_planting.py` must pass unchanged; new edge cases (target out of reach,
   target at the hip) go in `tests/test_reach_leg.py`.
-- [ ] T005 [P] Create `tools/body_volumes.py` (research R5, data-model "Body volume"):
+- [x] T005 [P] Create `tools/body_volumes.py` (research R5, data-model "Body volume"):
   - `capsules(joints, lengths)` returns per frame the end points and radii of the 12 parts (head sphere, 11 capsules). Radii come from the bone lengths, scaled by
     stature / 1.75 m.
   - `overlap(a, b)` gives, for two players' capsules in one frame, the deepest overlap (depth, parts, horizontal direction a → b).
@@ -60,7 +60,7 @@ in each story.
 
 ### Tests for User Story 1
 
-- [ ] T006 [P] [US1] `tests/test_gait_measure.py`, on a synthetic jog (a path at 3 m/s with ankles that stand still for 38 % of each
+- [x] T006 [P] [US1] `tests/test_gait_measure.py`, on a synthetic jog (a path at 3 m/s with ankles that stand still for 38 % of each
   cycle and a pelvis that dips 6 cm at mid-stance) and a synthetic glide (ankles moving with the body):
   - planted share per foot and pace band;
   - slip;
@@ -68,11 +68,11 @@ in each story.
   - the share of steps whose cadence agrees within 15 %;
   - jitter, using `motion_signals.jitter` where it fits;
   - `null` for a band with fewer than 4 steps.
-- [ ] T007 [P] [US1] `tests/test_contact_measure.py`, on two synthetic players:
+- [x] T007 [P] [US1] `tests/test_contact_measure.py`, on two synthetic players:
   - apart: no event;
   - crossing for 5 frames: one event with depth, parts, frames and video time;
   - events sorted deepest first.
-- [ ] T008 [P] [US1] `tests/test_motion_report_gait.py`:
+- [x] T008 [P] [US1] `tests/test_motion_report_gait.py`:
   - the report has the `gait` and `contact` sections;
   - `--previous` shows before → after;
   - `--contacts N` limits the list;
@@ -81,13 +81,13 @@ in each story.
 
 ### Implementation for User Story 1
 
-- [ ] T009 [P] [US1] Create `tools/gait_measure.py` (research R7, data-model "Report additions"). It reads the stored motion through
+- [x] T009 [P] [US1] Create `tools/gait_measure.py` (research R7, data-model "Report additions"). It reads the stored motion through
   `check_motion.load` and uses the stance rule `foot_planting.contacts`. At most 500 lines.
-- [ ] T010 [P] [US1] Create `tools/contact_measure.py`: capsules from T005 for every pair closer than 1.5 m, events deeper than 0.01 m,
+- [x] T010 [P] [US1] Create `tools/contact_measure.py`: capsules from T005 for every pair closer than 1.5 m, events deeper than 0.01 m,
   video time from `meta`. It also reads `meta.motion.gait` (largest contact shift and step) when present.
-- [ ] T011 [US1] Extend `tools/motion_report.py` with the `gait` and `contact` sections, `--contacts N`, the verdict lines and the
+- [x] T011 [US1] Extend `tools/motion_report.py` with the `gait` and `contact` sections, `--contacts N`, the verdict lines and the
   before/after comparison (contracts/cli.md). Keep it at most 500 lines; the printing may move to a helper module.
-- [ ] T012 [US1] Run `.venv/bin/python tools/motion_report.py web/data/veo-szene-nah-ki --contacts 10` and record the baseline in
+- [x] T012 [US1] Run `.venv/bin/python tools/motion_report.py web/data/veo-szene-nah-ki --contacts 10` and record the baseline in
   `checks.md`. It must reproduce SC-001 within rounding; if a value differs from research R1, say why. Also note:
   - the contact events deeper than 2 cm with their video times (the moments for the owner);
   - the jitter split into path, legs and arms (input for US4).
