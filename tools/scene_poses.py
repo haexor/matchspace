@@ -18,8 +18,6 @@ sys.path.insert(0, str(Path(__file__).parent))
 import body_build  # noqa: E402
 import body_colour  # noqa: E402
 import body_pose  # noqa: E402
-import foot_fit  # noqa: E402
-import foot_planting  # noqa: E402
 import motion_raw  # noqa: E402
 import motion_signals  # noqa: E402
 import motion_smoothing  # noqa: E402
@@ -27,7 +25,7 @@ import overlap  # noqa: E402
 import ground_motion  # noqa: E402
 import pose_fit  # noqa: E402
 import pose_limits  # noqa: E402
-import pose_selfcontact  # noqa: E402
+import scene_feet  # noqa: E402
 import track_limits  # noqa: E402
 import veo_camera  # noqa: E402
 from own_scene import MIN_APPEARANCE  # noqa: E402
@@ -62,6 +60,8 @@ class PoseResult:
     position_players: int = 0
     body_bridged: int = 0      # player frames whose pose was bridged between two read frames (occluded)
     raw: dict = field(default_factory=dict)   # ID -> raw body-model reading before smoothing and limits (tools/motion_raw.py), for the liveliness measurement
+    gait: Counter = field(default_factory=Counter)   # footfalls, anchored, read, held (bounce held back by reach), frames (tools/scene_feet.py)
+    path: dict = field(default_factory=dict)   # ID -> deviation of the final path from the measured one (scene_feet.path_bound)
 
 
 GAP_SECONDS = 1.5   # s: gaps of the body-model pose (occluded player) up to this length are bridged between the neighbouring frames
@@ -103,6 +103,7 @@ def fit_poses(run, observed, smooth, joints, floor, game) -> PoseResult:
     builds = body_build.measure(body_data) if body_data is not None else {}
     covered = motion_raw.coverage(body_data) if body_data is not None else None
     nearest = np.minimum(np.round(np.arange(total) * ratio).astype(int), n - 1)
+    players = []   # pose pass: directions and path of every player; then the feet pass
     for slot, entity in enumerate(slots):
         pos = xy[:, entity].copy()
         for a, b in segments(~np.isnan(pos[:, 0]), 1):   # appearances under half a second: no figure (too short for a pose)
@@ -190,29 +191,39 @@ def fit_poses(run, observed, smooth, joints, floor, game) -> PoseResult:
         for a, b in segments(present, 6):
             pos[a:b] = track_limits.physical(pos[a:b], OUT_FPS)
         xy[:, entity] = pos
-        joint_pos, before, after, count = foot_planting.plant_feet(pose_limits.build(d, lengths), pos, OUT_FPS, lengths, skip=down)
-        # Pinning the feet can overstretch the hip: apply the limits one last time (the foot then yields)
-        joint_pos = pose_limits.build(pose_limits.limit_directions(pose_limits.directions_of(joint_pos), allowed, pose_limits.caps_only(freedom)), lengths)
-        joint_pos = np.where(down[:, None, None], joint_pos, pose_selfcontact.keep_arms_out(joint_pos))   # hands and forearms not through the own trunk (on the ground: different position, stays)
-        if foot_out is not None and not sam.any():   # heel and toe from the image instead of from the running direction
-            joint_pos, fed = foot_fit.apply(joint_pos, pos, foot_out, lens_feet, cam, NAMES, veo_camera.rays)
-            result.feet_from_video += fed
-        for side in "lr":
-            result.toes.append(joint_pos[:, NAMES.index(side + "Toe"), :2] + pos)
-        wrists = np.stack([joint_pos[:, NAMES.index(side + "Wrist")] for side in "lr"], axis=1)
-        wrists[:, :, :2] += pos[:, None, :]
-        wrists[~present] = np.nan
-        result.hands[e["id"]] = wrists
-        result.slip_before += before
-        result.slip_after += after
-        result.slip_frames += count
-        values = np.where(np.isnan(joint_pos), MISSING, np.clip(np.round(np.nan_to_num(joint_pos) / POSE_SCALE), -32767, 32767)).astype(np.int64)
-        for of in np.flatnonzero(present):
-            o = (of * len(slots) + slot) * J * 3
-            buf[o:o + J * 3] = array("h", values[of].ravel().tolist())
+        players.append(scene_feet.Player(slot, entity, e["id"], pos, pos.copy(), d, lengths, down, allowed, freedom,
+                                         ((seen >= SEEN_SHARE) | sam) & present & ~down, bool(sam.any()),
+                                         (foot_out, lens_feet) if foot_out is not None else None))
         from_video = (seen >= SEEN_SHARE) | down
         result.estimated += int((from_video & present).sum())
         result.present_total += int(present.sum())
         if key in smooth:
             result.summary[e["id"]] = round(float((from_video & present).sum() / present.sum()), 2)
+    for p in players:   # feet pass (tools/scene_feet.py): footfalls, held feet, final limits
+        store(result, p, buf, len(slots), cam)
     return result
+
+
+def store(result, p, buf, players, cam):
+    """Feet pass of one player (tools/scene_feet.py), then its joints into the pose buffer, toes, hands, counters and path bound."""
+    joint_pos, _, counts, fed = scene_feet.finish(p, OUT_FPS, cam, veo_camera.rays, NAMES)
+    result.feet_from_video += fed
+    result.slip_before += counts.pop("slipBefore", 0.0)
+    result.slip_after += counts.pop("slipAfter", 0.0)
+    result.slip_frames += counts.pop("slipFrames", 0)
+    result.gait.update(counts)
+    bound = scene_feet.path_bound(p)
+    if bound is not None:
+        result.path[p.id] = bound
+    present = ~np.isnan(p.pos[:, 0])
+    for side in "lr":
+        result.toes.append(joint_pos[:, NAMES.index(side + "Toe"), :2] + p.pos)
+    wrists = np.stack([joint_pos[:, NAMES.index(side + "Wrist")] for side in "lr"], axis=1)
+    wrists[:, :, :2] += p.pos[:, None, :]
+    wrists[~present] = np.nan
+    result.hands[p.id] = wrists
+    J = len(JOINTS)
+    values = np.where(np.isnan(joint_pos), MISSING, np.clip(np.round(np.nan_to_num(joint_pos) / POSE_SCALE), -32767, 32767)).astype(np.int64)
+    for of in np.flatnonzero(present):
+        o = (of * players + p.slot) * J * 3
+        buf[o:o + J * 3] = array("h", values[of].ravel().tolist())

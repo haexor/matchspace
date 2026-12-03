@@ -75,11 +75,11 @@ def body_pace(positions, fps):
     """Speed (m/s) as in tools/pose_fit.heading_speed: measured over ±0.4 s and smoothed afterwards."""
     span = max(1, round(0.4 * fps))
     T = len(positions)
-    out, smooth = np.zeros(T), 0.0
+    out, smooth = np.zeros(T), None
     for t in range(T):
         a, b = max(0, t - span), min(T - 1, t + span)
-        v = np.linalg.norm(positions[b] - positions[a]) / max((b - a) / fps, 1e-9) if b > a else 0.0
-        smooth += (min(v, 12.0) - smooth) * 0.3
+        v = min(np.linalg.norm(positions[b] - positions[a]) / max((b - a) / fps, 1e-9) if b > a else 0.0, 12.0)
+        smooth = v if smooth is None else smooth + (v - smooth) * 0.3   # starts at the first speed: entering the scene running is not standing
         out[t] = smooth
     return out
 

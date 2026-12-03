@@ -15,6 +15,7 @@ import ball_motion  # noqa: E402
 import ball_physics  # noqa: E402
 import check_motion  # noqa: E402
 import motion_raw  # noqa: E402
+import scene_feet  # noqa: E402
 import scene_quality  # noqa: E402
 import track_file  # noqa: E402
 from own_scene import BALL_REACH, attach_ball  # noqa: E402
@@ -128,6 +129,7 @@ def write_scene(run, game, result) -> list:
 
     ids = [base["entities"][i]["id"] for i in slots]
     motion_raw.write(out_dir, ids, result.raw, total, NAMES, OUT_FPS, run.start)   # raw body-model readings for tools/motion_report.py (local)
+    snap_to_track(result.buf, xy[:, slots], tscale, J)
     pose_dir = out_dir / "poses"
     pose_dir.mkdir(exist_ok=True)
     per_chunk = CHUNK_FRAMES * len(slots) * J * 3
@@ -166,6 +168,18 @@ def write_scene(run, game, result) -> list:
     return carried
 
 
+def snap_to_track(buf, xy, tscale, joints):
+    """Joints are stored relative to the track position, which tracks.bin rounds to `tscale` (1 cm), the joints to POSE_SCALE (1 mm).
+    The rounding of the track would move every joint with it, up to half a centimetre from frame to frame: a standing foot would tremble.
+    Each joint's x and y get the rounding remainder, so its place on the pitch stays exact to the millimetre. buf: int16 array of
+    (frames, players, joints, 3), xy: (frames, players, 2) unrounded positions, NaN where absent. Changes buf in place."""
+    values = np.frombuffer(buf, dtype=np.int16).reshape(-1, xy.shape[1], joints, 3)[:len(xy)]
+    rest = np.nan_to_num(xy - np.round(xy / tscale) * tscale)
+    shift = np.round(rest / POSE_SCALE).astype(np.int32)[:, :, None, :]
+    plane = values[..., :2].astype(np.int32)
+    values[..., :2] = np.where(plane == MISSING, MISSING, np.clip(plane + shift, -32767, 32767))
+
+
 def rename_holders(carried: list, merged: list) -> list:
     """Held-ball runs with the IDs of tracks that gap closing joined into another one (scene_fill report `merged`: (target, source, frames)) renamed to the target."""
     out = [dict(h) for h in carried]
@@ -197,6 +211,8 @@ def finish_scene(run, game, result, carried: list, merged: list) -> None:
     `quality` from the paths as they are now, so they cover filled stretches; then the report with the check for impossible movements."""
     out_dir, ball = game.out_dir, game.ball
     meta = json.loads((out_dir / "meta.json").read_text())
+    if result is not None:   # counters of the feet pass (tools/scene_feet.py)
+        meta["motion"] = {**meta.get("motion", {}), "gait": scene_feet.gait_meta(result.gait, result.path, OUT_FPS)[0]}
     if ball is not None:
         xy = final_paths(game, meta)
         carried = drop_removed_holders(rename_holders(carried, merged), xy, meta["entities"])
@@ -227,6 +243,8 @@ def report(result, total: int, out_dir: Path) -> None:
               f"{result.position_shift / max(result.position_players, 1):.2f} m; occluded, bridged between the neighbouring frames: {result.body_bridged} player frames")
     print(f"Standing feet slid over the grass at {result.slip_before / max(1, result.slip_frames):.2f} m/s on average, "
           f"after pinning at {result.slip_after / max(1, result.slip_frames):.2f} m/s ({result.slip_frames} foot frames with ground contact)")
+    for line in scene_feet.gait_meta(result.gait, result.path, OUT_FPS)[1]:
+        print(line)
     print(f"-> {out_dir}")
     print("Check for impossible movements (tools/check_motion.py):")
     check_motion.report(check_motion.check(out_dir))

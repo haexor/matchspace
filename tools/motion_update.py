@@ -138,6 +138,8 @@ def update(scene, build, version=None, reason="pose chain changed") -> float:
         if "filled" in new_meta:
             meta["filled"] = new_meta["filled"]
         meta["motion"] = {"version": version, "previous": f"{PREVIOUS}/"}
+        if "gait" in new_meta.get("motion", {}):   # counters of the feet pass (023)
+            meta["motion"]["gait"] = new_meta["motion"]["gait"]
         atomic_write.write_json(scene / "meta.json", meta, trailing_newline=True, indent=2, ensure_ascii=False)
     return seconds
 

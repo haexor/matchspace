@@ -39,6 +39,11 @@ class BodyPaceTest(unittest.TestCase):
         pace = fp.body_pace(np.column_stack([x, np.zeros(100)]), FPS)
         self.assertAlmostEqual(pace[-1], 4.0, delta=0.3)
 
+    def test_entering_the_scene_running_is_not_standing(self):
+        x = np.arange(40) * 4.0 / FPS
+        pace = fp.body_pace(np.column_stack([x, np.zeros(40)]), FPS)
+        self.assertGreater(pace[0], 3.5)
+
     def test_speed_is_capped_at_twelve_metres_per_second(self):
         x = np.arange(60) * 30.0 / FPS
         self.assertLessEqual(fp.body_pace(np.column_stack([x, np.zeros(60)]), FPS).max(), 12.0)
