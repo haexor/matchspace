@@ -23,7 +23,8 @@ travels over the pitch. Measured on the demo scene `veo-szene-nah-ki` (25 frames
 - **Steps that do not fit the pace**: step rate and stride length disagree with the speed by up to about 40 % for single players.
 - **Bounce**: the pelvis does rise and fall with the steps (4–13 cm peak to peak when running faster than 3 m/s, 1.5–4 cm when walking),
   but whether its lowest point falls into the stance is not known while the stance itself is hardly there.
-- **Jitter**: the path shakes 0.6–1.2 cm from frame to frame, knees and hands 1–1.5 cm.
+- **Jitter**: RMS of the second difference is 1.58 cm per frame for the path, 3.33 cm for knees and 3.43 cm for hands (demo-scene
+  medians; checks.md).
 - **Bodies inside each other**: only the centres of two players' pelvises are kept 0.30 m apart. Heads, shoulders, arms and legs of
   players in a duel can still pass into each other.
 
@@ -219,8 +220,9 @@ the movement kept as in 018 (SC-006).
 - **SC-003**: Each foot is planted for the share of the time that fits the pace (about 60 % walking, 35–40 % jogging, 25–30 % sprinting)
   within 10 percentage points for every moving player, and planted feet slip less than 0.05 m/s (median per player).
 - **SC-004**: Stride length times step rate matches the speed over the ground within 15 % in at least 80 % of the steps.
-- **SC-005**: No two players' bodies overlap deeper than 1 cm in any frame of the demo scene and the foul scene `veo-szene-722`, and no
-  correction moves a player by more than 2 cm from one frame to the next.
+- **SC-005**: No two players' bodies overlap deeper than 1 cm in any frame of the demo scene and the foul scene `veo-szene-722` where
+  that can be resolved within SC-007's 0.15 m path bound; residual overlap at that bound is reported as a miss, and no correction moves a
+  player by more than 2 cm from one frame to the next. The path bound takes priority over resolving an overlap.
 - **SC-006**: Path jitter and knee and hand jitter are at most half of today's (median per player), and the 018 quick-movement share
   (2–6 Hz, target at least 70 %) drops by no more than 5 percentage points.
 - **SC-007**: The reconstructed ground position of every player stays within 0.15 m of the measured one in every frame and within 0.05 m on

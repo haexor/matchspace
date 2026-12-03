@@ -55,13 +55,15 @@ def jog(seconds=6.0, speed=3.0, step_frames=10, stance_frames=8, dip=0.06, slide
 class GaitTest(unittest.TestCase):
     def test_a_jog_on_still_feet_is_planted_carried_and_bounces_at_mid_stance(self):
         g = gm.player_gait(*jog(), FPS, I)
-        self.assertAlmostEqual(g["plantedShare"]["jog"], 0.4, delta=0.06)
+        self.assertAlmostEqual(g["plantedShare"]["jog"]["l"], 0.4, delta=0.06)
+        self.assertAlmostEqual(g["plantedShare"]["jog"]["r"], 0.4, delta=0.06)
         self.assertLess(g["slip"], 0.05)
         self.assertAlmostEqual(g["bounce"]["jog"], 0.06, delta=0.01)
-        self.assertTrue(gm.MIDDLE[0] <= g["bounce"]["phase"] <= gm.MIDDLE[1])
-        self.assertGreaterEqual(g["bounce"]["inRange"], 0.8)
+        self.assertTrue(gm.MIDDLE[0] <= g["bounce"]["phase"]["run"] <= gm.MIDDLE[1])
+        self.assertGreaterEqual(g["bounce"]["inRange"]["jog"], 0.8)
         self.assertGreaterEqual(g["cadence"]["within15"], 0.8)
-        self.assertIsNone(g["plantedShare"]["sprint"])                 # fewer than MIN_STEPS steps in that band
+        self.assertIsNone(g["plantedShare"]["sprint"]["l"])
+        self.assertIsNone(g["plantedShare"]["sprint"]["r"])
 
     def test_sliding_feet_show_as_slip(self):
         g = gm.player_gait(*jog(slide=1.0), FPS, I)

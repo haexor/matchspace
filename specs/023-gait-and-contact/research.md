@@ -112,11 +112,12 @@ position.
 - **Decision**: Two new helper modules feed `tools/motion_report.py`. It writes them into `motion/report.json` and prints them,
   including the comparison with `motion.previous/`.
   - **`tools/gait_measure.py`**, per player, from the stored motion:
-    - steps (from `contacts` per foot) and the planted share per foot by pace band (walk 1–2 m/s, jog 2–4, sprint above 4);
+    - steps (from `contacts` per foot) and each foot's planted share by pace band (walk 1–2 m/s, jog 2–4, sprint above 4);
     - slip in stance (median m/s);
     - bounce per step (peak to peak of the pelvis above the lowest foot) and the phase of its extreme within the stance;
     - cadence agreement (stride length × step rate against the speed, the share within 15 %);
-    - jitter (RMS of the second difference, cm per frame) of the path, knees, ankles, elbows and hands.
+    - jitter (RMS of the second difference, cm per frame) of the path, knees, ankles, elbows and hands. This is the gait report's measure
+      for both the baseline and later motions; the 018 high-pass jitter remains a separate metric for SC-006's quick-motion safeguard.
   - **`tools/contact_measure.py`**, per pair: frames with a capsule overlap deeper than 1 cm, the deepest one, the parts and the video
     time. It also gives the largest frame-to-frame shift that contact made (from `meta.motion`, see the data model).
 - **Rationale**: One report, as in 018. The same scene gives the same bytes.
@@ -142,7 +143,7 @@ position.
     confused with it.
   - `contact`: `body_contact` and `pose_selfcontact`. These are extended (`keep_bodies_apart` next to `keep_apart`), and the measure is
     `contact_measure`.
-  - `jitter`: `motion_signals.jitter()` is reused for the joint jitter.
+  - `jitter`: `motion_signals.jitter()` remains the 018 high-pass measure; gait jitter uses the second-difference measure defined in R7.
 - **Rationale**: Extend before adding; distinct names where a module is new.
 
 ## R10 Scenes and rebuild

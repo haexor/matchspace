@@ -58,15 +58,19 @@ Validation:
 `gait` per player and as a scene median:
 
 ```json
-{ "plantedShare": { "walk": 0.58, "jog": 0.39, "sprint": null },
+{ "plantedShare": { "walk": { "l": 0.58, "r": 0.57 }, "jog": { "l": 0.39, "r": 0.38 },
+                    "sprint": { "l": null, "r": null } },
   "slip": 0.03,
-  "bounce": { "walk": 0.025, "jog": 0.06, "sprint": null, "phase": 0.48, "inRange": 0.86 },
+  "bounce": { "walk": 0.025, "jog": 0.06, "sprint": null,
+              "phase": { "walk": 0.48, "run": 0.51 },
+              "inRange": { "walk": 0.86, "jog": 0.82, "sprint": 0.9 } },
   "cadence": { "within15": 0.84 },
   "jitter": { "path": 0.31, "knee": 0.4, "ankle": 0.35, "elbow": 0.5, "hand": 0.6 } }
 ```
 
-Units: shares 0..1, slip in m/s, bounce in m, phase as a share of the stance (0.5 = mid-stance), jitter in cm per frame (RMS of the
-second difference). `null` where a pace band has fewer than 4 steps.
+Units: shares 0..1 per foot (`l` and `r`), slip in m/s, bounce in m, phase as a share of the stance (0.5 = mid-stance; separately for
+walking and running), jitter in cm per frame (RMS of the second difference). Bounce and in-range values are per pace band; `null` where a
+pace band has fewer than 4 steps. A planted share is `null` only when there are no frames in that pace band.
 
 `contact`:
 - `events`: contact events, deepest first;

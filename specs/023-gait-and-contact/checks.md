@@ -30,9 +30,12 @@ Current motion of the demo scene: `meta.motion.version` afb008f (018).
 
 ## Baseline (US1)
 
-2026-12-03, `tools/motion_report.py SCENE --contacts 12`, motion of 018 (afb008f). Definitions as in `tools/gait_measure.py`:
-- planted share: the pipeline's own stance rule;
+2026-12-03, `tools/motion_report.py SCENE --contacts 12`, motion of 018 (afb008f). Baseline definitions:
+- planted share: the pipeline's own stance rule, originally reported as the mean of both feet;
 - jitter: RMS of the second difference of positions on the pitch, cm per frame.
+
+The planted-share values in the baseline table are the original mean of both feet; later reports retain the left and right values
+separately.
 
 The report runs in about 1 s and gives byte-identical `report.json` on two runs.
 

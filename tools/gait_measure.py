@@ -3,8 +3,8 @@
 Per moving player, from `poses/` and `tracks.bin` (joints grounded: z is the height above the grass, x and y relative to the ground
 position):
 
-- plantedShare: share of the frames in a pace band in which a foot stands (the pipeline's own rule, foot_planting.contacts), the mean of
-  both feet. A jogging person has each foot down about 35-40 % of the time, a walking one about 60 %.
+- plantedShare: share of the frames in a pace band in which each foot stands (the pipeline's own rule, foot_planting.contacts). A jogging
+  person has each foot down about 35-40 % of the time, a walking one about 60 %.
 - slip: median speed over the grass of a standing ankle while the body moves faster than 1 m/s (m/s).
 - steps: from one foot's touch-down to the next touch-down of either foot. Per step: the pace band, the bounce (peak to peak of the pelvis
   above the lowest foot point) and the phase of its extreme within the touching foot's stance (runners' lowest point, walkers' highest;
@@ -85,8 +85,11 @@ def player_gait(joints, pos, fps, I):
         height = world[span, I["pelvis"], 2] - feet
         step_pace = float(np.mean(pace[span]))
         running = step_pace >= RUN_PACE
-        stance = max(1, min(end0, t1) - t0)
-        extreme = int(np.argmin(height[:stance]) if running else np.argmax(height[:stance]))
+        stance_span = slice(t0, end0)
+        stance_feet = world[stance_span][:, [I["lHeel"], I["rHeel"], I["lToe"], I["rToe"]], 2].min(axis=1)
+        stance_height = world[stance_span, I["pelvis"], 2] - stance_feet
+        stance = max(1, end0 - t0)
+        extreme = int(np.argmin(stance_height) if running else np.argmax(stance_height))
         here = world[t0, I[side + "Ankle"], :2]
         there = world[t1, I[side1 + "Ankle"], :2]
         carried = float(np.linalg.norm(there - here) * fps / (t1 - t0))
@@ -94,12 +97,14 @@ def player_gait(joints, pos, fps, I):
                       "bounce": float(np.ptp(height)), "phase": (extreme + 0.5) / stance,
                       "agrees": abs(carried - step_pace) <= AGREE * step_pace})
 
-    planted, bounce = {}, {}
+    planted, bounce, in_range = {}, {}, {}
     for name, _, _ in BANDS:
         frames = (bands == name) & present
-        count = sum(1 for s in steps if s["band"] == name)
-        planted[name] = _r(np.mean([stand["l"][frames].mean(), stand["r"][frames].mean()])) if count >= MIN_STEPS else None
-        bounce[name] = _r(np.median([s["bounce"] for s in steps if s["band"] == name])) if count >= MIN_STEPS else None
+        planted[name] = {side: _r(stand[side][frames].mean()) for side in "lr"} if frames.any() else {"l": None, "r": None}
+        band_steps = [s for s in steps if s["band"] == name]
+        bounce[name] = _r(np.median([s["bounce"] for s in band_steps])) if len(band_steps) >= MIN_STEPS else None
+        in_range[name] = _r(np.mean([BOUNCE_RANGE["run" if s["running"] else "walk"][0] <= s["bounce"] <=
+                                    BOUNCE_RANGE["run" if s["running"] else "walk"][1] for s in band_steps])) if len(band_steps) >= MIN_STEPS else None
     moving = present & (np.nan_to_num(pace) >= MOVING)
     slips = []
     for side in "lr":
@@ -109,19 +114,24 @@ def player_gait(joints, pos, fps, I):
             speed[a:b] = foot_planting._speed(ankle[a:b], fps)
         slips.append(speed[stand[side] & moving])
     slip = np.concatenate(slips)
-    judged = [s for s in steps if s["running"] or s["walking"]]
-    in_range = [BOUNCE_RANGE["run" if s["running"] else "walk"][0] <= s["bounce"] <= BOUNCE_RANGE["run" if s["running"] else "walk"][1]
-                for s in judged]
+    phase = {}
+    for kind, is_running in (("walk", False), ("run", True)):
+        phases = [s["phase"] for s in steps if s["running"] == is_running]
+        phase[kind] = _r(np.median(phases)) if phases else None
+
+    def joint_jitter(names):
+        values = [_jitter(np.where(present[:, None], world[:, I[j]], np.nan)) for j in names]
+        values = [value for value in values if value is not None]
+        return _r(np.mean(values), 2) if values else None
     return {
         "steps": len(steps),
+        "moving": bool(moving.any()),
         "plantedShare": planted,
         "slip": _r(np.median(slip)) if slip.size else None,
-        "bounce": {**bounce, "phase": _r(np.median([s["phase"] for s in judged])) if judged else None,
-                   "inRange": _r(np.mean(in_range)) if judged else None},
+        "bounce": {**bounce, "phase": phase, "inRange": in_range},
         "cadence": {"within15": _r(np.mean([s["agrees"] for s in steps])) if steps else None},
         "jitter": {"path": _r(_jitter(np.where(present[:, None], pos, np.nan)), 2),
-                   **{k: _r(np.nanmean([_jitter(np.where(present[:, None], world[:, I[j]], np.nan)) or np.nan for j in names]), 2)
-                      for k, names in JITTER_JOINTS.items()}},
+                   **{k: joint_jitter(names) for k, names in JITTER_JOINTS.items()}},
     }
 
 
@@ -132,9 +142,12 @@ def scene_gait(players: dict) -> dict:
         return _r(np.median(v)) if v else None
 
     return {
-        "plantedShare": {name: med(lambda p, n=name: p["plantedShare"][n]) for name, _, _ in BANDS},
+        "plantedShare": {name: {side: med(lambda p, n=name, s=side: p["plantedShare"][n][s]) for side in "lr"}
+                         for name, _, _ in BANDS},
         "slip": med(lambda p: p["slip"]),
-        "bounce": {key: med(lambda p, k=key: p["bounce"][k]) for key in ("walk", "jog", "sprint", "phase", "inRange")},
+        "bounce": {**{key: med(lambda p, k=key: p["bounce"][k]) for key in ("walk", "jog", "sprint")},
+                   "phase": {kind: med(lambda p, k=kind: p["bounce"]["phase"][k]) for kind in ("walk", "run")},
+                   "inRange": {band: med(lambda p, k=band: p["bounce"]["inRange"][k]) for band, _, _ in BANDS}},
         "cadence": {"within15": med(lambda p: p["cadence"]["within15"])},
         "jitter": {key: med(lambda p, k=key: p["jitter"][k]) for key in ("path", *JITTER_JOINTS)},
     }

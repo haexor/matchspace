@@ -111,7 +111,7 @@ fidelity report shows `worse: none`, and balance violations are at most 0.66 %. 
 - [ ] T014 [P] [US2] `tests/test_footfalls.py`:
   - **schedule**: on a steady path at 1.4, 3 and 6 m/s, the step rate matches the pace's (research R2) and each foot's duty factor is
     0.60, 0.38 and 0.27 within 0.03;
-  - **feet**: they alternate and their footfalls do not overlap;
+  - **feet**: they alternate and the footfalls of each individual foot do not overlap;
   - **anchors**: a stance visible in the reading pulls the phase onto it; between two anchors the rate stays within 0.6–1.6 × the
     pace's;
   - **footprints**: on the path at mid-stance, offset sideways by half the step width; the reading's ankle is taken when within 0.25 m;

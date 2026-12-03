@@ -61,6 +61,8 @@ def segment_distance(p0, p1, q0, q1):
     safe_a, safe_e = np.maximum(a, 1e-12), np.maximum(e, 1e-12)
     s = np.where(denom > 1e-12, np.clip((b * f - c * e) / np.maximum(denom, 1e-12), 0, 1), 0.0)
     s = np.where(a <= 1e-12, 0.0, s)
+    # If q is a point, project it onto p instead of leaving s at zero.
+    s = np.where((e <= 1e-12) & (a > 1e-12), np.clip(-c / safe_a, 0, 1), s)
     t = np.where(e <= 1e-12, 0.0, (b * s + f) / safe_e)
     # t outside [0, 1]: clamp it and recompute s for the clamped t
     t_clamped = np.clip(t, 0, 1)

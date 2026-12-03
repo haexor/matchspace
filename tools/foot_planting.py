@@ -124,9 +124,14 @@ def reach_leg(world, side, target, lengths):
 
     The thigh and shin keep their lengths; a target out of reach gets the nearest reachable point on the line from the hip. The knee lies in
     front of the line hip-ankle (it bends only backwards), turned to the side as the pose's knee was, at most 45°."""
-    hip, knee = I[side + "Hip"], I[side + "Knee"]
+    hip, knee, ankle = I[side + "Hip"], I[side + "Knee"], I[side + "Ankle"]
     l1, l2 = lengths[side + "Knee"], lengths[side + "Ankle"]
     d = target - world[:, hip]
+    dist = np.linalg.norm(d, axis=1, keepdims=True)
+    original = world[:, ankle] - world[:, hip]
+    original_norm = np.linalg.norm(original, axis=1, keepdims=True)
+    fallback = np.where(original_norm > 1e-9, original / np.maximum(original_norm, 1e-9), np.array([0.0, 0.0, -1.0]))
+    d = np.where(dist > 1e-9, d, fallback)
     dist = np.linalg.norm(d, axis=1, keepdims=True)
     dn = d / np.maximum(dist, 1e-9)
     reach = np.clip(dist, abs(l1 - l2) + 1e-3, l1 + l2 - 1e-3)
