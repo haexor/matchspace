@@ -1,0 +1,65 @@
+# Contract: Commands per role
+
+All are Python modules run from the repository root of a checkout or from the unit's installed copy. Options in brackets are optional.
+Secrets come from the environment (names in `.env.example`), never from arguments or files in git. Exit code 0 on success, 2 on bad
+arguments, 3 when a required check fails (for example a failed calibration), 1 otherwise. Messages go to standard error, results to
+standard output.
+
+## Unit (`live/unit`)
+
+```text
+python -m live.unit record --device DEV --out DIR --unit-id ID [--fps 30]
+python -m live.unit run    --device DEV --out DIR --unit-id ID --fusion URL [--config FILE]
+python -m live.unit replay VIDEO --unit-id ID --fusion URL [--speed 1.0]
+```
+
+`record` writes the Matroska file and the frame-time index only (Phase A). `run` records and analyses and talks to fusion. `replay`
+feeds a recorded video through the same analysis as a camera would, so fusion, relay and viewer can be tested without hardware.
+
+## Calibration (`live/calib`)
+
+```text
+python -m live.calib intrinsics IMAGES... --out FILE [--board 9x6 --square-mm 25]
+python -m live.calib extrinsics --video FILE --intrinsics FILE --out FILE [--pitch LENGTHxWIDTH]
+python -m live.calib check --calibration FILE --video FILE
+```
+
+`extrinsics` prints the calibration report (data-model.md) and exits 3 when the verdict is `failed`.
+
+## Fusion (`live/fusion`)
+
+```text
+python -m live.fusion run --match ID --units U1,U2 --relay URL [--local-only] [--data DIR]
+python -m live.fusion consolidate --match ID --data DIR --out SCENE_DIR
+```
+
+`run` starts the unit server, the time service check, the operator console and the uplink; `--local-only` skips the relay.
+`consolidate` joins the segments of a match into a scene folder (contracts/live-scene.md).
+
+## Relay (`live/relay`)
+
+```text
+python -m live.relay serve [--port N] [--data DIR]
+python -m live.relay hash-password           # prints a scrypt hash for a password read from the terminal
+```
+
+## Enrolment (`live/enrol`)
+
+```text
+python -m live.enrol serve --match ID [--data DIR]
+python -m live.enrol import --record ID --front FILE --back FILE   # images from any camera of the enrolment area
+python -m live.enrol build --record ID           # builds the avatar from the record's images
+python -m live.enrol accept --record ID          # stores the avatar and identification data, deletes the raw images
+python -m live.enrol withdraw --record ID        # deletes avatar and identification data, notifies the relay
+python -m live.enrol retention [--dry-run]       # deletes raw images older than 7 days; run daily
+```
+
+## Evaluation (`live/eval`)
+
+```text
+python -m live.eval report --recordings A.mkv B.mkv --calibrations A.json B.json --reference FILE --board NAME --out REPORT.json
+python -m live.eval compare REPORT_1.json REPORT_2.json ...
+```
+
+`report` runs the detector and pose model of the named board, writes the EvaluationReport and exits 3 when SC-005 or SC-006 is missed.
+`compare` prints one line per board.
