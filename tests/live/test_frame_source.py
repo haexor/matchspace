@@ -86,6 +86,16 @@ class CameraSourceTests(unittest.TestCase):
         self.assertEqual(props[cv2.CAP_PROP_FOURCC], cv2.VideoWriter_fourcc(*"MJPG"))
         source.close()
 
+    def test_raw_mode_passes_the_mjpeg_bytes_on(self):
+        packet = np.frombuffer(b"\xff\xd8jpegdata\xff\xd9", np.uint8).reshape(1, -1)
+        cap = FakeCapture([packet])
+        source = frame_source.CameraSource("/dev/video0", 4, 4, 30, capture_factory=lambda device: cap, raw=True)
+        with source:
+            frame = source.read()
+        self.assertEqual(frame.jpeg, b"\xff\xd8jpegdata\xff\xd9")
+        self.assertIsNone(frame.image)
+        self.assertEqual(dict(cap.set_calls)[cv2.CAP_PROP_CONVERT_RGB], 0)
+
     def test_read_before_open_is_an_error(self):
         source = frame_source.CameraSource("/dev/video0", 4, 4, 30, capture_factory=lambda device: FakeCapture([]))
         with self.assertRaises(RuntimeError):

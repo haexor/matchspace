@@ -1,0 +1,113 @@
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+import cv2
+import numpy as np
+
+from live.common.frame_source import Frame
+from live.unit import recorder
+
+S = 1_000_000_000
+
+
+class FakeMuxer:
+    def __init__(self, path):
+        self.path = Path(path)
+        self.packets = []
+        self.closed = False
+
+    def write(self, data):
+        self.packets.append(data)
+
+    def close(self):
+        self.closed = True
+        self.path.write_bytes(b"".join(self.packets))
+
+
+def make_jpeg(i, size=(64, 48)):
+    ok, buf = cv2.imencode(".jpg", np.full((size[1], size[0], 3), (i * 7) % 255, np.uint8))
+    return buf.tobytes()
+
+
+class RecorderTests(unittest.TestCase):
+    def test_frames_are_copied_unchanged_and_indexed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            muxers = []
+            rec = recorder.Recorder(tmp, fps=30, muxer_factory=lambda p: muxers.append(FakeMuxer(p)) or muxers[-1])
+            sent = [b"\xff\xd8" + bytes([i]) * 10 + b"\xff\xd9" for i in range(5)]
+            for i, jpeg in enumerate(sent):
+                rec.write(Frame(i, 100 * S + i * S // 30, None, jpeg=jpeg))
+            rec.close()
+            self.assertEqual(muxers[0].packets, sent)
+            rows = recorder.read_index(Path(tmp) / "index.csv")
+        self.assertEqual([r[0] for r in rows], [0, 1, 2, 3, 4])
+        self.assertEqual(rows[2][1], 100 * S + 2 * S // 30)
+
+    def test_files_rotate_by_duration_and_the_index_runs_through(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            muxers = []
+            rec = recorder.Recorder(tmp, fps=10, segment_seconds=2, muxer_factory=lambda p: muxers.append(FakeMuxer(p)) or muxers[-1])
+            for i in range(50):
+                rec.write(Frame(i, i * S // 10, None, jpeg=b"j"))
+            rec.close()
+            names = [m.path.name for m in muxers]
+            rows = recorder.read_index(Path(tmp) / "index.csv")
+        self.assertEqual(names, ["rec-000000.mkv", "rec-000001.mkv", "rec-000002.mkv"])
+        self.assertEqual(len(rows), 50)
+        self.assertTrue(all(m.closed for m in muxers))
+
+    def test_frame_without_jpeg_is_refused(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            rec = recorder.Recorder(tmp, fps=30, muxer_factory=FakeMuxer)
+            with self.assertRaises(ValueError):
+                rec.write(Frame(0, 0, np.zeros((2, 2, 3), np.uint8)))
+            rec.close()
+
+    def test_missing_time_of_a_complete_run_is_zero(self):
+        times = [i * S // 30 for i in range(100)]
+        self.assertEqual(recorder.missing_seconds(times, fps=30), 0.0)
+
+    def test_missing_time_counts_the_gaps(self):
+        times = [i * S // 30 for i in range(30)] + [i * S // 30 for i in range(60, 90)]      # one second lost in the middle
+        self.assertAlmostEqual(recorder.missing_seconds(times, fps=30), 1.0, places=3)
+
+    def test_ninety_minute_run_loses_less_than_one_second(self):
+        # SC-002: simulated clock, 30 frames/s, a 0.4 s stall at the 40 min mark (a USB hiccup) and 3 dropped frames elsewhere
+        fps = 30
+        total = 90 * 60 * fps
+        dropped = {5, 1000, 100_000}
+        stall = range(72_000, 72_000 + 12)
+        times = [i * S // fps for i in range(total) if i not in dropped and i not in stall]
+        self.assertLess(recorder.missing_seconds(times, fps), 1.0)
+
+    def test_a_longer_loss_is_reported(self):
+        fps = 30
+        times = [i * S // fps for i in range(90 * 60 * fps) if not 1000 <= i < 1060]           # two seconds gone
+        self.assertGreater(recorder.missing_seconds(times, fps), 1.0)
+
+
+@unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "ffmpeg not installed")
+class FfmpegMuxerTests(unittest.TestCase):
+    def test_mjpeg_frames_are_copied_into_matroska_without_reencoding(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            sent = [make_jpeg(i) for i in range(12)]
+            rec = recorder.Recorder(tmp, fps=30)
+            for i, jpeg in enumerate(sent):
+                rec.write(Frame(i, i * S // 30, None, jpeg=jpeg))
+            rec.close()
+            path = Path(tmp) / "rec-000000.mkv"
+            probe = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-count_packets",
+                                    "-show_entries", "stream=codec_name,nb_read_packets,width,height", "-of", "csv=p=0", str(path)],
+                                   capture_output=True, text=True, check=True).stdout.strip()
+            codec, width, height, packets = probe.split(",")
+            self.assertEqual((codec, int(packets)), ("mjpeg", 12))
+            self.assertEqual((int(width), int(height)), (64, 48))
+            raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(path), "-c", "copy", "-f", "mjpeg", "-"], capture_output=True, check=True).stdout
+            self.assertEqual(raw, b"".join(sent))
+
+
+if __name__ == "__main__":
+    unittest.main()

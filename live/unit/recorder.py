@@ -1,0 +1,86 @@
+"""Recorder (R2): copies the camera's MJPEG frames unchanged into Matroska files and writes a frame-time index (frame number, capture time)."""
+import subprocess
+from pathlib import Path
+
+INDEX_NAME = "index.csv"
+_FRAME_PERIOD_TOLERANCE = 1.5       # a step above this many frame periods means frames are missing
+
+
+class FfmpegMuxer:
+    """Matroska file written by `ffmpeg -c copy`: the JPEG frames go in as they are, nothing is decoded or encoded."""
+
+    def __init__(self, path, fps):
+        self.path = Path(path)
+        self._proc = subprocess.Popen(
+            ["ffmpeg", "-v", "error", "-y", "-f", "mjpeg", "-framerate", str(fps), "-i", "pipe:0", "-c", "copy", str(path)],
+            stdin=subprocess.PIPE)
+
+    def write(self, data):
+        self._proc.stdin.write(data)
+
+    def close(self):
+        self._proc.stdin.close()
+        if self._proc.wait() != 0:
+            raise RuntimeError(f"ffmpeg failed while writing {self.path.name}")
+
+
+class Recorder:
+    """Writes frames to `rec-NNNNNN.mkv` files of segment_seconds each (a crash then costs at most the open file's tail) and to one index file."""
+
+    def __init__(self, folder, fps, segment_seconds=600, muxer_factory=None):
+        self.folder = Path(folder)
+        self.folder.mkdir(parents=True, exist_ok=True)
+        self.fps = fps
+        self._frames_per_file = max(1, round(segment_seconds * fps))
+        self._factory = muxer_factory or (lambda path: FfmpegMuxer(path, fps))
+        self._muxer = None
+        self._in_file = 0
+        self._file_index = -1
+        self._index = open(self.folder / INDEX_NAME, "a", encoding="utf-8")
+        if self._index.tell() == 0:
+            self._index.write("frame,time_ns\n")
+
+    def write(self, frame):
+        if frame.jpeg is None:
+            raise ValueError("the recorder needs the camera's MJPEG bytes (raw capture)")
+        if self._muxer is None or self._in_file >= self._frames_per_file:
+            self._rotate()
+        self._muxer.write(frame.jpeg)
+        self._in_file += 1
+        self._index.write(f"{frame.number},{frame.time_ns}\n")
+        self._index.flush()
+
+    def _rotate(self):
+        if self._muxer is not None:
+            self._muxer.close()
+        self._file_index += 1
+        self._muxer = self._factory(self.folder / f"rec-{self._file_index:06d}.mkv")
+        self._in_file = 0
+
+    def close(self):
+        if self._muxer is not None:
+            self._muxer.close()
+            self._muxer = None
+        self._index.close()
+
+
+def read_index(path):
+    """Returns [(frame number, capture time in ns), ...] from an index file."""
+    rows = []
+    with open(path, encoding="utf-8") as f:
+        next(f)                                   # header
+        for line in f:
+            frame, time_ns = line.split(",")
+            rows.append((int(frame), int(time_ns)))
+    return rows
+
+
+def missing_seconds(times_ns, fps):
+    """Seconds of recording lost: for every step between two frames that is longer than 1.5 frame periods, the time beyond one period (SC-002)."""
+    period = 1e9 / fps
+    lost = 0.0
+    for before, after in zip(times_ns, times_ns[1:]):
+        step = after - before
+        if step > _FRAME_PERIOD_TOLERANCE * period:
+            lost += step - period
+    return lost / 1e9
