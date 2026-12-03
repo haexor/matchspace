@@ -119,6 +119,30 @@ def step_plan(natural, fps, still):
     return out
 
 
+def reach_leg(world, side, target, lengths):
+    """Two-bone solve of one leg towards `target` (n, 3): new knee and ankle (n, 3) each, in the frame of `world` (n, 20, 3).
+
+    The thigh and shin keep their lengths; a target out of reach gets the nearest reachable point on the line from the hip. The knee lies in
+    front of the line hip-ankle (it bends only backwards), turned to the side as the pose's knee was, at most 45°."""
+    hip, knee = I[side + "Hip"], I[side + "Knee"]
+    l1, l2 = lengths[side + "Knee"], lengths[side + "Ankle"]
+    d = target - world[:, hip]
+    dist = np.linalg.norm(d, axis=1, keepdims=True)
+    dn = d / np.maximum(dist, 1e-9)
+    reach = np.clip(dist, abs(l1 - l2) + 1e-3, l1 + l2 - 1e-3)
+    along = (l1 ** 2 - l2 ** 2 + reach ** 2) / (2 * reach)
+    side_len = np.sqrt(np.maximum(l1 ** 2 - along ** 2, 0))
+    across = world[:, I["lHip"]] - world[:, I["rHip"]]
+    across = unit(across - dot(across, dn) * dn)
+    front = -np.cross(across, dn)
+    pole = world[:, knee] - world[:, hip]
+    pole = pole - dot(pole, dn) * dn
+    turn = np.where(np.linalg.norm(pole, axis=1, keepdims=True) > 0.01, np.arctan2(dot(pole, across), dot(pole, front)), 0.0)
+    turn = np.clip(turn, -45 * DEG, 45 * DEG)
+    pole = np.cos(turn) * front + np.sin(turn) * across
+    return world[:, hip] + dn * along + pole * side_len, world[:, hip] + dn * reach
+
+
 def plant_feet(joints, positions, fps, lengths, skip=None):
     """Holds standing feet in their place on the grass and positions the leg to fit (knee recomputed).
 
@@ -173,28 +197,11 @@ def plant_feet(joints, positions, fps, lengths, skip=None):
             offset[last + 1:] = offset[last] * tail
 
         for side in "lr":
-            hip, knee, ankle = I[side + "Hip"], I[side + "Knee"], I[side + "Ankle"]
+            knee, ankle = I[side + "Knee"], I[side + "Ankle"]
             target = world[:, ankle].copy()
             target[:, :2] += offsets[side]
             target[:, 2] += lift[side]
-            l1, l2 = lengths[side + "Knee"], lengths[side + "Ankle"]
-            d = target - world[:, hip]
-            dist = np.linalg.norm(d, axis=1, keepdims=True)
-            dn = d / np.maximum(dist, 1e-9)
-            reach = np.clip(dist, abs(l1 - l2) + 1e-3, l1 + l2 - 1e-3)
-            along = (l1 ** 2 - l2 ** 2 + reach ** 2) / (2 * reach)
-            side_len = np.sqrt(np.maximum(l1 ** 2 - along ** 2, 0))
-            # The knee lies in front of the line hip-ankle (it bends only backwards), rotated at most 45° to the side.
-            across = world[:, I["lHip"]] - world[:, I["rHip"]]
-            across = unit(across - dot(across, dn) * dn)
-            front = -np.cross(across, dn)
-            pole = world[:, knee] - world[:, hip]
-            pole = pole - dot(pole, dn) * dn
-            turn = np.where(np.linalg.norm(pole, axis=1, keepdims=True) > 0.01, np.arctan2(dot(pole, across), dot(pole, front)), 0.0)
-            turn = np.clip(turn, -45 * DEG, 45 * DEG)
-            pole = np.cos(turn) * front + np.sin(turn) * across
-            new_knee = world[:, hip] + dn * along + pole * side_len
-            new_ankle = world[:, hip] + dn * reach
+            new_knee, new_ankle = reach_leg(world, side, target, lengths)
             moved = new_ankle - world[:, ankle]
 
             stand = stands[side]

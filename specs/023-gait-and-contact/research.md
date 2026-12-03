@@ -74,7 +74,7 @@ position.
 
 ## R5 Contact between players
 
-- **Decision**: A new module `tools/body_volumes.py` gives each player 13 body volumes per frame from the joints: head (sphere), trunk (pelvis
+- **Decision**: A new module `tools/body_volumes.py` gives each player 12 body volumes per frame from the joints: head (sphere), trunk (pelvis
   to neck), upper and lower arms, thighs, shins, feet. Their radii come from the bone lengths (that is, the player's stature) and the
   figure's proportions:
   - head 0.55 × neck-to-head length;
