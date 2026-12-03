@@ -29,7 +29,7 @@ Additional output after the 018 lines:
 No new arguments. The pose step prints, next to its existing counters:
 
 ```text
-Gait: N footfalls (A % timed by the video), bounce held back by reach in Y frames
+Gait: N footfalls (A % timed by the video, R % placed on the read ankle), bounce held back by reach in Y frames
 Contact: P pairs overlapped in F frames; largest shift S m (step T m/frame); L pairs left at the bound
 Path bound: largest deviation from the measured position D m, mean M m (bound 0.15 / 0.05)
 ```

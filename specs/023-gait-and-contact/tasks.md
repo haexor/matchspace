@@ -108,21 +108,22 @@ fidelity report shows `worse: none`, and balance violations are at most 0.66 %. 
 
 ### Tests for User Story 2
 
-- [ ] T014 [P] [US2] `tests/test_footfalls.py`:
+- [x] T014 [P] [US2] `tests/test_footfalls.py`:
   - **schedule**: on a steady path at 1.4, 3 and 6 m/s, the step rate matches the pace's (research R2) and each foot's duty factor is
     0.60, 0.38 and 0.27 within 0.03;
   - **feet**: they alternate and their footfalls do not overlap;
-  - **anchors**: a stance visible in the reading pulls the phase onto it; between two anchors the rate stays within 0.6–1.6 × the
+  - **anchors**: a stance visible in the reading pulls the phase onto it; between two anchors the rate stays within 0.8–1.25 × the
     pace's;
   - **footprints**: on the path at mid-stance, offset sideways by half the step width; the reading's ankle is taken when within 0.25 m;
   - **slow and down**: below 1 m/s and on the ground, no footfalls.
-- [ ] T015 [P] [US2] `tests/test_footfalls_bounce.py`:
+- [x] T015 [P] [US2] `tests/test_footfalls_bounce.py`:
   - **phase**: running is lowest at mid-stance, walking highest at mid-stance;
   - **amplitude**: it grows with pace (3, 6 and 8 cm at 1.4, 3 and 6 m/s);
   - **reach**: the bounce yields where the stance leg cannot reach its footprint with the knee bent at least 5°, and the footprint stays;
   - **standing**: no bounce.
-- [ ] T016 [P] [US2] `tests/test_scene_feet.py`, on a synthetic moving player:
-  - stance ankles stay within 0.01 m of their footprint;
+- [x] T016 [P] [US2] `tests/test_scene_feet.py`, on a synthetic moving player:
+  - standing feet stay (the slower of heel and toe moves less than 0.01 m per frame; the heel rises about the toe) and the ankle is on
+    its footprint while the foot lies flat;
   - swing ankles rise to the pace's lift and land on the next footprint;
   - the upper body keeps its directions;
   - the final limits and balance pass;
@@ -130,14 +131,14 @@ fidelity report shows `worse: none`, and balance violations are at most 0.66 %. 
 
 ### Implementation for User Story 2
 
-- [ ] T017 [US2] Create `tools/footfalls.py` (research R2, R3; data-model "Footfall", "Step phase and bounce"). It does the schedule,
+- [x] T017 [US2] Create `tools/footfalls.py` (research R2, R3; data-model "Footfall", "Step phase and bounce"). It does the schedule,
   anchors, footprints, swing paths and bounce profile with the reach limit. Gait figures are constants with a source note (general
   knowledge). At most 500 lines.
-- [ ] T018 [US2] Create `tools/scene_feet.py` with the feet pass (research R4):
+- [x] T018 [US2] Create `tools/scene_feet.py` with the feet pass (research R4):
   - moving frames (faster than 1 m/s, not down): `footfalls` and `foot_planting.reach_leg`;
   - standing and slow frames: `plant_feet` as today;
   - then the final limits, `pose_selfcontact.keep_arms_out` and `foot_fit.apply`, moved from `scene_poses.py`.
-- [ ] T019 [US2] Split `tools/scene_poses.fit_poses` into a pose pass (as today up to before `plant_feet`) and a feet pass calling
+- [x] T019 [US2] Split `tools/scene_poses.fit_poses` into a pose pass (as today up to before `plant_feet`) and a feet pass calling
   `scene_feet`. Keep each player's measured positions for the path bound (data-model "Pose result additions"), and print the gait and
   path-bound lines (contracts/cli.md). Write the counters into `meta.motion.gait`, and make `tools/motion_update.py` carry
   `meta.motion.gait` from the new run into the scene (it copies only `version` and `previous` today). Test that in

@@ -22,7 +22,7 @@ position.
 
 ## R2 Footfalls: when and where a foot stands
 
-- **Decision**: A new module `tools/footfalls.py` schedules the steps of every moving player (faster than 1 m/s, not on the ground)
+- **Decision**: A new module `tools/footfalls.py` schedules the steps of every moving player (faster than 0.7 m/s, not on the ground)
   before the feet are planted.
   - **Timing**: a step phase that runs at the step rate of the pace. General gait figures, built in: about 1.9 steps/s at 1.4 m/s,
     2.7 at 3 m/s, 3.3 at 5 m/s, 4.2 at 7 m/s, interpolated.
@@ -30,9 +30,14 @@ position.
     `contacts` rule). There the video's timing wins and the rate adapts between such anchors. Without anchors (no reading, or none
     clear) the phase runs on at the pace's rate. The existing `pose_fit.natural_motion` phase is the start value.
   - **Duty factor** (share of a step cycle a foot is down): 0.60 walking, 0.38 jogging, 0.27 sprinting, interpolated by pace.
-  - **Footprints**: one per stance, at the body's ground position at mid-stance. The foot is offset sideways by half the step width
-    (0.10 m walking, 0.06 m running) and turned to the heading. Where the reading's ankle at mid-stance is clear and within 0.25 m of
-    that point, the reading's place is taken.
+  - **Footprints**: one per stance, at the body's ground position at mid-stance: the measured position is the feet's own (the box's
+    base), so the feet stand around it (at 40 % of the stance they stood 7 cm ahead of it on average, seen in the fidelity report). The
+    foot is offset sideways by half the step width (0.10 m walking, 0.06 m running) and turned to the body's facing (also when running
+    backwards or sideways). Where the reading's ankle at mid-stance is clear and within 0.25 m of that point, the reading's place is
+    taken.
+  - **Body size**: the figures are for a 1.75 m adult (hip to ankle 0.84 m). A player with a shorter leg walks like that adult at a
+    Froude-equal pace (pace / sqrt(leg share)): the step rate is higher by 1 / sqrt(leg share), lift, bounce and step width smaller by
+    the leg share. The demo scene's players are youths (median hip to ankle 0.72 m).
 - **Rationale**: Steps carry the body only when each foot stands long enough and still. The timing and places stay tied to the video
   where it shows them, and to the measured path everywhere (the path is not changed). The figures are general human gait knowledge
   (spec assumption), not recorded motion.
@@ -45,14 +50,27 @@ position.
 
 - **Decision**: The legs reach their footprints with the two-bone solve that `plant_feet` already uses (hip, knee in front of the
   hip-ankle line, turned at most 45°). It is extracted into a function of `tools/foot_planting.py` so both use one solve.
-  - **Stance**: the ankle is on the footprint, and heel and toe follow the heading.
-  - **Swing**: the ankle moves from the last footprint to the next. Its path rises to a lift that grows with the pace (0.08 m walking,
-    0.25 m sprinting) and is eased at both ends.
+  - **Stance**: the foot lies flat on its footprint, turned to the heading. A runner lands on the forefoot (toe down, turning about
+    the toe: 8° at 2.4 m/s, 20° at 6 m/s), a walker on the heel (toe up 20°, turning about the heel); by 30 % of the stance the foot is
+    flat. From 50 % of the stance the heel rises about the toe (45° walking, 50° jogging, 55° sprinting at lift-off). The point the foot
+    turns about stays where it stood. Without the landing and the heel rise the leg cannot span the ground covered in one stance (0.9 m
+    at 6 m/s) and the pelvis would have to sink 10 cm or more (measured on the first build, 2026-12-03).
+  - **The flat foot** is the template's (heel joint 0.65 back and 0.76 down from the ankle in heel lengths, toe joint ahead of it) with
+    the ankle 11 % of the leg above the grass: the viewer drives its figure's foot by the heel-toe direction and its shoe sole lies that
+    far below the ankle (youth figure 11.4 %, adult 10.8 % of the rest leg). With the ankle at 7 cm the shoes sank 1-2 cm into the grass,
+    and through the low camera the silhouettes seemed 7 cm farther away (fidelity report, 2026-12-03).
+  - **Swing**: the ankle moves from where the foot lifted to the next landing. Its path rises to a lift that grows with the pace (0.08 m
+    walking, 0.15 m jogging, 0.25 m sprinting); the lift peaks at a third of the swing (the heel comes up quickly) and lands softly. The
+    knee points over the toes.
   - **Bounce**: the upper body (pelvis and everything above it) gets a vertical offset per step phase. Running: lowest at mid-stance,
     highest in the flight. Walking: highest at mid-stance, lowest in the double support. The amplitude grows with the pace (3 cm at
     1.4 m/s, 6 cm at 3 m/s, 8 cm at 6 m/s).
-  - The offset is limited so the stance leg can always reach its footprint with the knee bent at least 5° (no straight-leg lock). Where
-    it cannot, the offset yields, never the footprint.
+  - The stance leg reaches its footprint with the knee bent at least 15° (spec: at least 5°; closer to straight the knee jumps from
+    frame to frame). Where it cannot, the foot first rolls further, as a real foot does: behind the hip the heel rises about the toe,
+    ahead of it the toe about the heel, up to 60°; the point it turns about stays. Only then the pelvis yields, by at most 5 cm (a steady
+    part over the step and a local dip). The read height of the body is what the video shows: lowering the pelvis by up to 20 cm instead
+    made the figures up to 15 cm smaller and cost 0.05 IoU against the video (fidelity report, 2026-12-03). A swing foot out of reach
+    follows its leg.
   - The arms and the upper body keep their directions from the reading or the prior (018 feints untouched).
 - **Rationale**: One solve keeps the knee rules the same everywhere. The bounce is added rather than derived from the reading's legs,
   because those legs are what is noisy.
@@ -112,14 +130,20 @@ position.
 - **Decision**: Two new helper modules feed `tools/motion_report.py`. It writes them into `motion/report.json` and prints them,
   including the comparison with `motion.previous/`.
   - **`tools/gait_measure.py`**, per player, from the stored motion:
-    - steps (from `contacts` per foot) and the planted share per foot by pace band (walk 1–2 m/s, jog 2–4, sprint above 4);
-    - slip in stance (median m/s);
-    - bounce per step (peak to peak of the pelvis above the lowest foot) and the phase of its extreme within the stance;
+    - steps and the planted share per foot by pace band (walk 1–2 m/s, jog 2–4, sprint above 4). A foot stands when its sole (the
+      lower of heel and toe) is on the grass and it is slow: the thresholds of `contacts`, on the sole instead of the ankle;
+    - slip in stance (median m/s, between two standing frames): the slower of heel and toe, since a foot turning about its heel or toe
+      does not slide;
+    - bounce per step (peak to peak of the pelvis height above the grass) and the phase of its extreme within the stance;
     - cadence agreement (stride length × step rate against the speed, the share within 15 %);
     - jitter (RMS of the second difference, cm per frame) of the path, knees, ankles, elbows and hands.
   - **`tools/contact_measure.py`**, per pair: frames with a capsule overlap deeper than 1 cm, the deepest one, the parts and the video
     time. It also gives the largest frame-to-frame shift that contact made (from `meta.motion`, see the data model).
 - **Rationale**: One report, as in 018. The same scene gives the same bytes.
+- **Correction (US2, 2026-12-03)**: The first version measured standing and slip on the ankle and the bounce above the lowest foot point.
+  The ankle rule cannot see a forefoot landing or a rising heel as standing, and counted the ankle's travel in a heel rise as slip;
+  above the lowest foot, a runner's flight shrank the bounce. The measure moved to the sole, the slower of heel and toe and the pelvis
+  height; the baseline in `checks.md` was measured again with it.
 - **Alternatives**: A separate report tool, which would split the before/after logic of 018.
 
 ## R8 Checks against the video and the body
