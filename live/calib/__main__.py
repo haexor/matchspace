@@ -1,6 +1,7 @@
 """Calibration commands (contracts/cli.md): intrinsics from checkerboard images, extrinsics from the pitch lines of a setup video or image."""
 import argparse
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -18,8 +19,8 @@ def _pair(text):
         first, second = (float(v) for v in text.lower().split("x"))
     except ValueError:
         raise argparse.ArgumentTypeError("expected two numbers like 105x68") from None
-    if first <= 0 or second <= 0:
-        raise argparse.ArgumentTypeError("both numbers must be positive")
+    if not math.isfinite(first) or not math.isfinite(second) or first <= 0 or second <= 0:
+        raise argparse.ArgumentTypeError("both numbers must be finite and positive")
     return first, second
 
 
