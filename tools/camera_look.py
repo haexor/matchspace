@@ -280,7 +280,8 @@ def main(argv=None) -> int:
         frames, pairs = load_pairs(pairs_file(a.scene))
     else:
         frames, pairs = collect(folder, meta, cam, a.frames)
-        save_pairs(pairs_file(a.scene), frames, pairs)
+        if not a.dry_run:
+            save_pairs(pairs_file(a.scene), frames, pairs)
     usable = int(sum(m.sum() for _, _, m in pairs))
     if usable < MIN_PIXELS:
         print(f"too few usable pixels: {usable} (need {MIN_PIXELS})")

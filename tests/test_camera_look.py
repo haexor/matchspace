@@ -95,21 +95,24 @@ class Main(unittest.TestCase):
                 code = cl.main(["s", *argv])
             meta = json.loads((folder / "meta.json").read_text())
             backup = (folder / "meta.before-camera-look.json").exists()
-        return code, meta, backup
+            pairs_file = Path(tmp) / "data" / "work" / "look" / "s" / "camera-look-pairs.npz"
+            saved_pairs = pairs_file.exists()
+        return code, meta, backup, saved_pairs
 
     def test_too_few_pixels_writes_the_defaults_and_exits_2(self):
         tiny = np.zeros((10, 10), bool)
         tiny[0, 0] = True
-        code, meta, backup = self._run([(lines((10, 10)), lines((10, 10)), tiny)], [])
+        code, meta, backup, _ = self._run([(lines((10, 10)), lines((10, 10)), tiny)], [])
         self.assertEqual(code, 2)
         self.assertEqual(meta["cameraLook"]["source"], "default")
         self.assertTrue(backup)
 
     def test_dry_run_writes_nothing(self):
-        code, meta, backup = self._run([(lines(), lines(), FULL)], ["--dry-run"])
+        code, meta, backup, saved_pairs = self._run([(lines(), lines(), FULL)], ["--dry-run"])
         self.assertEqual(code, 0)
         self.assertNotIn("cameraLook", meta)
         self.assertFalse(backup)
+        self.assertFalse(saved_pairs)
 
 
 if __name__ == "__main__":
