@@ -13,7 +13,7 @@ Additional output after the 018 lines:
 - **Gait**: one line per moving player:
   - planted share per foot by pace band;
   - slip in stance (m/s);
-  - bounce per band (cm) and its phase;
+  - bounce and in-range share per pace band (cm and 0..1), with stance phase for walking and running separately;
   - the share of steps with cadence within 15 %;
   - path, knee and hand jitter (cm per frame).
 

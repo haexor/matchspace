@@ -44,7 +44,8 @@ def section(folder, start=0.0):
         if np.isfinite(ground[:, p, 0]).sum() < 2 * fps:
             continue
         g = gm.player_gait(grounded[:, p], ground[:, p], fps, I)
-        if g["steps"]:
+        moving = g.pop("moving")
+        if moving:
             players[pid] = g
     meta = json.loads((folder / "meta.json").read_text())
     found = contact_measure.events(world, ids, I, fps, start) if ids else []
@@ -58,12 +59,17 @@ def verdicts(rep):
     players = rep["gait"]["players"]
     out = []
     b = scene["bounce"]
-    phase_ok = b["phase"] is not None and gm.MIDDLE[0] <= b["phase"] <= gm.MIDDLE[1]
-    out.append(("SC-002", (b["inRange"] or 0) >= 0.8 and phase_ok, f"bounce in range {b['inRange']}, phase {b['phase']}"))
-    misses = [pid for pid, p in players.items() for band in gm.EXPECTED_PLANTED if not gm.planted_ok(p["plantedShare"][band], band)]
+    ranges = [value for value in b["inRange"].values() if value is not None]
+    phases = list(b["phase"].values())
+    phase_ok = all(value is not None and gm.MIDDLE[0] <= value <= gm.MIDDLE[1] for value in phases)
+    range_ok = bool(ranges) and all(value >= 0.8 for value in ranges)
+    out.append(("SC-002", range_ok and phase_ok, f"bounce in range {b['inRange']}, phase {b['phase']}"))
+    misses = [pid for pid, p in players.items() for band in gm.EXPECTED_PLANTED for side in "lr"
+              if not gm.planted_ok(p["plantedShare"][band][side], band)]
+    slip_misses = [pid for pid, p in players.items() if p["slip"] is None or p["slip"] >= 0.05]
     slip = scene["slip"]
-    out.append(("SC-003", not misses and slip is not None and slip < 0.05,
-                f"planted share off for {len(set(misses))} players, slip {slip} m/s"))
+    out.append(("SC-003", not misses and not slip_misses and slip is not None and slip < 0.05,
+                f"planted share off for {len(set(misses))} players, slip off for {len(slip_misses)} players (scene median {slip} m/s)"))
     c = scene["cadence"]["within15"]
     out.append(("SC-004", c is not None and c >= 0.8, f"steps within 15 %: {c}"))
     k = rep["contact"]
@@ -75,7 +81,7 @@ def verdicts(rep):
         ok = all(scene["jitter"][j] is not None and before["jitter"][j] is not None and scene["jitter"][j] <= JITTER_SHARE * before["jitter"][j]
                  for j in ("path", "knee", "hand"))
         quick, quick_before = rep.get("scene_mean", {}).get("keptQuick"), rep["previous"].get("scene_mean", {}).get("keptQuick")
-        ok = ok and (quick is None or quick_before is None or quick >= quick_before - QUICK_DROP)
+        ok = ok and (quick is not None and quick_before is not None and quick >= quick_before - QUICK_DROP)
         out.append(("SC-006", ok, f"jitter path {before['jitter']['path']} -> {scene['jitter']['path']}, quick share {quick_before} -> {quick}"))
     else:
         out.append(("SC-006", False, "needs a previous motion (--previous)"))
@@ -94,19 +100,25 @@ def lines(rep, count=10):
     """Printed gait and contact lines (contracts/cli.md)."""
     prev = rep.get("previous", {})
     pg = prev.get("gait", {}).get("players", {})
-    out = ["gait per player: planted share walk/jog/sprint | slip m/s | bounce m walk/jog/sprint, phase, in range | cadence within 15 % | "
+    out = ["gait per player: planted share L/R walk/jog/sprint | slip m/s | bounce m walk/jog/sprint, phase walk/run, in range by band | cadence within 15 % | "
            "jitter cm/frame path/knee/hand"]
     for pid, p in rep["gait"]["players"].items():
         o = pg.get(pid)
-        share = "/".join(_f(p["plantedShare"][n]) for n, _, _ in gm.BANDS)
+        share = "/".join(f"{_f(p['plantedShare'][n]['l'])}/{_f(p['plantedShare'][n]['r'])}" for n, _, _ in gm.BANDS)
         bounce = "/".join(_f(p["bounce"][n]) for n, _, _ in gm.BANDS)
-        out.append(f"  {pid:16} {share:17} | {_ba(o and o['slip'], p['slip']):13} | {bounce:17} {_f(p['bounce']['phase'])} "
-                   f"{_f(p['bounce']['inRange'])} | {_ba(o and o['cadence']['within15'], p['cadence']['within15']):11} | "
+        phase = p["bounce"]["phase"]
+        out.append(f"  {pid:16} {share:17} | {_ba(o and o['slip'], p['slip']):13} | {bounce:17} "
+                   f"{_f(phase['walk'])}/{_f(phase['run'])} "
+                   f"{'/'.join(_f(p['bounce']['inRange'][n]) for n, _, _ in gm.BANDS)} | {_ba(o and o['cadence']['within15'], p['cadence']['within15']):11} | "
                    + "/".join(_ba(o and o['jitter'][j], p['jitter'][j]) for j in ("path", "knee", "hand")))
     s, ps = rep["gait"]["scene"], prev.get("gait", {}).get("scene")
-    out.append("scene medians: planted share " + ", ".join(f"{n} {_ba(ps and ps['plantedShare'][n], s['plantedShare'][n])}" for n, _, _ in gm.BANDS)
-               + f"; slip {_ba(ps and ps['slip'], s['slip'], ' m/s')}; bounce in range {_ba(ps and ps['bounce']['inRange'], s['bounce']['inRange'])}"
-               + f", phase {_ba(ps and ps['bounce']['phase'], s['bounce']['phase'])}; cadence {_ba(ps and ps['cadence']['within15'], s['cadence']['within15'])}"
+    out.append("scene medians: planted share " + ", ".join(
+        f"{n} l {_ba(ps and ps['plantedShare'][n]['l'], s['plantedShare'][n]['l'])}/r {_ba(ps and ps['plantedShare'][n]['r'], s['plantedShare'][n]['r'])}"
+        for n, _, _ in gm.BANDS)
+               + f"; slip {_ba(ps and ps['slip'], s['slip'], ' m/s')}; bounce in range "
+               + "/".join(_ba(ps and ps['bounce']['inRange'][n], s['bounce']['inRange'][n]) for n, _, _ in gm.BANDS)
+               + f", phase walk/run {_ba(ps and ps['bounce']['phase']['walk'], s['bounce']['phase']['walk'])}/"
+               + f"{_ba(ps and ps['bounce']['phase']['run'], s['bounce']['phase']['run'])}; cadence {_ba(ps and ps['cadence']['within15'], s['cadence']['within15'])}"
                + "; jitter " + ", ".join(f"{j} {_ba(ps and ps['jitter'][j], s['jitter'][j], ' cm')}" for j in s["jitter"]))
     k, pk = rep["contact"], prev.get("contact")
     out.append(f"contact: {_ba(pk and pk['pairs'], k['pairs'])} pairs, deepest {_ba(pk and pk['deepest'], k['deepest'], ' m')}; "

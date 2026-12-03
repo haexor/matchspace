@@ -10,10 +10,10 @@ develop`). Clips and pictures go under `data/work/` (git-ignored, they show mino
 ```
 
 The expected values on today's motion (SC-001) are:
-- planted share per foot 0.02–0.38 while moving;
-- slip in stance 0.10–0.81 m/s;
-- runners' bounce 4–13 cm;
-- path jitter 0.6–1.2 cm and knees and hands 1–1.5 cm per frame;
+- planted share by pace band: 0.255 walk, 0.214 jog, and no demo-scene sprint sample (original mean of both feet; scene medians; checks.md);
+- slip in stance 0.08–0.70 m/s per player (scene median 0.126 m/s);
+- bounce in range 0.20 of steps in the demo scene (0.33 in scene 722), phase 0.49 and 0.54 respectively;
+- path / knee / hand jitter 1.58 / 3.33 / 3.43 cm per frame in the demo scene, measured as RMS of the second difference;
 - a list of contact events deeper than 2 cm with video times.
 
 A second run gives an identical `motion/report.json`. Write the numbers into `specs/023-gait-and-contact/checks.md`.
@@ -26,6 +26,10 @@ A second run gives an identical `motion/report.json`. Write the numbers into `sp
 .venv/bin/python tools/check_motion.py web/data/veo-szene-nah-ki
 nix develop --command bash -c ".venv/bin/python tools/fidelity_report.py veo-szene-nah-ki --against baseline"
 ```
+
+Before the first rebuild, check whether `motion.previous/` already exists. `motion_update.py` preserves the first previous snapshot, so
+archive or remove a stale snapshot with `tools/motion_update.py SCENE --drop-previous` when it is not the 018 baseline. Keep the newly
+created snapshot for later comparisons.
 
 The run's arguments are the ones of the 018 rebuild: see `specs/018-natural-motion/checks.md`.
 
@@ -47,7 +51,9 @@ screenshot:
 http://127.0.0.1:8765/compare?match=veo-szene-nah-ki&player=<id>&from=<s>&to=<s>&speed=0.25
 ```
 
-The report's contact list gives the duel moments and their video times. Clips for later viewing:
+The report's contact list gives absolute video times. `/compare` and `viewer_shot.py` take seconds from the scene start; subtract the
+scene start time (1480 s for `veo-szene-nah-ki`, 722 s for `veo-szene-722`) from a reported video time before using it as `from` or `to`.
+Clips for later viewing:
 
 ```text
 python tools/viewer_shot.py veo-szene-nah-ki data/work/motion/<id>-<moment>.mp4 --page compare \
