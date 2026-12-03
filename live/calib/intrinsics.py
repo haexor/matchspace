@@ -44,6 +44,10 @@ def find_corners(image, board):
 
 def calibrate(images, board=(9, 6), square_mm=25.0, camera_serial=""):
     """Calibrates from images that all have the same size; at least MIN_VIEWS must show the whole board."""
+    if len(board) != 2 or any(not isinstance(n, (int, np.integer)) or isinstance(n, bool) or n < 2 for n in board):
+        raise IntrinsicsError("the checkerboard needs at least 2 inner corners in each direction")
+    if not np.isfinite(square_mm) or square_mm <= 0:
+        raise IntrinsicsError("checkerboard square size must be finite and positive")
     sizes = {(im.shape[1], im.shape[0]) for im in images}
     if len(sizes) != 1:
         raise IntrinsicsError("all images must have the same size")

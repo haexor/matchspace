@@ -35,8 +35,8 @@ def verdict(median_px, p90_px, lines_found, image_width):
 class CalibrationReport:
     lines_expected: int
     lines_found: int
-    median_px: float
-    p90_px: float
+    median_px: float | None
+    p90_px: float | None
     verdict: str
     lines: dict = field(default_factory=dict)       # name -> {"samples", "medianPx", "found"}
 
@@ -54,13 +54,13 @@ def evaluate(image, camera_matrix, dist_coeffs, pose, length=105.0, width=68.0):
     try:
         per_line = extrinsics.deviations(image, camera_matrix, dist_coeffs, pose, length, width)
     except extrinsics.ExtrinsicsError:
-        return CalibrationReport(0, 0, float("inf"), float("inf"), "failed")
+        return CalibrationReport(0, 0, None, None, "failed")
     scale = image.shape[1] / REFERENCE_WIDTH
     expected = {name: d for name, d in per_line.items() if len(d) >= MIN_SAMPLES}
     lines = {name: {"samples": int(len(d)), "medianPx": float(np.median(d)), "found": bool(np.median(d) <= FOUND_MEDIAN_PX * scale)} for name, d in expected.items()}
     found = sum(1 for entry in lines.values() if entry["found"])
     if not expected:
-        return CalibrationReport(0, 0, float("inf"), float("inf"), "failed")
+        return CalibrationReport(0, 0, None, None, "failed")
     everything = np.concatenate(list(expected.values()))
     median, p90 = float(np.median(everything)), float(np.percentile(everything, 90))
     return CalibrationReport(len(expected), found, median, p90, verdict(median, p90, found, image.shape[1]), lines)
