@@ -1,0 +1,204 @@
+import contextlib
+import io
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+import cv2
+import numpy as np
+
+from live.calib import extrinsics
+from live.calib import intrinsics as intrinsics_module
+from live.calib import report as calibration
+from live.eval import __main__ as eval_main
+from live.eval import pipeline, reference, report
+from live.unit import detector
+from tests.live.synthetic import K, NO_DIST
+
+S = 1_000_000_000
+FPS = 30
+SIZE = (1920, 1080)
+EYES = {"A": (0.0, -42.0, 5.0), "B": (0.0, 42.0, 5.0)}
+CLOCK_BASE = {"A": 1_000 * S, "B": 1_000 * S + 350_000_000}      # unit B's clock runs 0.35 s ahead
+CODE = {"A": 20, "B": 200}
+PERSON = [10.0, 5.0, 0.0]
+FLASH_FRAME = 30
+
+
+def write_unit(root, unit, frames=150, with_flash=True):
+    """A unit folder: one segment with a flash at frame 30 and a block in the corner that tells the fake detector which unit it is."""
+    folder = Path(root) / unit
+    folder.mkdir(parents=True)
+    writer = cv2.VideoWriter(str(folder / "rec-000000.mkv"), cv2.VideoWriter_fourcc(*"MJPG"), FPS, SIZE)
+    if not writer.isOpened():
+        raise unittest.SkipTest("this OpenCV build cannot write Matroska files")
+    for k in range(frames):
+        image = np.full((SIZE[1], SIZE[0], 3), 60, np.uint8)
+        image[:100, :100] = CODE[unit]
+        if with_flash and k == FLASH_FRAME:
+            image[:] = 255
+        writer.write(image)
+    writer.release()
+    (folder / "index.csv").write_text("frame,time_ns\n" + "".join(f"{k},{CLOCK_BASE[unit] + round(k * S / FPS)}\n" for k in range(frames)))
+    return folder
+
+
+def save_calibration(root, unit):
+    pose = extrinsics.look_at_pose(EYES[unit], (0.0, 0.0, 0.0))
+    path = Path(root) / f"calib-{unit}.json"
+    calibration.save(calibration.Calibration(unit, "match", pose, (105.0, 68.0), calibration.CalibrationReport(0, 0, None, None, "ok")), path)
+    lens = intrinsics_module.Intrinsics("serial", SIZE, K.tolist(), [0.0] * 5, 0.3)
+    return path, intrinsics_module.save(lens, Path(root) / f"intrinsics-{unit}.json")
+
+
+class FakeDetector:
+    """Sees the reference person from whichever unit the frame belongs to; the fake clock moves 50 ms per call."""
+
+    def __init__(self, clock=None, person=PERSON):
+        self.clock, self.person = clock, person
+
+    def detect(self, image):
+        if self.clock:
+            self.clock.now += 0.05
+        unit = "A" if abs(int(image[:50, :50].mean()) - CODE["A"]) < abs(int(image[:50, :50].mean()) - CODE["B"]) else "B"
+        pose = extrinsics.look_at_pose(EYES[unit], (0.0, 0.0, 0.0))
+        pixel, _ = extrinsics.project(pose, K, NO_DIST, np.array(self.person))
+        u, v = pixel[0]
+        return detector.Result([detector.Person((u - 15, v - 90, 30, 90), 0.9, np.array([[u, v - 45, 0.9]] * 17))], [])
+
+
+class FakeClock:
+    now = 0.0
+
+    def __call__(self):
+        return self.now
+
+
+def reference_file(root, start=2.0, end=2.5):
+    path = Path(root) / "reference.json"
+    path.write_text(json.dumps({"points": [{"id": "p", "kind": "person", "position": PERSON, "from": start, "to": end}]}))
+    return path
+
+
+class Recordings(unittest.TestCase):
+    """Two unit folders written once for all tests of a class."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.root = Path(cls.tmp.name)
+        cls.folders = [write_unit(cls.root, u) for u in "AB"]
+        cls.calibrations, cls.lenses = zip(*[save_calibration(cls.root, u) for u in "AB"])
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+
+class PipelineTest(Recordings):
+
+    def test_flash_offset_between_units(self):
+        units = [pipeline.load_unit(f, c, i) for f, c, i in zip(self.folders, self.calibrations, self.lenses)]
+        models, zero, offsets, notes = pipeline.timeline(units)
+        self.assertEqual(notes, [])
+        self.assertAlmostEqual(offsets["A"], 0.0, delta=1)
+        self.assertAlmostEqual(offsets["B"], -350.0, delta=40)            # about one frame of accuracy
+        self.assertAlmostEqual((zero - CLOCK_BASE["A"]) / S, FLASH_FRAME / FPS, delta=0.04)
+
+    def test_evaluation_end_to_end(self):
+        clock = FakeClock()
+        ref = reference.load(reference_file(self.root))
+        found = pipeline.evaluate(self.folders, self.calibrations, self.lenses, ref, FakeDetector(clock), "fake-board", "stub", bench_seconds=30, clock=clock)
+        self.assertEqual(found.units, ["A", "B"])
+        self.assertEqual(found.metrics["fusedRate"]["rate"], 1.0)
+        self.assertLess(found.metrics["error3d"]["median"], 0.2)
+        self.assertGreater(found.metrics["error3d"]["count"], 2)
+        self.assertAlmostEqual(found.bench["fpsMean"], 20.0, delta=1.0)
+        self.assertTrue(found.verdict["ok"], found.verdict)
+
+    def test_no_frames_in_the_reference_interval(self):
+        ref = reference.load(reference_file(self.root, 500.0, 501.0))
+        with self.assertRaises(pipeline.EvaluationError):
+            pipeline.evaluate(self.folders, self.calibrations, self.lenses, ref, FakeDetector(), "b", "m", bench_seconds=1)
+
+    def test_a_unit_without_a_flash_is_reported(self):
+        with tempfile.TemporaryDirectory() as other:
+            self.check_unit_without_flash(other)
+
+    def check_unit_without_flash(self, other):
+        folder = write_unit(Path(other), "B", with_flash=False)
+        units = [pipeline.load_unit(self.folders[0], self.calibrations[0], self.lenses[0]), pipeline.load_unit(folder, self.calibrations[1], self.lenses[1])]
+        with self.assertRaises(pipeline.EvaluationError):
+            pipeline.timeline(units)
+
+    def test_index_that_does_not_match_the_files_is_refused(self):
+        with tempfile.TemporaryDirectory() as other:
+            folder = write_unit(Path(other), "A", frames=40)
+            (folder / "index.csv").write_text("frame,time_ns\n0,1\n")
+            with self.assertRaises(pipeline.EvaluationError):
+                pipeline.load_unit(folder, self.calibrations[0], self.lenses[0])
+
+
+class CommandTest(Recordings):
+    def setUp(self):
+        self.argv = ["report", "--recordings", *map(str, self.folders), "--calibrations", *map(str, self.calibrations), "--intrinsics", *map(str, self.lenses),
+                     "--reference", str(reference_file(self.root)), "--board", "fake", "--model", "m/stub.onnx", "--bench-seconds", "30",
+                     "--out", str(self.root / "out" / "report.json")]
+
+    def run_main(self, argv, clock=None):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = eval_main.main(argv, detector_factory=lambda backend, model, **o: FakeDetector(clock), clock=clock)
+        return code, out.getvalue(), err.getvalue()
+
+    def test_report_writes_the_file_and_exits_zero_when_both_criteria_are_met(self):
+        clock = FakeClock()
+        code, out, _ = self.run_main(self.argv, clock)
+        self.assertEqual(code, 0)
+        self.assertIn("SC-005 ok SC-006 ok", out)
+        self.assertTrue(report.load(self.root / "out" / "report.json").verdict["ok"])
+
+    def test_report_exits_three_when_a_criterion_is_missed(self):
+        clock = FakeClock()
+
+        class SlowDetector(FakeDetector):
+            def detect(self, image):
+                result = super().detect(image)
+                self.clock.now += 0.15                          # 5 frames per second
+                return result
+
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = eval_main.main(self.argv, detector_factory=lambda b, m, **o: SlowDetector(clock), clock=clock)
+        self.assertEqual(code, 3)
+        self.assertIn("SC-006 MISS", out.getvalue())
+
+    def test_compare_prints_one_line_per_report(self):
+        self.run_main(self.argv, FakeClock())
+        path = str(self.root / "out" / "report.json")
+        code, out, _ = self.run_main(["compare", path, path])
+        self.assertEqual(code, 0)
+        self.assertEqual(len(out.strip().splitlines()), 2)
+
+    def test_mismatched_argument_counts_exit_with_two(self):
+        code, _, err = self.run_main(["report", "--recordings", "a", "b", "--calibrations", "c", "d", "--intrinsics", "e", "--reference", "r", "--board", "x",
+                                      "--model", "m", "--out", "o"])
+        self.assertEqual(code, 2)
+        self.assertIn("same number", err)
+
+    def test_known_errors_exit_with_one(self):
+        code, _, err = self.run_main(self.argv[:self.argv.index("--reference") + 1] + [str(self.root / "missing.json")] + self.argv[self.argv.index("--reference") + 2:])
+        self.assertEqual(code, 1)
+        self.assertIn("error:", err)
+
+    def test_planned_backend_is_reported_not_crashed(self):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = eval_main.main(self.argv + ["--backend", "tensorrt"])
+        self.assertEqual(code, 1)
+        self.assertIn("tensorrt", err.getvalue())
+
+
+if __name__ == "__main__":
+    unittest.main()
