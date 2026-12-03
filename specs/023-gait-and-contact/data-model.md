@@ -31,8 +31,8 @@ Validation:
 
 ## Body volume (runtime, `tools/body_volumes.py`)
 
-15 capsules per player and frame: `head`, `trunk`, `upperArm.l/r`, `foreArm.l/r`, `thigh.l/r`, `shin.l/r`, `foot.l/r` (plus spare
-`neck`, so 15 counting head as a sphere). Each has two end points (from the joints) and a radius (R5, scaled by stature / 1.75 m).
+13 volumes per player and frame: `head` (a sphere), `trunk`, `upperArm.l/r`, `foreArm.l/r`, `thigh.l/r`, `shin.l/r`, `foot.l/r`
+(capsules). Each has two end points from the joints (one for the head) and a radius (R5, scaled by stature / 1.75 m).
 
 ## Contact event (measure, `tools/contact_measure.py`)
 
