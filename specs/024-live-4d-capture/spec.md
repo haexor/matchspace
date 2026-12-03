@@ -33,9 +33,9 @@ planned player store across matches (feature 020).
   flags as uncertain.
 - Q: Who may open a live match? → A: Anyone with the match's own link and its password; the password can be included
   in the link so that the operator can hand the link out quickly at the pitch.
-- Q: How long may enrolment images and personal avatars be kept? → A: Raw images are deleted right after the avatar is
-  built; the avatar (with the data derived from the images for identification) is kept until consent is withdrawn or
-  the player leaves the squad.
+- Q: How long may enrolment images and personal avatars be kept? → A: Raw images are deleted as soon as the operator
+  accepts the built avatar, and no later than 7 days after enrolment; the avatar (with the data derived from the images
+  for identification) is kept until consent is withdrawn or the player leaves the squad.
 - Q: On which devices must the live viewer run smoothly? → A: Common phones, tablets and laptops; an average phone of
   the last four years must run smoothly, and the viewer lowers avatar detail by itself on weaker devices.
 - Q: May the units send images and shirt numbers to the laptop? → A: Yes. The laptop receives person crops (real
@@ -57,7 +57,8 @@ positions are, and how fast each candidate edge board can run the analysis.
 
 **Why this priority**: It is the cheapest step that answers the open questions (is the pixel density enough, how accurate
 is two-camera triangulation, which edge board is fast enough) before any further unit is built. It also delivers value on
-its own: two synchronised, calibrated, full-quality recordings of a match for the existing offline pipeline.
+its own: two synchronised, calibrated, full-quality recordings and a report that guides the board decision before live
+capture work starts. Adapting those recordings for the existing offline reconstruction is a later story (US5).
 
 **Independent Test**: Record one 90-minute home match with two units. Verify that both recordings cover the whole match
 on a shared time axis, that a calibration report exists for each unit, and that the evaluation report is produced from the
@@ -317,7 +318,7 @@ can switch between live and refined version of the same moment.
   minor) is on record. Withdrawing consent MUST remove the avatar from live scenes and from the data of later matches,
   and the player then appears with the synthetic avatar. Enrolment images, avatar data and identification data MUST be
   stored under the operator's control and MUST NOT be committed to version control. Raw enrolment images MUST be
-  deleted as soon as the operator has accepted the built avatar, and at the latest 7 days after enrolment. The avatar
+  deleted as soon as the operator accepts the built avatar, and no later than 7 days after enrolment. The avatar
   and the identification data derived from the images are kept until consent is withdrawn or the player leaves the
   squad, and are then deleted.
 - **FR-029**: The personal avatars of a match's squads MUST be made and published to viewers before kick-off, so that

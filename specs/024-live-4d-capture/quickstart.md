@@ -9,13 +9,16 @@ and the viewer tests with `nix develop --command pnpm -C web test`.
 **Prerequisites**: two units with camera, board, SSD and battery; a laptop; a router; a home match or a training session in daylight.
 
 1. Per camera: `python -m live.calib intrinsics IMAGES... --out intrinsics-U1.json` (once per lens).
-2. At the pitch: set up the two units outside the touchlines on masts. On the laptop start the time service (chrony) and run
-   `python -m live.unit record --device DEV --out rec-U1 --unit-id U1` on each unit. Show the flash or running clock to both cameras at the
-   start and at the end.
-3. After the match: `python -m live.calib extrinsics --video rec-U1/video.mkv --intrinsics intrinsics-U1.json --out cal-U1.json` for each
-   unit; the report must show verdict `ok`.
-4. Put a person on marked positions during warm-up and write their pitch coordinates into a reference file.
-5. `python -m live.eval report --recordings rec-U1/video.mkv rec-U2/video.mkv --calibrations cal-U1.json cal-U2.json --reference ref.json --board NAME --out report-NAME.json`
+2. At the pitch, set up the two units outside the touchlines on masts and start the time service (chrony). Before the match, make a short
+   setup recording from each camera with the pitch lines visible using `python -m live.unit record --device DEV --out setup-U1 --unit-id U1` (and U2), then stop it.
+3. Run `python -m live.calib extrinsics --video setup-U1/video.mkv --intrinsics intrinsics-U1.json --out cal-U1.json` (and U2); every
+   report must show verdict `ok` before the match recording begins.
+4. Record the match with `python -m live.unit record --device DEV --out rec-U1 --unit-id U1` on each unit. Show the flash or running clock
+   to both cameras at the start and at the end.
+5. After the match, run `python -m live.calib check --calibration cal-U1.json --video rec-U1/video.mkv` for each unit to report calibration
+   drift; weak or failed sections are excluded from live positions until recalibrated.
+6. Put a person on marked positions during warm-up and write their pitch coordinates into a reference file.
+7. `python -m live.eval report --recordings rec-U1/video.mkv rec-U2/video.mkv --calibrations cal-U1.json cal-U2.json --reference ref.json --board NAME --out report-NAME.json`
    on each candidate board, then `python -m live.eval compare report-*.json`.
 
 **Expected**: each recording covers the whole match with at most 1 s missing in total (SC-002); the time offset between the units is
@@ -27,17 +30,21 @@ at least one board meets SC-006 and the report states whether SC-005 is within r
 
 **Prerequisites**: Phase A accepted; the relay running (loopback for a first test); the viewer built.
 
-1. Without hardware: `python -m live.relay serve --port 8780 --data data/work/relay-data`, then
-   `python -m live.fusion run --match test --units U1,U2 --relay ws://127.0.0.1:8780`, then
-   `python -m live.unit replay rec-U1/video.mkv --unit-id U1 --fusion ws://127.0.0.1:PORT` and the same for U2.
-2. Open `/live?match=test` in a browser and enter the password the relay printed; open it again with `#pw=…` and check that the
+1. Without hardware, start the relay: `python -m live.relay serve --port 8780 --data data/work/relay-data`. Create a match with
+   `curl -X POST http://127.0.0.1:8780/api/matches -H "Authorization: Bearer $LIVE_OPERATOR_KEY" -H "Content-Type: application/json" -d '{"title":"replay test"}'`; retain the returned `matchId` and `password`.
+2. Start fusion using that `matchId`: `python -m live.fusion run --match MATCH_ID --units U1,U2 --relay ws://127.0.0.1:8780 --unit-port 8781`, then run
+   `python -m live.unit replay rec-U1/video.mkv --unit-id U1 --fusion ws://127.0.0.1:8781` and
+   `python -m live.unit replay rec-U2/video.mkv --unit-id U2 --fusion ws://127.0.0.1:8781`.
+3. Open `/live?match=MATCH_ID` in a browser and enter the returned password; open it again with `#pw=PASSWORD` and check that the
    password leaves the address bar.
-3. Stop one unit for four minutes and restart it; stop the uplink for four minutes and restore it.
-4. At the pitch: repeat with real units for 90 minutes, a clock visible on a screen in view of a camera and a viewer on a phone.
+4. Keep a unit running and recording while disconnecting its link to fusion for four minutes, then restore the link. Separately stop the
+   uplink for four minutes and restore it.
+5. At the pitch: repeat with real units for 90 minutes, a clock visible on a screen in view of a camera and a viewer on a phone.
 
 **Expected**: the scene plays within 5 s of opening (FR-018) and stays within 3 s of reality, 5 s at the 95th percentile (SC-003); the
 unit outage loses nothing in its recording and the scene catches up within 60 s after the link returns (SC-007); the uplink averages at
-most 1.5 Mbit/s (SC-004); every player on the pitch seen by both units is in the scene (SC-005); the status bar shows the outage and the
+most 1.5 Mbit/s (SC-004); at least 90% of players in the area seen by two units are present for at least 90% of the time, with median
+ground-position error at most 0.5 m and 90th-percentile error at most 1.0 m against the reference (SC-005); the status bar shows the outage and the
 recovery; the operator console shows the lost unit within 10 s (SC-008); on an average phone the viewer holds 30 frames/s (SC-015).
 A wrong password is refused and repeated wrong passwords are slowed down; rotating the password closes the open session within 60 s.
 

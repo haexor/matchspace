@@ -29,11 +29,11 @@ python -m live.calib check --calibration FILE --video FILE
 ## Fusion (`live/fusion`)
 
 ```text
-python -m live.fusion run --match ID --units U1,U2 --relay URL [--local-only] [--data DIR]
+python -m live.fusion run --match ID --units U1,U2 --relay URL [--unit-port N] [--local-only] [--data DIR]
 python -m live.fusion consolidate --match ID --data DIR --out SCENE_DIR
 ```
 
-`run` starts the unit server, the time service check, the operator console and the uplink; `--local-only` skips the relay.
+`run` starts the unit server (default port 8781, configurable with `--unit-port`), the time service check, the operator console and the uplink; `--local-only` skips the relay.
 `consolidate` joins the segments of a match into a scene folder (contracts/live-scene.md).
 
 ## Relay (`live/relay`)
@@ -51,7 +51,7 @@ python -m live.enrol import --record ID --front FILE --back FILE   # images from
 python -m live.enrol build --record ID           # builds the avatar from the record's images
 python -m live.enrol accept --record ID          # stores the avatar and identification data, deletes the raw images
 python -m live.enrol withdraw --record ID        # deletes avatar and identification data, notifies the relay
-python -m live.enrol retention [--dry-run]       # deletes raw images older than 7 days; run daily
+python -m live.enrol retention [--dry-run]       # deletes unaccepted raw images once they are 6 days old; run at least daily
 ```
 
 ## Evaluation (`live/eval`)

@@ -66,7 +66,7 @@ Rules: every skeleton passes the joint limits and the speed limit (FR-012); an e
 
 A match folder as in feature 006 plus:
 
-- `meta.live`: `{ version, segmentFrames: 5, fps: 25, startedAt, status: "live" | "ended", units: [id…], slots: { a: n, b: n, referee: n }, ended: bool }`;
+- `meta.live`: `{ version, segmentFrames: 5, fps: 25, startedAt, status: "live" | "ended", units: [id…], slots: { a: n, b: n, referee: n } }`;
 - `live/seg-<index>.bin`: the segments of `contracts/live-scene.md`;
 - after the match, consolidated `tracks.bin` and pose chunks (R10).
 
@@ -84,13 +84,13 @@ one half for 10 s. Both are starting values (FR-019), tuned by the pilot.
 | `createdAt`, `rawImagesDeleteBy` | creation time; `createdAt` + 7 days (FR-028) |
 | `rawImages` | paths of front and back images; empty once deleted |
 | `identification` | the appearance vector and a version; derived data, no images |
-| `consent` | `{ state: "recorded" | "withdrawn", recordedAt, givenBy: "player" | "guardian", withdrawnAt }` |
+| `consent` | `{ state: "recorded" \| "withdrawn", recordedAt, givenBy: "player" \| "guardian", withdrawnAt }` |
 | `avatar` | `{ id, state, builtAt, acceptedAt, publishedAt, assets }`; `assets` = an atlas of 512 px (at most 100 kB, level low) and one of 1024 px (at most 300 kB, level standard) plus a small parameter file; the mesh comes from the template figure preset already in the viewer |
 
 Avatar states: `captured` → `building` → `built` → `accepted` → `published`; a failed build returns to `captured`; withdrawn consent
 moves everything to `deleted`. Rules: only `accepted` avatars are published; publishing needs `consent.state = recorded`; a player with
-a newer record uses the newest valid one (FR-032); raw images are removed when the avatar is accepted and at the latest 7 days after
-`createdAt`; withdrawal removes avatar and identification from the working folder and from the relay within 24 hours (SC-014).
+a newer record uses the newest valid one (FR-032); raw images are removed as soon as the operator accepts the avatar and no later than 7 days after
+`createdAt`; a daily retention job removes unaccepted raw images once they are 6 days old so none reaches the seven-day limit; withdrawal removes avatar and identification from the working folder and from the relay within 24 hours (SC-014).
 
 ## IdentityAssignment
 
@@ -100,7 +100,7 @@ flagged; an operator assignment holds until the operator changes it and is writt
 
 ## MatchAccess (on the relay)
 
-`matchId`, `passwordHash` (scrypt, salt, parameters), `createdAt`, `rotatedAt`, `status` (`open`, `ended`), `failures` per address
+`matchId`, `passwordHash` (scrypt, salt, parameters), `createdAt`, `rotatedAt`, `status` (`open`, `ended`), `accessEndedAt` (nullable), `failures` per address
 (count, next allowed time). The password itself is never stored or logged.
 
 ## EvaluationReport (Phase A)

@@ -168,8 +168,7 @@ for lower delay, larger for smoother motion.
   and front and back images with the number visible. The images come from the enrolment area's own cameras (not the match units), as
   uploads or file imports from any camera that meets the quality bar of the avatar build; they are stored in a working folder. The avatar is built by the existing
   chain (`tools/photo_ai.py`, `tools/looks_from_photo.py`, template build; features 011, 017, 019, 021) under the operator's review. When the
-  operator accepts the avatar, the build driver computes the identification data, then deletes the raw images; a daily job deletes any raw
-  image older than 7 days; withdrawing consent deletes avatar and identification data within 24 hours (SC-014).
+  operator accepts the avatar, the build driver computes the identification data, then deletes the raw images; a daily job deletes unaccepted raw images once they are 6 days old, so every image is removed before it reaches 7 days; withdrawing consent deletes avatar and identification data within 24 hours (SC-014).
 - **Rationale**: Reuses a proven avatar path; the retention rule is enforced by code and covered by tests, not by habit.
 - **Alternatives**: A separate scanning rig (heavy; the front and back views are enough for the existing pipeline).
 - **Risk**: whether the avatar chain works from enrolment photos in 3 minutes per player is unproven; the first enrolment dry run
