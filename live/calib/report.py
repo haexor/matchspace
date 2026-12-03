@@ -79,6 +79,8 @@ class Calibration:
 
 
 def save(record, path):
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
     files.write_json(path, {
         "unitId": record.unit_id, "matchId": record.match_id, **record.pose.to_dict(), "pitch": {"length": record.pitch[0], "width": record.pitch[1]},
         "report": record.report.to_dict(), "validFrom": record.valid_from, "validTo": record.valid_to, "drift": record.drift}, indent=2)
