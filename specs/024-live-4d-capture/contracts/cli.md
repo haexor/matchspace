@@ -19,12 +19,13 @@ feeds a recorded video through the same analysis as a camera would, so fusion, r
 ## Calibration (`live/calib`)
 
 ```text
-python -m live.calib intrinsics IMAGES... --out FILE [--board 9x6 --square-mm 25]
-python -m live.calib extrinsics --video FILE --intrinsics FILE --out FILE [--pitch LENGTHxWIDTH]
+python -m live.calib intrinsics IMAGES... --out FILE [--board 9x6 --square-mm 25 --camera-serial SN]
+python -m live.calib extrinsics --video FILE --intrinsics FILE --out FILE [--pitch LENGTHxWIDTH] [--side minus|plus] [--along METRES] [--unit-id ID] [--match-id ID]
 python -m live.calib check --calibration FILE --video FILE
 ```
 
-`extrinsics` prints the calibration report (data-model.md) and exits 3 when the verdict is `failed`.
+`extrinsics` prints the calibration report (data-model.md) and exits 3 when the verdict is `failed`. `--side` names the touchline the camera stands behind
+(`minus`: y negative): the pitch markings look the same from both touchlines, so without it the result may be the mirrored position. `--video` may also be a still image.
 
 ## Fusion (`live/fusion`)
 
