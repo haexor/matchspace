@@ -112,9 +112,18 @@ def run(detector, images, seconds, sensors=None, clock=time.monotonic, crop_time
                             "temperatureC": sensors.temperature_c(), "powerW": sensors.power_watts()})
             last_window, window_frames = after, 0
     elapsed = clock() - start
+    # Include the final partial window in the measured run. A short run with no
+    # complete window still has no usable window measurement and therefore
+    # remains a SC-006 miss.
+    partial_window_s = elapsed - (last_window - start)
+    if windows and window_frames and partial_window_s > 0:
+        throttled_by_sensor = throttled_by_sensor or sensors.throttled()
+        windows.append({"t": round(elapsed, 1), "fps": window_frames / partial_window_s,
+                        "temperatureC": sensors.temperature_c(), "powerW": sensors.power_watts()})
     fps = [w["fps"] for w in windows]
     early = float(np.mean(fps[:EARLY_WINDOWS])) if fps else None
-    slowed = bool(fps) and len(fps) > EARLY_WINDOWS and early and fps[-1] < THROTTLE_DROP * early
+    slowed = bool(fps) and len(fps) > EARLY_WINDOWS and early and any(
+        window_fps < THROTTLE_DROP * early for window_fps in fps[EARLY_WINDOWS:])
     temps = [w["temperatureC"] for w in windows if w["temperatureC"] is not None]
     return {
         "frames": frames, "seconds": elapsed, "fpsMean": frames / elapsed if elapsed > 0 else None,
