@@ -46,8 +46,8 @@ def encode(seg):
         raise SegmentError(f"a segment holds 1 to {SEGMENT_FRAMES} frames, not {frames}")
     if seg.positions.shape != (frames, entities, 3) or seg.flags.shape != (frames, entities):
         raise SegmentError("positions and flags do not match")
-    if len(seg.slots) > 255 or any(not 0 <= s <= 255 for s in seg.slots):
-        raise SegmentError("slots are 0 to 255, at most 255 present players")
+    if len(seg.slots) > 255 or any(not isinstance(s, int) or isinstance(s, bool) or not 0 <= s <= 255 or s >= entities for s in seg.slots):
+        raise SegmentError("slots must refer to entities in the segment, with at most 255 present players")
     pos = np.where(np.isnan(seg.positions), NOT_CAPTURED, np.clip(np.round(seg.positions / POSITION_SCALE), -32767, 32767)).astype("<i2")
     parts = [b"", bytes(seg.slots), pos.tobytes(), np.ascontiguousarray(seg.flags, dtype=np.uint8).tobytes()]
     flags = 0
@@ -71,6 +71,8 @@ def decode(raw):
         raise SegmentError("not a live scene segment")
     if version > VERSION:
         raise SegmentError(f"segment version {version} is newer than {VERSION}")
+    if not 1 <= frames <= SEGMENT_FRAMES:
+        raise SegmentError(f"a segment holds 1 to {SEGMENT_FRAMES} frames, not {frames}")
     has_poses = bool(flags & _POSES_PRESENT)
     n_pos, n_flag, n_pose = frames * entities * 3, frames * entities, frames * players * JOINTS * 3
     expected = _HEADER.size + players + n_pos * 2 + n_flag + (n_pose * 2 if has_poses else 0)
@@ -78,6 +80,8 @@ def decode(raw):
         raise SegmentError(f"segment has {len(raw)} bytes, expected {expected}")
     at = _HEADER.size
     slots = list(raw[at:at + players])
+    if any(slot >= entities for slot in slots):
+        raise SegmentError("slots must refer to entities in the segment")
     at += players
     pos = np.frombuffer(raw, "<i2", n_pos, at).reshape(frames, entities, 3)
     at += n_pos * 2

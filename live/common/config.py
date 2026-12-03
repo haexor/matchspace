@@ -35,7 +35,16 @@ class Config:
         return value
 
     def __str__(self):
-        shown = {name: ("<set>" if getattr(self, name) else None) if name.endswith("_key") else getattr(self, name) for name in _NAMES}
+        shown = {}
+        for name in _NAMES:
+            value = getattr(self, name)
+            if name.endswith("_key"):
+                value = "<set>" if value else None
+            elif name == "relay_url" and isinstance(value, str):
+                scheme, separator, rest = value.partition("://")
+                if separator and "@" in rest:
+                    value = f"{scheme}://***@{rest.rsplit('@', 1)[1]}"
+            shown[name] = value
         return f"Config({shown})"
 
     __repr__ = __str__

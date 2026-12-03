@@ -1,4 +1,6 @@
 """Unit <-> fusion messages (contracts/unit-protocol.md): MessagePack maps with a type `t` and a protocol version `v`."""
+import math
+
 import msgpack
 
 PROTOCOL_VERSION = 1
@@ -36,18 +38,33 @@ class VersionError(MessageError):
 def _limit(msg):
     """Applies the content limits in place: at most MAX_PERSONS persons (most confident first), no crop over MAX_CROP_BYTES."""
     persons = msg.get("persons")
-    if msg["t"] == "result" and isinstance(persons, list) and len(persons) > MAX_PERSONS:
-        msg["persons"] = sorted(persons, key=lambda p: -p.get("conf", 0))[:MAX_PERSONS]
+    if msg["t"] == "result":
+        if not isinstance(persons, list) or any(not isinstance(person, dict) for person in persons):
+            raise MessageError("result persons must be a list of maps")
+        if len(persons) > MAX_PERSONS:
+            for person in persons:
+                confidence = person.get("conf", 0)
+                if isinstance(confidence, bool) or not isinstance(confidence, (int, float)) or not math.isfinite(confidence):
+                    raise MessageError("person confidence must be a finite number")
+            msg["persons"] = sorted(persons, key=lambda p: -p.get("conf", 0))[:MAX_PERSONS]
     if msg["t"] == "crops":
-        for item in msg["items"]:
-            if len(item.get("jpeg", b"")) > MAX_CROP_BYTES:
-                raise MessageError(f"crop of {len(item['jpeg'])} bytes is over the {MAX_CROP_BYTES} byte limit")
+        items = msg["items"]
+        if not isinstance(items, list) or any(not isinstance(item, dict) for item in items):
+            raise MessageError("crops items must be a list of maps")
+        for item in items:
+            jpeg = item.get("jpeg", b"")
+            if not isinstance(jpeg, bytes):
+                raise MessageError("crop jpeg must be bytes")
+            if len(jpeg) > MAX_CROP_BYTES:
+                raise MessageError(f"crop of {len(jpeg)} bytes is over the {MAX_CROP_BYTES} byte limit")
 
 
 def _check(msg):
     if not isinstance(msg, dict):
         raise MessageError("a message is a map")
     kind = msg.get("t")
+    if not isinstance(kind, str):
+        raise MessageError("message type must be a string")
     if kind not in REQUIRED:
         raise MessageError(f"unknown message type {kind!r}")
     version = msg.get("v")
