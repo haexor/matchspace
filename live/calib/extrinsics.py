@@ -87,7 +87,7 @@ def ground_position(pose, camera_matrix, dist_coeffs, pixels, height=0.0):
 
 def angle_between(a, b):
     """Angle in degrees between the viewing directions of two poses."""
-    cos = (np.trace(a.rotation() @ b.rotation().T) - 1) / 2
+    cos = np.dot(a.rotation()[2], b.rotation()[2])
     return float(np.degrees(np.arccos(np.clip(cos, -1, 1))))
 
 
@@ -218,13 +218,13 @@ def _grid_starts(length, width, side=None, along=None):
     """Camera positions behind the touchlines (masts 4 to 8 m out, 3 to 7 m high), looking across the pitch. side (-1 or +1) is the
     touchline the camera stands behind and along an approximate position along it; without them the whole grid is used."""
     for side in (-1, 1) if side is None else (side,):
-        for along in np.linspace(-0.4 * length, 0.4 * length, 5) if along is None else along + np.array([-8.0, 0.0, 8.0]):
+        for position_along in np.linspace(-0.4 * length, 0.4 * length, 5) if along is None else along + np.array([-8.0, 0.0, 8.0]):
             for back in (4.0, 6.0, 8.0):
                 for height in (3.0, 5.0, 7.0):
-                    eye = (along, side * (width / 2 + back), height)
+                    eye = (position_along, side * (width / 2 + back), height)
                     for shift in (-15.0, 0.0, 15.0):
                         for depth in (6.0, 18.0, 30.0, 40.0):
-                            yield look_at_pose(eye, (along + shift, side * (width / 2 - depth), 0.0))
+                            yield look_at_pose(eye, (position_along + shift, side * (width / 2 - depth), 0.0))
 
 
 def _score(pose, level, camera_matrix, points):
