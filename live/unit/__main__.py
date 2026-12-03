@@ -41,6 +41,9 @@ def _record(args, source_factory, muxer_factory, stop):
                 rec.write(frame)
                 if stop.is_set():
                     break
+            else:
+                if not stop.is_set():
+                    return 1
     finally:
         rec.close()
     return 0
@@ -58,7 +61,7 @@ def main(argv=None, source_factory=_camera, muxer_factory=None, stop=None):
             signal.signal(sig, stop.set)
     try:
         return _record(args, source_factory, muxer_factory, stop)
-    except (capture.CameraControlError, OSError, RuntimeError) as exc:
+    except (capture.CameraControlError, OSError, RuntimeError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
 
