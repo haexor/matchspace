@@ -39,9 +39,9 @@ US1 = Phase A, US2 = Phase B, US3 = Phase C, US4 = Phase D, US5 = Phase E.
 
 **Purpose**: Directory skeleton, requirement sets, configuration names
 
-- [ ] T001 Create the package skeleton `live/{common,unit,calib,fusion,enrol,relay,eval,requirements}/__init__.py` and `tests/live/__init__.py` per plan.md Project Structure
-- [ ] T002 [P] Write `live/pyproject.toml` with pinned optional-dependency extras per role (`unit`, `fusion`, `relay`, `enrol`, `eval`) (R16, plan Technical Context; the constitution asks for `pyproject.toml` in distributable projects); a board extra is added by T028
-- [ ] T003 [P] Add the variable names `LIVE_OPERATOR_KEY`, `LIVE_UNIT_KEY`, `LIVE_RELAY_URL`, `LIVE_RELAY_DATA`, `LIVE_RELAY_PORT`, `LIVE_MAX_VIEWERS` (default 500) to `.env.example` without values (contracts/relay.md, contracts/unit-protocol.md)
+- [x] T001 Create the package skeleton `live/{common,unit,calib,fusion,enrol,relay,eval}/__init__.py` (the per-role requirement sets are the extras of T002, so no `requirements` package) and `tests/live/__init__.py` per plan.md Project Structure
+- [x] T002 [P] Write `live/pyproject.toml` with pinned optional-dependency extras per role (`unit`, `fusion`, `relay`, `enrol`, `eval`) (R16, plan Technical Context; the constitution asks for `pyproject.toml` in distributable projects); a board extra is added by T028
+- [x] T003 [P] Add the variable names `LIVE_OPERATOR_KEY`, `LIVE_UNIT_KEY`, `LIVE_RELAY_URL`, `LIVE_RELAY_DATA`, `LIVE_RELAY_PORT`, `LIVE_MAX_VIEWERS` (default 500) to `.env.example` without values (contracts/relay.md, contracts/unit-protocol.md)
 
 ---
 
@@ -51,13 +51,13 @@ US1 = Phase A, US2 = Phase B, US3 = Phase C, US4 = Phase D, US5 = Phase E.
 
 **⚠️ CRITICAL**: No story work can begin until this phase is complete
 
-- [ ] T004 [P] Unit protocol messages in `live/common/messages.py` with tests in `tests/live/test_messages.py`: `hello`, `result`, `health`, `snapshot`, `crops`, `event`, `ack`, `control`, `config` as MessagePack maps with `t` and `v` (contracts/unit-protocol.md); reject a message over 256 kB; truncate more than 40 persons per result by confidence; reject a higher major `v`; refuse a `crops` item over 60 kB
-- [ ] T005 [P] Time base in `live/common/timebase.py` with tests in `tests/live/test_timebase.py`: UTC nanoseconds, per-unit offset and drift model fitted from two marks, conversion unit time to fusion time (data-model.md Unit.clock)
-- [ ] T006 [P] Frame-source interface in `live/common/frame_source.py` with tests in `tests/live/test_frame_source.py`: one interface, two sources (V4L2 camera, recorded file for replay); each frame carries a number and a capture time; the test builds a small synthetic video itself
-- [ ] T007 [P] Configuration loader in `live/common/config.py` with tests in `tests/live/test_config.py`: reads the `LIVE_*` variables, refuses to read secrets from files in the repository, never prints a secret
-- [ ] T008 [P] Live scene segment codec in `live/common/segment.py` with tests in `tests/live/test_segment.py`: encode and decode exactly as contracts/live-scene.md (magic `MSLS`, version 1, `segmentFrames` 5, positions int16 scale 0.01 with `-32768` for not captured, flag plane bit 0 inferred, bit 1 late-corrected, bit 2 not tracked, poses int16 in millimetres, present-player slot list); round trip, sentinel, shorter last segment, size under 1 MB
-- [ ] T009 [P] Atomic file writes and rotating files for units in `live/common/files.py` with tests in `tests/live/test_files.py` (the unit must not import `tools/atomic_write.py`)
-- [ ] T010 [P] Health record and warning rules in `live/common/health.py` with tests in `tests/live/test_health.py`: fields `batteryPercent`, `batteryMinutesLeft`, `storageFreeGB`, `temperatureC`, `analysisFps`, `droppedFrames`, `outboxSeconds`, `linkRttMs`; warn at battery below 20 %, storage below 10 GB, temperature above the board's throttle point minus 5 °C, analysis below 10 fps, outbox above 60 s; unit lost after 10 s without a record (data-model.md)
+- [x] T004 [P] Unit protocol messages in `live/common/messages.py` with tests in `tests/live/test_messages.py`: `hello`, `result`, `health`, `snapshot`, `crops`, `event`, `ack`, `control`, `config` as MessagePack maps with `t` and `v` (contracts/unit-protocol.md); reject a message over 256 kB; truncate more than 40 persons per result by confidence; reject a higher major `v`; refuse a `crops` item over 60 kB
+- [x] T005 [P] Time base in `live/common/timebase.py` with tests in `tests/live/test_timebase.py`: UTC nanoseconds, per-unit offset and drift model fitted from two marks, conversion unit time to fusion time (data-model.md Unit.clock)
+- [x] T006 [P] Frame-source interface in `live/common/frame_source.py` with tests in `tests/live/test_frame_source.py`: one interface, two sources (V4L2 camera, recorded file for replay); each frame carries a number and a capture time; the test builds a small synthetic video itself
+- [x] T007 [P] Configuration loader in `live/common/config.py` with tests in `tests/live/test_config.py`: reads the `LIVE_*` variables, refuses to read secrets from files in the repository, never prints a secret
+- [x] T008 [P] Live scene segment codec in `live/common/segment.py` with tests in `tests/live/test_segment.py`: encode and decode exactly as contracts/live-scene.md (magic `MSLS`, version 1, `segmentFrames` 5, positions int16 scale 0.01 with `-32768` for not captured, flag plane bit 0 inferred, bit 1 late-corrected, bit 2 not tracked, poses int16 in millimetres, present-player slot list); round trip, sentinel, shorter last segment, size under 1 MB
+- [x] T009 [P] Atomic file writes and rotating files for units in `live/common/files.py` with tests in `tests/live/test_files.py` (the unit must not import `tools/atomic_write.py`)
+- [x] T010 [P] Health record and warning rules in `live/common/health.py` with tests in `tests/live/test_health.py`: fields `batteryPercent`, `batteryMinutesLeft`, `storageFreeGB`, `temperatureC`, `analysisFps`, `droppedFrames`, `outboxSeconds`, `linkRttMs`; warn at battery below 20 %, storage below 10 GB, temperature above the board's throttle point minus 5 °C, analysis below 10 fps, outbox above 60 s; unit lost after 10 s without a record (data-model.md)
 
 **Checkpoint**: Foundation ready — story work can begin
 
