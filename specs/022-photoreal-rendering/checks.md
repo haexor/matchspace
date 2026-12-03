@@ -91,7 +91,31 @@ _pending_
 
 ## US4 camera look
 
-_pending_
+2026-12-03, branch `022-camera-look` (on top of `022-skin-light`), part a (softness, grain, bloom, vignette, depth of field; motion blur
+not yet):
+
+`tools/camera_look.py veo-szene-nah-ki` (SC-004), 10 calibration frames, both lenses, 16.4 M free pitch pixels:
+
+| Measure | Video | Render, look off | Render, chosen look | Within 25 % | Chosen |
+|---|---|---|---|---|---|
+| Sharpness (edge-weighted fine / coarse gradient energy) | 6.73 | 3.75 | 3.75 | no | softness 0 |
+| Noise (trimmed sd of the high-pass on flat turf) | 0.0087 | 0.0020 | 0.0087 | yes | noise 0.01 |
+| Corner falloff | | | | | vignette 0.016 |
+
+- The render is softer than the video, not sharper: at a pitch line the video goes from turf to white in 1–2 px, the render in 3–4 px,
+  and the video's line has texture. Lens softness can only move away from the video; it stays 0. Part of the render's softness comes
+  from the measurement itself (the render is resampled into the lens geometry), which the viewer does not do. A sharpening like the
+  camera's would close the gap (unsharp mask, amount 3 at σ 1.2 in this measure); not built, offered to the owner.
+- Bloom and depth of field have no measure and keep their defaults; at broadcast distance under an overcast sky neither changes the
+  picture (mean change 0.02 of 255).
+
+| Gate | Result |
+|---|---|
+| Frame time NVIDIA, look on (measured values) | standard 16.2 ms (without 14.4), high 27.6 ms (without 19.9; mostly the depth of field's second scene render) |
+| Fidelity report against baseline | worse: none (unchanged against US2: the look is off for the fidelity hook) |
+| Grain pattern | the first hash left column stripes; replaced by an integer hash (PCG), checked on crops |
+
+- Owner verdict: _pending_
 
 ## US5 soft shadows
 
