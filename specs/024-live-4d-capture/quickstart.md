@@ -10,15 +10,15 @@ and the viewer tests with `nix develop --command pnpm -C web test`.
 
 1. Per camera: `python -m live.calib intrinsics IMAGES... --out intrinsics-U1.json` (once per lens).
 2. At the pitch, set up the two units outside the touchlines on masts and start the time service (chrony). Before the match, make a short
-   setup recording from each camera with the pitch lines visible using `python -m live.unit record --device DEV --out setup-U1 --unit-id U1` (and U2), then stop it.
-3. Run `python -m live.calib extrinsics --video setup-U1/video.mkv --intrinsics intrinsics-U1.json --out cal-U1.json` (and U2); every
-   report must show verdict `ok` before the match recording begins.
-4. Record the match with `python -m live.unit record --device DEV --out rec-U1 --unit-id U1` on each unit. Show the flash or running clock
-   to both cameras at the start and at the end.
-5. After the match, run `python -m live.calib check --calibration cal-U1.json --video rec-U1/video.mkv` for each unit to report calibration
-   drift; weak or failed sections are excluded from live positions until recalibrated.
+   setup recording from each camera with the pitch lines visible using `python -m live.unit record --device DEV --out setup-U1 --unit-id U1` (and U2), then stop it. The recorder writes `setup-U1/U1/rec-000000.mkv` and `index.csv`.
+3. Run `python -m live.calib extrinsics --video setup-U1/U1/rec-000000.mkv --intrinsics intrinsics-U1.json --out cal-U1.json --unit-id U1 --side minus` (and U2 with
+   `--side plus`); every report must show verdict `ok` before the match recording begins.
+4. Record the match with `python -m live.unit record --device DEV --out rec-U1 --unit-id U1` on each unit. Show a flash (a white phone screen or a torch)
+   to both cameras at the start and at the end; the evaluation finds it in the recordings. `docs/live-capture/README.md` has the whole set-up.
+5. After the match, compare the first and the last minute of each recording against the calibration. The command `python -m live.calib check --calibration cal-U1.json --video rec-U1/U1/rec-000000.mkv`
+   arrives with the drift check (task T036); weak or failed sections are then excluded from live positions until recalibrated.
 6. Put a person on marked positions during warm-up and write their pitch coordinates into a reference file.
-7. `python -m live.eval report --recordings rec-U1/video.mkv rec-U2/video.mkv --calibrations cal-U1.json cal-U2.json --reference ref.json --board NAME --out report-NAME.json`
+7. `python -m live.eval report --recordings rec-U1/U1 rec-U2/U2 --calibrations cal-U1.json cal-U2.json --intrinsics intrinsics-U1.json intrinsics-U2.json --reference ref.json --board NAME --model MODEL.onnx --out report-NAME.json`
    on each candidate board, then `python -m live.eval compare report-*.json`.
 
 **Expected**: each recording covers the whole match with at most 1 s missing in total (SC-002); the time offset between the units is
