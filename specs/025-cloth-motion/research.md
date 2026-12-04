@@ -30,6 +30,11 @@ The measured cost (benchmark, 2026-12-04):
 
 Edge length over rest length was 0.90–1.06 (5th to 95th percentile).
 
+**Maximum distance is soft by a few millimetres**: in every iteration Jolt clamps each point to its maximum distance, and then applies
+the edge and long-range constraints. Where the skinned shape is stretched (at a bending joint), these push a point 2–5 mm back out. This
+holds for any edge compliance (0 to 1e-3, measured on a swinging tube, 2026-12-04). Points with maximum distance 0 stay exactly in place.
+The slack is accepted as the engine's behaviour (`MAX_DISTANCE_SLACK` = 6 mm, spec SC-004) instead of an extra clamp of our own.
+
 **Rationale**: Jolt is maintained (release 2026-11-21) and built for game characters: the skinned constraint is meant for exactly this. It
 ships as a ready WebAssembly package with TypeScript types, and its licence is MIT. It has no build of our own and no licence beyond the
 MIT notice (FR-007).
