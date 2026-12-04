@@ -6,6 +6,7 @@ import type { Quality } from '~/lib/scene/quality'
 defineProps<{
   on: boolean
   offered: boolean
+  failed: boolean
   quality: Quality
 }>()
 const emit = defineEmits<{ change: [boolean] }>()
@@ -18,7 +19,10 @@ const { t } = useI18n({ useScope: 'global' })
       <ShadcnSwitch id="cloth-motion" :model-value="on" :disabled="!offered" @update:model-value="emit('change', Boolean($event))" />
       {{ t('viewer.cloth.label') }}
     </ShadcnLabel>
-    <p v-if="!offered" class="text-xs text-muted-foreground">
+    <p v-if="failed" class="text-xs text-muted-foreground">
+      {{ t('viewer.cloth.loadFailed') }}
+    </p>
+    <p v-else-if="!offered" class="text-xs text-muted-foreground">
       {{ t('viewer.cloth.unavailable', { level: t(`scene.quality.level.${quality}`) }) }}
     </p>
   </div>

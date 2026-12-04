@@ -122,11 +122,11 @@ describe('one player\'s cloth', () => {
     const player = scene.add(f)
     let time = 10
     for (let k = 0; k < 20; k++, time += 1 / RATE) {
-      f.root.position.x = 5 * (time - 10)
+      f.root.position.z = 5 * (time - 10)
       scene.advance(time)
     }
     expect(Math.abs(hemLead(player, f, hem))).toBeGreaterThan(0)
-    f.root.position.x = 40
+    f.root.position.z = 40
     scene.advance(time + 3)                                               // a jump of 3 s
     expect(Math.abs(hemLead(player, f, hem))).toBeLessThan(1e-4)
     scene.remove(player)

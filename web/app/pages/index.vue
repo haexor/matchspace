@@ -25,6 +25,7 @@ import type { Stage } from '~/composables/useThreeStage'
 /** The match viewer: the scene of a match with the original video below it, and the controls at the bottom.
  *  ui=0 leaves only the scene (for videos); the scene itself is imperative (lib/scene/match-scene.ts). */
 const { t } = useI18n({ useScope: 'global' })
+const router = useRouter()
 const route = useRoute()
 const q = parseMatchQuery(route.query)
 useHead({ title: () => t('viewer.title') })
@@ -67,13 +68,18 @@ function onFilm(all: boolean | null, part: LookPart | null, on: boolean): void {
 // ---------- Cloth motion (025): address over the viewer's stored choice over on; only where the level offers it, never for the fidelity hook ----------
 const clothOffered = effects.cloth && !q.fidelity
 const clothStored = ref(q.ui ? loadStoredCloth(storage) : null)
+const clothChoice = ref<boolean | null>(null) // selection overrides the address for this session and is written back to it
 const clothFailed = ref(false) // the engine could not be loaded: the bound kit stays and the switch is off
-const clothOn = computed(() => !clothFailed.value && resolveCloth({ offered: clothOffered, address: q.cloth, stored: clothStored.value }))
+const clothOn = computed(() => !clothFailed.value && (clothChoice.value ?? resolveCloth({ offered: clothOffered, address: q.cloth, stored: clothStored.value })))
 watch(clothOn, (on) => scene.value?.setCloth(on))
 
 /** The cloth switch: applies at once and is kept for this viewer. */
 function onCloth(on: boolean): void {
+  clothChoice.value = on
   clothStored.value = on
+  void router.replace({ query: { ...route.query, cloth: on ? '1' : '0' } }).catch((cause) => {
+    console.error('the cloth address could not be updated', cause)
+  })
   try {
     saveStoredCloth(storage, on)
   } catch (cause) {
@@ -268,7 +274,7 @@ useEventListener(window, 'keydown', (e: KeyboardEvent) => {
           @top-view="scene?.topView()"
         >
           <CameraLookPanel :parts="parts" :all="filmAll" :effects="effects" :quality="q.quality" @change="onFilm" />
-          <ClothSwitch :on="clothOn" :offered="clothOffered && !clothFailed" :quality="q.quality" @change="onCloth" />
+          <ClothSwitch :on="clothOn" :offered="clothOffered && !clothFailed" :failed="clothFailed" :quality="q.quality" @change="onCloth" />
         </TransportBar>
       </div>
     </template>

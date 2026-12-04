@@ -76,8 +76,8 @@ export class ClothPlayer {
   private placed = false
   private pendingReset = true
   private enabled = false
+  private displayedFrames = 0
   private shownFrames = 0
-  private simulatedFrames = 0
   /** Where the page took the figure's motion over the ground out (the compare page keeps the player in the middle): the cloth moves with
    *  it added, so it still feels the player stop and turn; the offsets do not depend on it. */
   readonly carry = new THREE.Vector3()
@@ -89,8 +89,8 @@ export class ClothPlayer {
         previous: floats(), shown: floats(), points: floats(), normals: floats(), skinnedNormals: floats(),
         neighbours: neighboursOf(garment.mesh.indices, count), free: Uint32Array.from({ length: count }, (_, v) => v).filter((v) => garment.mesh.maxDistance[v]! > 0),
         guard: guardOf(garment.mesh), scratch: floats(), texture: new PointTexture(count) }
-    })
-    this.all = Uint32Array.from({ length: Math.max(...this.live.map((l) => l.skinned.length / 3)) }, (_, v) => v)
+    }).filter((l) => l.part.mesh.positions.length > 0)
+    this.all = Uint32Array.from({ length: Math.max(0, ...this.live.map((l) => l.skinned.length / 3)) }, (_, v) => v)
     this.matrices = new Float32Array(16 * figure.shirt.skeleton.bones.length)
     for (const l of this.live) {
       l.garment.uniforms.clothPoints.value = l.texture.texture
@@ -101,14 +101,22 @@ export class ClothPlayer {
   /** Cloth on or off for this player. On: the bodies are made and placed on the skinned kit at the next frame; off: the bound kit at once. */
   setEnabled(on: boolean): void {
     if (on === this.enabled) return
-    this.enabled = on
     if (on) {
-      this.live.forEach((l) => {
-        l.body = this.world.addCloth(l.part.mesh)
+      const made: Array<[Live, ClothBody]> = []
+      try {
+        for (const l of this.live) made.push([l, this.world.addCloth(l.part.mesh)])
+      } catch (cause) {
+        for (const [, body] of made) body.remove()
+        throw cause
+      }
+      for (const [l, body] of made) {
+        l.body = body
         l.simulated = new Float32Array(l.part.mesh.positions.length)
-      })
+      }
+      this.enabled = true
       this.pendingReset = true
     } else {
+      this.enabled = false
       for (const l of this.live) {
         l.body?.remove()
         l.body = null
@@ -140,15 +148,17 @@ export class ClothPlayer {
   /** Before the world steps: this frame's pose; the bodies follow it when the world steps this frame (`stepping`) or when they are placed
    *  on it (`hard`, as after a seek, or a reset of this player). */
   skin(hard: boolean, stepping: boolean): void {
-    this.shownFrames++
     this.collect = false
     if (!this.enabled) return
     this.updateMatrices()
     const place = hard || this.pendingReset
     if (!stepping && !place) return
-    for (const l of this.live) l.body?.skin(this.matrices, place)
+    for (const l of this.live) {
+      skinPoints(l.garment.mesh, this.matrices, this.all.subarray(0, l.skinned.length / 3), l.skinned)
+      l.body?.skin(this.matrices, place)
+    }
     this.pendingReset = false
-    this.collect = true
+    this.collect = place || stepping
     this.placed = place
   }
 
@@ -158,14 +168,12 @@ export class ClothPlayer {
    * last two steps at `alpha` (0…1, the part of a step since the last one). Showing the simulated points themselves had left the free cloth
    * standing between steps while the body moved on, and made it flicker.
    */
-  read(alpha = 1): void {
+  read(alpha = 1, collectSample = false): void {
     if (!this.enabled) return
-    if (this.collect) this.simulatedFrames++
-    const t = Math.min(1, Math.max(0, alpha))
-    for (const l of this.live) {
-      if (!l.body) continue
-      skinPoints(l.garment.mesh, this.matrices, this.all.subarray(0, l.skinned.length / 3), l.skinned)
-      if (this.collect) {
+    if (collectSample) {
+      if (!this.collect) return
+      for (const l of this.live) {
+        if (!l.body) continue
         l.body.points(l.simulated)
         l.previous.set(l.offset)
         l.part.map.forEach((v, k) => {
@@ -175,6 +183,13 @@ export class ClothPlayer {
         keepOutside(l.guard, l.garment.mesh.indices, l.skinned, l.offset)
         if (this.placed) l.previous.set(l.offset)
       }
+      return
+    }
+    this.shownFrames++
+    const t = Math.min(1, Math.max(0, alpha))
+    for (const l of this.live) {
+      if (!l.body) continue
+      skinPoints(l.garment.mesh, this.matrices, this.all.subarray(0, l.skinned.length / 3), l.skinned)
       for (let i = 0; i < l.shown.length; i++) {
         l.shown[i] = l.previous[i]! + t * (l.offset[i]! - l.previous[i]!)
         l.points[i] = l.skinned[i]! + l.shown[i]!
@@ -187,11 +202,12 @@ export class ClothPlayer {
       l.garment.uniforms.clothLevel.value = 1
     }
     this.collect = false
+    if (this.live.some((l) => l.body)) this.displayedFrames++
   }
 
   /** Share of the shown frames in which the cloth was simulated. */
   simulatedShare(): number {
-    return this.shownFrames ? this.simulatedFrames / this.shownFrames : 0
+    return this.shownFrames ? this.displayedFrames / this.shownFrames : 0
   }
 
   /** The shown positions (world) of some vertices of a garment of this player, as the shader places them: skinned plus the cloth's offset
@@ -258,7 +274,11 @@ export class ClothScene {
     const began = performance.now()
     const { steps, reset } = advance(this.clock, time, playing)
     for (const p of this.players) p.skin(reset, steps > 0)
-    for (let s = 0; s < steps; s++) this.world.step(1 / RATE)
+    for (let s = 0; s < steps; s++) {
+      this.world.step(1 / RATE)
+      for (const p of this.players) p.read(1, true)
+    }
+    if (steps === 0) for (const p of this.players) p.read(1, true)
     const alpha = this.clock.carry * RATE // the part of a step since the last one
     for (const p of this.players) p.read(alpha)
     return performance.now() - began

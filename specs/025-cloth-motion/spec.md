@@ -184,18 +184,19 @@ frame for stretch beyond the limit, points beyond their maximum distance, and mi
   The maximum distance MUST be largest at hem, sleeve ends and shorts legs, and zero at collar, shoulders and waistband.
 - **FR-002**: The fabric MUST respond to the player's motion with follow-through and settling (inertia and gravity), not only with a
   fixed offset.
-- **FR-003**: The body MUST push the fabric out. No body part covered by a garment may come through it beyond today's measured state,
-  per player and per garment.
+- **FR-003**: No body part covered by a garment may come through it beyond today's measured state, per player and per garment. This
+  acceptance requirement is independent of the collision method used to meet it.
 - **FR-004**: The shirt MUST lie over the shorts in every frame: no shorts point covered by the shirt may come out through it. This
   includes the hip crease, where it fails today.
 - **FR-005**: The fabric MUST NOT stretch or shrink beyond a fixed limit, so it does not look like rubber, and MUST NOT tear, show holes
   or slits, or turn inside out. The limit: an edge's length may differ from its rest length by at most 5 percentage points more than the
   same edge in the bound kit of the same frame. The bound kit already stretches by about 12 % (95th percentile) where the skeleton
   binding deforms it.
-- **FR-006**: The kit MUST be prepared once per body type and garment from the shared kit, with the maximum distances and body volumes
-  derived from the template. It MUST work for every player without per-player setup.
-- **FR-007**: The cloth computation MUST come from an existing, maintained cloth engine, used as intended (maximum distance, body volumes,
-  layer order), and not from hand-built per-case corrections. Its licence MUST allow use and redistribution in this project and in the
+- **FR-006**: The kit MUST be prepared once per body type and garment from the shared kit, with maximum distances and collision geometry
+  derived from the template. It MUST work for every player without per-player setup. For US2, the collision guard follows the skinned
+  garment surface; body-volume capsules are deferred because the measured prototype destabilized the cloth (research R11).
+- **FR-007**: The cloth computation MUST come from an existing, maintained cloth engine, used as intended (maximum distance and layer
+  order), and not from hand-built per-case corrections. Its licence MUST allow use and redistribution in this project and in the
   later vereinsfunk integration, and its required notices MUST ship with the viewer.
 
 **Viewer**
@@ -230,11 +231,11 @@ frame for stretch beyond the limit, points beyond their maximum distance, and mi
   - the moving mesh;
   - the maximum distance per point;
   - how fabric points are tied to the bound mesh;
-  - the body volumes and which bones carry them;
+  - the collision geometry that keeps cloth outside the body;
   - the layer order.
 
   It is built once from the template.
-- **Body volume**: a simple shape (a capsule or a sphere) on a bone that the fabric may not enter. Tried and dropped in US2 (research R4): the fabric is kept outside the skinned garment instead.
+- **Body-volume capsule**: a simple shape on a bone that cloth collision can use. Deferred in US2 after the measured prototype destabilized the cloth; the current implementation keeps cloth outside the skinned garment instead (research R11).
 - **Cloth state**: per shown player, the current fabric positions and velocities. It is reset to the bound place on a seek, scene change
   or entry.
 - **Cloth report**: the numbers of FR-013 for one scene, with cloth motion off and on.
