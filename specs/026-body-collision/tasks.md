@@ -24,13 +24,13 @@ implementation. The Python and TypeScript formulas share the fixture `tests/fixt
 
 **Purpose**: The record file and the worktree's local links.
 
-- [ ] T001 Create `specs/026-body-collision/checks.md`. It holds numbers only, one section each for:
+- [x] T001 Create `specs/026-body-collision/checks.md`. It holds numbers only, one section each for:
   - the graphify outcome (copy of the research R1 table);
   - the fit of the body model per preset (US1, SC-007);
   - the baseline (US1);
   - the correction (US2);
   - the viewer (US3).
-- [ ] T002 Prepare the worktree for local runs (all links git-ignored, none committed):
+- [x] T002 Prepare the worktree for local runs (all links git-ignored, none committed):
   - `.venv` as a link to the main checkout's environment;
   - `pnpm -C web install`;
   - `web/data` and `web/models` as links to the main checkout's folders.
@@ -42,13 +42,13 @@ implementation. The Python and TypeScript formulas share the fixture `tests/fixt
 
 **Purpose**: The test helper the removed module leaves behind, and the shared fixture.
 
-- [ ] T003 [P] Move the standing test pose `standing` from `tests/test_pose_selfcontact.py` into `tests/helpers.py`, and import it from
+- [x] T003 [P] Move the standing test pose `standing` from `tests/test_pose_selfcontact.py` into `tests/helpers.py`, and import it from
   there in:
   - `tests/test_pose_selfcontact.py`;
   - `tests/test_body_volumes.py`;
   - `tests/test_contact_measure.py`.
   This frees the removal of `pose_selfcontact` in US2.
-- [ ] T004 [P] Create `tests/fixtures/body-model.json` ([contract body-model](contracts/body-model.md), "Placing it on a player"). It
+- [x] T004 [P] Create `tests/fixtures/body-model.json` ([contract body-model](contracts/body-model.md), "Placing it on a player"). It
   holds a small body model with:
   - one tapered capsule per leg part;
   - one hand with `share` beyond 1;

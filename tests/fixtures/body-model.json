@@ -1,0 +1,784 @@
+{
+ "about": "Shared fixture of tools/body_model.py and web/app/lib/scene/body-model.ts (specs/026-body-collision/contracts/body-model.md): a body model, joint sets and the values worked out by hand. Axes: m, z up, front is -y.",
+ "model": {
+  "version": 1,
+  "legLength": 0.8,
+  "parts": [
+   {
+    "name": "upperArm.l",
+    "kind": "taperedCapsule",
+    "from": "lShoulder",
+    "to": "lElbow",
+    "share": [
+     0,
+     1
+    ],
+    "radius": [
+     0.05,
+     0.04
+    ]
+   },
+   {
+    "name": "foreArm.l",
+    "kind": "taperedCapsule",
+    "from": "lElbow",
+    "to": "lWrist",
+    "share": [
+     0,
+     1
+    ],
+    "radius": [
+     0.04,
+     0.03
+    ]
+   },
+   {
+    "name": "hand.l",
+    "kind": "capsule",
+    "from": "lElbow",
+    "to": "lWrist",
+    "share": [
+     1.0,
+     1.4
+    ],
+    "radius": [
+     0.03,
+     0.03
+    ]
+   },
+   {
+    "name": "thigh.l",
+    "kind": "capsule",
+    "from": "lHip",
+    "to": "lKnee",
+    "share": [
+     0,
+     1
+    ],
+    "radius": [
+     0.06,
+     0.06
+    ]
+   },
+   {
+    "name": "shin.l",
+    "kind": "taperedCapsule",
+    "from": "lKnee",
+    "to": "lAnkle",
+    "share": [
+     0,
+     1
+    ],
+    "radius": [
+     0.05,
+     0.03
+    ]
+   },
+   {
+    "name": "foot.l",
+    "kind": "capsule",
+    "from": "lHeel",
+    "to": "lToe",
+    "share": [
+     0,
+     1
+    ],
+    "radius": [
+     0.03,
+     0.03
+    ]
+   },
+   {
+    "name": "upperArm.r",
+    "kind": "taperedCapsule",
+    "from": "rShoulder",
+    "to": "rElbow",
+    "share": [
+     0,
+     1
+    ],
+    "radius": [
+     0.05,
+     0.04
+    ]
+   },
+   {
+    "name": "foreArm.r",
+    "kind": "taperedCapsule",
+    "from": "rElbow",
+    "to": "rWrist",
+    "share": [
+     0,
+     1
+    ],
+    "radius": [
+     0.04,
+     0.03
+    ]
+   },
+   {
+    "name": "hand.r",
+    "kind": "capsule",
+    "from": "rElbow",
+    "to": "rWrist",
+    "share": [
+     1.0,
+     1.4
+    ],
+    "radius": [
+     0.03,
+     0.03
+    ]
+   },
+   {
+    "name": "thigh.r",
+    "kind": "capsule",
+    "from": "rHip",
+    "to": "rKnee",
+    "share": [
+     0,
+     1
+    ],
+    "radius": [
+     0.06,
+     0.06
+    ]
+   },
+   {
+    "name": "shin.r",
+    "kind": "taperedCapsule",
+    "from": "rKnee",
+    "to": "rAnkle",
+    "share": [
+     0,
+     1
+    ],
+    "radius": [
+     0.05,
+     0.03
+    ]
+   },
+   {
+    "name": "foot.r",
+    "kind": "capsule",
+    "from": "rHeel",
+    "to": "rToe",
+    "share": [
+     0,
+     1
+    ],
+    "radius": [
+     0.03,
+     0.03
+    ]
+   },
+   {
+    "name": "trunk.pelvis",
+    "kind": "capsule",
+    "frame": {
+     "height": 0.0,
+     "left": 0.5,
+     "right": 0.5,
+     "forward": 0.0
+    },
+    "radius": [
+     0.1,
+     0.1
+    ]
+   },
+   {
+    "name": "trunk.waist",
+    "kind": "capsule",
+    "frame": {
+     "height": 0.5,
+     "left": 0.5,
+     "right": 0.5,
+     "forward": 0.0
+    },
+    "radius": [
+     0.1,
+     0.1
+    ]
+   },
+   {
+    "name": "trunk.chest",
+    "kind": "capsule",
+    "frame": {
+     "height": 0.9,
+     "left": 0.6,
+     "right": 0.6,
+     "forward": 0.01
+    },
+    "radius": [
+     0.1,
+     0.1
+    ]
+   },
+   {
+    "name": "head",
+    "kind": "sphere",
+    "centre": [
+     0.01,
+     0.02,
+     0.03
+    ],
+    "radius": [
+     0.1,
+     0.1
+    ]
+   }
+  ],
+  "touch": [
+   [
+    "trunk.pelvis",
+    "trunk.waist"
+   ],
+   [
+    "trunk.waist",
+    "trunk.chest"
+   ],
+   [
+    "trunk.pelvis",
+    "trunk.chest"
+   ],
+   [
+    "trunk.chest",
+    "head"
+   ],
+   [
+    "trunk.chest",
+    "upperArm.l"
+   ],
+   [
+    "upperArm.l",
+    "foreArm.l"
+   ],
+   [
+    "foreArm.l",
+    "hand.l"
+   ],
+   [
+    "trunk.pelvis",
+    "thigh.l"
+   ],
+   [
+    "thigh.l",
+    "shin.l"
+   ],
+   [
+    "shin.l",
+    "foot.l"
+   ],
+   [
+    "trunk.chest",
+    "upperArm.r"
+   ],
+   [
+    "upperArm.r",
+    "foreArm.r"
+   ],
+   [
+    "foreArm.r",
+    "hand.r"
+   ],
+   [
+    "trunk.pelvis",
+    "thigh.r"
+   ],
+   [
+    "thigh.r",
+    "shin.r"
+   ],
+   [
+    "shin.r",
+    "foot.r"
+   ]
+  ],
+  "fit": {}
+ },
+ "cases": [
+  {
+   "name": "standing",
+   "why": "thighs 0.1 m apart with radius 0.06: depth 0.02; feet 0.1 apart with radius 0.03: -0.04; forearm 0.2425 from the waist capsule's end: 0.04 + 0.1 - 0.2425",
+   "joints": {
+    "pelvis": [
+     0,
+     0,
+     0.9
+    ],
+    "neck": [
+     0,
+     0,
+     1.5
+    ],
+    "head": [
+     0,
+     0,
+     1.7
+    ],
+    "nose": [
+     0,
+     -0.1,
+     1.72
+    ],
+    "lShoulder": [
+     0.18,
+     0,
+     1.45
+    ],
+    "rShoulder": [
+     -0.18,
+     0,
+     1.45
+    ],
+    "lElbow": [
+     0.3,
+     0,
+     1.2
+    ],
+    "rElbow": [
+     -0.3,
+     0,
+     1.2
+    ],
+    "lWrist": [
+     0.3,
+     0,
+     0.95
+    ],
+    "rWrist": [
+     -0.3,
+     0,
+     0.95
+    ],
+    "lHip": [
+     0.05,
+     0,
+     0.9
+    ],
+    "rHip": [
+     -0.05,
+     0,
+     0.9
+    ],
+    "lKnee": [
+     0.05,
+     0,
+     0.5
+    ],
+    "rKnee": [
+     -0.05,
+     0,
+     0.5
+    ],
+    "lAnkle": [
+     0.05,
+     0,
+     0.1
+    ],
+    "rAnkle": [
+     -0.05,
+     0,
+     0.1
+    ],
+    "lHeel": [
+     0.05,
+     0.05,
+     0.02
+    ],
+    "rHeel": [
+     -0.05,
+     0.05,
+     0.02
+    ],
+    "lToe": [
+     0.05,
+     -0.15,
+     0.02
+    ],
+    "rToe": [
+     -0.05,
+     -0.15,
+     0.02
+    ]
+   },
+   "k": 1.0,
+   "parts": {
+    "thigh.l": {
+     "ends": [
+      [
+       0.05,
+       0,
+       0.9
+      ],
+      [
+       0.05,
+       0,
+       0.5
+      ]
+     ],
+     "radii": [
+      0.06,
+      0.06
+     ]
+    },
+    "hand.l": {
+     "ends": [
+      [
+       0.3,
+       0,
+       0.95
+      ],
+      [
+       0.3,
+       0,
+       0.85
+      ]
+     ],
+     "radii": [
+      0.03,
+      0.03
+     ]
+    },
+    "trunk.pelvis": {
+     "ends": [
+      [
+       0.025,
+       0,
+       0.9
+      ],
+      [
+       -0.025,
+       0,
+       0.9
+      ]
+     ],
+     "radii": [
+      0.1,
+      0.1
+     ]
+    },
+    "trunk.waist": {
+     "ends": [
+      [
+       0.0575,
+       0,
+       1.2
+      ],
+      [
+       -0.0575,
+       0,
+       1.2
+      ]
+     ],
+     "radii": [
+      0.1,
+      0.1
+     ]
+    },
+    "trunk.chest": {
+     "ends": [
+      [
+       0.1002,
+       -0.01,
+       1.44
+      ],
+      [
+       -0.1002,
+       -0.01,
+       1.44
+      ]
+     ],
+     "radii": [
+      0.1,
+      0.1
+     ]
+    },
+    "head": {
+     "ends": [
+      [
+       0.01,
+       -0.03,
+       1.72
+      ],
+      [
+       0.01,
+       -0.03,
+       1.72
+      ]
+     ],
+     "radii": [
+      0.1,
+      0.1
+     ]
+    }
+   },
+   "depths": [
+    [
+     "thigh.l",
+     "thigh.r",
+     0.02
+    ],
+    [
+     "foot.l",
+     "foot.r",
+     -0.04
+    ],
+    [
+     "foreArm.l",
+     "trunk.waist",
+     -0.1025
+    ]
+   ]
+  },
+  {
+   "name": "foot-across-shin",
+   "why": "the right foot's axis crosses 0.05 m from the middle of the left shin, where its radius is 0.04; foot radius 0.03",
+   "joints": {
+    "pelvis": [
+     0,
+     0,
+     0.9
+    ],
+    "neck": [
+     0,
+     0,
+     1.5
+    ],
+    "head": [
+     0,
+     0,
+     1.7
+    ],
+    "nose": [
+     0,
+     -0.1,
+     1.72
+    ],
+    "lShoulder": [
+     0.18,
+     0,
+     1.45
+    ],
+    "rShoulder": [
+     -0.18,
+     0,
+     1.45
+    ],
+    "lElbow": [
+     0.3,
+     0,
+     1.2
+    ],
+    "rElbow": [
+     -0.3,
+     0,
+     1.2
+    ],
+    "lWrist": [
+     0.3,
+     0,
+     0.95
+    ],
+    "rWrist": [
+     -0.3,
+     0,
+     0.95
+    ],
+    "lHip": [
+     0.05,
+     0,
+     0.9
+    ],
+    "rHip": [
+     -0.05,
+     0,
+     0.9
+    ],
+    "lKnee": [
+     0.05,
+     0,
+     0.5
+    ],
+    "rKnee": [
+     -0.05,
+     0,
+     0.5
+    ],
+    "lAnkle": [
+     0.05,
+     0,
+     0.1
+    ],
+    "rAnkle": [
+     -0.05,
+     0,
+     0.1
+    ],
+    "lHeel": [
+     0.05,
+     0.05,
+     0.02
+    ],
+    "rHeel": [
+     0.1,
+     0.1,
+     0.3
+    ],
+    "lToe": [
+     0.05,
+     -0.15,
+     0.02
+    ],
+    "rToe": [
+     0.1,
+     -0.1,
+     0.3
+    ]
+   },
+   "k": 1.0,
+   "parts": {},
+   "depths": [
+    [
+     "shin.l",
+     "foot.r",
+     0.02
+    ]
+   ]
+  },
+  {
+   "name": "hand-at-head",
+   "why": "the hand's far end (0.09, -0.03, 1.72) lies 0.08 m from the head centre; radii 0.03 and 0.1",
+   "joints": {
+    "pelvis": [
+     0,
+     0,
+     0.9
+    ],
+    "neck": [
+     0,
+     0,
+     1.5
+    ],
+    "head": [
+     0,
+     0,
+     1.7
+    ],
+    "nose": [
+     0,
+     -0.1,
+     1.72
+    ],
+    "lShoulder": [
+     0.18,
+     0,
+     1.45
+    ],
+    "rShoulder": [
+     -0.18,
+     0,
+     1.45
+    ],
+    "lElbow": [
+     0.3,
+     -0.03,
+     1.72
+    ],
+    "rElbow": [
+     -0.3,
+     0,
+     1.2
+    ],
+    "lWrist": [
+     0.15,
+     -0.03,
+     1.72
+    ],
+    "rWrist": [
+     -0.3,
+     0,
+     0.95
+    ],
+    "lHip": [
+     0.05,
+     0,
+     0.9
+    ],
+    "rHip": [
+     -0.05,
+     0,
+     0.9
+    ],
+    "lKnee": [
+     0.05,
+     0,
+     0.5
+    ],
+    "rKnee": [
+     -0.05,
+     0,
+     0.5
+    ],
+    "lAnkle": [
+     0.05,
+     0,
+     0.1
+    ],
+    "rAnkle": [
+     -0.05,
+     0,
+     0.1
+    ],
+    "lHeel": [
+     0.05,
+     0.05,
+     0.02
+    ],
+    "rHeel": [
+     -0.05,
+     0.05,
+     0.02
+    ],
+    "lToe": [
+     0.05,
+     -0.15,
+     0.02
+    ],
+    "rToe": [
+     -0.05,
+     -0.15,
+     0.02
+    ]
+   },
+   "k": 1.0,
+   "parts": {
+    "hand.l": {
+     "ends": [
+      [
+       0.15,
+       -0.03,
+       1.72
+      ],
+      [
+       0.09,
+       -0.03,
+       1.72
+      ]
+     ],
+     "radii": [
+      0.03,
+      0.03
+     ]
+    }
+   },
+   "depths": [
+    [
+     "hand.l",
+     "head",
+     0.05
+    ]
+   ]
+  }
+ ]
+}
