@@ -17,7 +17,6 @@ done
 
 Expected:
 - every glb lists `Cloth_shirt`, `Cloth_shirtLong` and `Cloth_shorts`;
-- `presets.json` has `capsules` per preset;
 - the build log names the moving points per garment (≤ 1000).
 
 ## 2. Unit tests

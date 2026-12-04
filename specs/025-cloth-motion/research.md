@@ -79,6 +79,8 @@ stays bound.
 
 ## R3 The shorts stay under the shirt by construction
 
+*Changed in US2, see R11.*
+
 **Decision**: where the shirt covers the shorts at rest, the shorts are not simulated. Their render vertices are bound to the *shirt's*
 cloth mesh, at their rest offset under it (inside the shirt by the rest gap, at least 3 mm). Below the hem, the shorts' own cloth mesh
 (the legs) moves and pushes against the thigh capsules. A band of TUCK_FADE (3 cm, as in step 1) under the hem blends the two bindings.
@@ -93,6 +95,8 @@ layers.
 - **Hiding the covered shorts**: a hole shows when the shirt lifts.
 
 ## R4 Maximum distances, back stop and body volumes
+
+*Changed in US2, see R11.*
 
 **Decision**:
 
@@ -117,6 +121,8 @@ Each capsule's radius is the 80th percentile of the body's distance from the bon
 the back stop alone is not enough (thigh lifting the hem).
 
 ## R5 Where the cloth runs and how it reaches the render mesh
+
+*Changed in US2, see R11.*
 
 **Decision**:
 - **Simulation**: a `ClothWorld` module wraps Jolt. It is behind an asynchronous step interface, so it can run on the main thread (US2) or
@@ -187,6 +193,28 @@ Cost:
 licences, linked from the page's existing licence information.
 
 **Rationale**: the MIT licence requires the notice in copies (FR-007).
+
+## R11 Changes in US2 (owner review, 2026-12-04)
+
+The first US2 build looked like the agreed design on clips at full speed, but the owner saw the fabric flutter and flicker at a quarter
+speed, holes in the thigh, legs through the shorts and the shorts through the shirt. The cloth report had measured the same (I had taken
+its numbers for a fault of the report). Measured causes and the changes:
+
+| Seen | Cause (measured) | Change |
+|---|---|---|
+| fabric flickers in slow motion | the cloth steps at 30 Hz of scene time; at a quarter speed only every eighth image had a step, and the free fabric stood still between steps while the body moved on | the shown cloth is the image's own skinned kit plus the cloth's offset from its skinned place, interpolated between the last two steps |
+| shorts through the shirt with the cloth standing still (up to 40 mm), hem points 2.5 cm off | the garments were rebuilt from the coarse cloth mesh: that lost what the viewer does to the skinned kit (the shorts take the shirt's weights under it, garment-tuck.ts) and every binding error | the garment is skinned exactly as without cloth; the shader adds the offset of the three cloth points of its binding, weighted (with no motion the kit is the bound one, bit for bit) |
+| legs through the shorts, fabric up to 27 cm off its place | body capsules are rigid on their bones; at a bending joint the skinned fabric lies inside them, and the engine applies collisions after the maximum distance | no capsules; back stop at the skinned place (distance 0, radius 0.3 m, nearly a plane) |
+| shorts through the shirt at the hip when the hem swings up | the back stop only keeps a point in front of its own skinned place; a hem below the hip's bulge slid up into it | each moving point is kept outside its garment's skinned surface near it (cloth-guard.ts): the skinned kit lies over the shorts and the body, so the fabric cannot newly enter either |
+| crumpled fabric, ragged sleeve and leg ends | free edges of 4 cm on a coarse mesh buckle one or two edges wide | maximum distances halved; the offset is smoothed over the cloth mesh (6 passes, free points only) |
+| holes in the thigh | the build removes the body 3 cm in from the garment edge | the body stays 8 cm in under the free edges (contract template-cloth) |
+
+Result on veo-szene-nah-ki (20 players, report us2-r6): body through garments as without cloth for every player; shorts through the shirt
+in 3 checked frames against 5 without cloth; held parts 0.0 cm off; swing p95 1.5-3 cm at the hem, 2-2.5 cm at the shorts legs, about
+1 cm at the sleeves.
+
+Not solved by the cloth, and not caused by it: legs crossing through each other in the poses (owner, same day; also without cloth). It
+goes to a general body-collision feature (026).
 
 ## R10 Existing artifacts (graphify, 2026-12-04)
 
