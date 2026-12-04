@@ -20,7 +20,7 @@ and `web/app/lib/scene/body-model.ts` (viewer). Fields: [data-model.md](../data-
   "parts": [
     { "name": "thigh.l", "kind": "taperedCapsule", "from": "lHip", "to": "lKnee", "share": [0.1, 1.0], "radius": [0.085, 0.055] },
     { "name": "hand.l", "kind": "taperedCapsule", "from": "lElbow", "to": "lWrist", "share": [1.0, 1.45], "radius": [0.035, 0.03] },
-    { "name": "trunk.waist", "kind": "capsule", "frame": { "between": "pelvis-chest", "height": 0.45, "left": 0.7, "right": 0.7 }, "radius": [0.1, 0.1] },
+    { "name": "trunk.waist", "kind": "capsule", "frame": { "height": 0.45, "left": 0.7, "right": 0.7, "forward": 0.01 }, "radius": [0.1, 0.1] },
     { "name": "head", "kind": "sphere", "centre": [0.0, 0.02, 0.07], "radius": [0.095, 0.095] }
   ],
   "touch": [["thigh.l", "shin.l"], ["trunk.pelvis", "thigh.l"]],
@@ -37,11 +37,13 @@ For a player with joint positions `P` (20 joints) in one frame:
 1. `k` = (|lHip − lKnee| + |lKnee − lAnkle|) / `legLength`, from the player's lengths (constant per player), as `pose-driver.ts` scales
    the figure.
 2. A limb part's ends are `P[from] + share × (P[to] − P[from])`; its radii are `radius × k`.
-3. A trunk part's centre lies between pelvis and neck at `height`. Its left and right ends lie along the left direction of the frame:
+3. A trunk part's centre lies between pelvis and neck at `height`, moved by `forward × k` to the front. Its left and right ends lie along
+   the left direction of the frame:
    - the hip line at the pelvis, the shoulder line at the chest, interpolated in between (as the viewer bends the spine);
    - their distance is `left` and `right` times the half-width (hip or shoulder, interpolated the same way).
-4. The head sphere's centre is the head joint plus `centre × k` in the head frame (up: neck → head; forward: towards the nose); its radius
-   is `radius × k`, times the viewer's head scale for small players.
+4. The head sphere's centre is the head joint plus `centre × k`, with `centre` as (left, up, forward) in the head frame (up: neck → head;
+   forward: towards the nose, square to up; left: up × forward). Its radius is `radius × k`. Template figures keep their head at the
+   figure's scale (only the fallback figure without a template enlarges the head of small players).
 5. The depth of a pair is `r_a + r_b − d`, where `d` is the closest distance of the two axes (a sphere is an axis of length 0) and `r_a`,
    `r_b` are each part's radius interpolated at its closest point.
 

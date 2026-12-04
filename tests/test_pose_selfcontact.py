@@ -3,23 +3,11 @@ import unittest
 import numpy as np
 
 from tests import helpers  # noqa: F401  (makes tools/ importable)
+from tests.helpers import standing
 import pose_selfcontact as sc
 from synth_poses import NAMES
 
 I = {n: i for i, n in enumerate(NAMES)}
-
-
-def standing(frames=3):
-    """Upright figure, arms hang beside the trunk (pelvis 0.95 m, neck 1.52 m; z up, front is −y)."""
-    p = np.zeros((frames, 20, 3))
-    pts = {"pelvis": (0, 0, 0.95), "neck": (0, 0, 1.52), "head": (0, 0, 1.68), "nose": (0, -0.1, 1.70),
-           "lShoulder": (0.18, 0, 1.46), "rShoulder": (-0.18, 0, 1.46), "lElbow": (0.24, 0, 1.2), "rElbow": (-0.24, 0, 1.2),
-           "lWrist": (0.25, 0, 0.95), "rWrist": (-0.25, 0, 0.95), "lHip": (0.09, 0, 0.95), "rHip": (-0.09, 0, 0.95),
-           "lKnee": (0.09, 0, 0.5), "rKnee": (-0.09, 0, 0.5), "lAnkle": (0.09, 0, 0.1), "rAnkle": (-0.09, 0, 0.1),
-           "lHeel": (0.09, 0.05, 0.02), "rHeel": (-0.09, 0.05, 0.02), "lToe": (0.09, -0.15, 0.02), "rToe": (-0.09, -0.15, 0.02)}
-    for name, xyz in pts.items():
-        p[:, I[name]] = xyz
-    return p
 
 
 def hands_in_belly(frames=3):

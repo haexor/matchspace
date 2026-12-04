@@ -4,7 +4,7 @@ import unittest
 import numpy as np
 
 from tests import helpers  # noqa: F401  (makes tools/ importable)
-from tests.test_pose_selfcontact import standing
+from tests.helpers import standing
 import body_volumes as bv
 import pose_limits
 
