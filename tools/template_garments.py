@@ -11,6 +11,8 @@ import bpy
 import numpy as np
 from mathutils import Matrix, Vector
 
+import template_hem
+
 # Distance of each garment from the skin (m); a garment worn over another one lies further out (shirt over shorts, boot over sock, shirt over base layer).
 PAD = {"shirt": 0.02, "baseLayer": 0.006, "shorts": 0.011, "socks": 0.004, "boots": 0.009, "gloves": 0.003}
 # The lower shirt hangs like a tube: from TUBE_TOP below the shoulder joint down to the hem, built from horizontal slices of the body (m, counts).
@@ -429,6 +431,9 @@ def make_garment(name, pos, nor, faces, body, rig, L, profile=None, sleeves="sho
     bm = bmesh.new()
     bm.from_mesh(mesh)
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
+    # clip keeps the outer corners of the triangles it cuts as points without a face; the export drops them, but in here they would count as
+    # part of the garment (at the origin, they made the shirt's hem lie at 0 m in their direction: template_hem)
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
     bm.to_mesh(mesh)
     bm.free()
     mesh.polygons.foreach_set("use_smooth", [True] * len(mesh.polygons))
@@ -460,7 +465,9 @@ def make_garment(name, pos, nor, faces, body, rig, L, profile=None, sleeves="sho
     transfer.layers_vgroup_select_dst = "NAME"
     bpy.ops.object.modifier_apply(modifier=transfer.name)
     if name == "shirt":
-        hang_from_trunk(obj)
+        points = np.array([tuple(obj.matrix_world @ v.co) for v in obj.data.vertices])
+        hang_from_trunk(obj, template_hem.trunk_share(points))       # near the hem the thighs keep part of it (template_hem.py)
+        template_hem.smooth_hem(obj, template_hem.hem_zone(points))
     elif name == "shorts":
         top = hem_height("shirt", L)
         hang_from_trunk(obj, lambda z: smooth((z - (top - WAIST_BLEND[0])) / (WAIST_BLEND[0] + WAIST_BLEND[1])))   # waistband on the pelvis, legs on the thighs
@@ -510,12 +517,13 @@ def smooth(t):
 
 
 def hang_from_trunk(obj, share=lambda z: 1.0):
-    """Move the share share(z) (0..1, z in the rest pose) of each vertex's leg weights to the pelvis bone."""
+    """Move the share share(z) (0..1, z in the rest pose) of each vertex's leg weights to the pelvis bone; `share` may also be an array
+    with one share per vertex."""
     pelvis = obj.vertex_groups.get("pelvis") or obj.vertex_groups.new(name="pelvis")
     legs = [g for g in obj.vertex_groups if g.name.startswith(LEG_BONES)]
     by_index = {g.index: g for g in legs}
     for v in obj.data.vertices:
-        k = share((obj.matrix_world @ v.co).z)
+        k = share((obj.matrix_world @ v.co).z) if callable(share) else float(share[v.index])
         if k <= 0:
             continue
         moved = 0.0
