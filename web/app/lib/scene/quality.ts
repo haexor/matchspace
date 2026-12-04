@@ -34,14 +34,16 @@ export interface QualityEffects {
   /** Depth of field and motion blur of the camera look (US4). */
   dof: boolean
   motionBlur: boolean
+  /** Cloth motion of shirt and shorts (025, contracts/viewer-switch.md). */
+  cloth: boolean
 }
 
-const FULL: QualityEffects = { sky: true, skin: true, hair: true, eyes: true, pcss: 16, film: true, dof: true, motionBlur: true }
+const FULL: QualityEffects = { sky: true, skin: true, hair: true, eyes: true, pcss: 16, film: true, dof: true, motionBlur: true, cloth: true }
 
 export const LEVELS: Record<Quality, QualityLevel> = {
   high: { postfx: { aoScale: 1, msaa: 4, smaa: true }, shadowMap: 4096, physical: true, effects: FULL },
   standard: { postfx: { aoScale: 0.5, msaa: 2, smaa: true }, shadowMap: 2048, physical: true, effects: { ...FULL, pcss: 8, dof: false, motionBlur: false } },
-  low: { postfx: null, shadowMap: 1024, physical: false, effects: { sky: false, skin: false, hair: false, eyes: false, pcss: 0, film: false, dof: false, motionBlur: false } },
+  low: { postfx: null, shadowMap: 1024, physical: false, effects: { sky: false, skin: false, hair: false, eyes: false, pcss: 0, film: false, dof: false, motionBlur: false, cloth: false } },
 }
 
 /** Frame time (ms) above which a measuring window counts as slow, and how many slow windows in a row bring up the hint. */

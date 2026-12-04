@@ -24,8 +24,8 @@ describe('LEVELS', () => {
 
 describe('022 effects per level (research R8)', () => {
   it('offers everything at high, no depth of field or motion blur at standard, nothing at low', () => {
-    expect(LEVELS.high.effects).toEqual({ sky: true, skin: true, hair: true, eyes: true, pcss: 16, film: true, dof: true, motionBlur: true })
-    expect(LEVELS.standard.effects).toEqual({ sky: true, skin: true, hair: true, eyes: true, pcss: 8, film: true, dof: false, motionBlur: false })
+    expect(LEVELS.high.effects).toEqual({ sky: true, skin: true, hair: true, eyes: true, pcss: 16, film: true, dof: true, motionBlur: true, cloth: true })
+    expect(LEVELS.standard.effects).toEqual({ sky: true, skin: true, hair: true, eyes: true, pcss: 8, film: true, dof: false, motionBlur: false, cloth: true })
     expect(Object.values(LEVELS.low.effects).every((v) => v === false || v === 0)).toBe(true)
   })
 })

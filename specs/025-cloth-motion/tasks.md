@@ -24,14 +24,14 @@ implementation.
 
 **Purpose**: The record file, the engine package, the worktree links.
 
-- [ ] T001 Create `specs/025-cloth-motion/checks.md`. It holds numbers only, with one section each for:
+- [x] T001 Create `specs/025-cloth-motion/checks.md`. It holds numbers only, with one section each for:
   - the graphify outcome (copy of research R10);
   - the benchmark (research R1 table);
   - the baseline (US1);
   - each story (report verdicts, garment check, frame time, owner verdict).
-- [ ] T002 [P] Link the worktree's git-ignored inputs to the main checkout, as in earlier features: `web/data`, `web/models`, `data/work`
+- [x] T002 [P] Link the worktree's git-ignored inputs to the main checkout, as in earlier features: `web/data`, `web/models`, `data/work`
   and `.venv`. `git status` must stay clean.
-- [ ] T003 [P] Add `jolt-physics` 1.1.2 (exact version) to `web/package.json` and update `web/pnpm-lock.yaml` with
+- [x] T003 [P] Add `jolt-physics` 1.1.2 (exact version) to `web/package.json` and update `web/pnpm-lock.yaml` with
   `pnpm -C web add jolt-physics@1.1.2`, inside nix develop. Check that `pnpm -C web generate` serves the `.wasm` file: Vite asset handling
   of `jolt-physics/wasm`.
 
@@ -43,11 +43,11 @@ implementation.
 
 **⚠️ CRITICAL**: US2–US4 need T004–T007. US1 needs T004 and T005.
 
-- [ ] T004 [P] Add the `cloth` effect to `QualityEffects` and `LEVELS` in `web/app/lib/scene/quality.ts`: high and standard true, low false
+- [x] T004 [P] Add the `cloth` effect to `QualityEffects` and `LEVELS` in `web/app/lib/scene/quality.ts`: high and standard true, low false
   (contracts/viewer-switch.md). Extend `web/app/lib/scene/quality.test.ts`.
-- [ ] T005 [P] Parse `cloth=0|1` into `cloth: boolean | null` in `web/app/lib/query.ts`, following `film`: null when the address does not
+- [x] T005 [P] Parse `cloth=0|1` into `cloth: boolean | null` in `web/app/lib/query.ts`, following `film`: null when the address does not
   say. Add the cases to the query tests in the existing test file of `query.ts`.
-- [ ] T006 [P] Create `web/app/lib/scene/cloth/cloth-time.ts` (research R6), a pure function
+- [x] T006 [P] Create `web/app/lib/scene/cloth/cloth-time.ts` (research R6), a pure function
   `advance(state, sceneTime, playing): { steps: number, reset: boolean }`:
   - fixed rate 30 Hz;
   - at most 3 steps per frame;
@@ -56,7 +56,7 @@ implementation.
 
   Tests in `cloth-time.test.ts`: forward play, pause, single frame step, seek forward, seek backward, playing backwards, a long frame (cap
   of 3).
-- [ ] T007 [P] Create `web/app/lib/scene/cloth/cloth-world.ts` (research R1), a thin wrapper of Jolt:
+- [x] T007 [P] Create `web/app/lib/scene/cloth/cloth-world.ts` (research R1), a thin wrapper of Jolt:
   - load the WebAssembly module once;
   - one physics system;
   - per garment, a soft body created from a cloth mesh with `mUpdatePosition = false`, skinned constraints from the `_MAXDIST` and

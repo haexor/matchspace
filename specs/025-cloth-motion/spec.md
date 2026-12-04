@@ -249,7 +249,8 @@ frame for stretch beyond the limit, points beyond their maximum distance, and mi
 - **SC-003**: With cloth motion on, hem and shorts legs swing visibly and settle:
   - after a stop or turn, they move 1–4 cm away from their bound place and settle within 0.5 s;
   - collar, shoulders and waistband stay within 3 mm of it.
-- **SC-004**: No garment point is ever further from its bound place than its maximum distance. Edge stretch stays below the limit of
+- **SC-004**: No garment point is ever further from its bound place than its maximum distance plus 6 mm. The 6 mm are the engine's
+  slack, measured in research R1: it clamps to the maximum distance before it restores the edge lengths. Edge stretch stays below the limit of
   FR-005 in every frame, during playback and during scripted seeks, pauses and scene changes.
 - **SC-005**: Frame times with all 20 players and cloth motion on stay within the 022 targets on the owner's laptop (NVIDIA GPU): standard
   below 33 ms, high below 50 ms. The cost per player is measured and reported.
