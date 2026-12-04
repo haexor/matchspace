@@ -4,7 +4,7 @@
 
 /** Steps per second of scene time. */
 export const RATE = 30
-/** At most this many steps in one frame; a longer frame drops the rest of its time (a hitch, not a seek). */
+/** At most this many steps in one call. A frame longer than JUMP resets the cloth, so this cap does not apply to it. */
 export const MAX_STEPS = 3
 /** s: a forward jump of the scene time beyond this is a seek and resets the cloth. */
 export const JUMP = 0.1

@@ -28,11 +28,19 @@ def run_report(page, open_page, check_step):
 
 
 def cloth_exit(result):
-    """0 when the run with cloth on meets SC-001 and SC-004, 1 otherwise; 3 when it is missing."""
+    """0 when the cloth-on run is complete and meets SC-001 and SC-004; 1 on a limit failure; 3 when incomplete."""
     on = result.get("runs", {}).get("on")
     if not on:
         return 3
-    if any((c.get("shortsInShirt") or {}).get("frames", 0) for c in on["checks"].values()):
+    players = on.get("players", [])
+    checks = on.get("checks", {})
+    if not players or on.get("failedChunks") or any(p.get("incomplete") or not p.get("frames", 0) for p in players):
+        return 3
+    if any(p["id"] not in checks for p in players):
+        return 3
+    if any(checks[p["id"]].get("incomplete") or not checks[p["id"]].get("frames", 0) for p in players):
+        return 3
+    if any((c.get("shortsInShirt") or {}).get("frames", 0) for c in checks.values()):
         return 1
     if any(on["limits"].values()):
         return 1
@@ -83,5 +91,7 @@ def cloth_lines(result):
         cost = r["cost"]
         lines.append(f"  {state}: limits {limits}; cloth {cost['stepMs']['p50']:.1f} ms per frame (p95 {cost['stepMs']['p95']:.1f}), "
                      f"{cost['perPlayerMs']:.2f} ms per simulated player; {r['seconds']:.0f} s")
-    lines.append("verdict: " + ("pass" if cloth_exit(result) == 0 else "fail") + " (SC-001 no shorts through the shirt, SC-004 limits, with cloth on)")
+    status = cloth_exit(result)
+    verdict = "pass" if status == 0 else "INCOMPLETE" if status == 3 else "fail"
+    lines.append(f"verdict: {verdict} (SC-001 no shorts through the shirt, SC-004 limits, with cloth on)")
     return lines

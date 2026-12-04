@@ -21,6 +21,14 @@ describe('motion events (stops and turns of the root)', () => {
     expect(motionEvents(Array.from({ length: 50 }, (_, f) => ({ x: 0, z: f * 0.2 })), FPS)).toEqual([])
     expect(motionEvents(Array.from({ length: 50 }, (_, f) => ({ x: 0.001 * Math.cos(f), z: 0.001 * Math.sin(f) })), FPS)).toEqual([])
   })
+
+  it('does not infer movement across missing poses or from a fabricated origin', () => {
+    const stoppedAwayFromOrigin = [undefined, ...Array.from({ length: 50 }, () => ({ x: 10, z: 4 }))]
+    expect(motionEvents(stoppedAwayFromOrigin, FPS)).toEqual([])
+    const path: Array<{ x: number, z: number } | undefined> = Array.from({ length: 50 }, (_, f) => ({ x: 0, z: f < 20 ? f * 0.2 : 4 + (f - 20) * 0.01 }))
+    path[20] = undefined
+    expect(motionEvents(path, FPS)).toEqual([])
+  })
 })
 
 describe('swing and settling after an event', () => {
@@ -35,6 +43,12 @@ describe('swing and settling after an event', () => {
   it('gives no settling time when the series never settles in the window', () => {
     const { settles } = swingAfter(Array.from({ length: 60 }, () => 0.02), [5], FPS)
     expect(settles[0]).toBeNull()
+  })
+
+  it('does not measure swing or settling through a missing pose', () => {
+    const { peaks, settles } = swingAfter([0, 0.03, undefined, 0.02, 0], [0], FPS)
+    expect(peaks).toEqual([0.03])
+    expect(settles).toEqual([null])
   })
 })
 

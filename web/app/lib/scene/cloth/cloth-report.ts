@@ -48,10 +48,15 @@ const WINDOW = 0.3
 const MOVING = 1
 
 /** Frames at which a stop or a turn begins, from the player's ground positions per frame (one event per WINDOW at most). */
-export function motionEvents(path: ReadonlyArray<{ x: number, z: number }>, fps: number): number[] {
+export function motionEvents(path: ReadonlyArray<{ x: number, z: number } | undefined>, fps: number): number[] {
   const w = Math.max(1, Math.round(WINDOW * fps)), events: number[] = []
   const velocity = (f: number) => ({ x: (path[f + 1]!.x - path[f]!.x) * fps, z: (path[f + 1]!.z - path[f]!.z) * fps })
   for (let f = 0; f + w + 1 < path.length; f++) {
+    let observed = true
+    for (let sample = f; sample <= f + w + 1; sample++) {
+      if (path[sample] === undefined) { observed = false; break }
+    }
+    if (!observed) continue
     if (events.length && f + w - events.at(-1)! < w) continue
     const a = velocity(f), b = velocity(f + w), sa = Math.hypot(a.x, a.z), sb = Math.hypot(b.x, b.z)
     const turned = sa > MOVING && sb > MOVING
@@ -67,16 +72,20 @@ const SETTLED = 0.2
 
 /** Peak of `series` (distance from the bound place per frame) after each event, and the time from the peak until it stays below SETTLED
  *  of it (null when it does not within the window). */
-export function swingAfter(series: readonly number[], events: readonly number[], fps: number): { peaks: number[], settles: Array<number | null> } {
+export function swingAfter(series: ReadonlyArray<number | undefined>, events: readonly number[], fps: number): { peaks: number[], settles: Array<number | null> } {
   const peaks: number[] = [], settles: Array<number | null> = [], w = Math.round(SWING_WINDOW * fps)
   for (const e of events) {
-    const end = Math.min(series.length, e + w)
+    if (series[e] === undefined) continue
+    let end = Math.min(series.length, e + w)
+    for (let f = e; f < end; f++) {
+      if (series[f] === undefined) { end = f; break }
+    }
     let peak = 0, at = e
     for (let f = e; f < end; f++) if (series[f]! > peak) { peak = series[f]!; at = f }
     peaks.push(peak)
     let settled: number | null = null
     for (let f = at; f < end; f++) {
-      if (series.slice(f, end).every((d) => d < SETTLED * peak)) { settled = (f - at) / fps; break }
+      if (series.slice(f, end).every((d) => d !== undefined && d < SETTLED * peak)) { settled = (f - at) / fps; break }
     }
     settles.push(peak > 0 ? settled : 0)
   }
@@ -102,7 +111,7 @@ export interface RegionReport {
 }
 
 /** A region's report from its per-frame distances (p95 over its points per frame), all distances, stretch values and the events. */
-export function regionReport(series: readonly number[], distances: readonly number[], stretch: readonly number[], events: readonly number[], fps: number): RegionReport {
+export function regionReport(series: ReadonlyArray<number | undefined>, distances: readonly number[], stretch: readonly number[], events: readonly number[], fps: number): RegionReport {
   const { peaks, settles } = swingAfter(series, events, fps)
   const settled = settles.filter((s): s is number => s !== null)
   return {

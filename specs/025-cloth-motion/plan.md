@@ -67,7 +67,7 @@ player.
 
 **Scale/Scope**:
 - 5 body types × 3 garments of cloth mesh.
-- 20–22 players per scene, at most 12 simulated at once.
+- 20–22 players per scene; at most 12 simulated at once in standard viewer quality, while high-quality offline rendering simulates all players.
 - At most 1000 moving points per player.
 
 ## Constitution Check

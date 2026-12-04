@@ -88,6 +88,21 @@ class PenetrationTest(unittest.TestCase):
         self.assertIn("pose chunk 0 not loaded", vs.penetration_lines(_result(_figure("a", 0.0, frames=0, unloaded=50, incomplete="poseChunks"),
                                                                           failed_chunks=[0]))[-1])
 
+
+class CombinedCheckTest(unittest.TestCase):
+    def test_preserves_a_cloth_failure_when_penetration_passes(self):
+        passing_penetration = _result(_figure("a", 0.0))
+        failing_cloth = {"runs": {"on": {"failedChunks": [], "players": [{"id": "a", "frames": 1, "incomplete": False}],
+                                               "checks": {"a": {"frames": 1, "incomplete": False, "shortsInShirt": {"frames": 0}}},
+                                               "limits": {"beyondMaxDistance": 1}}}}
+        self.assertEqual(vs.combined_check_exit(passing_penetration, failing_cloth), 1)
+
+    def test_incomplete_takes_precedence_over_a_failure_from_either_check(self):
+        passing_penetration = _result(_figure("a", 0.0))
+        incomplete_cloth = {"runs": {"on": {"failedChunks": [2], "players": [{"id": "a", "frames": 0, "incomplete": True}],
+                                                 "checks": {}, "limits": {}}}}
+        self.assertEqual(vs.combined_check_exit(passing_penetration, incomplete_cloth), 3)
+
     def test_report_lists_the_worst_figure_first_and_ends_with_the_verdict(self):
         worst = {"depth": 0.0137, "frame": 150, "garment": "Garment_baseLayer", "vertex": 8176, "bone": "lowerarm_l"}
         lines = vs.penetration_lines(_result(

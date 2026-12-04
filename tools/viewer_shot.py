@@ -25,7 +25,7 @@ on every --step-th frame, writes its result as JSON and prints one line per figu
 checked frames per figure with body more than 2 mm outside its garments); exit status 1 when a figure misses the target, 3 when the check
 is incomplete (a pose chunk could not be loaded, or a figure has no checked frame): then the result says nothing about the target.
 --cloth-report (match viewer): the cloth report of feature 025 (tools/viewer_cloth.py) with cloth off and on, plus the garment check at
---step; writes RESULT.json, prints both side by side, exit status 1 when cloth on lets shorts through the shirt or breaks a limit.
+--step; writes RESULT.json, prints both side by side, exit status 1 on a cloth or garment limit failure and 3 when either check is incomplete.
 """
 import argparse
 import http.server
@@ -366,7 +366,7 @@ def main():
     ap.add_argument("--windows", type=int, default=1, help="--frame-time: 5 s windows to read; above 1 the first is dropped and the median kept")
     ap.add_argument("--clip", action="store_true", help="--page compare: write an .mp4 of the range under data/work/ instead of an image")
     ap.add_argument("--penetration", metavar="RESULT.json", help="match viewer: run the garment penetration check (SC-004) and write its result here")
-    ap.add_argument("--step", type=int, default=5, help="--penetration, --cloth-report: check every this many frames (default 5)")
+    ap.add_argument("--step", type=int, default=5, help="garment check interval for --penetration or --cloth-report (default 5; cloth report samples every frame)")
     ap.add_argument("--cloth-report", metavar="RESULT.json", help="match viewer: the cloth report with cloth off and on (feature 025)")
     a = ap.parse_args()
     if (a.penetration or a.cloth_report) and a.page.strip("/"):
@@ -447,9 +447,19 @@ def main():
         problems.append("cloth report not run: the scene did not load")
     for line in problems[:10]:
         print(line)
-    code = penetration_exit(penetration) if penetration is not None else viewer_cloth.cloth_exit(cloth) if cloth is not None else 0
+    code = combined_check_exit(penetration, cloth)
     if code or problems:
         raise SystemExit(code or 1)
+
+
+def combined_check_exit(penetration, cloth):
+    """Preserve a failure from either requested check; incomplete takes precedence over a limit failure."""
+    codes = []
+    if penetration is not None:
+        codes.append(penetration_exit(penetration))
+    if cloth is not None:
+        codes.append(viewer_cloth.cloth_exit(cloth))
+    return 3 if 3 in codes else 1 if 1 in codes else 0
 
 
 if __name__ == "__main__":
