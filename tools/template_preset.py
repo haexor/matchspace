@@ -15,8 +15,8 @@ from pathlib import Path
 TOOLS = Path(__file__).resolve().parent
 PRESETS = TOOLS / "template_presets.json"
 # The scripts whose code shapes a built figure (template_build.py only fetches, runs and checks)
-FINGERPRINT_TOOLS = ("template_blender.py", "template_faces.py", "template_garments.py", "template_hem.py", "template_preset.py",
-                     "template_skin.py")
+FINGERPRINT_TOOLS = ("template_blender.py", "template_cloth.py", "template_faces.py", "template_garments.py", "template_hem.py",
+                     "template_preset.py", "template_skin.py")
 AGE_POINTS = ((1.0, 0.0), (11.0, 0.1875), (25.0, 0.5), (90.0, 1.0))
 SEXES = {"male": 1.0, "female": 0.0}
 BUILD = ("muscle", "weight", "proportions")
