@@ -82,7 +82,7 @@ Expected: every player is measured; the leg pairs are found; both places give th
     sides;
   - points on a sphere give the head sphere;
   - the fit report gives `within1cm` and `outward95` as defined in [data-model](data-model.md) ("share ≥ 0.95, outward ≤ 0.01").
-- [ ] T006 [P] [US1] Tests in `tests/test_body_model.py`, against `tests/fixtures/body-model.json`:
+- [x] T006 [P] [US1] Tests in `tests/test_body_model.py`, against `tests/fixtures/body-model.json`:
   - `k` from the leg;
   - limb ends between the joints, and the hand beyond the wrist;
   - trunk ends from the hip line at the pelvis and the shoulder line at the chest, interpolated;
@@ -94,7 +94,7 @@ Expected: every player is measured; the leg pairs are found; both places give th
   - the totals;
   - a player whose preset has no body model is listed under `skipped` and not counted;
   - poses with no overlap give zero.
-- [ ] T008 [P] [US1] Tests in `web/app/lib/scene/body-model.test.ts`: the same fixture gives the same `k`, ends, radii and depths as in
+- [x] T008 [P] [US1] Tests in `web/app/lib/scene/body-model.test.ts`: the same fixture gives the same `k`, ends, radii and depths as in
   Python (1e-6). Read the JSON from `tests/fixtures/` relative to the repository root.
 - [ ] T009 [P] [US1] Extend `tests/test_template_preset.py`:
   - a figure stamped with a body model lists `bodyModel` in the listing;
@@ -127,7 +127,7 @@ Expected: every player is measured; the leg pairs are found; both places give th
   Add `template_body.py` to `FINGERPRINT_TOOLS` in `tools/template_preset.py`.
 - [ ] T014 [US1] Rebuild the five presets into `data/work/player-body` (outside nix develop, absolute `--out` and `--work`). Record the fit
   per preset and part in `checks.md`. If a part misses SC-007, adjust the fit (percentile, bands) before going on.
-- [ ] T015 [US1] Create `tools/body_model.py` ([contract body-model](contracts/body-model.md), research R3, R8, R10):
+- [x] T015 [US1] Create `tools/body_model.py` ([contract body-model](contracts/body-model.md), research R3, R8, R10):
   - `load(listing, preset)`;
   - `preset_of(meta, entity, listing)`, the same choice as `web/app/lib/scene/presets.ts`;
   - the contact table;
@@ -145,8 +145,8 @@ Expected: every player is measured; the leg pairs are found; both places give th
   - the listing names the pair;
   - players without a model are named once as skipped.
   Remove the import of `pose_selfcontact` there, and update the docstring.
-- [ ] T019 [P] [US1] Add `bodyModel` to the type of a built preset in `web/app/lib/scene/presets.ts`.
-- [ ] T020 [US1] Create `web/app/lib/scene/body-model.ts` with the same placing and depths as `tools/body_model.py`. Input: the figure's
+- [x] T019 [P] [US1] Add `bodyModel` to the type of a built preset in `web/app/lib/scene/presets.ts`.
+- [x] T020 [US1] Create `web/app/lib/scene/body-model.ts` with the same placing and depths as `tools/body_model.py`. Input: the figure's
   joints (the `P`, `J` that `setPose` receives) and `k` from the figure's fit.
 - [ ] T021 [US1] Create `web/app/lib/scene/self-collision.ts` and call it from `web/app/lib/scene/figure-check.ts`:
   - per figure and checked frame, the depths of every forbidden pair;
