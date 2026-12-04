@@ -56,13 +56,15 @@ class MaximumDistance(unittest.TestCase):
     def test_gives_the_sleeve_ends_their_own_value_and_holds_the_collar(self):
         trunk, t_tri = tube(0.80, 1.40)
         sleeve, s_tri = tube(1.20, 1.32, radius=0.05, step=0.02, around=16)
-        sleeve = sleeve[:, [2, 1, 0]] + [0.0, 0.0, 1.26 - 1.20]                # lying along x, its open ends at x = 1.20 and 1.32
+        sleeve = sleeve[:, [2, 1, 0]] + [0.0, 0.0, 1.0]                       # lying along x above the trunk hem
         sleeve[:, 0] -= 0.95
         pts = np.vstack([trunk, sleeve])
         tri = np.vstack([t_tri, s_tri + len(trunk)])
         reach = tc.max_distance(pts, tri, "shirt")
         end = np.isclose(sleeve[:, 0], sleeve[:, 0].max())
         np.testing.assert_allclose(reach[len(trunk):][end], tc.MAX_DISTANCE["sleeve"][0])
+        hem = np.isclose(trunk[:, 2], trunk[:, 2].min())
+        np.testing.assert_allclose(reach[:len(trunk)][hem], tc.MAX_DISTANCE["hem"][0])
         self.assertTrue((reach[:len(trunk)][np.isclose(trunk[:, 2], trunk[:, 2].max())] == 0).all())
 
     def test_holds_the_shorts_where_the_shirt_covers_them(self):
@@ -108,6 +110,19 @@ class MeshQuality(unittest.TestCase):
         self.assertGreaterEqual(tc.quality(p, faces)[0], tc.MIN_EDGE)
         self.assertEqual(len(p), len(pos) - 1)
         np.testing.assert_allclose(p[list(kept).index(0)], pos[0])              # boundary points stay where they are
+
+    def test_short_edge_collapse_preserves_the_manifold_link(self):
+        pts = np.array([[0, 0, 0], [0.001, 0, 0], [0, 1, 0], [0, -1, 0],
+                        [0.0005, 0.5, 0], [-1, 0.5, 0], [1, -0.5, 0]], float)
+        faces = np.array([[0, 1, 2], [1, 0, 3], [0, 4, 5], [1, 4, 6]])
+        p, collapsed, kept = tc.collapse_short(pts, faces)
+        self.assertEqual(len(kept), len(pts))
+        np.testing.assert_array_equal(collapsed, faces)
+
+    def test_rejects_moving_meshes_below_quality_limits(self):
+        pts = np.array([[0, 0, 0], [0.02, 0, 0], [0.001, 0.001, 0]], float)
+        with self.assertRaisesRegex(RuntimeError, "moving mesh quality"):
+            tc.quality(pts, np.array([[0, 1, 2]]), label="shirt")
 
     def test_thin_triangles_get_the_other_diagonal(self):
         pts = np.array([[0, 0, 0], [0.04, 0, 0], [0.02, -0.002, 0], [0.02, 0.03, 0]], float)   # point 2 lies just under the edge 0-1

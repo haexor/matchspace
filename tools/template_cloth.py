@@ -64,12 +64,26 @@ def collapse_short(pts, faces, min_edge=MIN_EDGE, rounds=20):
         order = order[length[order] < min_edge]
         if not len(order):
             break
+        neighbours = [set() for _ in range(len(pts))]
+        edge_links = {}
+        for tri in faces:
+            for k in range(3):
+                a, b, opposite = int(tri[k]), int(tri[(k + 1) % 3]), int(tri[(k + 2) % 3])
+                neighbours[a].add(b)
+                neighbours[b].add(a)
+                edge_links.setdefault((min(a, b), max(a, b)), []).append(opposite)
         boundary = np.zeros(len(pts), bool)
         boundary[edges[uses == 1].ravel()] = True
         target, taken = np.arange(len(pts)), np.zeros(len(pts), bool)
         for e in order:
             a, b = edges[e]
             if taken[a] or taken[b]:
+                continue
+            edge = (int(a), int(b))
+            opposite = edge_links.get(edge, [])
+            # The link condition preserves the local manifold: common neighbours of
+            # the endpoints must be exactly the opposite corners of incident faces.
+            if len(opposite) != uses[e] or len(set(opposite)) != len(opposite) or neighbours[a] & neighbours[b] != set(opposite):
                 continue
             taken[a] = taken[b] = True
             if boundary[b] and not boundary[a]:
@@ -137,13 +151,17 @@ def edges_of(faces):
     return edges, uses
 
 
-def quality(pts, faces):
-    """Shortest edge (m) and smallest corner angle (degrees) of a triangle mesh."""
+def quality(pts, faces, label=None):
+    """Shortest edge (m) and smallest corner angle (degrees); when labelled, enforce moving-mesh limits."""
     pts = np.asarray(pts, float)
     tri = np.asarray(faces, np.int64).reshape(-1, 3)
     edges, _ = edges_of(tri)
     shortest = float(np.linalg.norm(pts[edges[:, 0]] - pts[edges[:, 1]], axis=1).min())
-    return shortest, float(_angles(pts, tri).min())
+    smallest = float(_angles(pts, tri).min())
+    if label is not None and (shortest < MIN_EDGE or smallest < MIN_ANGLE):
+        raise RuntimeError(f"{label}: moving mesh quality is {shortest * 1000:.1f} mm / {smallest:.1f} deg; "
+                           f"minimum is {MIN_EDGE * 1000:.1f} mm / {MIN_ANGLE:.1f} deg")
+    return shortest, smallest
 
 
 def boundary_loops(count, faces):
@@ -283,6 +301,8 @@ def build(body, rig, L, low, fields, clip, shape, garments):
               f"smallest angle {smallest:.1f} deg; where it moves: {free_edge * 1000:.1f} mm, {free_angle:.1f} deg")
         if moving > MAX_MOVING:
             raise RuntimeError(f"{label}: {moving} moving points, more than {MAX_MOVING}")
+        if len(free):
+            quality(pts, free, label=label)
         made[label] = _cloth_object(bpy, label, pts, faces, source, rig, reach, cover)
     return list(made.values())
 

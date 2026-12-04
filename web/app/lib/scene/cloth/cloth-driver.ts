@@ -23,9 +23,12 @@ export interface ClothDriver {
 export function createClothDriver({ on, onFailed, create = ClothScene.create }: { on: boolean, onFailed: (cause: unknown) => void, create?: () => Promise<ClothScene> }): ClothDriver {
   let scene: ClothScene | null = null, disposed = false, enabled = on
   const players = new Map<number | string, { player: ClothPlayer | null, root: THREE.Object3D, shown: boolean }>()
-  const join = (entry: { player: ClothPlayer | null, root: THREE.Object3D }) => {
+  const join = (entry: { player: ClothPlayer | null, root: THREE.Object3D, shown: boolean }) => {
     const figure = entry.root.userData.cloth as ClothFigure | undefined
-    if (scene && figure && !entry.player) entry.player = scene.add(figure)
+    if (scene && figure && !entry.player) {
+      entry.player = scene.add(figure)
+      entry.player.setEnabled(enabled && entry.shown)
+    }
   }
   void create().then((made) => {
     if (disposed) { made.dispose(); return }
@@ -33,6 +36,7 @@ export function createClothDriver({ on, onFailed, create = ClothScene.create }: 
     scene.setEnabled(enabled)
     for (const entry of players.values()) join(entry)
   }).catch((cause) => {
+    if (disposed) return
     console.error('the cloth engine could not be loaded; the kit stays bound', cause)
     onFailed(cause)
   })
@@ -47,6 +51,7 @@ export function createClothDriver({ on, onFailed, create = ClothScene.create }: 
       }
       if (shown && !entry.shown) entry.player?.reset()
       entry.shown = shown
+      entry.player?.setEnabled(enabled && shown)
       if (carry) entry.player?.carry.set(carry.x, 0, carry.z)
     },
     remove(key) {
@@ -60,6 +65,7 @@ export function createClothDriver({ on, onFailed, create = ClothScene.create }: 
     setEnabled(value) {
       enabled = value
       scene?.setEnabled(value)
+      for (const entry of players.values()) entry.player?.setEnabled(value && entry.shown)
     },
     active: () => scene !== null && enabled,
     dispose() {

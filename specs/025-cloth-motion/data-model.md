@@ -7,7 +7,7 @@
 | node name | `Cloth_shirt`, `Cloth_shirtLong`, `Cloth_shorts` | one per garment of the template; the long-sleeved shirt has its own |
 | positions, triangles | single-layer outer surface at subdivision 0 of the body (research R2) | no degenerate triangles where the cloth moves: every edge ≥ 5 mm, every angle ≥ 10° on triangles with a moving point; the held parts (pinned, not simulated) have no folds; manifold or boundary edges only |
 | JOINTS_0 / WEIGHTS_0 | skin weights as the render garment, including the step-1 hem weights | four per point, sum 1 |
-| `_MAXDIST` | maximum distance from the skinned place (m) | 0 at collar, shoulders and waistband; ramps up to the hem (4 cm), sleeve ends (3 cm) and shorts legs (3 cm) |
+| `_MAXDIST` | maximum distance from the skinned place (m) | 0 at collar, shoulders and waistband; ramps up to the hem (2 cm over 15 cm), short-sleeve ends (1.5 cm over 8 cm), long-sleeve cuffs (0.75 cm over 6 cm) and shorts legs (1.5 cm over 12 cm) |
 | `_COVERED` (shorts only) | 1 where the shirt covers the shorts at rest, 0 from TUCK_FADE below the shirt hem | the shorts points with 1 are not simulated (R3) |
 
 Validation:

@@ -16,8 +16,9 @@ Every cloth node:
 - is hidden: it is never rendered (no material, or the viewer hides it);
 - has the attributes `POSITION`, `NORMAL`, `JOINTS_0`, `WEIGHTS_0`, `_MAXDIST` (float, m) and `indices` (three.js reads the custom
   attributes in lower case, `_maxdist`);
-- on `Cloth_shorts` only, has `_COVERED` (float, 0..1). The shorts points with 1 are held (their `_MAXDIST` is 0); the viewer computes
-  the coverage of each render vertex by the same rule, from the shirt's cloth mesh.
+- on `Cloth_shorts` only, has `_COVERED` (float, 0..1), a build-time simulation mask: shorts cloth points with 1 are held (their
+  `_MAXDIST` is 0). This is separate from the render-vertex press weight. The viewer computes that weight from the shirt cloth mesh: 0 at
+  and below the shirt hem, 1 from `PRESS_FADE` (1.5 cm) above it, with a smooth transition between.
 
 A viewer without cloth support ignores these nodes. The garments, the body and their order are unchanged.
 

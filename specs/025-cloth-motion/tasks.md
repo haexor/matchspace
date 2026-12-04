@@ -61,7 +61,7 @@ implementation.
   - one physics system;
   - per garment, a soft body created from a cloth mesh with `mUpdatePosition = false`, skinned constraints from the `_MAXDIST` and
     back-stop values, and inverse mass 0 where `_MAXDIST` is 0;
-  - kinematic capsules per body capsule;
+  - joint skinning constraints with the cloth outside the skinned garment;
   - `skin(root, jointMatrices, hard)` with `SkinVertices`;
   - `step(dt)`;
   - `points(out: Float32Array)`, which reads the points through the heap, in the original vertex order: keep the map Jolt's `Optimize`
@@ -146,14 +146,12 @@ the baseline.
 - [x] T015 [P] [US2] Tests in `tests/test_template_cloth.py` on synthetic meshes:
   - the maximum-distance ramp: 0 on held parts, rising along the geodesic distance to the hem value;
   - the covered flag: 1 above the shirt hem, 0 from TUCK_FADE below;
-  - the capsule fit: the radius is the 80th percentile of the distances from the segment;
-  - the degenerate-triangle check: no edge under 5 mm, no angle under 10°.
+  - manifold-preserving short-edge collapse;
+  - moving-triangle quality enforcement: no edge under 5 mm, no angle under 10°.
 - [x] T016 [P] [US2] Tests in `web/app/lib/scene/cloth/cloth-binding.test.ts`:
-  - a render vertex on the cloth mesh reproduces its rest position exactly;
-  - moving the cloth mesh rigidly moves the bound vertices rigidly;
-  - shorts covered by the shirt are bound to the shirt's cloth mesh with a negative offset of at least 3 mm;
-  - over TUCK_FADE below the hem the two bindings blend;
-  - the binding is cached per geometry pair.
+  - each render vertex maps to a nearby cloth triangle with valid barycentric weights;
+  - duplicated render vertices receive identical bindings;
+  - cloth normals are normalized and follow the mesh surface.
 - [x] T017 [P] [US2] Tests in `web/app/lib/scene/cloth/cloth-player.test.ts`, with Jolt in Node and a synthetic skeleton:
   - switching on resets to the bound place;
   - switching off gives the bound positions at once;
@@ -167,32 +165,30 @@ the baseline.
   - **Cloth meshes**: for `shirt`, `shirtLong` and `shorts`, cut from `surface(body, subdivide=0)` with the same fields and hanging
     profiles as `make_garment`, single layer, no solidify. Weights by the same transfer, with `template_hem` for the shirt and the shorts
     rule of `template_garments` for the shorts. Delete the loose points.
-  - **`_MAXDIST`**: 0 at collar, shoulders and waistband; along the geodesic distance up to 4 cm at the hem, 3 cm at the sleeve ends and
-    3 cm at the shorts legs (data-model).
+  - **`_MAXDIST`**: 0 at collar, shoulders and waistband; along the geodesic distance to the limits in the data model.
   - **`_COVERED`** for the shorts: 1 where the shirt covers them at rest, 0 from TUCK_FADE below the shirt hem.
   - **Nodes**: hidden `Cloth_<garment>` nodes on the rig, exported with custom attributes (check the glTF exporter's attribute export).
-  - **Capsules**: fitted per bone from the body (research R4), written for `template_preset.py`.
+  - **Collision**: no body-volume capsules; the viewer keeps cloth outside the skinned garment surface (research R11).
   - **Log**: the moving points per garment, at most 1000 each (data-model validation). Print the counts in the build log.
-- [x] T019 [US2] Write the capsules into `presets.json` and add `template_cloth.py` to `FINGERPRINT_TOOLS` in `tools/template_preset.py`.
-  Extend `tests/test_template_preset.py`. (Capsules dropped after the owner's review, research R11; the fingerprint input stays.)
-- [x] T020 [US2] Rebuild the five presets in the worktree's `data/work/player` (outside nix develop). Check the glb nodes, the attributes
-  and the presets capsules against contracts/template-cloth.md, and the point counts. Record them in `checks.md`.
+- [x] T019 [US2] Keep body-volume capsules out of `presets.json` (deferred after research R11) and add `template_cloth.py` to
+  `FINGERPRINT_TOOLS` in `tools/template_preset.py`. Extend `tests/test_template_preset.py` for the cloth build fingerprint.
+- [x] T020 [US2] Rebuild the five presets in the worktree's `data/work/player` (outside nix develop). Check the glb nodes, their attributes
+  against contracts/template-cloth.md, and the point counts. Record them in `checks.md`.
 - [x] T021 [US2] Create `web/app/lib/scene/cloth/cloth-binding.ts` (research R2, R3):
   - per pair of render geometry and cloth mesh, closest triangle, barycentric weights and normal offset, from the rest pose, using the
     grid of `penetration.ts`;
-  - for the shorts, the source per vertex: shirt cloth mesh where `_COVERED` is 1, the shorts cloth mesh where it is 0, blended
-    between;
-  - `apply(binding, clothPoints, out)` for the CPU path;
-  - the binding is cached like `tuckUnder`.
+  - the shader adds the bound cloth points' offsets to the normally skinned render vertex;
+  - the CPU check uses the same barycentric offset rule;
+  - the binding is cached by render and cloth geometry.
 - [x] T022 [US2] Create `web/app/lib/scene/cloth/cloth-player.ts`, one player's cloth:
   - soft bodies for the worn shirt (or long shirt) and the shorts' legs;
-  - capsules from the preset;
+  - a back stop against the skinned garment surface;
   - `update(sceneTime, playing, boneMatrices, root)` uses `cloth-time.ts`, then `skin` (hard on reset) and `step`;
   - it writes the cloth points into a float data texture per garment;
   - `bound()` and `simulated()` levels with a 0.3 s blend.
-- [x] T023 [US2] Create `web/app/lib/scene/cloth/cloth-material.ts`. It patches the garment material (`onBeforeCompile`) so that, with
-  cloth on, the vertex position and normal come from the binding applied to the data texture instead of skinning. With cloth off, the
-  original shader runs unchanged. Test the shader text patch in `cloth-material.test.ts`, as earlier shader patches are tested.
+- [x] T023 [US2] Create `web/app/lib/scene/cloth/cloth-material.ts`. It patches the garment material (`onBeforeCompile`) to add cloth
+  offsets to the normally skinned vertex position and normal. Skinning remains active. With cloth off, the original shader runs unchanged.
+  Test the shader text patch in `cloth-material.test.ts`, as earlier shader patches are tested.
 - [x] T024 [US2] Attach the cloth per figure in `web/app/lib/scene/template.ts`, next to `tuckUnder`:
   - only when the template has cloth nodes and `QualityEffects.cloth` and the switch are on;
   - hide the `Cloth_*` nodes;

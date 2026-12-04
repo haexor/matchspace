@@ -206,6 +206,8 @@ export class ClothWorld {
     const settings = new jolt.SoftBodySharedSettings()
     const vertex = new jolt.SoftBodySharedSettingsVertex()
     let settingsTransferred = false
+    let body: JoltModule.Body | null = null
+    let added = false
     let jointCount = 1
     try {
       for (let v = 0; v < count; v++) {
@@ -253,7 +255,6 @@ export class ClothWorld {
       settings.CalculateSkinnedConstraintNormals()
       settings.Optimize()
       const creation = new jolt.SoftBodyCreationSettings(settings, this.position, this.rotation, LAYER)
-      let body: JoltModule.Body
       try {
         creation.mNumIterations = options.iterations
         creation.mGravityFactor = options.gravity
@@ -264,12 +265,27 @@ export class ClothWorld {
         body = this.bodyInterface.CreateSoftBody(creation)
       } finally { jolt.destroy(creation) }
       this.bodyInterface.AddBody(body.GetID(), jolt.EActivation_Activate)
+      added = true
       this.count += 1
-      const cloth = new ClothBody(this, jolt, body, count, jointCount)
-      settingsTransferred = true
-      return cloth
+      try {
+        const cloth = new ClothBody(this, jolt, body, count, jointCount)
+        settingsTransferred = true
+        added = false
+        return cloth
+      } catch (cause) {
+        this.bodyInterface.RemoveBody(body.GetID())
+        this.bodyInterface.DestroyBody(body.GetID())
+        this.count -= 1
+        added = false
+        throw cause
+      }
     } finally {
       jolt.destroy(vertex)
+      if (added && body) {
+        this.bodyInterface.RemoveBody(body.GetID())
+        this.bodyInterface.DestroyBody(body.GetID())
+        this.count -= 1
+      }
       if (!settingsTransferred) jolt.destroy(settings)
     }
   }
