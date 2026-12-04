@@ -123,7 +123,7 @@ the baseline.
   Keep `viewer_shot.py` under 500 lines by putting the report handling into `tools/viewer_cloth.py` if needed.
 - [x] T013 [US1] Run the baseline on `veo-szene-nah-ki` with cloth off (`data/work/cloth-report-base.json`). Record the numbers in
   `checks.md`. The garment check numbers must match `--penetration` on main: 3 players shorts through the shirt, at most 4.2 mm.
-- [ ] T014 [US1] Open the PR for US1 with the numbers only.
+- [x] T014 [US1] Open the PR for US1 with the numbers only.
 
 **Checkpoint**: the baseline exists; the owner has seen the numbers.
 
