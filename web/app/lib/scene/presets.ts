@@ -2,11 +2,12 @@
 // the player's own `entities[].figure` (the girth class, tools/body_girth.py), else `teams.<team>.figure` of the scene (set with
 // tools/kit_sheet.py --figure), the referee an adult unless the scene says otherwise, every other team the default preset (the own youth
 // team).
+import type { BodyModel } from './body-model'
 
 export interface PresetListing {
   default: string
   /** Figures built from the current inputs (tools/template_build.py leaves stale ones out); fingerprint: sha256 of those inputs. */
-  built?: Record<string, { file: string, bytes?: number, fingerprint?: string }>
+  built?: Record<string, { file: string, bytes?: number, fingerprint?: string, bodyModel?: BodyModel }>
 }
 
 export type SceneTeams = Record<string, { figure?: string } | undefined>
