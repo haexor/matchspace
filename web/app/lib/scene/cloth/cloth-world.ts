@@ -62,7 +62,10 @@ export class ClothBody {
   constructor(private readonly world: ClothWorld, private readonly jolt: Jolt, private readonly body: JoltModule.Body,
     private readonly count: number, jointCount: number, private readonly capsules: ClothCapsule[], capsuleBodies: JoltModule.Body[]) {
     this.joints = new jolt.ArrayMat44()
-    for (let j = 0; j < jointCount; j++) this.joints.push_back(jolt.Mat44.prototype.sIdentity())
+    for (let j = 0; j < jointCount; j++) {
+      const identity = jolt.Mat44.prototype.sIdentity()
+      try { this.joints.push_back(identity) } finally { jolt.destroy(identity) }
+    }
     this.capsuleBodies = capsuleBodies
     const vertices = this.motion().GetVertices()
     this.base = jolt.getPointer(vertices.at(0))
@@ -139,65 +142,82 @@ export class ClothWorld {
     const settings = new jolt.SoftBodySharedSettings()
     const vertex = new jolt.SoftBodySharedSettingsVertex()
     let jointCount = 1
-    for (let v = 0; v < count; v++) {
-      vertex.mPosition = new jolt.Float3(mesh.positions[3 * v]!, mesh.positions[3 * v + 1]!, mesh.positions[3 * v + 2]!)
-      vertex.mInvMass = mesh.maxDistance[v]! > 0 ? 1 : 0
-      settings.mVertices.push_back(vertex)
-      for (let k = 0; k < 4; k++) jointCount = Math.max(jointCount, mesh.joints[4 * v + k]! + 1)
-    }
-    for (let f = 0; f < mesh.indices.length; f += 3) {
-      const face = new jolt.SoftBodySharedSettingsFace(mesh.indices[f]!, mesh.indices[f + 1]!, mesh.indices[f + 2]!, 0)
-      settings.AddFace(face)
-      jolt.destroy(face)
-    }
-    const attributes = new jolt.SoftBodySharedSettingsVertexAttributes()
-    attributes.mCompliance = options.compliance
-    attributes.mShearCompliance = options.compliance
-    attributes.mBendCompliance = options.bendCompliance
-    attributes.mLRAType = jolt.SoftBodySharedSettings_ELRAType_EuclideanDistance
-    attributes.mLRAMaxDistanceMultiplier = 1.05
-    settings.CreateConstraints(attributes, 1, jolt.SoftBodySharedSettings_EBendType_Distance)
-    settings.mInvBindMatrices.resize(jointCount)
-    for (let j = 0; j < jointCount; j++) {
-      const bind = settings.mInvBindMatrices.at(j)
-      bind.mJointIndex = j
-      bind.mInvBind = jolt.Mat44.prototype.sIdentity()
-    }
-    settings.mSkinnedConstraints.resize(count)
-    for (let v = 0; v < count; v++) {
-      const c = settings.mSkinnedConstraints.at(v)
-      c.mVertex = v
-      for (let k = 0; k < 4; k++) {
-        const w = c.get_mWeights(k)
-        w.mInvBindIndex = mesh.joints[4 * v + k]!
-        w.mWeight = mesh.weights[4 * v + k]!
+    try {
+      for (let v = 0; v < count; v++) {
+        const position = new jolt.Float3(mesh.positions[3 * v]!, mesh.positions[3 * v + 1]!, mesh.positions[3 * v + 2]!)
+        try {
+          vertex.mPosition = position
+          vertex.mInvMass = mesh.maxDistance[v]! > 0 ? 1 : 0
+          settings.mVertices.push_back(vertex)
+        } finally { jolt.destroy(position) }
+        for (let k = 0; k < 4; k++) jointCount = Math.max(jointCount, mesh.joints[4 * v + k]! + 1)
       }
-      c.mMaxDistance = mesh.maxDistance[v]!
-      c.mBackStopDistance = options.backStop
-      c.mBackStopRadius = options.backStopRadius
+      for (let f = 0; f < mesh.indices.length; f += 3) {
+        const face = new jolt.SoftBodySharedSettingsFace(mesh.indices[f]!, mesh.indices[f + 1]!, mesh.indices[f + 2]!, 0)
+        try { settings.AddFace(face) } finally { jolt.destroy(face) }
+      }
+      const attributes = new jolt.SoftBodySharedSettingsVertexAttributes()
+      try {
+        attributes.mCompliance = options.compliance
+        attributes.mShearCompliance = options.compliance
+        attributes.mBendCompliance = options.bendCompliance
+        attributes.mLRAType = jolt.SoftBodySharedSettings_ELRAType_EuclideanDistance
+        attributes.mLRAMaxDistanceMultiplier = 1.05
+        settings.CreateConstraints(attributes, 1, jolt.SoftBodySharedSettings_EBendType_Distance)
+      } finally { jolt.destroy(attributes) }
+      settings.mInvBindMatrices.resize(jointCount)
+      for (let j = 0; j < jointCount; j++) {
+        const bind = settings.mInvBindMatrices.at(j)
+        bind.mJointIndex = j
+        const identity = jolt.Mat44.prototype.sIdentity()
+        try { bind.mInvBind = identity } finally { jolt.destroy(identity) }
+      }
+      settings.mSkinnedConstraints.resize(count)
+      for (let v = 0; v < count; v++) {
+        const c = settings.mSkinnedConstraints.at(v)
+        c.mVertex = v
+        for (let k = 0; k < 4; k++) {
+          const w = c.get_mWeights(k)
+          w.mInvBindIndex = mesh.joints[4 * v + k]!
+          w.mWeight = mesh.weights[4 * v + k]!
+        }
+        c.mMaxDistance = mesh.maxDistance[v]!
+        c.mBackStopDistance = options.backStop
+        c.mBackStopRadius = options.backStopRadius
+      }
+      settings.CalculateSkinnedConstraintNormals()
+      settings.Optimize()
+      const creation = new jolt.SoftBodyCreationSettings(settings, this.position, this.rotation, LAYER)
+      let body: JoltModule.Body
+      try {
+        creation.mNumIterations = options.iterations
+        creation.mUpdatePosition = false
+        creation.mVertexRadius = 0.003
+        body = this.bodyInterface.CreateSoftBody(creation)
+      } finally { jolt.destroy(creation) }
+      this.bodyInterface.AddBody(body.GetID(), jolt.EActivation_Activate)
+      const capsuleBodies = capsules.map((c) => this.addCapsule(c))
+      this.count += 1 + capsuleBodies.length
+      return new ClothBody(this, jolt, body, count, jointCount, capsules, capsuleBodies)
+    } finally {
+      jolt.destroy(vertex)
+      // SoftBodyCreationSettings and the created body's motion properties retain their own RefConst references.
+      jolt.destroy(settings)
     }
-    settings.CalculateSkinnedConstraintNormals()
-    settings.Optimize()
-    const creation = new jolt.SoftBodyCreationSettings(settings, this.position, this.rotation, LAYER)
-    creation.mNumIterations = options.iterations
-    creation.mUpdatePosition = false
-    creation.mVertexRadius = 0.003
-    const body = this.bodyInterface.CreateSoftBody(creation)
-    this.bodyInterface.AddBody(body.GetID(), jolt.EActivation_Activate)
-    jolt.destroy(creation); jolt.destroy(attributes); jolt.destroy(vertex)
-    const capsuleBodies = capsules.map((c) => this.addCapsule(c))
-    this.count += 1 + capsuleBodies.length
-    return new ClothBody(this, jolt, body, count, jointCount, capsules, capsuleBodies)
   }
 
   private addCapsule(c: ClothCapsule): JoltModule.Body {
     const jolt = this.jolt, half = Math.max(1e-3, Math.hypot(c.to[0] - c.from[0], c.to[1] - c.from[1], c.to[2] - c.from[2]) / 2)
     const shape = new jolt.CapsuleShape(half, c.radius)
     const creation = new jolt.BodyCreationSettings(shape, this.position, this.rotation, jolt.EMotionType_Kinematic, LAYER)
-    const body = this.bodyInterface.CreateBody(creation)
-    this.bodyInterface.AddBody(body.GetID(), jolt.EActivation_Activate)
-    jolt.destroy(creation)
-    return body
+    try {
+      const body = this.bodyInterface.CreateBody(creation)
+      this.bodyInterface.AddBody(body.GetID(), jolt.EActivation_Activate)
+      return body
+    } finally {
+      jolt.destroy(creation)
+      jolt.destroy(shape)
+    }
   }
 
   /** Moves a capsule to where its joint carries it (Jolt capsules lie along y around their centre). */
@@ -228,10 +248,14 @@ export class ClothWorld {
   removeBody(body: JoltModule.Body): void {
     this.bodyInterface.RemoveBody(body.GetID())
     this.bodyInterface.DestroyBody(body.GetID())
+    this.jolt.destroy(body)
     this.count--
   }
 
   dispose(): void {
     this.jolt.destroy(this.joltInterface)
+    this.jolt.destroy(this.identity)
+    this.jolt.destroy(this.position)
+    this.jolt.destroy(this.rotation)
   }
 }
