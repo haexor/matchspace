@@ -132,7 +132,7 @@ web/app/lib/scene/
 ├── figure-check.ts           # US1: adds the self-collision numbers per figure
 ├── presets.ts                # US1: the bodyModel field of a built preset
 ├── pose-driver.ts, template.ts  # US3: no skull check for template figures
-└── head-clearance.ts         # US3: removed if avatar.js no longer needs it (the old figure without a template has no body model)
+└── head-clearance.ts         # US3: kept for avatar.js only (the fallback figure has no body model)
 ```
 
 **Structure Decision**: the repository's two parts as they are: Python tools under `tools/` with tests under `tests/`, the viewer under
@@ -159,8 +159,8 @@ Each story is its own pull request. The owner looks at each before the next.
 
 ## Open points for the tasks
 
-- **The old figure**: `avatar.js`, the figure without a template, uses `head-clearance.ts`. Find out whether it is still shown
-  anywhere. Then remove it with it, or keep the skull check only there.
+- **The old figure** (settled): `avatar.js` is the fallback while no template is built (`useSceneAssets.ts`). It keeps
+  `head-clearance.ts`, because it has no body model; US3 drops the skull check for template figures only.
 - **Hand and foot points**: the template's rest joints for hand and foot ends (hand length, heel, toe). Map them from the rig bones to the
   20-joint skeleton in `template_body.py`, and check them against `pose-driver.ts`.
 - **Contact between players**: `tests/test_body_volumes.py` and `tests/test_contact_measure.py` use `pose_selfcontact`. When it is
