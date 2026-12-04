@@ -5,7 +5,7 @@
 | Field | Meaning | Rules |
 |---|---|---|
 | node name | `Cloth_shirt`, `Cloth_shirtLong`, `Cloth_shorts` | one per garment of the template; the long-sleeved shirt has its own |
-| positions, triangles | single-layer outer surface at subdivision 0 of the body (research R2) | no degenerate triangles: every edge ≥ 5 mm, every angle ≥ 10°; manifold or boundary edges only |
+| positions, triangles | single-layer outer surface at subdivision 0 of the body (research R2) | no degenerate triangles where the cloth moves: every edge ≥ 5 mm, every angle ≥ 10° on triangles with a moving point; the held parts (pinned, not simulated) have no folds; manifold or boundary edges only |
 | JOINTS_0 / WEIGHTS_0 | skin weights as the render garment, including the step-1 hem weights | four per point, sum 1 |
 | `_MAXDIST` | maximum distance from the skinned place (m) | 0 at collar, shoulders and waistband; ramps up to the hem (4 cm), sleeve ends (3 cm) and shorts legs (3 cm) |
 | `_COVERED` (shorts only) | 1 where the shirt covers the shorts at rest, 0 from TUCK_FADE below the shirt hem | the shorts points with 1 are not simulated (R3) |
@@ -14,14 +14,6 @@ Validation:
 - each moving garment has at most 1000 points with `_MAXDIST` > 0;
 - every render vertex of the garment lies within 2 cm of the cloth mesh at rest.
 
-## Body capsules (per body type, in presets.json)
-
-| Field | Meaning | Rules |
-|---|---|---|
-| `bone` | bone name of the template skeleton | pelvis, spine_01, spine_02, thigh_l/r, calf_l/r, upperarm_l/r, lowerarm_l/r |
-| `from`, `to` | segment ends in the bone's rest space (m) | |
-| `radius` | m | 80th percentile of the body's distance from the segment, among the vertices weighted to the bone |
-
 ## Binding (per pair of render geometry and cloth mesh, built in the viewer, cached)
 
 | Field | Meaning |
@@ -29,13 +21,14 @@ Validation:
 | `triangle` | cloth-mesh triangle per render vertex |
 | `bary` | barycentric weights in it |
 | `offset` | signed distance along the interpolated cloth normal (m) |
-| `source` | for the shorts: shirt cloth mesh (covered), own cloth mesh (legs), or a blend over TUCK_FADE |
+| `source` | the own cloth mesh; the shorts are also bound to the shirt's cloth mesh, which gives their place under the shown shirt: a covered vertex further out than that is pressed in along the shirt's normal (never moved sideways). The coverage is computed per render vertex: 0 at and below the shirt's hem, 1 from PRESS_FADE (1.5 cm) above it, so the press stays hidden under the shirt |
 
 ## Cloth state (per shown player, in the viewer)
 
 | Field | Meaning | Transitions |
 |---|---|---|
 | `points` | current cloth points (world) per garment | stepped at a fixed rate; reset to the skinned place on a seek of more than 0.1 s, backwards time, a scene change, entry, filling or switching on |
+| `offset` | how far each simulated point is from its skinned place at the last two steps, smoothed over the cloth mesh | shown in every image as the skinned place of that image plus the offset, interpolated between the two steps (the page draws faster than the cloth steps) |
 | `lastTime` | scene time of the last step | |
 | `level` | `simulated`, `bound`, or blending between them (0..1) | changes with the nearest-players ranking; blends over 0.3 s |
 

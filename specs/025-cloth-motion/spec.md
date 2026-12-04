@@ -234,7 +234,7 @@ frame for stretch beyond the limit, points beyond their maximum distance, and mi
   - the layer order.
 
   It is built once from the template.
-- **Body volume**: a simple shape (a capsule or a sphere) on a bone that the fabric may not enter.
+- **Body volume**: a simple shape (a capsule or a sphere) on a bone that the fabric may not enter. Tried and dropped in US2 (research R4): the fabric is kept outside the skinned garment instead.
 - **Cloth state**: per shown player, the current fabric positions and velocities. It is reset to the bound place on a seek, scene change
   or entry.
 - **Cloth report**: the numbers of FR-013 for one scene, with cloth motion off and on.

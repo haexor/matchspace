@@ -14,23 +14,28 @@ Each template glb (`web/models/player/template-<preset>.glb`) has, besides the r
 
 Every cloth node:
 - is hidden: it is never rendered (no material, or the viewer hides it);
-- has the attributes `POSITION`, `NORMAL`, `JOINTS_0`, `WEIGHTS_0`, `_MAXDIST` (float, m) and `indices`;
-- on `Cloth_shorts` only, has `_COVERED` (float, 0..1).
+- has the attributes `POSITION`, `NORMAL`, `JOINTS_0`, `WEIGHTS_0`, `_MAXDIST` (float, m) and `indices` (three.js reads the custom
+  attributes in lower case, `_maxdist`);
+- on `Cloth_shorts` only, has `_COVERED` (float, 0..1). The shorts points with 1 are held (their `_MAXDIST` is 0); the viewer computes
+  the coverage of each render vertex by the same rule, from the shirt's cloth mesh.
 
 A viewer without cloth support ignores these nodes. The garments, the body and their order are unchanged.
 
-## presets.json
+## Body under the free edges
 
-Each preset entry gets `capsules`:
+The build removes the body faces deep under the garments every figure wears (`template_garments.remove_covered`). Under the free edges of the
+moving cloth (shorts legs, sleeve ends) it keeps the body `CLOTH_REACH` (8 cm) in from the edge: the fabric swings away from the body
+there, and a body cut 3 cm in showed as a hole in the thigh.
 
-```json
-"capsules": [
-  { "bone": "thigh_l", "from": [0, 0, 0], "to": [0, 0.41, 0], "radius": 0.072 }
-]
-```
+## Maximum distance
 
-- `from` and `to` are in the bone's rest space (m, glTF axes).
-- The bones are pelvis, spine_01, spine_02, thigh_l/r, calf_l/r, upperarm_l/r and lowerarm_l/r.
+`_MAXDIST` is 0 on the held parts and ramps up along the surface to the free edge (`template_cloth.MAX_DISTANCE`): hem 2 cm over 15 cm,
+sleeve end 1.5 cm over 8 cm, long-sleeve cuff 0.75 cm over 6 cm, shorts leg 1.5 cm over 12 cm.
 
-`template_cloth.py` is in the fingerprint inputs (`FINGERPRINT_TOOLS`). A preset built before this feature has neither cloth nodes nor
-capsules. For it, the viewer shows the bound kit, and the cloth switch has no effect there.
+## Not in the template
+
+No body volumes (capsules): they were tried and dropped. Rigid on their bones, they fought the skinned fabric at the joints and threw it
+decimetres off its place; the viewer keeps the cloth outside the skinned garment instead (`cloth-guard.ts`).
+
+`template_cloth.py` is in the fingerprint inputs (`FINGERPRINT_TOOLS`). A preset built before this feature has no cloth nodes. For it, the
+viewer shows the bound kit, and the cloth switch has no effect there.

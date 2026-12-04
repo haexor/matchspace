@@ -143,18 +143,18 @@ the baseline.
 
 ### Tests for User Story 2
 
-- [ ] T015 [P] [US2] Tests in `tests/test_template_cloth.py` on synthetic meshes:
+- [x] T015 [P] [US2] Tests in `tests/test_template_cloth.py` on synthetic meshes:
   - the maximum-distance ramp: 0 on held parts, rising along the geodesic distance to the hem value;
   - the covered flag: 1 above the shirt hem, 0 from TUCK_FADE below;
   - the capsule fit: the radius is the 80th percentile of the distances from the segment;
   - the degenerate-triangle check: no edge under 5 mm, no angle under 10°.
-- [ ] T016 [P] [US2] Tests in `web/app/lib/scene/cloth/cloth-binding.test.ts`:
+- [x] T016 [P] [US2] Tests in `web/app/lib/scene/cloth/cloth-binding.test.ts`:
   - a render vertex on the cloth mesh reproduces its rest position exactly;
   - moving the cloth mesh rigidly moves the bound vertices rigidly;
   - shorts covered by the shirt are bound to the shirt's cloth mesh with a negative offset of at least 3 mm;
   - over TUCK_FADE below the hem the two bindings blend;
   - the binding is cached per geometry pair.
-- [ ] T017 [P] [US2] Tests in `web/app/lib/scene/cloth/cloth-player.test.ts`, with Jolt in Node and a synthetic skeleton:
+- [x] T017 [P] [US2] Tests in `web/app/lib/scene/cloth/cloth-player.test.ts`, with Jolt in Node and a synthetic skeleton:
   - switching on resets to the bound place;
   - switching off gives the bound positions at once;
   - a stop of the root makes the free points swing forward and settle;
@@ -162,7 +162,7 @@ the baseline.
 
 ### Implementation for User Story 2
 
-- [ ] T018 [US2] Create `tools/template_cloth.py`, which runs in Blender and is called at the end of `build` in
+- [x] T018 [US2] Create `tools/template_cloth.py`, which runs in Blender and is called at the end of `build` in
   `tools/template_garments.py`:
   - **Cloth meshes**: for `shirt`, `shirtLong` and `shorts`, cut from `surface(body, subdivide=0)` with the same fields and hanging
     profiles as `make_garment`, single layer, no solidify. Weights by the same transfer, with `template_hem` for the shirt and the shorts
@@ -173,45 +173,45 @@ the baseline.
   - **Nodes**: hidden `Cloth_<garment>` nodes on the rig, exported with custom attributes (check the glTF exporter's attribute export).
   - **Capsules**: fitted per bone from the body (research R4), written for `template_preset.py`.
   - **Log**: the moving points per garment, at most 1000 each (data-model validation). Print the counts in the build log.
-- [ ] T019 [US2] Write the capsules into `presets.json` and add `template_cloth.py` to `FINGERPRINT_TOOLS` in `tools/template_preset.py`.
-  Extend `tests/test_template_preset.py`.
-- [ ] T020 [US2] Rebuild the five presets in the worktree's `data/work/player` (outside nix develop). Check the glb nodes, the attributes
+- [x] T019 [US2] Write the capsules into `presets.json` and add `template_cloth.py` to `FINGERPRINT_TOOLS` in `tools/template_preset.py`.
+  Extend `tests/test_template_preset.py`. (Capsules dropped after the owner's review, research R11; the fingerprint input stays.)
+- [x] T020 [US2] Rebuild the five presets in the worktree's `data/work/player` (outside nix develop). Check the glb nodes, the attributes
   and the presets capsules against contracts/template-cloth.md, and the point counts. Record them in `checks.md`.
-- [ ] T021 [US2] Create `web/app/lib/scene/cloth/cloth-binding.ts` (research R2, R3):
+- [x] T021 [US2] Create `web/app/lib/scene/cloth/cloth-binding.ts` (research R2, R3):
   - per pair of render geometry and cloth mesh, closest triangle, barycentric weights and normal offset, from the rest pose, using the
     grid of `penetration.ts`;
   - for the shorts, the source per vertex: shirt cloth mesh where `_COVERED` is 1, the shorts cloth mesh where it is 0, blended
     between;
   - `apply(binding, clothPoints, out)` for the CPU path;
   - the binding is cached like `tuckUnder`.
-- [ ] T022 [US2] Create `web/app/lib/scene/cloth/cloth-player.ts`, one player's cloth:
+- [x] T022 [US2] Create `web/app/lib/scene/cloth/cloth-player.ts`, one player's cloth:
   - soft bodies for the worn shirt (or long shirt) and the shorts' legs;
   - capsules from the preset;
   - `update(sceneTime, playing, boneMatrices, root)` uses `cloth-time.ts`, then `skin` (hard on reset) and `step`;
   - it writes the cloth points into a float data texture per garment;
   - `bound()` and `simulated()` levels with a 0.3 s blend.
-- [ ] T023 [US2] Create `web/app/lib/scene/cloth/cloth-material.ts`. It patches the garment material (`onBeforeCompile`) so that, with
+- [x] T023 [US2] Create `web/app/lib/scene/cloth/cloth-material.ts`. It patches the garment material (`onBeforeCompile`) so that, with
   cloth on, the vertex position and normal come from the binding applied to the data texture instead of skinning. With cloth off, the
   original shader runs unchanged. Test the shader text patch in `cloth-material.test.ts`, as earlier shader patches are tested.
-- [ ] T024 [US2] Attach the cloth per figure in `web/app/lib/scene/template.ts`, next to `tuckUnder`:
+- [x] T024 [US2] Attach the cloth per figure in `web/app/lib/scene/template.ts`, next to `tuckUnder`:
   - only when the template has cloth nodes and `QualityEffects.cloth` and the switch are on;
   - hide the `Cloth_*` nodes;
   - dispose with the figure (`figure-dispose.ts`).
-- [ ] T025 [US2] Drive the cloth from the scene loop (`web/app/lib/scene/match-scene.ts`) after the pose is set each frame, with the scene
+- [x] T025 [US2] Drive the cloth from the scene loop (`web/app/lib/scene/match-scene.ts`) after the pose is set each frame, with the scene
   time and the playing state. Do the same on the player page and the compare page.
-- [ ] T026 [US2] Make `web/app/lib/scene/figure-check.ts` measure the cloth-moved garments through the CPU path of `cloth-binding.ts`
+- [x] T026 [US2] Make `web/app/lib/scene/figure-check.ts` measure the cloth-moved garments through the CPU path of `cloth-binding.ts`
   when cloth is on. With cloth off its result must stay exactly as today (SC-007).
-- [ ] T027 [US2] Add the switch to the viewer's controls, following `CameraLookPanel.vue`:
+- [x] T027 [US2] Add the switch to the viewer's controls, following `CameraLookPanel.vue`:
   - a `ShadcnSwitch` labelled `viewer.cloth.label`, applied on selection and kept in local storage;
   - disabled with `viewer.cloth.unavailable` where the level does not offer it;
   - the address `cloth` wins over the stored choice.
 
   If the engine fails to load, show the toast `viewer.cloth.loadFailed` and keep the bound kit. Add the texts to the German and English
   locales.
-- [ ] T028 [US2] Add the MIT notices of Jolt Physics and JoltPhysics.js to the viewer's third-party licence information (research R9).
-- [ ] T029 [US2] Run the cloth report with the new templates (`data/work/web-cloth` overlay as in step 1). Record in `checks.md` against
+- [x] T028 [US2] Add the MIT notices of Jolt Physics and JoltPhysics.js to the viewer's third-party licence information (research R9).
+- [x] T029 [US2] Run the cloth report with the new templates (`data/work/web-cloth` overlay as in step 1). Record in `checks.md` against
   SC-001–SC-004 and SC-007.
-- [ ] T030 [US2] Tune `_MAXDIST`, the back stop and the iterations within the research R4 ranges, if the report misses SC-003. Rebuild,
+- [x] T030 [US2] Tune `_MAXDIST`, the back stop and the iterations within the research R4 ranges, if the report misses SC-003. Rebuild,
   rerun, and record each round in `checks.md`.
 - [ ] T031 [US2] Write side-by-side clips (cloth off and on) of 3–4 players with stops, turns and kicks under `data/work/`, via
   `--page compare --clip`. The owner judges them (SC-006); record the verdict in `checks.md`.
