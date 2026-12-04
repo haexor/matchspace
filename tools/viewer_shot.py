@@ -24,6 +24,8 @@ SCENE is the folder under web/data/ (for example veo-scene-close-own). The origi
 on every --step-th frame, writes its result as JSON and prints one line per figure and the verdict against the target (fewer than 1 % of the
 checked frames per figure with body more than 2 mm outside its garments); exit status 1 when a figure misses the target, 3 when the check
 is incomplete (a pose chunk could not be loaded, or a figure has no checked frame): then the result says nothing about the target.
+--cloth-report (match viewer): the cloth report of feature 025 (tools/viewer_cloth.py) with cloth off and on, plus the garment check at
+--step; writes RESULT.json, prints both side by side, exit status 1 when cloth on lets shorts through the shirt or breaks a limit.
 """
 import argparse
 import http.server
@@ -32,6 +34,8 @@ import math
 import os
 import threading
 from pathlib import Path
+
+import viewer_cloth
 
 ROOT = Path(__file__).resolve().parent.parent
 WEB = ROOT / "web"
@@ -362,10 +366,11 @@ def main():
     ap.add_argument("--windows", type=int, default=1, help="--frame-time: 5 s windows to read; above 1 the first is dropped and the median kept")
     ap.add_argument("--clip", action="store_true", help="--page compare: write an .mp4 of the range under data/work/ instead of an image")
     ap.add_argument("--penetration", metavar="RESULT.json", help="match viewer: run the garment penetration check (SC-004) and write its result here")
-    ap.add_argument("--step", type=int, default=5, help="--penetration: check every this many frames (default 5)")
+    ap.add_argument("--step", type=int, default=5, help="--penetration, --cloth-report: check every this many frames (default 5)")
+    ap.add_argument("--cloth-report", metavar="RESULT.json", help="match viewer: the cloth report with cloth off and on (feature 025)")
     a = ap.parse_args()
-    if a.penetration and a.page.strip("/"):
-        raise SystemExit("--penetration runs on the match viewer (no --page)")
+    if (a.penetration or a.cloth_report) and a.page.strip("/"):
+        raise SystemExit("--penetration and --cloth-report run on the match viewer (no --page)")
     clip = clip_output(a.output) if a.clip else None
     if clip is not None and a.page.strip("/") != "compare":
         raise SystemExit("--clip needs --page compare")
@@ -382,8 +387,9 @@ def main():
         page = browser.new_page(viewport={"width": a.width, "height": a.height}, device_scale_factor=a.scale, locale=LOCALE)
         page.on("console", lambda m: problems.append(f"{m.type}: {m.text[:200]}") if m.type == "error" else None)
         page.on("pageerror", lambda e: problems.append(f"Page error: {str(e)[:300]}"))
-        query = penetration_query(a.query) if a.penetration else a.query
-        page.goto(viewer_url(server.server_address[1], a.scene, a.time, a.player, a.mode, not a.no_ui, a.original, a.page, query))
+        query = penetration_query(a.query) if a.penetration else viewer_cloth.cloth_query("off", a.query) if a.cloth_report else a.query
+        url = lambda q: viewer_url(server.server_address[1], a.scene, a.time, a.player, a.mode, not a.no_ui, a.original, a.page, q)  # noqa: E731
+        page.goto(url(query))
         try:
             page.wait_for_function(READY, timeout=120000)
             message = state_problem(page.evaluate(STATE))
@@ -412,6 +418,12 @@ def main():
         if a.penetration and page.evaluate(STATE) == "ready":
             page.wait_for_function("typeof window.__figureCheck === 'function'", timeout=60000)
             penetration = page.evaluate(PENETRATION_RUN, a.step)
+        cloth = None
+        if a.cloth_report and page.evaluate(STATE) == "ready":
+            def open_page(state):
+                page.goto(url(viewer_cloth.cloth_query(state, a.query)))
+                page.wait_for_function(READY, timeout=120000)
+            cloth = viewer_cloth.run_report(page, open_page, a.step)
         browser.close()
     server.shutdown()
     print(f"-> {a.output}")
@@ -425,9 +437,17 @@ def main():
         out.write_text(json.dumps(penetration, indent=1) + "\n")
         print("\n".join(penetration_lines(penetration)))
         print(f"-> {out}")
+    if cloth is not None:
+        out = Path(a.cloth_report)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps(cloth, indent=1) + "\n")
+        print("\n".join(viewer_cloth.cloth_lines(cloth)))
+        print(f"-> {out}")
+    elif a.cloth_report:
+        problems.append("cloth report not run: the scene did not load")
     for line in problems[:10]:
         print(line)
-    code = penetration_exit(penetration) if penetration is not None else 0
+    code = penetration_exit(penetration) if penetration is not None else viewer_cloth.cloth_exit(cloth) if cloth is not None else 0
     if code or problems:
         raise SystemExit(code or 1)
 

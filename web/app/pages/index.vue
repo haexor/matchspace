@@ -110,6 +110,13 @@ const { status, slow, frameMs, gpu } = useThreeStage(host, async (stage) => {
         if (!factory) throw new Error('figure check: the scene has no body model')
         return figureCheck(loaded.track, loaded.looks, factory, step)
       },
+      // tools/viewer_shot.py --cloth-report: the kit's motion against the bound kit, plus the garment check (025 US1)
+      __clothReport: async (checkStep = 5) => {
+        const factory = await loaded.avatars
+        if (!factory) throw new Error('cloth report: the scene has no body model')
+        const { clothReportChecked } = await import('~/lib/scene/cloth/cloth-report-run')
+        return clothReportChecked(loaded.track, loaded.looks, factory, undefined, checkStep)
+      },
     })
   }
   if (matchScene.fidelity) {
@@ -123,6 +130,7 @@ const { status, slow, frameMs, gpu } = useThreeStage(host, async (stage) => {
 onBeforeUnmount(() => {
   Reflect.deleteProperty(window, '__bake')
   Reflect.deleteProperty(window, '__figureCheck')
+  Reflect.deleteProperty(window, '__clothReport')
   Reflect.deleteProperty(window, '__fidelity')
 })
 
