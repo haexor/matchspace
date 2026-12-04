@@ -108,7 +108,8 @@ export interface MatchQuery extends SceneQuery {
   reference: boolean
   /** bake=1 (any value): expose window.__bake for tools/avatar_bake.py. */
   bake: boolean
-  /** check=1: expose window.__figureCheck, the garment penetration check (tools/viewer_shot.py --penetration). */
+  /** check=1: expose window.__figureCheck, the garment penetration check (tools/viewer_shot.py --penetration), and window.__clothReport
+   *  (tools/viewer_shot.py --cloth-report, 025). */
   check: boolean
   /** fidelity=1: expose window.__fidelity for tools/fidelity_report.py (the scene runs deterministically, the camera is set from outside). */
   fidelity: boolean

@@ -92,36 +92,36 @@ the baseline.
 
 ### Tests for User Story 1
 
-- [ ] T008 [P] [US1] Tests in `web/app/lib/scene/cloth/cloth-report.test.ts` on synthetic point tracks:
+- [x] T008 [P] [US1] Tests in `web/app/lib/scene/cloth/cloth-report.test.ts` on synthetic point tracks:
   - the peak after a stop event is the swing;
   - settling is the time to below 20 % of the peak;
   - the 95th percentile and the maximum of the distance from the bound place;
   - stretch relative to the bound kit's edges;
   - the region split: hem, sleeves, shorts legs, held by `_MAXDIST` and garment.
-- [ ] T009 [P] [US1] A test in `tests/test_viewer_shot_cloth.py` for the result handling of `--cloth-report`, on a canned RESULT.json:
+- [x] T009 [P] [US1] A test in `tests/test_viewer_shot_cloth.py` for the result handling of `--cloth-report`, on a canned RESULT.json:
   - the table has both runs side by side;
   - the exit code is 0 or 1 by SC-001 and SC-004.
 
 ### Implementation for User Story 1
 
-- [ ] T010 [US1] Create `web/app/lib/scene/cloth/cloth-report.ts` (research R8). Per player and region it gives swing, settle, distance and
+- [x] T010 [US1] Create `web/app/lib/scene/cloth/cloth-report.ts` (research R8). Per player and region it gives swing, settle, distance and
   stretch, measured on the garment's render vertices against their bound (skinned) places.
   - Stops and turns are taken from the root's track: speed falling by more than 1.5 m/s within 0.3 s, or heading changing by more than
     45° within 0.3 s.
   - Before the cloth meshes exist (US2), the regions are taken from the render garment's height above its hem.
   - It uses `runFrames` of `web/app/lib/scene/figure-frames.ts` with step 1.
   - Cost: the cloth step time (0 with cloth off) and the frame time from `frame-meter.ts`.
-- [ ] T011 [US1] Expose `window.__clothReport(options)` with `check=1` (as `__figureCheck`, `web/app/lib/query.ts` and the match page).
+- [x] T011 [US1] Expose `window.__clothReport(options)` with `check=1` (as `__figureCheck`, `web/app/lib/query.ts` and the match page).
   It runs the cloth report plus the garment check on the same frames, and returns the JSON of contracts/cloth-report.md for the current
   `cloth` setting.
-- [ ] T012 [US1] Add `--cloth-report RESULT.json` to `tools/viewer_shot.py`:
+- [x] T012 [US1] Add `--cloth-report RESULT.json` to `tools/viewer_shot.py`:
   - run the report with `cloth=0` and `cloth=1`;
   - write both into RESULT.json;
   - print a side-by-side table per player and region, then the totals;
   - exit 0 or 1 by SC-001 and SC-004.
 
   Keep `viewer_shot.py` under 500 lines by putting the report handling into `tools/viewer_cloth.py` if needed.
-- [ ] T013 [US1] Run the baseline on `veo-szene-nah-ki` with cloth off (`data/work/cloth-report-base.json`). Record the numbers in
+- [x] T013 [US1] Run the baseline on `veo-szene-nah-ki` with cloth off (`data/work/cloth-report-base.json`). Record the numbers in
   `checks.md`. The garment check numbers must match `--penetration` on main: 3 players shorts through the shirt, at most 4.2 mm.
 - [ ] T014 [US1] Open the PR for US1 with the numbers only.
 

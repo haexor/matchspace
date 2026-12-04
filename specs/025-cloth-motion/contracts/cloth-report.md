@@ -48,5 +48,6 @@ Units:
 - times in seconds, except the cost (milliseconds);
 - `stretch` as the difference of edge length over rest length from the bound kit's, in the same frame.
 
-`simulated` is the share of the player's frames simulated rather than bound (level of detail). Body and layer numbers come from the
-garment check on the same frames.
+`simulated` is the share of the player's frames simulated rather than bound (level of detail). The body and layer numbers (`checks`,
+per player id) come from the garment check at its own step (`--step`, default 5). The frame time is measured separately with
+`--frame-time` (US3).
