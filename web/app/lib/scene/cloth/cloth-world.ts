@@ -60,7 +60,8 @@ export class ClothBody {
   private readonly base: number
 
   constructor(private readonly world: ClothWorld, private readonly jolt: Jolt, private readonly body: JoltModule.Body,
-    private readonly count: number, jointCount: number, private readonly capsules: ClothCapsule[], capsuleBodies: JoltModule.Body[]) {
+    private readonly sharedSettings: JoltModule.SoftBodySharedSettings, private readonly count: number, jointCount: number,
+    private readonly capsules: ClothCapsule[], capsuleBodies: JoltModule.Body[]) {
     this.joints = new jolt.ArrayMat44()
     for (let j = 0; j < jointCount; j++) {
       const identity = jolt.Mat44.prototype.sIdentity()
@@ -98,6 +99,8 @@ export class ClothBody {
 
   remove(): void {
     for (const b of [this.body, ...this.capsuleBodies]) this.world.removeBody(b)
+    // Keep the shared settings alive for the body's full lifetime (Jolt 1.1.2 keeps a borrowed reference here).
+    this.jolt.destroy(this.sharedSettings)
     this.jolt.destroy(this.joints)
   }
 }
@@ -141,6 +144,7 @@ export class ClothWorld {
     const jolt = this.jolt, count = mesh.positions.length / 3
     const settings = new jolt.SoftBodySharedSettings()
     const vertex = new jolt.SoftBodySharedSettingsVertex()
+    let settingsTransferred = false
     let jointCount = 1
     try {
       for (let v = 0; v < count; v++) {
@@ -198,11 +202,12 @@ export class ClothWorld {
       this.bodyInterface.AddBody(body.GetID(), jolt.EActivation_Activate)
       const capsuleBodies = capsules.map((c) => this.addCapsule(c))
       this.count += 1 + capsuleBodies.length
-      return new ClothBody(this, jolt, body, count, jointCount, capsules, capsuleBodies)
+      const cloth = new ClothBody(this, jolt, body, settings, count, jointCount, capsules, capsuleBodies)
+      settingsTransferred = true
+      return cloth
     } finally {
       jolt.destroy(vertex)
-      // SoftBodyCreationSettings and the created body's motion properties retain their own RefConst references.
-      jolt.destroy(settings)
+      if (!settingsTransferred) jolt.destroy(settings)
     }
   }
 
@@ -248,7 +253,6 @@ export class ClothWorld {
   removeBody(body: JoltModule.Body): void {
     this.bodyInterface.RemoveBody(body.GetID())
     this.bodyInterface.DestroyBody(body.GetID())
-    this.jolt.destroy(body)
     this.count--
   }
 
