@@ -25,7 +25,7 @@ def run(shorts_frames=0, beyond=0, swing=0.0):
 class Query(unittest.TestCase):
     def test_each_run_switches_cloth_and_keeps_the_extra_parameters(self):
         self.assertEqual(vc.cloth_query("off"), "check=1&fx=0&cloth=0")
-        self.assertEqual(vc.cloth_query("on", "&quality=high"), "check=1&fx=0&cloth=1&quality=high")
+        self.assertEqual(vc.cloth_query("on", "&zoom=2"), "check=1&fx=0&cloth=1&zoom=2")
 
 
 class Exit(unittest.TestCase):

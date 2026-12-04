@@ -112,6 +112,12 @@
       "needsHigh": "Nur auf Qualität {level}",
       "unavailable": "Auf Qualität {level} gibt es keinen Kamera-Look.",
       "storeFailed": "Die Einstellung des Kamera-Looks konnte nicht gespeichert werden."
+    },
+    "cloth": {
+      "label": "Stoffbewegung",
+      "unavailable": "Auf Qualität {level} bewegt sich der Stoff nicht.",
+      "loadFailed": "Die Stoffbewegung konnte nicht geladen werden; die Kleidung bleibt am Körper.",
+      "storeFailed": "Die Einstellung der Stoffbewegung konnte nicht gespeichert werden."
     }
   },
   "player": {

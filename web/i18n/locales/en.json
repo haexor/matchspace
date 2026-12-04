@@ -112,6 +112,12 @@
       "needsHigh": "Only at quality {level}",
       "unavailable": "Quality {level} has no camera look.",
       "storeFailed": "The camera look setting could not be stored."
+    },
+    "cloth": {
+      "label": "Cloth motion",
+      "unavailable": "At quality {level} the cloth does not move.",
+      "loadFailed": "The cloth motion could not be loaded; the kit stays on the body.",
+      "storeFailed": "The cloth motion setting could not be stored."
     }
   },
   "player": {

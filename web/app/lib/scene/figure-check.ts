@@ -28,6 +28,7 @@ import * as THREE from 'three'
 import type { AvatarFactory, Looks } from '~/composables/useSceneAssets'
 import type { Track } from './track'
 import { runFrames } from './figure-frames'
+import type { ClothView, ShownReader } from './cloth/cloth-report-run'
 import { TARGET, TOLERANCE, buildGrid, centroids, combine, corner, incomplete, inPart, measureAlongNormal, restCover, summarise, trianglesNear, verdict } from './penetration'
 import type { FigureSummary, FrameRecord, Incomplete, Measure, Reach, RestCover, RestGarment, CheckVerdict } from './penetration'
 
@@ -174,6 +175,8 @@ function coverOf(body: Skinned, garment: Skinned, tube = false): GarmentCover {
 /** An inner mesh (the body, or the shorts) and the garments covering it, with per covered inner vertex which of them cover it. */
 interface Layer {
   inner: Skinned
+  /** Shown positions of the figure's garments where its cloth moves them (null: the bound kit). */
+  read: ShownReader | null
   garments: Array<{ mesh: Skinned, cover: GarmentCover, posed: Float32Array }>
   /** Covered inner vertices, and per vertex the garments (index into `garments`) and their rest hit points. */
   vertices: Int32Array
@@ -199,8 +202,9 @@ interface Subject {
 
 const SHIRTS = ['Garment_shirt', 'Garment_shirtLong']
 
-function prepare(entity: number, id: string, team: string, slot: number, avatar: ReturnType<AvatarFactory['create']>): Subject {
+function prepare(entity: number, id: string, team: string, slot: number, avatar: ReturnType<AvatarFactory['create']>, view?: ClothView): Subject {
   avatar.root.updateMatrixWorld(true)
+  const read = view?.attach(avatar.root) ?? null
   let body: Skinned | null = null
   const worn: Skinned[] = []
   avatar.root.traverse((o) => {
@@ -212,11 +216,11 @@ function prepare(entity: number, id: string, team: string, slot: number, avatar:
   const shorts = worn.find((m) => m.name === 'Garment_shorts' && m.visible)
   const shirt = worn.find((m) => SHIRTS.includes(m.name) && m.visible)
   return { id, team, slot, entity, root: avatar.root, setPose: avatar.setPose, dispose: avatar.dispose, preset: (avatar.root.userData.preset as string | undefined) ?? null,
-    body: prepareLayer(body, worn), shorts: shorts && shirt ? prepareLayer(shorts, [shirt], true) : null }
+    body: prepareLayer(body, worn, false, read), shorts: shorts && shirt ? prepareLayer(shorts, [shirt], true, read) : null }
 }
 
 /** `tube`: the inner mesh is a garment around the body (only its outer wall is checked, outerWall). */
-function prepareLayer(b: Skinned, worn: Skinned[], tube = false): Layer {
+function prepareLayer(b: Skinned, worn: Skinned[], tube = false, read: ShownReader | null = null): Layer {
   const garments = worn.map((mesh) => ({ mesh, cover: coverOf(b, mesh, tube), posed: new Float32Array(mesh.geometry.getAttribute('position').count * 3) }))
   const byVertex = new Map<number, Array<{ garment: number, hit: number }>>()
   garments.forEach(({ cover }, g) => cover.vertices.forEach((v, k) => {
@@ -230,13 +234,20 @@ function prepareLayer(b: Skinned, worn: Skinned[], tube = false): Layer {
     for (let k = 1; k < 4; k++) if (skinWeight.getComponent(v, k) > skinWeight.getComponent(v, best)) best = k
     return b.skeleton.bones[skinIndex.getComponent(v, best)]?.name ?? '?'
   })
-  return { inner: b, garments, vertices, covering: Array.from(vertices, (v) => byVertex.get(v)!), bones, records: [] }
+  return { inner: b, read, garments, vertices, covering: Array.from(vertices, (v) => byVertex.get(v)!), bones, records: [] }
 }
 
 const p = new THREE.Vector3(), q = new THREE.Vector3(), n = new THREE.Vector3()
 
-/** Skins the garment triangles near the covered body into `posed` (world space), as the vertex shader places them. */
-function skinGarment(mesh: Skinned, cover: GarmentCover, posed: Float32Array): void {
+/** Skins the garment triangles near the covered body into `posed` (world space), as the vertex shader places them (with the cloth, as
+ *  its binding places them). */
+function skinGarment(mesh: Skinned, cover: GarmentCover, posed: Float32Array, read: ShownReader | null): void {
+  if (read) {
+    const shown = new Float32Array(cover.corners.length * 3)
+    read(mesh, cover.corners, shown)
+    cover.corners.forEach((v, k) => posed.set(shown.subarray(3 * k, 3 * k + 3), 3 * v))
+    return
+  }
   for (const v of cover.corners) {
     mesh.getVertexPosition(v, p).applyMatrix4(mesh.matrixWorld)
     posed[3 * v] = p.x; posed[3 * v + 1] = p.y; posed[3 * v + 2] = p.z
@@ -246,7 +257,7 @@ function skinGarment(mesh: Skinned, cover: GarmentCover, posed: Float32Array): v
 /** Measures one layer of a figure in its current pose (the figure's matrices are up to date). */
 function measureLayer(s: Layer, frame: number): FrameRecord {
   const grids = s.garments.map(({ mesh, cover, posed }) => {
-    skinGarment(mesh, cover, posed)
+    skinGarment(mesh, cover, posed, s.read)
     return buildGrid(posed, mesh.geometry.index?.array ?? null, cover.triangles, CELL)
   })
   const positions = s.inner.geometry.getAttribute('position'), normals = s.inner.geometry.getAttribute('normal')
@@ -256,12 +267,16 @@ function measureLayer(s: Layer, frame: number): FrameRecord {
   let cover: GarmentCover | null = null, hit = 0
   const accept = (tri: number) => inPart(cover!.rest, tri, cover!, hit, LOCAL)
   const measures: Measure[] = []
+  // the shorts under the shirt are moved by the cloth too: their shown positions (the normal stays the skinned one, it only aims the rays)
+  const shownInner = s.read && s.inner.name !== 'Body' ? new Float32Array(s.vertices.length * 3) : null
+  if (shownInner) s.read!(s.inner, s.vertices, shownInner)
   s.vertices.forEach((v, k) => {
     // position and normal as the shader skins them: the normal's blend is the same linear map as the position's (the body has no morphs)
     s.inner.getVertexPosition(v, p)
     n.fromBufferAttribute(positions, v).add(q.fromBufferAttribute(normals, v))
     s.inner.applyBoneTransform(v, n).sub(p).transformDirection(s.inner.matrixWorld)
     p.applyMatrix4(s.inner.matrixWorld)
+    if (shownInner) p.fromArray(shownInner, 3 * k)
     measures.length = 0
     for (const c of s.covering[k]!) {
       cover = s.garments[c.garment]!.cover
@@ -288,25 +303,39 @@ function measureLayer(s: Layer, frame: number): FrameRecord {
  * the scene, as in the viewer played from the start, whatever `step` is (figure-frames.ts). A pose chunk that cannot be loaded makes the
  * result incomplete, never a pass.
  */
-export async function figureCheck(track: Track, looks: Looks, factory: AvatarFactory, step = 5): Promise<FigureCheckResult> {
+export async function figureCheck(track: Track, looks: Looks, factory: AvatarFactory, step = 5, view?: ClothView): Promise<FigureCheckResult> {
   const began = performance.now()
   step = Math.max(1, Math.floor(step))
+  // with the cloth every frame is stepped (the cloth carries over from frame to frame) and every step-th one measured
   const subjects: Subject[] = []
   try {
     for (const [i, entity] of track.entities.entries()) {
       const slot = track.playerSlots.get(i)
       if (entity.kind !== 'player' || slot === undefined) continue
-      subjects.push(prepare(i, entity.id, entity.team, slot, looks.avatarFor(entity, factory)))
+      subjects.push(prepare(i, entity.id, entity.team, slot, looks.avatarFor(entity, factory), view))
     }
     const joints = track.joints.map(() => new THREE.Vector3()), ground = new THREE.Vector3()
     // as the match scene: position on the ground, then the pose relative to it; a player without either is not drawn posed
-    const run = await runFrames(track, subjects, step, joints, ground, (k, f) => {
-      const s = subjects[k]!
-      s.root.updateMatrixWorld(true)
+    const measureSubject = (s: Subject, f: number) => {
       s.body.records.push(measureLayer(s.body, f))
       if (s.shorts) s.shorts.records.push(measureLayer(s.shorts, f))
+    }
+    const posed: number[] = []
+    const run = await runFrames(track, subjects, view ? 1 : step, joints, ground, (k, f) => {
+      const s = subjects[k]!
+      s.root.updateMatrixWorld(true)
+      if (view) posed.push(k); else measureSubject(s, f)
     },
-      () => new Promise((resolve) => setTimeout(resolve))) // let the page breathe between frames
+    () => new Promise((resolve) => setTimeout(resolve)), // let the page breathe between frames
+    view && ((f) => {
+      view.advance(f / track.meta.fps, posed.map((k) => subjects[k]!.root))
+      if (f % step === 0) for (const k of posed) measureSubject(subjects[k]!, f)
+      posed.length = 0
+    }))
+    if (view) {          // the checked frames are every step-th one of those stepped
+      run.frames = run.frames.filter((f) => f % step === 0)
+      subjects.forEach((s, k) => { run.figures[k]!.checked = s.body.records.length })
+    }
     const figures = subjects.map((s, k): FigureReport => {
       const { fitFrame, noPose, unloaded, fitUncertain } = run.figures[k]!
       const summary = summarise(s.body.records)

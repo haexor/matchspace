@@ -24,6 +24,8 @@ export interface SceneAssetOptions {
   fx?: boolean
   /** Face layer of the address (query.ts FaceLayer); default 'ai'. */
   face?: FaceLayer
+  /** The garments carry the cloth (feature 025, QualityEffects.cloth); the page's scene moves it. */
+  cloth?: boolean
 }
 
 export interface SceneAssets {
@@ -68,7 +70,7 @@ export function useSceneAssets(match: string, options: SceneAssetOptions) {
       const presets = await templatePresets()
       if (presets) {
         try {
-          return await loadTemplate({ presets, base: models, physical: options.fx ?? true, teams, figures, ...settings })
+          return await loadTemplate({ presets, base: models, physical: options.fx ?? true, teams, figures, cloth: options.cloth ?? false, ...settings })
         } catch (err) {
           console.warn('template figure not loaded, the previous figure is used instead', err)
         }

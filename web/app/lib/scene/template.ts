@@ -8,6 +8,7 @@ import { fabricMaterial, skinMaterial, withKnitUv } from './fabric'
 import { addThickness, withSkinLight } from './skin-light'
 import { bootMaterial, collarBand, garmentUv, withCollarBand } from './garments.js'
 import { tuckUnder } from './garment-tuck'
+import { attachCloth, isClothNode } from './cloth/cloth-figure'
 import { CREASE_BONES, CREASE_JOINTS, creaseAttribute, jointBends, withCreases } from './creases'
 import { FACE_SHIFT_GLSL, faceShift, setStandardFace, stageFaceTextures } from './face'
 import type { FaceTextures } from './face'
@@ -204,6 +205,8 @@ interface PresetSettings {
   layer?: Layer
   /** The face textures of the stage (shared by the presets of one factory). */
   faces: FaceTextures
+  /** The garments get the cloth (feature 025, QualityEffects.cloth) where the preset has cloth meshes; a ClothScene moves them. */
+  cloth?: boolean
 }
 
 /** The garments that fold at the joints (boots and gloves do not), with the crease attribute of creases.ts on their geometry. */
@@ -225,7 +228,7 @@ function addCreases(meshes: Record<string, StandardMesh>): void {
 }
 
 /** One preset (`name`, for the figures' `root.userData.preset`): the loaded model prepared for driving, and a create function. */
-async function loadPreset(name: string, url: string, physical: boolean, { useSheet = true, layer = 'both', faces }: PresetSettings) {
+async function loadPreset(name: string, url: string, physical: boolean, { useSheet = true, layer = 'both', faces, cloth: clothMotion = false }: PresetSettings) {
   const gltf = await new GLTFLoader().loadAsync(url)
   const template = gltf.scene
   template.updateMatrixWorld(true)
@@ -346,6 +349,7 @@ async function loadPreset(name: string, url: string, physical: boolean, { useShe
     const colours = outfit?.flat ?? kit
     const sheet = useSheet && outfit && !outfit.flat && outfit.texture ? outfit : null // the team's kit sheet with this player's number (looks.js kitFor)
     const drop: THREE.Object3D[] = [], add: Array<[THREE.Object3D, THREE.Object3D]> = []
+    const clothNodes = new Map<string, THREE.SkinnedMesh>() // the template's cloth meshes (feature 025): never drawn
     const textures: THREE.Texture[] = [] // made for this figure (the kit sheet belongs to looks.js, the face to faceTexture)
     const face = look?.face ?? null
     // with the face of the front view the rest of the skin takes the face's colour, so they meet without a seam; a tone measured in the
@@ -355,6 +359,7 @@ async function loadPreset(name: string, url: string, physical: boolean, { useShe
     const hidden = hiddenGarments(sleevesOf(outfit), Object.keys(meshes)) // the shirt of the kit's sleeve length (sleeves.ts)
     model.traverse((o) => {
       if (!isSkinned(o)) return
+      if (isClothNode(o)) { clothNodes.set(o.name, o); drop.push(o); return }
       // view layers (helper view): 'skin' without garments, 'cloth' only the garments
       if (layer === 'skin' ? o.name.startsWith('Garment_') : layer === 'cloth' && !o.name.startsWith('Garment_')) { drop.push(o); return }
       if (hidden.has(o.name)) { drop.push(o); return }
@@ -410,6 +415,11 @@ async function loadPreset(name: string, url: string, physical: boolean, { useShe
     model.traverse((o) => { if (isSkinned(o) && o.name.startsWith('Garment_')) worn.set(o.name, o) })
     const shirtMesh = worn.get('Garment_shirt') ?? worn.get('Garment_shirtLong'), shortsMesh = worn.get('Garment_shorts')
     if (shirtMesh && shortsMesh) tuckUnder(shortsMesh, shirtMesh)
+    // the cloth of shirt and shorts (feature 025), off until a ClothScene of the page moves it
+    if (clothMotion && layer !== 'skin') {
+      const figure = attachCloth(root, worn, clothNodes)
+      if (figure) root.userData.cloth = figure
+    }
     const { setPose: drive } = driver.attach(model, root, { skull })
     const bends: Array<{ value: Float32Array }> = []
     if (physical) {
@@ -436,7 +446,7 @@ async function loadPreset(name: string, url: string, physical: boolean, { useShe
  * (`entities[].figure`); only those presets are loaded. physical (fx=1): knitted
  * fabric and physical skin (fabric.ts); false: plain materials.
  */
-export async function loadTemplate({ presets, base, physical = true, teams = {}, figures = [], kit = true, layer = 'both' }: {
+export async function loadTemplate({ presets, base, physical = true, teams = {}, figures = [], kit = true, layer = 'both', cloth = false }: {
   presets: PresetListing
   base: string
   physical?: boolean
@@ -444,6 +454,8 @@ export async function loadTemplate({ presets, base, physical = true, teams = {},
   figures?: readonly (string | null | undefined)[]
   kit?: boolean
   layer?: Layer
+  /** The garments carry the cloth (QualityEffects.cloth); the page's ClothScene moves it. */
+  cloth?: boolean
 }): Promise<AvatarFactory> {
   const name = presets?.default
   if (!presets?.built?.[name]) throw new Error(`template preset ${name} is not built`)
@@ -454,7 +466,7 @@ export async function loadTemplate({ presets, base, physical = true, teams = {},
   const settings = { useSheet: kit, layer, faces }
   // a preset that cannot be loaded does not take the others with it: its teams wear the default preset (which must load)
   const results = await Promise.all(names.map(async (n) => {
-    try { return [n, await loadPreset(n, `${base}${built[n]!.file}`, physical, settings)] as const } catch (err) {
+    try { return [n, await loadPreset(n, `${base}${built[n]!.file}`, physical, { ...settings, cloth })] as const } catch (err) {
       if (n === name) throw err
       console.warn(`template preset ${n} not loaded, the default is used instead`, err)
       return null

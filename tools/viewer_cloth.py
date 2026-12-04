@@ -5,6 +5,8 @@ Exit status 1 when, with cloth on, shorts come through the shirt in a checked fr
 distance plus the engine's slack, an edge stretches beyond the limit, or a garment is missing (SC-004).
 """
 
+# fx=0 keeps the page's own rendering light, as for the garment check; on a check page the figures carry the cloth at every level (the
+# report steps it, the page itself does not), and the measured geometry does not depend on the materials
 CLOTH_QUERY = "check=1&fx=0"
 CLOTH_RUN = "(step) => window.__clothReport(step)"
 STATES = ("off", "on")

@@ -46,7 +46,7 @@ describe('parseMatchQuery', () => {
 
 describe('parsePlayerQuery', () => {
   it('has the defaults of the previous page', () => {
-    expect(parsePlayerQuery({})).toEqual({ match: 'game1', far: false, player: null, kit: true, figure: 'template', fx: true, face: 'ai', quality: 'standard', frame: null, tpose: false, turn: true, layer: 'both', cam: null })
+    expect(parsePlayerQuery({})).toEqual({ match: 'game1', far: false, player: null, kit: true, figure: 'template', fx: true, face: 'ai', quality: 'standard', cloth: null, frame: null, tpose: false, turn: true, layer: 'both', cam: null })
   })
 
   it('reads frame, tpose, layer and kit', () => {
@@ -71,14 +71,14 @@ describe('parsePlayerQuery', () => {
 
 describe('parsePlayQuery', () => {
   it('reads match, player and kit', () => {
-    expect(parsePlayQuery({ match: 'm', player: 'p', kit: '0' })).toEqual({ match: 'm', far: false, player: 'p', kit: false, figure: 'template', fx: true, face: 'ai', quality: 'standard' })
+    expect(parsePlayQuery({ match: 'm', player: 'p', kit: '0' })).toEqual({ match: 'm', far: false, player: 'p', kit: false, figure: 'template', fx: true, face: 'ai', quality: 'standard', cloth: null })
     expect(parsePlayQuery({}).match).toBe('game1')
   })
 })
 
 describe('parseSquadQuery', () => {
   it('turns the figures and shows their front by default', () => {
-    expect(parseSquadQuery({ match: 'm' })).toEqual({ match: 'm', far: false, player: null, kit: true, figure: 'template', fx: true, face: 'ai', quality: 'standard', origins: false, turn: true, side: 'front' })
+    expect(parseSquadQuery({ match: 'm' })).toEqual({ match: 'm', far: false, player: null, kit: true, figure: 'template', fx: true, face: 'ai', quality: 'standard', cloth: null, origins: false, turn: true, side: 'front' })
   })
 
   it('reads turn, side and figure', () => {
