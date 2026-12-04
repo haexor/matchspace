@@ -15,12 +15,16 @@ const SAMPLE_EDGES = 300
 const STRETCH_LIMIT = 0.05
 const GARMENTS = { Garment_shirt: 'shirt', Garment_shirtLong: 'shirtLong', Garment_shorts: 'shorts' } as const
 
+/** Reads the shown positions (world) of some vertices of a garment into `out` (three floats per listed vertex). */
+export type ShownReader = (mesh: THREE.SkinnedMesh, vertices: ArrayLike<number>, out: Float32Array) => void
+
 /** What the cloth adds to a figure: where its garments are shown. Without one (cloth off), the kit is shown bound. */
 export interface ClothView {
   /** Prepares a figure; returns how to read its shown garment positions, or null when it shows the bound kit. */
-  attach: (root: THREE.Object3D) => ((mesh: THREE.SkinnedMesh, vertices: Int32Array, out: Float32Array) => void) | null
-  /** Advances a posed figure's cloth to the scene time (s); returns the time its cloth took (ms). */
-  frame: (root: THREE.Object3D, time: number) => number
+  attach: (root: THREE.Object3D) => ShownReader | null
+  /** Every figure of the frame is posed for the scene time (s), `posed` are those with a pose: advances their cloth together; returns
+   *  the time it took (ms). */
+  advance: (time: number, posed: readonly THREE.Object3D[]) => number
   /** Share of the figure's frames in which its cloth was simulated (rather than bound). */
   simulated: (root: THREE.Object3D) => number
   /** Maximum distance of the listed vertices of a garment (m), null when unknown. */
@@ -46,7 +50,7 @@ interface Figure {
   preset: string | null
   root: THREE.Object3D
   dispose: () => void
-  parts: Array<{ mesh: THREE.SkinnedMesh, read: ((mesh: THREE.SkinnedMesh, v: Int32Array, out: Float32Array) => void) | null, list: Part[] }>
+  parts: Array<{ mesh: THREE.SkinnedMesh, read: ShownReader | null, list: Part[] }>
   path: Array<{ x: number, z: number } | undefined>
 }
 
@@ -140,7 +144,7 @@ function measure(figure: Figure, limits: ClothReportResult['limits'], frameIndex
 }
 
 /** The bound kit: what the viewer shows with cloth off. */
-export const BOUND_VIEW: ClothView = { attach: () => null, frame: () => 0, simulated: () => 0, maxDistance: () => null }
+export const BOUND_VIEW: ClothView = { attach: () => null, advance: () => 0, simulated: () => 0, maxDistance: () => null }
 
 /**
  * Runs the report over the scene, every frame. `factory` and `looks` are the page's (useSceneAssets), so each figure is built as the viewer
@@ -167,20 +171,18 @@ export async function clothReport(track: Track, looks: Looks, factory: AvatarFac
       subjects.push({ entity: i, slot, setPose: avatar.setPose })
     }
     const joints = track.joints.map(() => new THREE.Vector3()), ground = new THREE.Vector3()
-    let frameMs = 0, current = -1
+    const posed: number[] = []
     const run = await runFrames(track, subjects, 1, joints, ground, (k, f) => {
-      if (f !== current) {
-        if (current >= 0) steps.push(frameMs)
-        current = f
-        frameMs = 0
-      }
       const figure = figures[k]!
       figure.root.updateMatrixWorld(true)
       figure.path[f] = { x: ground.x, z: ground.z }
-      frameMs += view.frame(figure.root, f / fps)
-      measure(figure, limits, f)
-    }, () => new Promise((resolve) => setTimeout(resolve)))
-    if (current >= 0) steps.push(frameMs)
+      posed.push(k)
+    }, () => new Promise((resolve) => setTimeout(resolve)), (f) => {
+      // all figures of the frame are posed: the cloth steps them together, then each is measured
+      steps.push(view.advance(f / fps, posed.map((k) => figures[k]!.root)))
+      for (const k of posed) measure(figures[k]!, limits, f)
+      posed.length = 0
+    })
     const players = figures.map((figure, index): PlayerClothReport => {
       const frames = run.figures[index]!
       const path = figure.path
@@ -215,11 +217,22 @@ export interface ClothCheckedReport extends ClothReportResult {
     bodyThrough: { frames: number, deepest: number, garments: Record<string, number> } }>
 }
 
-/** The cloth report plus the garment check, per player (contracts/cloth-report.md). */
-export async function clothReportChecked(track: Track, looks: Looks, factory: AvatarFactory, view: ClothView = BOUND_VIEW, checkStep = 5): Promise<ClothCheckedReport> {
+/** A fresh cloth view for one run (`cloth` off: the bound kit). */
+async function viewFor(cloth: boolean): Promise<ClothView & { dispose?: () => void }> {
+  if (!cloth) return BOUND_VIEW
+  const { clothView } = await import('./cloth-view')
+  return clothView()
+}
+
+/** The cloth report plus the garment check, per player (contracts/cloth-report.md); `cloth`: run with the cloth on (the figures carry it). */
+export async function clothReportChecked(track: Track, looks: Looks, factory: AvatarFactory, cloth = false, checkStep = 5): Promise<ClothCheckedReport> {
   const { figureCheck } = await import('../figure-check')
-  const report = await clothReport(track, looks, factory, view)
-  const check = await figureCheck(track, looks, factory, checkStep)
+  const reportView = await viewFor(cloth)
+  let report: ClothReportResult
+  try { report = await clothReport(track, looks, factory, reportView) } finally { reportView.dispose?.() }
+  const checkView = await viewFor(cloth)
+  let check: Awaited<ReturnType<typeof figureCheck>>
+  try { check = await figureCheck(track, looks, factory, checkStep, cloth ? checkView : undefined) } finally { checkView.dispose?.() }
   const checks: ClothCheckedReport['checks'] = {}
   for (const f of check.figures) {
     checks[f.id] = {

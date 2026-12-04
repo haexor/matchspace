@@ -1,7 +1,9 @@
 // Cloth engine (025 research R1): a thin wrapper of Jolt Physics soft bodies (JoltPhysics.js, MIT). Each cloth point carries a skinned
 // constraint, as in game cloth: it follows its bones' skinned place and may move away from it by at most its maximum distance, and a back
-// stop keeps it from going into the body under it. Kinematic capsules on the bones push the fabric out. The soft body itself stays at the
-// origin (mUpdatePosition off) and the skinning matrices are in world space, so the fabric trails when the whole player moves or stops.
+// stop keeps it from going behind that place, towards the body (cloth-guard.ts keeps it outside the skinned garment as a whole). Body
+// capsules were tried and dropped: rigid on their bones, they fought the skinned fabric at the joints and threw it decimetres off its
+// place. The soft body itself stays at the origin (mUpdatePosition off) and the skinning matrices are in world space, so the fabric
+// trails when the whole player moves or stops.
 import type JoltModule from 'jolt-physics/wasm'
 
 type Jolt = typeof JoltModule
@@ -15,12 +17,61 @@ export interface ClothMesh {
   maxDistance: Float32Array
 }
 
-/** A body volume: a capsule on joint `joint` from `from` to `to` (rest space, m). */
-export interface ClothCapsule {
-  joint: number
-  from: [number, number, number]
-  to: [number, number, number]
-  radius: number
+/** The part of a cloth mesh that is simulated: its moving points and the held points next to them (025 research R2). The held points
+ *  further away are skinned outside the engine (skinPoints): the solver's cost grows with every point it carries. */
+export interface SimulatedPart {
+  mesh: ClothMesh
+  /** Index in the whole mesh of each point of the part. */
+  map: Uint32Array
+  /** Points of the whole mesh outside the part. */
+  held: Uint32Array
+}
+
+const parts = new WeakMap<ClothMesh, SimulatedPart>()
+
+/** The simulated part of a cloth mesh (cached per mesh): the triangles with a moving point. */
+export function simulatedPart(mesh: ClothMesh): SimulatedPart {
+  const cached = parts.get(mesh)
+  if (cached) return cached
+  const count = mesh.positions.length / 3, local = new Int32Array(count).fill(-1), map: number[] = [], tris: number[] = []
+  for (let f = 0; f < mesh.indices.length; f += 3) {
+    const t = [mesh.indices[f]!, mesh.indices[f + 1]!, mesh.indices[f + 2]!]
+    if (!t.some((v) => mesh.maxDistance[v]! > 0)) continue
+    for (const v of t) {
+      if (local[v]! < 0) { local[v] = map.length; map.push(v) }
+      tris.push(local[v]!)
+    }
+  }
+  const n = map.length, sub: ClothMesh = {
+    positions: new Float32Array(3 * n), indices: Uint32Array.from(tris), joints: new Uint16Array(4 * n), weights: new Float32Array(4 * n),
+    maxDistance: new Float32Array(n),
+  }
+  map.forEach((v, k) => {
+    sub.positions.set(mesh.positions.subarray(3 * v, 3 * v + 3), 3 * k)
+    sub.joints.set(mesh.joints.subarray(4 * v, 4 * v + 4), 4 * k)
+    sub.weights.set(mesh.weights.subarray(4 * v, 4 * v + 4), 4 * k)
+    sub.maxDistance[k] = mesh.maxDistance[v]!
+  })
+  const out = { mesh: sub, map: Uint32Array.from(map), held: Uint32Array.from({ length: count }, (_, v) => v).filter((v) => local[v]! < 0) }
+  parts.set(mesh, out)
+  return out
+}
+
+/** Linear blend skinning of the listed points of a cloth mesh with the joint matrices (16 floats each, rest space → world) into `out`. */
+export function skinPoints(mesh: ClothMesh, matrices: ArrayLike<number>, points: ArrayLike<number>, out: Float32Array): void {
+  for (let k = 0; k < points.length; k++) {
+    const v = points[k]!, x = mesh.positions[3 * v]!, y = mesh.positions[3 * v + 1]!, z = mesh.positions[3 * v + 2]!
+    let ox = 0, oy = 0, oz = 0
+    for (let j = 0; j < 4; j++) {
+      const w = mesh.weights[4 * v + j]!
+      if (!w) continue
+      const m = 16 * mesh.joints[4 * v + j]!
+      ox += w * (matrices[m]! * x + matrices[m + 4]! * y + matrices[m + 8]! * z + matrices[m + 12]!)
+      oy += w * (matrices[m + 1]! * x + matrices[m + 5]! * y + matrices[m + 9]! * z + matrices[m + 13]!)
+      oz += w * (matrices[m + 2]! * x + matrices[m + 6]! * y + matrices[m + 10]! * z + matrices[m + 14]!)
+    }
+    out[3 * v] = ox; out[3 * v + 1] = oy; out[3 * v + 2] = oz
+  }
 }
 
 export interface ClothOptions {
@@ -33,9 +84,16 @@ export interface ClothOptions {
   bendCompliance: number
   /** Stretch compliance of the edges (0: inextensible). */
   compliance: number
+  /** Share of gravity on the fabric, and the damping of its motion (1/s). */
+  gravity: number
+  damping: number
 }
 
-export const CLOTH_DEFAULTS: ClothOptions = { iterations: 5, backStop: 0.005, backStopRadius: 0.05, bendCompliance: 1e-4, compliance: 0 }
+// Measured on the shirt of the youth figure: at 5 iterations the solver did not converge (the hem sagged 1.5 cm at rest, edges 20 % off
+// their length); at 20 it holds. Inextensible edges with a stiff bend left a tube of fabric no room to swing (3 mm after a stop from 4 m/s);
+// a little give in the edges lets the hem swing 2 cm and settle, with 6.5 mm of sag at rest. Only the part with moving points is
+// simulated (simulatedPart): about 3 ms per step for 20 players.
+export const CLOTH_DEFAULTS: ClothOptions = { iterations: 20, backStop: 0, backStopRadius: 0.3, bendCompliance: 1e-3, compliance: 1e-5, gravity: 1, damping: 0.1 }
 
 const LAYER = 0
 
@@ -44,30 +102,34 @@ const LAYER = 0
  *  bending joint): 2-5 mm measured on a swinging tube (cloth-world.test.ts), at any edge compliance. */
 export const MAX_DISTANCE_SLACK = 0.006
 
-async function loadJolt(): Promise<Jolt> {
-  const init = (await import('jolt-physics/wasm')).default as unknown as (options?: object) => Promise<Jolt>
-  if (typeof window === 'undefined') return init()
-  const wasm = (await import('jolt-physics/jolt-physics.wasm.wasm?url')).default as string
-  return init({ locateFile: () => wasm })
+let module: Promise<Jolt> | null = null
+
+/** The engine, loaded once per page (every world of the page shares the module). */
+function loadJolt(): Promise<Jolt> {
+  module ??= (async () => {
+    const init = (await import('jolt-physics/wasm')).default as unknown as (options?: object) => Promise<Jolt>
+    if (typeof window === 'undefined') return init()
+    const wasm = (await import('jolt-physics/jolt-physics.wasm.wasm?url')).default as string
+    return init({ locateFile: () => wasm })
+  })()
+  module.catch(() => { module = null }) // a failed load may be tried again
+  return module
 }
 
-/** One cloth: its soft body, its capsules and the joint matrices it is skinned with. */
+/** One cloth: its soft body and the joint matrices it is skinned with. */
 export class ClothBody {
   private readonly joints: JoltModule.ArrayMat44
-  private readonly capsuleBodies: JoltModule.Body[]
   private readonly stride: number
   private readonly offset: number
   private readonly base: number
 
   constructor(private readonly world: ClothWorld, private readonly jolt: Jolt, private readonly body: JoltModule.Body,
-    private readonly sharedSettings: JoltModule.SoftBodySharedSettings, private readonly count: number, jointCount: number,
-    private readonly capsules: ClothCapsule[], capsuleBodies: JoltModule.Body[]) {
+    private readonly count: number, jointCount: number) {
     this.joints = new jolt.ArrayMat44()
     for (let j = 0; j < jointCount; j++) {
       const identity = jolt.Mat44.prototype.sIdentity()
       try { this.joints.push_back(identity) } finally { jolt.destroy(identity) }
     }
-    this.capsuleBodies = capsuleBodies
     const vertices = this.motion().GetVertices()
     this.base = jolt.getPointer(vertices.at(0))
     this.stride = count > 1 ? jolt.getPointer(vertices.at(1)) - this.base : 0
@@ -79,12 +141,11 @@ export class ClothBody {
   }
 
   /** Sets the skinning matrices (16 floats each, column-major, rest space → world) and skins the points; `hard` places every point on its
-   *  skinned place with no motion (a reset). The capsules follow their joints. */
-  skin(matrices: Float32Array, hard: boolean, dt = 1 / 30): void {
+   *  skinned place with no motion (a reset). */
+  skin(matrices: Float32Array, hard: boolean): void {
     const heap = this.jolt.HEAPF32, at = this.jolt.getPointer(this.joints.data()) / 4
     heap.set(matrices.subarray(0, this.joints.size() * 16), at)
     this.motion().SkinVertices(this.world.identity, this.joints.data(), this.joints.size(), hard, this.world.temp)
-    this.capsules.forEach((c, k) => this.world.placeCapsule(this.capsuleBodies[k]!, c, matrices, hard, dt))
   }
 
   /** The current points (world, three floats per point) into `out`. */
@@ -98,9 +159,9 @@ export class ClothBody {
   }
 
   remove(): void {
-    for (const b of [this.body, ...this.capsuleBodies]) this.world.removeBody(b)
-    // Keep the shared settings alive for the body's full lifetime (Jolt 1.1.2 keeps a borrowed reference here).
-    this.jolt.destroy(this.sharedSettings)
+    // the shared settings are reference counted: the body holds them and Jolt frees them with it (destroying them here as well freed them
+    // twice and crashed the next page of the report)
+    this.world.removeBody(this.body)
     this.jolt.destroy(this.joints)
   }
 }
@@ -139,8 +200,8 @@ export class ClothWorld {
     return world
   }
 
-  /** Adds a cloth with its capsules; the points start at their rest places until the first skin. */
-  addCloth(mesh: ClothMesh, capsules: ClothCapsule[], options: ClothOptions = CLOTH_DEFAULTS): ClothBody {
+  /** Adds a cloth; the points start at their rest places until the first skin. */
+  addCloth(mesh: ClothMesh, options: ClothOptions = CLOTH_DEFAULTS): ClothBody {
     const jolt = this.jolt, count = mesh.positions.length / 3
     const settings = new jolt.SoftBodySharedSettings()
     const vertex = new jolt.SoftBodySharedSettingsVertex()
@@ -195,14 +256,16 @@ export class ClothWorld {
       let body: JoltModule.Body
       try {
         creation.mNumIterations = options.iterations
+        creation.mGravityFactor = options.gravity
+        creation.mLinearDamping = options.damping
         creation.mUpdatePosition = false
+        creation.mAllowSleeping = false // skinning does not wake a body: a player standing still for a while left the cloth behind
         creation.mVertexRadius = 0.003
         body = this.bodyInterface.CreateSoftBody(creation)
       } finally { jolt.destroy(creation) }
       this.bodyInterface.AddBody(body.GetID(), jolt.EActivation_Activate)
-      const capsuleBodies = capsules.map((c) => this.addCapsule(c))
-      this.count += 1 + capsuleBodies.length
-      const cloth = new ClothBody(this, jolt, body, settings, count, jointCount, capsules, capsuleBodies)
+      this.count += 1
+      const cloth = new ClothBody(this, jolt, body, count, jointCount)
       settingsTransferred = true
       return cloth
     } finally {
@@ -211,41 +274,12 @@ export class ClothWorld {
     }
   }
 
-  private addCapsule(c: ClothCapsule): JoltModule.Body {
-    const jolt = this.jolt, half = Math.max(1e-3, Math.hypot(c.to[0] - c.from[0], c.to[1] - c.from[1], c.to[2] - c.from[2]) / 2)
-    const shape = new jolt.CapsuleShape(half, c.radius)
-    const creation = new jolt.BodyCreationSettings(shape, this.position, this.rotation, jolt.EMotionType_Kinematic, LAYER)
-    try {
-      const body = this.bodyInterface.CreateBody(creation)
-      this.bodyInterface.AddBody(body.GetID(), jolt.EActivation_Activate)
-      return body
-    } finally {
-      jolt.destroy(creation)
-      jolt.destroy(shape)
-    }
-  }
-
-  /** Moves a capsule to where its joint carries it (Jolt capsules lie along y around their centre). */
-  placeCapsule(body: JoltModule.Body, c: ClothCapsule, matrices: Float32Array, hard: boolean, dt: number): void {
-    const m = matrices.subarray(16 * c.joint, 16 * c.joint + 16)
-    const at = (p: readonly number[]) => [0, 1, 2].map((i) => m[i]! * p[0]! + m[4 + i]! * p[1]! + m[8 + i]! * p[2]! + m[12 + i]!)
-    const a = at(c.from), b = at(c.to)
-    const d = [b[0]! - a[0]!, b[1]! - a[1]!, b[2]! - a[2]!], length = Math.hypot(d[0]!, d[1]!, d[2]!) || 1
-    // shortest rotation from +y to d
-    const x = d[2]! / length, z = -d[0]! / length, w = 1 + d[1]! / length, n = Math.hypot(x, z, w)
-    if (n < 1e-6) this.rotation.Set(1, 0, 0, 0); else this.rotation.Set(x / n, 0, z / n, w / n)
-    this.position.Set((a[0]! + b[0]!) / 2, (a[1]! + b[1]!) / 2, (a[2]! + b[2]!) / 2)
-    if (hard) this.bodyInterface.SetPositionAndRotation(body.GetID(), this.position, this.rotation, this.jolt.EActivation_Activate)
-    else this.bodyInterface.MoveKinematic(body.GetID(), this.position, this.rotation, dt)
-    this.position.Set(0, 0, 0); this.rotation.Set(0, 0, 0, 1)
-  }
-
   /** One step of all cloths (s). */
   step(dt: number): void {
     this.joltInterface.Step(dt, 1)
   }
 
-  /** Bodies in the system (cloths and capsules). */
+  /** Cloth bodies in the system. */
   bodies(): number {
     return this.count
   }

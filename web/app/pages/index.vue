@@ -2,6 +2,7 @@
 import { useElementSize, useEventListener, useWindowSize } from '@vueuse/core'
 import { toast } from 'vue-sonner'
 import CameraLookPanel from '~/components/viewer/CameraLookPanel.vue'
+import ClothSwitch from '~/components/viewer/ClothSwitch.vue'
 import SceneInfo from '~/components/viewer/SceneInfo.vue'
 import ReferenceVideo from '~/components/viewer/ReferenceVideo.vue'
 import TransportBar from '~/components/viewer/TransportBar.vue'
@@ -18,6 +19,7 @@ import type { Track } from '~/lib/scene/track'
 import { loadStoredLook, readCameraLook, resolveParts, saveStoredLook } from '~/lib/scene/camera-look'
 import type { CameraLook, LookPart, StoredLook } from '~/lib/scene/camera-look'
 import { LEVELS } from '~/lib/scene/quality'
+import { loadStoredCloth, resolveCloth, saveStoredCloth } from '~/lib/scene/cloth/cloth-setting'
 import type { Stage } from '~/composables/useThreeStage'
 
 /** The match viewer: the scene of a match with the original video below it, and the controls at the bottom.
@@ -62,12 +64,31 @@ function onFilm(all: boolean | null, part: LookPart | null, on: boolean): void {
   }
 }
 
+// ---------- Cloth motion (025): address over the viewer's stored choice over on; only where the level offers it, never for the fidelity hook ----------
+const clothOffered = effects.cloth && !q.fidelity
+const clothStored = ref(q.ui ? loadStoredCloth(storage) : null)
+const clothFailed = ref(false) // the engine could not be loaded: the bound kit stays and the switch is off
+const clothOn = computed(() => !clothFailed.value && resolveCloth({ offered: clothOffered, address: q.cloth, stored: clothStored.value }))
+watch(clothOn, (on) => scene.value?.setCloth(on))
+
+/** The cloth switch: applies at once and is kept for this viewer. */
+function onCloth(on: boolean): void {
+  clothStored.value = on
+  try {
+    saveStoredCloth(storage, on)
+  } catch (cause) {
+    console.error('the cloth setting could not be stored', cause)
+    toast.error(t('viewer.cloth.storeFailed'), { id: 'cloth-store' })
+  }
+}
+
 // fidelity=1 (tools/fidelity_report.py): seeded random numbers before the stage exists (the ambient occlusion's noise), loads counted
 const loads = q.fidelity ? trackLoading() : null
 const unseed = q.fidelity ? seedMathRandom() : null
 onBeforeUnmount(() => unseed?.())
 
-const assets = useSceneAssets(q.match, { allowFar: q.far, kit: q.kit, layer: q.layer, figure: q.figure, fx: q.fx, face: q.face })
+// on a check page (check=1) the figures carry the cloth at every level, for the cloth report; the page itself moves it only where offered
+const assets = useSceneAssets(q.match, { allowFar: q.far, kit: q.kit, layer: q.layer, figure: q.figure, fx: q.fx, face: q.face, cloth: clothOffered || q.check })
 const { canOpenAnyway, openAnyway } = assets
 /** Directory url of the scene data (known once it is loaded). */
 const base = ref('')
@@ -87,7 +108,11 @@ const { status, slow, frameMs, gpu } = useThreeStage(host, async (stage) => {
   const matchScene = createMatchScene(
     stage,
     loaded.track,
-    { base: loaded.base, looks: loaded.looks, avatars: loaded.avatars, query: q, fidelity: loads },
+    { base: loaded.base, looks: loaded.looks, avatars: loaded.avatars, query: q, fidelity: loads,
+      cloth: clothOffered ? { on: clothOn.value, onFailed: () => {
+        clothFailed.value = true
+        toast.error(t('viewer.cloth.loadFailed'), { id: 'cloth-load' })
+      } } : null },
     {
       onFrame: (value) => {
         frame.value = value
@@ -108,14 +133,19 @@ const { status, slow, frameMs, gpu } = useThreeStage(host, async (stage) => {
       __figureCheck: async (step = 5) => {
         const factory = await loaded.avatars
         if (!factory) throw new Error('figure check: the scene has no body model')
-        return figureCheck(loaded.track, loaded.looks, factory, step)
+        if (!(q.cloth ?? clothOn.value)) return figureCheck(loaded.track, loaded.looks, factory, step)
+        // with the cloth on, the garments as the cloth moves them (025)
+        const { clothView } = await import('~/lib/scene/cloth/cloth-view')
+        const view = await clothView()
+        try { return await figureCheck(loaded.track, loaded.looks, factory, step, view) } finally { view.dispose() }
       },
-      // tools/viewer_shot.py --cloth-report: the kit's motion against the bound kit, plus the garment check (025 US1)
+      // tools/viewer_shot.py --cloth-report: the kit's motion against the bound kit, plus the garment check (025 US1), with the cloth as
+      // the viewer has it (cloth=0|1 of the address)
       __clothReport: async (checkStep = 5) => {
         const factory = await loaded.avatars
         if (!factory) throw new Error('cloth report: the scene has no body model')
         const { clothReportChecked } = await import('~/lib/scene/cloth/cloth-report-run')
-        return clothReportChecked(loaded.track, loaded.looks, factory, undefined, checkStep)
+        return clothReportChecked(loaded.track, loaded.looks, factory, q.cloth ?? clothOn.value, checkStep)
       },
     })
   }
@@ -238,6 +268,7 @@ useEventListener(window, 'keydown', (e: KeyboardEvent) => {
           @top-view="scene?.topView()"
         >
           <CameraLookPanel :parts="parts" :all="filmAll" :effects="effects" :quality="q.quality" @change="onFilm" />
+          <ClothSwitch :on="clothOn" :offered="clothOffered && !clothFailed" :quality="q.quality" @change="onCloth" />
         </TransportBar>
       </div>
     </template>

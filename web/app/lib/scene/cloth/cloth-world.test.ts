@@ -59,7 +59,7 @@ afterAll(() => world.dispose())
 
 describe('cloth world (Jolt soft bodies with skinned constraints)', () => {
   it('a hard skin puts every point on its skinned place', () => {
-    const mesh = tube(), body = world.addCloth(mesh, [])
+    const mesh = tube(), body = world.addCloth(mesh)
     const matrices = [IDENTITY, joint(0.4, [1, 0, 2])]
     body.skin(Float32Array.from(matrices.flat()), true)
     const points = body.points(new Float32Array(mesh.positions.length)), expected = skinned(mesh, matrices)
@@ -68,7 +68,7 @@ describe('cloth world (Jolt soft bodies with skinned constraints)', () => {
   })
 
   it('keeps every point within its maximum distance (and the engine slack), holds the zero-distance points and does not stretch', () => {
-    const mesh = tube(), body = world.addCloth(mesh, [])
+    const mesh = tube(), body = world.addCloth(mesh)
     let worst = 0, held = 0
     const ratios: number[] = []
     let z = 0
@@ -94,7 +94,7 @@ describe('cloth world (Jolt soft bodies with skinned constraints)', () => {
   })
 
   it('lets the free points trail when the body stops', () => {
-    const mesh = tube(), body = world.addCloth(mesh, [])
+    const mesh = tube(), body = world.addCloth(mesh)
     let peak = 0
     for (let f = 0; f <= 60; f++) {
       const z = Math.min(f, 30) * 0.1                                   // 3 m/s, then a sudden stop at frame 30
@@ -111,10 +111,36 @@ describe('cloth world (Jolt soft bodies with skinned constraints)', () => {
     body.remove()
   })
 
+  it('frees removed cloths once: a world can be emptied, disposed and made again', async () => {
+    // the shared settings are reference counted; freeing them as well crashed the next world
+    for (let round = 0; round < 2; round++) {
+      const own = await ClothWorld.create()
+      const cloths = [0, 1].map(() => own.addCloth(tube()))
+      for (const c of cloths) c.skin(Float32Array.from([IDENTITY, joint(0.2)].flat()), true)
+      own.step(1 / 30)
+      for (const c of cloths) c.remove()
+      expect(own.bodies()).toBe(0)
+      own.dispose()
+    }
+  })
+
+  it('keeps following the skin after standing still for a while', () => {
+    const mesh = tube(), body = world.addCloth(mesh)
+    const points = new Float32Array(mesh.positions.length)
+    for (let f = 0; f < 90; f++) {
+      const z = f < 60 ? 0 : (f - 59) * 0.1                                 // 2 s still, then away
+      body.skin(Float32Array.from([joint(0, [0, 0, z]), joint(0, [0, 0, z])].flat()), f === 0)
+      world.step(1 / 30)
+    }
+    body.points(points)
+    expect(points[2]! - mesh.positions[2]!).toBeCloseTo(3.0, 2)               // a held point is where the skin put it
+    body.remove()
+  })
+
   it('removes its bodies again', () => {
     const before = world.bodies()
-    const body = world.addCloth(tube(), [{ joint: 1, from: [0, -0.05, 0], to: [0, -0.3, 0], radius: 0.06 }])
-    expect(world.bodies()).toBe(before + 2)
+    const body = world.addCloth(tube())
+    expect(world.bodies()).toBe(before + 1)
     body.remove()
     expect(world.bodies()).toBe(before)
   })

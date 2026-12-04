@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import type { Quality } from '~/lib/scene/quality'
 import * as THREE from 'three'
+import { toast } from 'vue-sonner'
+import { createClothDriver } from '~/lib/scene/cloth/cloth-driver'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { playerOptions } from '~/lib/player/roster'
 import type { PlayerOption } from '~/lib/player/roster'
@@ -27,6 +29,8 @@ const props = defineProps<{
   fx: boolean
   /** quality of the address (lib/scene/quality.ts, read when the stage is built). */
   quality: Quality
+  /** The kit's cloth motion (025) is on (read when the stage is built); the figures carry it where the level offers it. */
+  cloth: boolean
 }>()
 
 const emit = defineEmits<{
@@ -36,6 +40,7 @@ const emit = defineEmits<{
   status: [status: StageStatus]
 }>()
 
+const { t: tr } = useI18n({ useScope: 'global' })
 const host = ref<HTMLElement | null>(null)
 const { status, slow } = useThreeStage(host, build, { camera: { fov: 32, near: 0.05, far: 80 }, shadowType: THREE.PCFShadowMap, fx: props.fx, quality: props.quality })
 watch(status, (s) => emit('status', s), { immediate: true })
@@ -86,8 +91,11 @@ async function build({ renderer, scene, camera, onDispose }: Stage): Promise<Fra
   let ghost: ReturnType<typeof looks.avatarFor> | null = null
   let shownId: string | null = null
   let t = props.frame
+  // the cloth of the current figure (not the ghost's); the figure runs on the spot here, the cloth is told the motion taken out
+  const cloth = props.cloth ? createClothDriver({ on: true, onFailed: () => toast.error(tr('viewer.cloth.loadFailed'), { id: 'cloth-load' }) }) : null
 
   onDispose(() => {
+    cloth?.dispose()
     current?.dispose()
     ghost?.dispose()
   })
@@ -113,6 +121,7 @@ async function build({ renderer, scene, camera, onDispose }: Stage): Promise<Fra
     if (!track.sample(option.entity, f, here) || !track.samplePose(option.slot, f, { x: 0, z: 0 }, joints)) {
       current.root.visible = false
       if (ghost) ghost.root.visible = false
+      cloth?.figure('current', current.root, false)
       return
     }
     current.root.visible = true
@@ -122,6 +131,7 @@ async function build({ renderer, scene, camera, onDispose }: Stage): Promise<Fra
       p.z -= mid.z
     }
     current.setPose(joints, track.jointIndex)
+    cloth?.figure('current', current.root, true, { x: here.x + mid.x, z: here.z + mid.z }) // the pose came without `here` and `mid`
     emit('sampled', f)
     if (!ghost || !previous) return
     const seen = props.ghost && previous.sample(option.entity, f, there)
@@ -148,6 +158,7 @@ async function build({ renderer, scene, camera, onDispose }: Stage): Promise<Fra
     track.preload(Math.floor(t))
     previous?.preload(Math.floor(t))
     if (option) pose(option, t)
+    cloth?.advance(t / track.meta.fps, props.playing)
     controls.update()
   }
 }

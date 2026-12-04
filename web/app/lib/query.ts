@@ -62,6 +62,8 @@ export interface SceneQuery {
   fx: boolean
   /** quality=high|standard|low (scene/quality.ts); fx=0 is low, fx=1 high, standard by default. */
   quality: Quality
+  /** cloth=0/1: cloth motion of shirt and shorts (025); null when the address does not say, then the viewer's stored choice counts. */
+  cloth: boolean | null
   /** face=video: no image-AI face for anyone, every figure shows its standard face (019 US4); face=ai (default): the image-AI face where
    *  the video holds enough information about it (tools/face_standard.py). */
   face: FaceLayer
@@ -81,6 +83,7 @@ function sceneQuery(q: RawQuery): SceneQuery {
     fx: quality !== 'low',
     quality,
     face: choice(q, 'face', FACE_LAYERS, 'ai'),
+    cloth: text(q, 'cloth') === '0' ? false : text(q, 'cloth') === '1' ? true : null,
   }
 }
 
@@ -121,8 +124,6 @@ export interface MatchQuery extends SceneQuery {
   film: boolean | null
   /** film.<part>=0/1: one part of the camera look for this page load (softness, grain, bloom, vignette, dof). */
   filmParts: Partial<Record<LookPart, boolean>>
-  /** cloth=0/1: cloth motion of shirt and shorts (025); null when the address does not say, then the viewer's stored choice counts. */
-  cloth: boolean | null
   layer: Layer
 }
 
@@ -157,7 +158,6 @@ export function parseMatchQuery(q: RawQuery): MatchQuery {
     sky: text(q, 'sky') !== '0',
     film: text(q, 'film') === '0' ? false : text(q, 'film') === '1' ? true : null,
     filmParts: filmParts(q),
-    cloth: text(q, 'cloth') === '0' ? false : text(q, 'cloth') === '1' ? true : null,
     layer: choice(q, 'layer', LAYERS, 'both'),
   }
 }

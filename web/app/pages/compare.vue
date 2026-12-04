@@ -9,6 +9,8 @@ import type { PlayerOption } from '~/lib/player/roster'
 import { parseReference, referenceHeight } from '~/lib/scene/reference'
 import type { PreviousMotion } from '~/lib/scene/meta'
 import type { Track } from '~/lib/scene/track'
+import { LEVELS } from '~/lib/scene/quality'
+import { loadStoredCloth, resolveCloth } from '~/lib/scene/cloth/cloth-setting'
 
 /** One player's current motion with the previous one as a ghost (tools/motion_update.py keeps it), in a loop over a range, slowed
  *  down, next to the original video. The state lives in the query (router.replace, no reload). tools/viewer_shot.py --clip steps
@@ -19,7 +21,10 @@ const router = useRouter()
 const q = parseCompareQuery(route.query)
 useHead({ title: () => t('compare.title') })
 
-const assets = useSceneAssets(q.match, { allowFar: q.far, kit: q.kit, layer: 'both', figure: q.figure, fx: q.fx, face: q.face })
+// the kit's cloth motion (025): where the level offers it, the address over the viewer's stored choice (set in the match viewer)
+const clothOffered = LEVELS[q.quality].effects.cloth
+const clothOn = resolveCloth({ offered: clothOffered, address: q.cloth, stored: loadStoredCloth((() => { try { return window.localStorage } catch { return null } })()) })
+const assets = useSceneAssets(q.match, { allowFar: q.far, kit: q.kit, layer: 'both', figure: q.figure, fx: q.fx, face: q.face, cloth: clothOffered })
 const players = shallowRef<PlayerOption[]>([])
 const track = shallowRef<Track | null>(null)
 const previous = ref<PreviousMotion>('absent')
@@ -105,7 +110,8 @@ watchDebounced([player, speed, ghost], writeQuery, { debounce: 150 })
         :speed="speed"
         :ghost="ghost"
         :fx="q.fx"
-      :quality="q.quality"
+        :quality="q.quality"
+        :cloth="clothOn"
         @loaded="onLoaded"
         @frame="(f) => (frame = f)"
         @sampled="(f) => (sampled = f)"

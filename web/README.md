@@ -3,7 +3,8 @@
 Nuxt 4 single-page app (`ssr: false`, static `generate`) with `@nuxtjs/i18n` (German default, English) and the UI layer
 `@haex-space/ui`. Routes: `/` (match viewer), `/player`, `/play`, `/squad` (every figure of a scene in the T-pose), `/compare` (one player's motion with the previous one as a ghost, from `tools/motion_update.py`), `/review`, `/fidelity` (the
 report of `tools/fidelity_report.py`: how close a scene is to its video, per moment and player). The scene data live in `data/<scene>` and the
-models in `models/`; both stay next to the app, are git-ignored and are never copied into the build.
+models in `models/`; both stay next to the app, are git-ignored and are never copied into the build. Third-party software the build
+carries (Jolt Physics for the cloth motion, MIT) is listed with its licence in `public/THIRD-PARTY-NOTICES.txt`, served next to the app.
 
 ```bash
 nix develop --command pnpm -C web install     # first time

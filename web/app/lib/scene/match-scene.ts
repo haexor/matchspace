@@ -19,6 +19,7 @@ import type { MatchState } from './match-options'
 import { createShadowFit } from './match-shadow'
 import { createSkeletons } from './match-skeleton'
 import { buildStadium } from './stadium'
+import { createClothDriver } from './cloth/cloth-driver'
 import type { Track } from './track'
 
 export interface MatchSceneOptions {
@@ -31,6 +32,9 @@ export interface MatchSceneOptions {
   /** fidelity=1 (tools/fidelity_report.py): the camera is set from outside, controls, follow camera and ball spin stay still, so that a
    *  frame is a pure function of (frame, camera, pass, shift); `pending` counts texture loads still running. */
   fidelity?: { pending: () => number } | null
+  /** The cloth of the kit (feature 025): whether it starts on and what to do when its engine cannot be loaded; null or missing: the kit
+   *  stays bound (the level does not offer it, or the fidelity report, whose frames must not depend on the frames before). */
+  cloth?: { on: boolean, onFailed: (cause: unknown) => void } | null
 }
 
 export interface MatchSceneCallbacks {
@@ -61,6 +65,8 @@ export interface MatchScene {
   select: (index: number) => void
   setMode: (mode: CameraMode) => void
   setLook: (look: LookMode) => void
+  /** The cloth switch (no effect where the scene has no cloth). */
+  setCloth: (on: boolean) => void
   /** Tactical view from above. */
   topView: () => void
   /** Body models by entity index, created on a figure's first appearance (read by tools/avatar_bake.py). */
@@ -118,6 +124,7 @@ export function createMatchScene(stage: Stage, track: Track, options: MatchScene
   const avatars = new Map<number, Avatar>()
   void options.avatars.then((loaded) => { factory = loaded })
   const fidelity = options.fidelity ?? null
+  const cloth = options.cloth && !fidelity ? createClothDriver(options.cloth) : null
   const trial = { dx: 0, dy: 0, hidden: false } // fidelity: shift of every player (pitch metres), players and ball hidden
   const ahead = new THREE.Vector3()
 
@@ -193,6 +200,7 @@ export function createMatchScene(stage: Stage, track: Track, options: MatchScene
     controls.dispose()
     actors.dispose()
     skeletons?.dispose()
+    cloth?.dispose()
     for (const avatar of avatars.values()) avatar.dispose()
     marker.removeFromParent()
     marker.geometry.dispose()
@@ -232,12 +240,16 @@ export function createMatchScene(stage: Stage, track: Track, options: MatchScene
         }
         avatar.setPose(jointPos, jointIndex)
       }
-      if (avatar) avatar.root.visible = body !== null
+      if (avatar) {
+        avatar.root.visible = body !== null
+        cloth?.figure(i, avatar.root, body !== null)
+      }
       actor.body.visible = !posed // without a pose: simple figure
       if (actor.group.visible && actor.label && q.labels) {
         placeLabel(actor.label, camera.position.distanceTo(actor.group.position), posed, posed && state.look === 'body', jointPos[jointIndex.head]?.y ?? 0)
       }
     }
+    cloth?.advance(t / fps, state.playing) // after every pose of the frame
     if (skeletons && track.poses) {
       skeletons.commit()
       track.preload(t + track.poses.chunkFrames) // the next chunk
@@ -349,6 +361,7 @@ export function createMatchScene(stage: Stage, track: Track, options: MatchScene
       emit()
     },
     topView,
+    setCloth: (on) => cloth?.setEnabled(on),
     avatars,
     fidelity: fidelityScene,
   }
