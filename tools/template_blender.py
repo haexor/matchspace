@@ -137,7 +137,8 @@ def main():
     bpy.context.view_layer.objects.active = root
     bpy.ops.export_scene.gltf(filepath=SPEC["output"], use_selection=True, export_format="GLB", export_animations=False,
                               export_image_format="WEBP", export_image_quality=85, export_yup=True,
-                              export_vertex_color="ACTIVE", export_morph=True, export_morph_normal=True)
+                              export_vertex_color="ACTIVE", export_morph=True, export_morph_normal=True,
+                              export_attributes=True)       # _MAXDIST and _COVERED of the cloth meshes (template_cloth.py)
     print("built", SPEC["output"], sorted(o.name for o in bpy.context.selected_objects))
 
 

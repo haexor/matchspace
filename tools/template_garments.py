@@ -11,6 +11,7 @@ import bpy
 import numpy as np
 from mathutils import Matrix, Vector
 
+import template_cloth
 import template_hem
 
 # Distance of each garment from the skin (m); a garment worn over another one lies further out (shirt over shorts, boot over sock, shirt over base layer).
@@ -37,6 +38,9 @@ PROFILE_LIFT = 30
 ELBOW = (0.011, 0.07)
 # Body faces deeper than this under a garment that every figure wears are removed (m of field value).
 COVER_MARGIN = 0.03
+# m: under the free edges of the moving cloth (feature 025: shorts legs, sleeve ends) the body stays this far in: the fabric swings away
+# from the body there, and a body cut 3 cm in showed as a hole in the thigh
+CLOTH_REACH = 0.08
 ALWAYS = ("shirt", "shorts", "socks", "boots")
 
 
@@ -398,9 +402,9 @@ def clip(pos, nor, tri, f):
     return np.array(P), np.array(N), faces
 
 
-def make_garment(name, pos, nor, faces, body, rig, L, profile=None, sleeves="short"):
-    """Mesh object of a garment: offset (shirt and shorts onto their hanging profiles), thickness, skin weights of the body, armature modifier,
-    parented to the rig. sleeves "long": the shirt with long sleeves, named Garment_shirtLong (its points are those of the field shirtLong)."""
+def garment_points(name, pos, nor, faces, L, profile=None, sleeves="short"):
+    """Outer surface of a garment cut from the body (pos, nor, faces): offset along the normals, shirt and shorts onto their hanging profiles.
+    Also shapes the cloth meshes (template_cloth.py)."""
     pad = np.full(len(pos), PAD[name])
     if name == "shirt" and len(pos):            # collar and sleeve ends lie on neck and arm: the distance runs down over the last COLLAR[0] and SLEEVE[0] m
         ease = lambda t: t * t * (3 - 2 * t)  # noqa: E731
@@ -422,6 +426,13 @@ def make_garment(name, pos, nor, faces, body, rig, L, profile=None, sleeves="sho
         pts = relax_on_profile(onto_profile(pts, profile), faces, profile)
     if name == "shorts" and profile is not None:
         pts = shape_shorts(pts, faces, profile[0], profile[1], L)
+    return pts
+
+
+def make_garment(name, pos, nor, faces, body, rig, L, profile=None, sleeves="short"):
+    """Mesh object of a garment: offset (shirt and shorts onto their hanging profiles), thickness, skin weights of the body, armature modifier,
+    parented to the rig. sleeves "long": the shirt with long sleeves, named Garment_shirtLong (its points are those of the field shirtLong)."""
+    pts = garment_points(name, pos, nor, faces, L, profile, sleeves)
     if len(faces):
         print(f"{name}: {flipped(pos, pts, faces).sum()} of {len(faces)} faces turned over")
     label = f"Garment_{name}Long" if sleeves == "long" else f"Garment_{name}"
@@ -631,11 +642,14 @@ def activate(obj):
 
 
 def remove_covered(body, L):
-    """Delete the body faces whose corners all lie deeper than COVER_MARGIN under a garment every figure wears."""
+    """Delete the body faces whose corners all lie deeper than COVER_MARGIN under a garment every figure wears, and further than CLOTH_REACH
+    from the free edges of the moving cloth."""
     m = body.matrix_world
     co = np.array([tuple(m @ v.co) for v in body.data.vertices])
     f = fields(co, L)
-    deep = np.max([f[name] for name in ALWAYS], axis=0) > COVER_MARGIN
+    free = {"shirt": sleeve_end(L) - np.abs(co[:, 0]), "shorts": co[:, 2] - hem_height("shorts", L)}
+    depth = [np.where(free[name] > CLOTH_REACH, f[name], np.minimum(f[name], 0.0)) if name in free else f[name] for name in ALWAYS]
+    deep = np.max(depth, axis=0) > COVER_MARGIN
     bm = bmesh.new()
     bm.from_mesh(body.data)
     gone = [face for face in bm.faces if all(deep[v.index] for v in face.verts)]
@@ -651,7 +665,7 @@ def build(body, rig):
     pos, nor, tri = surface(body)
     L["crotch"] = crotch_height(pos, L)
     f = fields(pos, L)
-    made = []
+    made, profiles = [], {}
     for name in PAD:
         if name == "boots":            # the boots are a modelled shoe (football_boots), not cut from the foot
             continue
@@ -662,11 +676,15 @@ def build(body, rig):
             profile = hanging_profile(pos, tri, trunk, L["shoulderZ"] - TUBE["top"], hem_height("shirt", L), PAD["shirt"])
         elif name == "shorts":
             profile = shorts_profiles(pos, tri, L)
+        profiles[name] = profile
         if faces:
             made.append(make_garment(name, p, n, faces, body, rig, L, profile))
         if name == "shirt":            # the variant with long sleeves for long-sleeved kits; the viewer shows one of the two
             p, n, faces = clip(pos, nor, tri, f["shirtLong"])
             made.append(make_garment(name, p, n, faces, body, rig, L, profile=profile, sleeves="long"))
+    # the cloth meshes of shirt and shorts (feature 025), cut from the body before its covered faces go
+    shape = lambda garment, p, n, faces, sleeves: garment_points(garment, p, n, faces, L, profiles[garment], sleeves or "short")  # noqa: E731
+    made += template_cloth.build(body, rig, L, surface(body, subdivide=0), fields, clip, shape, {o.name: o for o in made})
     removed = remove_covered(body, L)
     print(f"garments: {', '.join(o.name for o in made)}; body faces removed under the garments: {removed}")
     return made
