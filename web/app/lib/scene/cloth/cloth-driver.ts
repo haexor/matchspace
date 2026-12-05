@@ -1,9 +1,11 @@
 // The cloth of a viewer page (025 T025): the page's ClothScene, loaded in the background (the engine is a WebAssembly module), the
 // figures that carry cloth (template.ts root.userData.cloth) and the switch. The page calls `figure` for each shown figure after setting
-// its pose and `advance` once per frame after all of them; until the engine is loaded, and when it fails, the kit stays bound.
-import type * as THREE from 'three'
+// its pose and `advance` once per frame after all of them; until the engine is loaded, and when it fails, the kit stays bound. With a
+// `limit` only that many players largest on screen are simulated (cloth-lod.ts, US3); the others blend to the bound kit.
+import * as THREE from 'three'
 import type { ClothFigure, ClothPlayer } from './cloth-player'
 import { ClothScene } from './cloth-player'
+import { blendLevel, chooseSimulated, screenSizes } from './cloth-lod'
 
 export interface ClothDriver {
   /** A figure of the page (key: any id of it) and whether it is shown this frame; one coming back after being hidden is reset. `carry`:
@@ -11,8 +13,8 @@ export interface ClothDriver {
   figure: (key: number | string, root: THREE.Object3D, shown: boolean, carry?: { x: number, z: number }) => void
   /** A figure is gone (disposed). */
   remove: (key: number | string) => void
-  /** Brings the cloth to the scene time (s), after every pose of the frame is set. */
-  advance: (time: number, playing: boolean) => void
+  /** Brings the cloth to the scene time (s), after every pose of the frame is set; `camera` chooses the players simulated under the limit. */
+  advance: (time: number, playing: boolean, camera?: THREE.Camera) => void
   /** The cloth switch. */
   setEnabled: (on: boolean) => void
   /** The engine is loaded and the switch on. */
@@ -20,14 +22,37 @@ export interface ClothDriver {
   dispose: () => void
 }
 
-export function createClothDriver({ on, onFailed, create = ClothScene.create }: { on: boolean, onFailed: (cause: unknown) => void, create?: () => Promise<ClothScene> }): ClothDriver {
-  let scene: ClothScene | null = null, disposed = false, enabled = on
-  const players = new Map<number | string, { player: ClothPlayer | null, root: THREE.Object3D, shown: boolean }>()
-  const join = (entry: { player: ClothPlayer | null, root: THREE.Object3D, shown: boolean }) => {
+interface Entry {
+  player: ClothPlayer | null
+  root: THREE.Object3D
+  shown: boolean
+  /** Chosen for simulation (within the limit), and the blend level towards it (cloth-lod.ts). */
+  wanted: boolean
+  level: number
+}
+
+const hipsOf = (entry: Entry) => new THREE.Vector3().setFromMatrixPosition((entry.root.userData.cloth as ClothFigure).shirt.skeleton.bones[0]!.matrixWorld)
+
+export function createClothDriver({ on, onFailed, create = ClothScene.create, limit = Infinity, now = () => performance.now() / 1000 }: {
+  on: boolean, onFailed: (cause: unknown) => void, create?: () => Promise<ClothScene>,
+  /** At most this many players simulated (the largest on screen); without a camera at `advance` every shown player is. */
+  limit?: number
+  /** Wall clock (s) of the blends: they also run while the scene is paused. */
+  now?: () => number
+}): ClothDriver {
+  let scene: ClothScene | null = null, disposed = false, enabled = on, chosen = new Set<number | string>(), last: number | null = null
+  const players = new Map<number | string, Entry>()
+  /** The player's cloth simulated while it is wanted or still blending out; off at once when the player is hidden or the switch off. */
+  const apply = (entry: Entry) => {
+    if (!entry.player) return
+    entry.player.setEnabled(enabled && entry.shown && (entry.wanted || entry.level > 0))
+    entry.player.setLevel(entry.level)
+  }
+  const join = (entry: Entry) => {
     const figure = entry.root.userData.cloth as ClothFigure | undefined
     if (scene && figure && !entry.player) {
       entry.player = scene.add(figure)
-      entry.player.setEnabled(enabled && entry.shown)
+      apply(entry)
     }
   }
   void create().then((made) => {
@@ -45,13 +70,14 @@ export function createClothDriver({ on, onFailed, create = ClothScene.create }: 
       let entry = players.get(key)
       if (!entry || entry.root !== root) {
         if (entry?.player) scene?.remove(entry.player) // the page made a new figure under the same key
-        entry = { player: null, root, shown }
+        entry = { player: null, root, shown, wanted: limit === Infinity, level: limit === Infinity ? 1 : 0 }
         players.set(key, entry)
         join(entry)
       }
       if (shown && !entry.shown) entry.player?.reset()
       entry.shown = shown
-      entry.player?.setEnabled(enabled && shown)
+      if (!shown) { entry.wanted = limit === Infinity; entry.level = entry.wanted ? 1 : 0 } // back in view: blends in anew under a limit
+      apply(entry)
       if (carry) entry.player?.carry.set(carry.x, 0, carry.z)
     },
     remove(key) {
@@ -59,13 +85,26 @@ export function createClothDriver({ on, onFailed, create = ClothScene.create }: 
       if (entry?.player) scene?.remove(entry.player)
       players.delete(key)
     },
-    advance(time, playing) {
-      if (scene && enabled) scene.advance(time, playing)
+    advance(time, playing, camera) {
+      const at = now(), dt = last === null ? 0 : Math.min(0.1, at - last)
+      last = at
+      if (!scene || !enabled) return
+      if (limit !== Infinity) {
+        const hips = new Map<number | string, THREE.Vector3>()
+        for (const [key, entry] of players) if (entry.player && entry.shown) hips.set(key, hipsOf(entry))
+        chosen = camera ? chooseSimulated(screenSizes(camera, hips), chosen, limit) : new Set([...hips.keys()].slice(0, limit))
+        for (const [key, entry] of players) {
+          entry.wanted = chosen.has(key)
+          entry.level = blendLevel(entry.level, entry.wanted, dt)
+          apply(entry)
+        }
+      }
+      scene.advance(time, playing)
     },
     setEnabled(value) {
       enabled = value
       scene?.setEnabled(value)
-      for (const entry of players.values()) entry.player?.setEnabled(value && entry.shown)
+      for (const entry of players.values()) apply(entry)
     },
     active: () => scene !== null && enabled,
     dispose() {
