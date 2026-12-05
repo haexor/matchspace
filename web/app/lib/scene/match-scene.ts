@@ -20,6 +20,7 @@ import { createShadowFit } from './match-shadow'
 import { createSkeletons } from './match-skeleton'
 import { buildStadium } from './stadium'
 import { createClothDriver } from './cloth/cloth-driver'
+import { CLOTH_PLAYERS } from './cloth/cloth-lod'
 import type { Track } from './track'
 
 export interface MatchSceneOptions {
@@ -124,7 +125,7 @@ export function createMatchScene(stage: Stage, track: Track, options: MatchScene
   const avatars = new Map<number, Avatar>()
   void options.avatars.then((loaded) => { factory = loaded })
   const fidelity = options.fidelity ?? null
-  const cloth = options.cloth && !fidelity ? createClothDriver(options.cloth) : null
+  const cloth = options.cloth && !fidelity ? createClothDriver({ ...options.cloth, limit: CLOTH_PLAYERS }) : null
   const trial = { dx: 0, dy: 0, hidden: false } // fidelity: shift of every player (pitch metres), players and ball hidden
   const ahead = new THREE.Vector3()
 
@@ -249,7 +250,7 @@ export function createMatchScene(stage: Stage, track: Track, options: MatchScene
         placeLabel(actor.label, camera.position.distanceTo(actor.group.position), posed, posed && state.look === 'body', jointPos[jointIndex.head]?.y ?? 0)
       }
     }
-    cloth?.advance(t / fps, state.playing) // after every pose of the frame
+    cloth?.advance(t / fps, state.playing, camera) // after every pose of the frame
     if (skeletons && track.poses) {
       skeletons.commit()
       track.preload(t + track.poses.chunkFrames) // the next chunk

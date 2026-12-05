@@ -45,8 +45,13 @@ interface Live {
   /** How far the simulated points were from their skinned place at the last step and at the one before, smoothed (cloth-smooth.ts). */
   offset: Float32Array
   previous: Float32Array
-  /** The offset shown in this image (between `previous` and `offset`), the shown points, and the change of their normals. */
+  /** The offset shown in this image (between `previous` and `offset`). */
   shown: Float32Array
+  /** How far the normals of the cloth were from the skinned normals at the last step and at the one before, and in this image. */
+  turn: Float32Array
+  previousTurn: Float32Array
+  shownTurn: Float32Array
+  /** Scratch: the cloth's points at a step and the normals there. */
   points: Float32Array
   normals: Float32Array
   skinnedNormals: Float32Array
@@ -76,6 +81,8 @@ export class ClothPlayer {
   private placed = false
   private pendingReset = true
   private enabled = false
+  /** How much of the cloth's offset is shown (0 bound … 1 simulated): the blend of the level of detail (cloth-lod.ts). */
+  private level = 1
   private displayedFrames = 0
   private shownFrames = 0
   /** Where the page took the figure's motion over the ground out (the compare page keeps the player in the middle): the cloth moves with
@@ -86,7 +93,7 @@ export class ClothPlayer {
     this.live = [figure.shirt, figure.shorts].filter((g): g is ClothGarment => g !== null).map((garment) => {
       const count = garment.mesh.positions.length / 3, floats = () => new Float32Array(3 * count)
       return { garment, body: null, part: simulatedPart(garment.mesh), simulated: new Float32Array(0), skinned: floats(), offset: floats(),
-        previous: floats(), shown: floats(), points: floats(), normals: floats(), skinnedNormals: floats(),
+        previous: floats(), shown: floats(), turn: floats(), previousTurn: floats(), shownTurn: floats(), points: floats(), normals: floats(), skinnedNormals: floats(),
         neighbours: neighboursOf(garment.mesh.indices, count), free: Uint32Array.from({ length: count }, (_, v) => v).filter((v) => garment.mesh.maxDistance[v]! > 0),
         guard: guardOf(garment.mesh), scratch: floats(), texture: new PointTexture(count) }
     }).filter((l) => l.part.mesh.positions.length > 0)
@@ -129,6 +136,11 @@ export class ClothPlayer {
     return this.enabled
   }
 
+  /** The share of the cloth's offset that is shown (cloth-lod.ts). */
+  setLevel(level: number): void {
+    this.level = Math.min(1, Math.max(0, level))
+  }
+
   /** Places the cloth on the skinned kit at the next frame (the player entered, was filled in or jumped). */
   reset(): void {
     this.pendingReset = true
@@ -150,9 +162,9 @@ export class ClothPlayer {
   skin(hard: boolean, stepping: boolean): void {
     this.collect = false
     if (!this.enabled) return
-    this.updateMatrices()
     const place = hard || this.pendingReset
     if (!stepping && !place) return
+    this.updateMatrices()
     for (const l of this.live) {
       skinPoints(l.garment.mesh, this.matrices, this.all.subarray(0, l.skinned.length / 3), l.skinned)
       l.body?.skin(this.matrices, place)
@@ -166,7 +178,8 @@ export class ClothPlayer {
    * After the world stepped: the offsets to the textures. The world steps at a fixed rate, the page draws at its own (at a quarter speed
    * only every eighth image has a step), so each image shows its own skinned kit plus the cloth's offset from its skinned place, between the
    * last two steps at `alpha` (0…1, the part of a step since the last one). Showing the simulated points themselves had left the free cloth
-   * standing between steps while the body moved on, and made it flicker.
+   * standing between steps while the body moved on, and made it flicker. The change of the normals is taken at the steps and blended the
+   * same way: computing it for every image cost more than the step itself (6 ms per image for 20 players).
    */
   read(alpha = 1, collectSample = false): void {
     if (!this.enabled) return
@@ -181,7 +194,12 @@ export class ClothPlayer {
         })
         smoothOffsets(l.offset, l.neighbours, l.free, SMOOTH, l.scratch)
         keepOutside(l.guard, l.garment.mesh.indices, l.skinned, l.offset)
-        if (this.placed) l.previous.set(l.offset)
+        l.previousTurn.set(l.turn)
+        for (let i = 0; i < l.points.length; i++) l.points[i] = l.skinned[i]! + l.offset[i]!
+        clothNormals(l.points, l.garment.mesh.indices, l.normals)
+        clothNormals(l.skinned, l.garment.mesh.indices, l.skinnedNormals)
+        for (let i = 0; i < l.turn.length; i++) l.turn[i] = l.normals[i]! - l.skinnedNormals[i]!
+        if (this.placed) { l.previous.set(l.offset); l.previousTurn.set(l.turn) }
       }
       return
     }
@@ -189,17 +207,13 @@ export class ClothPlayer {
     const t = Math.min(1, Math.max(0, alpha))
     for (const l of this.live) {
       if (!l.body) continue
-      skinPoints(l.garment.mesh, this.matrices, this.all.subarray(0, l.skinned.length / 3), l.skinned)
       for (let i = 0; i < l.shown.length; i++) {
         l.shown[i] = l.previous[i]! + t * (l.offset[i]! - l.previous[i]!)
-        l.points[i] = l.skinned[i]! + l.shown[i]!
+        l.shownTurn[i] = l.previousTurn[i]! + t * (l.turn[i]! - l.previousTurn[i]!)
       }
-      clothNormals(l.points, l.garment.mesh.indices, l.normals)
-      clothNormals(l.skinned, l.garment.mesh.indices, l.skinnedNormals)
-      for (let i = 0; i < l.normals.length; i++) l.normals[i]! -= l.skinnedNormals[i]!
-      l.texture.write(l.shown, l.normals)
+      l.texture.write(l.shown, l.shownTurn)
       l.garment.uniforms.clothToLocal.value.copy(inverse.copy(l.garment.render.matrixWorld).invert())
-      l.garment.uniforms.clothLevel.value = 1
+      l.garment.uniforms.clothLevel.value = this.level
     }
     this.collect = false
     if (this.live.some((l) => l.body)) this.displayedFrames++
@@ -222,7 +236,7 @@ export class ClothPlayer {
       for (let c = 0; c < 3; c++) {
         let d = 0
         for (let j = 0; j < 3; j++) d += bary[3 * v + j]! * own.shown[3 * corners[3 * v + j]! + c]!
-        out[3 * k + c] = vertex.getComponent(c) + d
+        out[3 * k + c] = vertex.getComponent(c) + this.level * d
       }
     }
     return true
