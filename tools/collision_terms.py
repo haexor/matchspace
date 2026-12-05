@@ -4,21 +4,24 @@ The unknowns are corrections of every joint but the pelvis in the frames of a wi
 collision_solver.py chooses them). The terms:
 - overlap: per frame and pair of segments of two parts that may not touch, how far they lie in each other beyond the target;
 - bone length: each bone's length minus its length before the correction;
-- closeness: the correction itself, weighted higher at the trunk and head than at hands and feet (the limbs give way first);
+- closeness: the correction itself, weighted higher at the trunk and head than at hands and feet (the limbs give way first), and
+  higher for a standing foot (the swinging leg gives way first);
 - smoothness: first and second differences of the correction over time, also against the fixed frames at the window's ends;
-- standing feet: within a stand the correction of ankle, heel and toe is one value, and it does not lift or lower the foot;
+- standing feet: within a stand ankle, heel and toe share one correction, horizontal only (a hard condition: one unknown per stand
+  and horizontal axis; tools/collision_solver.py solves these few unknowns apart from the banded rest); a stand that reaches past a
+  fixed end of the window does not move at all;
 - rigid feet: heel and toe keep their place against the ankle (the foot moves as a whole);
 - joint limits: how far the pose lies outside the joint limits of the pose chain (its distance to the limited pose, beyond what the pose
   without correction already has), so that the solve stays inside them instead of having them clamp its result afterwards.
 The overlap rows are differentiated through the body model's placement by finite differences of the segment ends (any joint may move a
-segment: limb frames, trunk and head depend on several joints), then analytically through the closest points.
+segment: limb frames, trunk and head depend on several joints), then analytically through the closest points; the limit rows likewise
+through the limits.
 Tests: tests/test_collision_solver.py.
 """
 import numpy as np
 from scipy import sparse
 
 import body_model
-import pose_limits
 from segment_geometry import segment_distance_candidates
 from synth_poses import I, NAMES, PARENT
 
@@ -26,7 +29,7 @@ BONES = [(I[n], I[PARENT[n]]) for n in NAMES if n != "pelvis"]
 TRUNK = ("neck", "head", "nose", "lShoulder", "rShoulder", "lHip", "rHip")
 MIDDLE = ("lElbow", "rElbow", "lKnee", "rKnee")
 FOOT = {side: [I[side + n] for n in ("Ankle", "Heel", "Toe")] for side in "lr"}
-STEP = 1e-4             # m: finite difference step for the segment ends
+STEP = 1e-4             # m: finite difference step for the segment ends and the limits
 
 
 def closeness_weights(trunk, middle, ends):
@@ -100,6 +103,12 @@ def row_depths(start, end, radius, f, i, j):
     return best, s_best, t_best, n_best
 
 
+def _runs(mask):
+    """Runs [start, end) in which mask is true."""
+    edges = np.flatnonzero(np.diff(np.r_[0, mask.astype(int), 0]))
+    return list(zip(edges[::2], edges[1::2]))
+
+
 def difference_operator(n, order):
     """First (order 1) or second (order 2) differences over n frames, as a sparse (n - order, n) matrix."""
     if order == 1:
@@ -109,7 +118,8 @@ def difference_operator(n, order):
 
 class Window:
     """The problem of one window: base joints (n, 20, 3), the moving frames [lo, hi), the joints that move, the stands per foot (n,),
-    the weights, the overlap rows (frame, segment, segment) and their target depths."""
+    the weights, the overlap rows (frame, segment, segment) with their target depths, and the limits (joints (N, 20, 3) and their frames
+    in the window (N,) -> the joints within the joint limits)."""
 
     def __init__(self, model, base, k, lo, hi, moving, stands, weights, rows, target, limit):
         self.model, self.base, self.k = model, base, k
@@ -123,26 +133,62 @@ class Window:
         self.radius = body_model.place(model, base[:1], k).radius
         self.bones = [(b, c, p) for b, (c, p) in enumerate(BONES) if self.column[c] >= 0 or self.column[p] >= 0]
         self.lengths = np.stack([np.linalg.norm(base[:, c] - base[:, p], axis=-1) for c, p in BONES], axis=1)   # (n, bones)
-        self.limit = limit                    # (joints, their frames in the window) -> the joints within the joint limits
+        self.limit = limit
         self.limit_base = base - limit(base, np.arange(len(base)))
-        self.linear = self._linear(stands)
+        self.x_size = (hi - lo) * self.m * 3
+        self.P, self.free = self._unknowns(stands)
+        self.linear = self._linear()
 
     @property
     def size(self):
-        return (self.hi - self.lo) * self.m * 3
+        """Number of unknowns: the free ones first (frame by frame, banded), then one per stand and horizontal axis."""
+        return self.P.shape[1]
 
-    def joints(self, x):
-        """The base joints with the correction x."""
+    def _unknowns(self, stands):
+        """The map P from the unknowns to the corrections x of the moving joints (x = P z), and how many of the unknowns are free."""
+        index = np.arange(self.x_size).reshape(self.hi - self.lo, self.m, 3)
+        owner = np.full(self.x_size, -1)          # -1: a free unknown of its own, -2: fixed at zero, >= 0: that stand unknown
+        self.standing = np.zeros(self.x_size, bool)
+        shared = 0
+        for side, stand in stands.items():
+            joints = [self.column[j] for j in FOOT[side] if self.column[j] >= 0]
+            for s, e in _runs(stand):
+                fixed = s < self.lo or e > self.hi                     # reaches a fixed end: the foot stays where it stands
+                cells = index[max(s, self.lo) - self.lo:min(e, self.hi) - self.lo][:, joints]
+                if not cells.size:
+                    continue
+                self.standing[cells.ravel()] = True
+                owner[cells[..., 2].ravel()] = -2                      # never up or down
+                for axis in (0, 1):                                    # the whole foot by one shift for the whole stand
+                    owner[cells[..., axis].ravel()] = -2 if fixed else shared
+                    shared += 0 if fixed else 1
+        free = np.flatnonzero(owner == -1)
+        rows = np.r_[free, np.flatnonzero(owner >= 0)]
+        cols = np.r_[np.arange(len(free)), len(free) + owner[owner >= 0]]
+        return sparse.csr_matrix((np.ones(len(rows)), (rows, cols)), shape=(self.x_size, len(free) + shared)), len(free)
+
+    def unknowns_of(self, x):
+        """The unknowns closest to the corrections x (stand unknowns: the mean over their stand)."""
+        count = np.asarray(self.P.sum(axis=0)).ravel()
+        return (self.P.T @ x) / np.maximum(count, 1)
+
+    def joints(self, z):
+        """The base joints with the correction of the unknowns z."""
         out = self.base.copy()
-        out[self.lo:self.hi, self.moving] += x.reshape(self.hi - self.lo, self.m, 3)
+        out[self.lo:self.hi, self.moving] += (self.P @ z).reshape(self.hi - self.lo, self.m, 3)
         return out
 
-    def _linear(self, stands):
-        """The terms linear in x (closeness, smoothness, standing feet) as one sparse matrix."""
+    def correction(self, joints):
+        """The correction of the moving joints in the moving frames (x layout)."""
+        return (joints - self.base)[self.lo:self.hi, self.moving].ravel()
+
+    def _linear(self):
+        """The terms linear in the correction (closeness, smoothness, rigid feet) as one sparse matrix."""
         n, w, frames, width = self.n, self.w, self.hi - self.lo, self.m * 3
         moving = sparse.identity(n, format="csr")[:, self.lo:self.hi]
         per_joint = sparse.identity(width, format="csr")
-        blocks = [sparse.kron(sparse.identity(frames), sparse.diags(np.repeat(w["close"][self.moving], 3)))]
+        close = np.tile(np.repeat(w["close"][self.moving], 3), frames)
+        blocks = [sparse.diags(np.where(self.standing, np.maximum(close, w["stand"]), close))]
         for order, weight in ((1, w["speed"]), (2, w["jerk"])):
             if n > order:
                 blocks.append(weight * sparse.kron(difference_operator(n, order) @ moving, per_joint))
@@ -154,19 +200,6 @@ class Window:
                 pair = sparse.csr_matrix((np.r_[np.ones(3), -np.ones(3)], (np.r_[0:3, 0:3], np.r_[self.column[joint] * 3 + np.arange(3),
                                          self.column[ankle] * 3 + np.arange(3)])), shape=(3, width))
                 blocks.append(w["foot"] * sparse.kron(sparse.identity(frames, format="csr"), pair))
-        for side, stand in stands.items():
-            for joint in FOOT[side]:
-                if self.column[joint] < 0:
-                    continue
-                col = self.column[joint] * 3
-                pick = sparse.csr_matrix((np.ones(3), ([0, 1, 2], [col, col + 1, col + 2])), shape=(3, width))
-                tie = stand[:-1] & stand[1:]
-                if tie.any():
-                    blocks.append(w["stand"] * sparse.kron(difference_operator(n, 1).tocsr()[np.flatnonzero(tie)] @ moving, pick))
-                down = sparse.csr_matrix((np.ones(1), ([0], [col + 2])), shape=(1, width))
-                rows = np.flatnonzero(stand[self.lo:self.hi])
-                if len(rows):
-                    blocks.append(w["stand"] * sparse.kron(sparse.identity(frames, format="csr")[rows], down))
         return sparse.vstack(blocks).tocsr()
 
     def _bones(self, joints, with_jacobian):
@@ -189,7 +222,7 @@ class Window:
         residual = self.w["bone"] * np.concatenate(res) if res else np.zeros(0)
         if not with_jacobian:
             return residual, None
-        shape = (len(self.bones) * len(f), self.size)
+        shape = (len(self.bones) * len(f), self.x_size)
         if not rows:
             return residual, sparse.csr_matrix(shape)
         return residual, self.w["bone"] * sparse.csr_matrix((np.concatenate(vals), (np.concatenate(rows), np.concatenate(cols))), shape=shape)
@@ -202,7 +235,7 @@ class Window:
             return self.w["overlap"] * excess, None
         active = np.flatnonzero((excess > 0) & (self.f >= self.lo) & (self.f < self.hi))
         if not len(active):
-            return self.w["overlap"] * excess, sparse.csr_matrix((len(self.f), self.size))
+            return self.w["overlap"] * excess, sparse.csr_matrix((len(self.f), self.x_size))
         frames = np.unique(self.f[active])
         sub = joints[frames]
         width = self.m * 3
@@ -219,7 +252,7 @@ class Window:
              + np.einsum("rk,rkc->rc", na, grad[at, self.j[active], 1]) * ta)
         r, c = np.nonzero(np.abs(g) > 1e-9)
         cols = (self.f[active][r] - self.lo) * width + c
-        jac = sparse.csr_matrix((self.w["overlap"] * g[r, c], (active[r], cols)), shape=(len(self.f), self.size))
+        jac = sparse.csr_matrix((self.w["overlap"] * g[r, c], (active[r], cols)), shape=(len(self.f), self.x_size))
         return self.w["overlap"] * excess, jac
 
     def _limits(self, joints, with_jacobian):
@@ -234,7 +267,7 @@ class Window:
             return residual, None
         active = np.flatnonzero(np.abs(outside).max(axis=1) > 1e-6)
         if not len(active):
-            return residual, sparse.csr_matrix((frames * width, self.size))
+            return residual, sparse.csr_matrix((frames * width, self.x_size))
         sub = joints[self.lo + active]
         moved = np.repeat(sub[None], width + 1, axis=0)
         for c in range(width):
@@ -244,19 +277,19 @@ class Window:
         r, a, c = np.nonzero(np.abs(jac) > 1e-9 + np.zeros((len(active), width, width)))
         rows = active[r] * width + a
         cols = active[r] * width + c
-        return residual, sparse.csr_matrix((self.w["limit"] * jac[r, a, c], (rows, cols)), shape=(frames * width, self.size))
+        return residual, sparse.csr_matrix((self.w["limit"] * jac[r, a, c], (rows, cols)), shape=(frames * width, self.x_size))
 
-    def residuals(self, x):
-        joints = self.joints(x)
+    def residuals(self, z):
+        joints = self.joints(z)
         return np.concatenate([self._overlap(joints, False)[0], self._bones(joints, False)[0], self._limits(joints, False)[0],
-                               self.linear @ x])
+                               self.linear @ (self.P @ z)])
 
-    def jacobian(self, x):
-        joints = self.joints(x)
-        return sparse.vstack([self._overlap(joints, True)[1], self._bones(joints, True)[1], self._limits(joints, True)[1],
-                              self.linear]).tocsr()
+    def jacobian(self, z):
+        joints = self.joints(z)
+        return (sparse.vstack([self._overlap(joints, True)[1], self._bones(joints, True)[1], self._limits(joints, True)[1],
+                               self.linear]) @ self.P).tocsr()
 
-    def depths(self, x):
-        """Depth of every overlap row with the correction x."""
-        ends = ends_of(self.model, self.joints(x), self.k)
+    def depths(self, z):
+        """Depth of every overlap row with the correction of the unknowns z."""
+        ends = ends_of(self.model, self.joints(z), self.k)
         return row_depths(ends[:, :, 0], ends[:, :, 1], self.radius, self.f, self.i, self.j)[0]

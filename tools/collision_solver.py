@@ -15,7 +15,7 @@ Tests: tests/test_collision_solver.py.
 import time
 
 import numpy as np
-from scipy.linalg import solveh_banded
+from scipy.linalg import LinAlgError, cho_solve_banded, cholesky_banded, solve as dense_solve
 
 import body_model
 import foot_planting
@@ -34,19 +34,20 @@ ROUNDS = 3              # solves per window: the limits may bring an overlap bac
 LIMIT_ANGLE = 3 * pose_limits.DEG   # a joint limit intervenes when it turns a bone further than this (as pose_limits counts)
 WEIGHTS = {
     "overlap": 100.0,   # per m of overlap: far above everything else, the overlap goes
-    "bone": 10.0,       # per m of bone length change: restored exactly afterwards, this keeps the solve close to it
     "close": closeness_weights(trunk=1.0, middle=0.3, ends=0.2),   # per m of correction: the limbs give way before trunk and head
     "speed": 10.0,      # per m of change from one frame to the next
     "jerk": 100.0,      # per m of second difference: the correction rises and falls in a smooth curve over 10-20 frames
-    "stand": 10.0,      # per m: a standing foot moves only as a whole for the whole stand, and not up or down
+    "stand": 2.0,       # per m of correction of a standing foot: it moves only where the swinging leg cannot give way
     "foot": 10.0,       # per m: heel and toe move with the ankle
+    "bone": 10.0,       # per m of bone length change: restored exactly afterwards, this keeps the solve close to it
     "limit": 30.0,      # per m outside the joint limits: the solve stays inside them, the hard limits afterwards change little
 }
 
 
 def windows(over, present, stands, margin):
     """Windows [a, b) of frames to correct: frames `over` widened by `margin` frames, merged, clipped to the runs in which the player is
-    present, and widened so that they do not cut a stand of a foot. Returns (a, b, pinned_start, pinned_end): an end is pinned (its
+    present, and widened over a stand of a foot that reaches at most `margin` frames past them (a longer stand stays cut: the foot then
+    stays where it stands). Returns (a, b, pinned_start, pinned_end): an end is pinned (its
     correction is zero) unless it is the start or end of the player's run."""
     out = []
     for a0, b0 in segments(present, 1):
@@ -55,7 +56,7 @@ def windows(over, present, stands, margin):
             wide[max(0, t - margin):t + margin + 1] = True
         for side in stands:
             for s, e in segments(stands[side][a0:b0], 1):
-                if wide[s:e].any():
+                if wide[s:e].any() and (~wide[s:e]).sum() <= margin:
                     wide[s:e] = True
         for a, b in segments(wide, 1):
             out.append((a0 + a, a0 + b, a0 + a > a0, a0 + b < b0))
@@ -79,6 +80,39 @@ def limited(joints, lengths, lean):
     d = pose_limits.limit_directions(pose_limits.directions_of(joints), lean, np.ones(len(joints)))
     built = pose_limits.build(d, lengths)
     return built - built[:, :1] + joints[:, :1]
+
+
+def two_bone(hip, knee, target, thigh, shin):
+    """Knee and ankle (n, 3) of a leg whose ankle goes to `target`, with the thigh and shin lengths (n,), the knee in the plane of hip,
+    target and the given knee. A target out of reach gets the nearest reachable point on the line from the hip."""
+    d = target - hip
+    dist = np.linalg.norm(d, axis=-1, keepdims=True)
+    dn = d / np.maximum(dist, 1e-9)
+    thigh, shin = thigh[:, None], shin[:, None]
+    reach = np.clip(dist, np.abs(thigh - shin) + 1e-4, thigh + shin - 1e-4)
+    along = (thigh ** 2 - shin ** 2 + reach ** 2) / (2 * reach)
+    pole = knee - hip
+    pole = pole - np.sum(pole * dn, axis=-1, keepdims=True) * dn
+    pole = pole / np.maximum(np.linalg.norm(pole, axis=-1, keepdims=True), 1e-9)
+    return hip + dn * along + pole * np.sqrt(np.maximum(thigh ** 2 - along ** 2, 0)), hip + dn * reach
+
+
+def planted(out, solved, base, stands):
+    """Standing feet where the solve put them (the limits may have moved them a little): the ankle back to its solved place, heel and
+    toe at their place against it as before the correction, the knee by a two-bone solve in its plane with the frame's own thigh and shin
+    lengths. All arrays per frame: out, solved, base (N, 20, 3), stands per foot (N,)."""
+    out = out.copy()
+    for side, stand in stands.items():
+        f = np.flatnonzero(stand)
+        if not len(f):
+            continue
+        hip, knee, ankle = (I[side + n] for n in ("Hip", "Knee", "Ankle"))
+        thigh = np.linalg.norm(base[f, knee] - base[f, hip], axis=-1)
+        shin = np.linalg.norm(base[f, ankle] - base[f, knee], axis=-1)
+        out[f, knee], out[f, ankle] = two_bone(out[f, hip], out[f, knee], solved[f, ankle], thigh, shin)
+        for joint in (I[side + "Heel"], I[side + "Toe"]):
+            out[f, joint] = out[f, ankle] + base[f, joint] - base[f, ankle]
+    return out
 
 
 def limit_hits(joints, lean):
@@ -110,34 +144,50 @@ def _banded(a):
     return out
 
 
-def solve(window, x0, iterations=ITERATIONS):
-    """Levenberg-Marquardt on the window's problem. The unknowns of a frame couple only with those of the next two frames, so the
+def _step(normal, gradient, free, damping):
+    """The damped Gauss-Newton step: the free unknowns form a banded system, the few stand unknowns border it (Schur complement)."""
+    a11 = normal[:free, :free]
+    band = _banded(a11)
+    band[-1] += damping
+    factor = cholesky_banded(band, check_finite=False)
+    border = normal[:free, free:].toarray()
+    y = cho_solve_banded((factor, False), np.column_stack([-gradient[:free], border]), check_finite=False)
+    if normal.shape[0] == free:
+        return y[:, 0]
+    schur = normal[free:, free:].toarray() + damping * np.eye(normal.shape[0] - free) - border.T @ y[:, 1:]
+    tail = dense_solve(schur, -gradient[free:] - border.T @ y[:, 0], assume_a="pos")
+    return np.r_[y[:, 0] - y[:, 1:] @ tail, tail]
+
+
+def solve(window, z0, iterations=ITERATIONS):
+    """Levenberg-Marquardt on the window's problem. The free unknowns of a frame couple only with those of the next two frames, so the
     normal equations are banded and solved directly (an iterative inner solver needed hundreds of steps per solve: the overlap weighs
-    far more than the closeness)."""
-    x = x0.copy()
-    r = window.residuals(x)
+    far more than the closeness); the unknowns of standing feet are solved apart."""
+    z = z0.copy()
+    r = window.residuals(z)
     cost, damping = r @ r, 1e-6
     for _ in range(iterations):
-        jac = window.jacobian(x)
+        jac = window.jacobian(z)
         gradient = jac.T @ r
-        band = _banded(jac.T @ jac)
+        normal = (jac.T @ jac).tocsc()
         while True:
-            damped = band.copy()
-            damped[-1] += damping
-            step = solveh_banded(damped, -gradient, check_finite=False)
-            moved = window.residuals(x + step)
-            if moved @ moved < cost:
-                break
+            try:
+                step = _step(normal, gradient, window.free, damping)
+                moved = window.residuals(z + step)
+                if moved @ moved < cost:
+                    break
+            except LinAlgError:
+                pass
             damping *= 10
             if damping > 1e6:
-                return x
-        x = x + step
+                return z
+        z = z + step
         excess = moved[:len(window.f)].max(initial=0.0) / window.w["overlap"]
         done = (excess < SETTLED and cost - moved @ moved < 0.01 * cost) or np.abs(step).max() < 1e-5
         r, cost, damping = moved, moved @ moved, max(damping / 10, 1e-9)
         if done:
             break
-    return x
+    return z
 
 
 def correct_window(model, base, k, pairs, span, stands, lengths, weights=WEIGHTS):
@@ -156,13 +206,14 @@ def correct_window(model, base, k, pairs, span, stands, lengths, weights=WEIGHTS
         target = TARGET - np.array([extra.get(key, 0.0) for key in zip(*rows)])
         window = Window(model, base, k, lo, hi, moving, stands, weights, rows, target, lambda j, f: limited(j, lengths, lean[f]))
         if hi > lo:
-            out = base + limited(window.joints(solve(window, (out - base)[lo:hi, moving].ravel())), lengths, lean) - plain
-            out[:lo], out[hi:] = base[:lo], base[hi:]
+            solved = window.joints(solve(window, window.unknowns_of(window.correction(out))))
+            out = base.copy()
+            out[lo:hi] = planted(base[lo:hi] + limited(solved[lo:hi], lengths, lean[lo:hi]) - plain[lo:hi], solved[lo:hi], base[lo:hi],
+                                 {side: stand[lo:hi] for side, stand in stands.items()})
         depth = body_model.depths(body_model.place(model, out, k), pairs)
         if not (depth > TOLERANCE).any():
             break
-        left = window.depths((out - base)[lo:hi, moving].ravel()) - TOLERANCE
-        for key, over in zip(zip(*rows), left):
+        for key, over in zip(zip(*rows), window.depths(window.unknowns_of(window.correction(out))) - TOLERANCE):
             if over > 0:
                 extra[key] = extra.get(key, 0.0) + over + TARGET / 2
     return out, depth
