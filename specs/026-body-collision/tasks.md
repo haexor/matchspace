@@ -89,7 +89,7 @@ Expected: every player is measured; the leg pairs are found; both places give th
   - head centre and the head scale;
   - every pair depth equal to the fixture (1e-6);
   - the contact table: every pair of parts is either in `touch` or checked. The `touch` list is exactly the joints of research R10.
-- [ ] T007 [P] [US1] Tests in `tests/test_self_collision.py` on a small synthetic scene folder (`meta.json` and one pose chunk):
+- [x] T007 [P] [US1] Tests in `tests/test_self_collision.py` on a small synthetic scene folder (`meta.json` and one pose chunk):
   - frames above the tolerance (0.01) and the deepest overlap per player and pair;
   - the totals;
   - a player whose preset has no body model is listed under `skipped` and not counted;
@@ -100,7 +100,7 @@ Expected: every player is measured; the leg pairs are found; both places give th
   - a figure stamped with a body model lists `bodyModel` in the listing;
   - one stamped without it lists none.
   Extend `fake_glb` with the extras.
-- [ ] T010 [P] [US1] Tests in `tests/test_check_motion_body.py`:
+- [x] T010 [P] [US1] Tests in `tests/test_check_motion_body.py`:
   - the rule "Body part in body part" counts a player-frame with crossing thighs;
   - it names the pair in the listing;
   - it ignores a frame with thighs 1 cm into each other (touching).
@@ -134,12 +134,12 @@ Expected: every player is measured; the leg pairs are found; both places give th
   - `place(model, joints, k)` for frames (T, 20, 3);
   - `depths(placed, pairs)`: the depth `r_a + r_b − d` per frame and pair, with `body_volumes.segment_distance` and the radius interpolated
     at the closest point.
-- [ ] T016 [US1] Create `tools/self_collision.py`: `measure(scene_dir, listing)` returns the self-collision measure of the data model
+- [x] T016 [US1] Create `tools/self_collision.py`: `measure(scene_dir, listing)` returns the self-collision measure of the data model
   (`tolerance` 0.01, `players[]`, `total`, `skipped`). Read the pose chunks as `tools/check_motion.load` does.
-- [ ] T017 [US1] Create `tools/body_collision.py` with `--measure`, `--players`, `--json` ([contract body-collision-cli](contracts/body-collision-cli.md)).
+- [x] T017 [US1] Create `tools/body_collision.py` with `--measure`, `--players`, `--json` ([contract body-collision-cli](contracts/body-collision-cli.md)).
   - Exit 1 when no preset of the scene's players has a body model, with the hint to `tools/template_build.py`.
   - The correction mode follows in US2.
-- [ ] T018 [US1] In `tools/check_motion.py`, replace the rule "Arm in trunk" with "Body part in body part" ([contract self-collision](contracts/self-collision.md)):
+- [x] T018 [US1] In `tools/check_motion.py`, replace the rule "Arm in trunk" with "Body part in body part" ([contract self-collision](contracts/self-collision.md)):
   - a frame counts when any forbidden pair is deeper than 0.01;
   - the value is the deepest overlap in cm;
   - the listing names the pair;
