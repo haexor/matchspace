@@ -68,4 +68,40 @@ the shirt 3 of 20 figures.
 
 ## Correction (US2)
 
+Demo scene `veo-szene-nah-ki`, corrected on a local copy (the motion before kept as the previous motion), body models of the five presets
+rebuilt in the worktree (2026-12-05), `tools/body_collision.py` with 24 processes.
+
+| Target | Before | After | Met |
+|---|---|---|---|
+| SC-001 player-frames over 1 cm | 1748 of 5000 | 19 | no (0.4 %) |
+| SC-002 frame change, 99 % / largest | – | 1.1 cm / 8.2 cm | no (1 cm / 3 cm) |
+| SC-003 slip of standing feet | 0.256 m/s | 0.259 m/s | no (+1 %) |
+| SC-004 bone lengths / limit interventions | – / 0 | 0.5 mm / 21 | lengths yes, limits no |
+| SC-005 joint change, mean / largest | – | 1.0 cm / 30.4 cm | no (< 1 cm / 15 cm) |
+| SC-010 time | – | 30 s | yes |
+
+SC-006 fidelity (`tools/fidelity_report.py`, the copy against the original scene's report of 2026-12-03 on the same motion before the
+correction, both with all players measured): position across 0.105 → 0.110 m (+4.9 %, 5 mm, below its noise floor of 2.4 cm), along
+0.560 → 0.562 m (+0.5 %), position 0.590 → 0.594 m (+0.7 %), silhouette overlap 0.392 → 0.391 (−0.2 %), colour difference 19.0 → 18.6
+(viewer changes since, not the poses). Within 2 % except the position across, whose change lies in its noise.
+
+`check_motion` on the corrected copy: rule "Body part in body part" 20 player-frames (0.40 %, 9 players, deepest 4.7 cm, shin against
+shin); any rule 48 player-frames (0.96 %) instead of 1760 (35.2 %); balance 27 instead of 16 player-frames.
+
+Where the misses come from:
+- largest joint change: thighs up to 12 cm deep in each other (legs crossed in the reading). With the pelvis fixed, the thighs turn
+  apart about the hip and the ankle moves about twice as far as the knee: 22-30 cm at the ankle.
+- largest frame changes (over 3 cm, 12 joint-frames): the first ten frames of the scene (an overlap from frame 0 on leaves no room to
+  start gently) and the end of a stand where the standing foot, the overlap and the knee limit work against each other.
+- what is left (19): one to three frames each, mostly shin against shin or foot as the swinging leg passes the standing one.
+
+Tries (each on the whole scene; numbers after the tries above):
+- trust-region solver of scipy: 108 s for one player; banded Levenberg-Marquardt instead.
+- limits applied only after the solve: jumps up to 18 cm; as a term with an identity Jacobian: legs moved up to 58 cm; with a finite
+  difference Jacobian: largest jump 4.4 cm, 5 left.
+- standing feet as a soft tie: a standing foot slid up to 4 cm; as one shared shift per stand: slip as before, bone lengths 0.5 mm.
+- solving on the projected pose (limits, lengths and planting inside the residuals): 54 left, limits 389 after; rejected.
+- weights: overlap 30/100/300, smoothness (speed 3-20, jerk 30-200), closeness, stand, bone 10-100, limit 10-100. None improved all
+  targets at once; the chosen ones are in `tools/collision_solver.py` WEIGHTS.
+
 ## Viewer (US3)
