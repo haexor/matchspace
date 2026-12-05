@@ -19,7 +19,6 @@ Axes as in the pose chain and in Blender's world: m, z up, the figure looks alon
 import numpy as np
 
 import body_model
-from segment_geometry import segment_distance
 
 PERCENTILE = 70          # radius at a station: this percentile of the vertices' distance from the axis around it
 BAND = 0.25              # of a limb with two stations, the share of its length around each station whose vertices give its radius
@@ -107,13 +106,6 @@ def fit_report(points, start, end, radii):
     return {"within1cm": round(float(np.mean(np.abs(gap) <= 0.01)), 3), "outward95": round(float(np.percentile(np.maximum(0.0, -gap), 95)), 4)}
 
 
-def _closest(placed, seg, at):
-    """Share along a segment of the point `at` on it, and the segment's radius there."""
-    a, b = placed.start[0, seg], placed.end[0, seg]
-    s = float(np.linalg.norm(at - a) / max(np.linalg.norm(b - a), 1e-12))
-    return s, placed.radius[seg, 0] + s * (placed.radius[seg, 1] - placed.radius[seg, 0])
-
-
 def clear_at_rest(model, rest, rounds=30):
     """Shrinks the radii of parts that overlap at rest (joints (20, 3), the template's) until they only touch; returns what was shrunk."""
     shrunk = {}
@@ -122,9 +114,9 @@ def clear_at_rest(model, rest, rounds=30):
         for a, b in body_model.forbidden(model):
             for i in placed.segments_of(placed.names[a]):
                 for j in placed.segments_of(placed.names[b]):
-                    cp, cq, d = segment_distance(placed.start[0, i], placed.end[0, i], placed.start[0, j], placed.end[0, j])
-                    (si, ri), (sj, rj) = _closest(placed, i, cp), _closest(placed, j, cq)
-                    dep = float(ri + rj - d)
+                    depth, si, sj, _ = body_model.pair_depths(placed.start, placed.end, placed.radius, np.zeros(1, int), np.array([i]),
+                                                               np.array([j]))
+                    dep, si, sj = float(depth[0]), float(si[0]), float(sj[0])
                     worst = max(worst, dep)
                     if dep <= 1e-4:
                         continue

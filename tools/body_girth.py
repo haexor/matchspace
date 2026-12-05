@@ -28,6 +28,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).parent))
 import appearance  # noqa: E402
 import atomic_write  # noqa: E402
+import body_collision  # noqa: E402
 import check_motion  # noqa: E402
 import fidelity_measure as fm  # noqa: E402
 import fidelity_video as fv  # noqa: E402
@@ -161,6 +162,16 @@ def apply(meta, decisions, listing) -> list:
     return warnings
 
 
+def save(folder, meta, figures, listing):
+    """Writes meta.json; the players whose figure changed against `figures` (id -> figure before) wear another body model now, so their
+    motion is corrected with it (tools/body_collision.py)."""
+    atomic_write.write_json(Path(folder) / "meta.json", meta, trailing_newline=True, indent=2, ensure_ascii=False)
+    changed = {e["id"] for e in meta["entities"] if e.get("kind") == "player" and e.get("figure") != figures.get(e["id"])}
+    if changed:
+        body_collision.correct_step(folder, changed, listing)
+    return changed
+
+
 def measure(folder, cam, clip, detections, every=2, model_loader=None):
     """(samples {player: [(frame, values)]}, kinds {player: [(frame, kind)]}, player ids)."""
     meta, tracks = scene_reference.load_scene(folder)
@@ -210,6 +221,7 @@ def main(argv=None) -> int:
     meta = json.loads((folder / "meta.json").read_text())
     listing_path = FIGURES / "presets.json"
     listing = json.loads(listing_path.read_text()) if listing_path.exists() else {}
+    figures = {e["id"]: e.get("figure") for e in meta["entities"]}
     warnings = apply(meta, decisions, listing)
     for p in ids:
         d = decisions[p]
@@ -219,7 +231,7 @@ def main(argv=None) -> int:
     for w in warnings:
         print(f"warning: {w}", file=sys.stderr)
     if not a.dry_run:
-        atomic_write.write_json(folder / "meta.json", meta, trailing_newline=True, indent=2, ensure_ascii=False)
+        save(folder, meta, figures, listing)
     return 0
 
 

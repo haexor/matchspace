@@ -123,6 +123,37 @@ class UpdateTest(unittest.TestCase):
         self.assertFalse((self.scene / "motion.previous").exists())
 
 
+class BodyCollisionTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.scene = Path(self.tmp.name) / "scene"
+        write_scene(self.scene)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def build_with_report(self, out):
+        builder(tag="new")(out)
+        meta = json.loads((Path(out) / "meta.json").read_text())
+        meta["bodyCollision"] = {"after": {"overlapping": 0}}
+        (Path(out) / "meta.json").write_text(json.dumps(meta))
+
+    def test_the_build_report_is_taken_and_players_with_a_figure_are_corrected_with_it(self):
+        meta = json.loads((self.scene / "meta.json").read_text())
+        meta["entities"] = [{"id": "own-1", "kind": "player", "figure": "youth-14-male-slim"}, {"id": "own-2", "kind": "player"},
+                            {"id": "ball", "kind": "ball"}]
+        (self.scene / "meta.json").write_text(json.dumps(meta))
+        with mock.patch.object(mu.body_collision, "correct_step") as step:
+            mu.update(self.scene, self.build_with_report, version="abc")
+        step.assert_called_once_with(self.scene, {"own-1"})
+        self.assertEqual(json.loads((self.scene / "meta.json").read_text())["bodyCollision"], {"after": {"overlapping": 0}})
+
+    def test_without_figures_the_build_correction_is_enough(self):
+        with mock.patch.object(mu.body_collision, "correct_step") as step:
+            mu.update(self.scene, self.build_with_report, version="abc")
+        step.assert_not_called()
+
+
 class ArgsTest(unittest.TestCase):
     ARGS = ["-", "cam.json", "-", "v.mp4", "1480", "d.json", "web/data/base", "web/data/out"]
 

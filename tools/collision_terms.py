@@ -22,7 +22,6 @@ import numpy as np
 from scipy import sparse
 
 import body_model
-from segment_geometry import segment_distance_candidates
 from synth_poses import I, NAMES, PARENT
 
 BONES = [(I[n], I[PARENT[n]]) for n in NAMES if n != "pelvis"]
@@ -80,27 +79,8 @@ def segment_rows(model, joints, k, pairs, near):
 
 
 def row_depths(start, end, radius, f, i, j):
-    """Depth of the rows (frame f, segments i and j): radii at the deepest closest points minus their distance, with the shares s, t
-    along both axes and the unit vector from the point on j to the point on i (zero where they coincide)."""
-    p0, p1, q0, q1 = start[f, i], end[f, i], start[f, j], end[f, j]
-    candidates, d = segment_distance_candidates(p0, p1, q0, q1)
-    best = np.full(len(f), -np.inf)
-    s_best, t_best, n_best = np.zeros(len(f)), np.zeros(len(f)), np.zeros((len(f), 3))
-    for cp, cq in candidates:
-        gap = cp - cq
-        dist = np.linalg.norm(gap, axis=-1)
-        s, t = body_model._share(cp, p0, p1), body_model._share(cq, q0, q1)
-        r = radius[i, 0] + s * (radius[i, 1] - radius[i, 0]) + radius[j, 0] + t * (radius[j, 1] - radius[j, 0])
-        depth = np.where(dist <= d + 1e-9, r - dist, -np.inf)
-        take = depth > best
-        best = np.where(take, depth, best)
-        s_best, t_best = np.where(take, s, s_best), np.where(take, t, t_best)
-        n_best = np.where(take[:, None], gap / np.maximum(dist, 1e-9)[:, None], n_best)
-    flat = np.linalg.norm(n_best, axis=-1) < 0.5          # axes cross: push the segments' middles apart
-    if flat.any():
-        mid = (p0 + p1 - q0 - q1)[flat] / 2
-        n_best[flat] = mid / np.maximum(np.linalg.norm(mid, axis=-1, keepdims=True), 1e-9)
-    return best, s_best, t_best, n_best
+    """body_model.pair_depths: depth, shares and unit vector of the rows (frame f, segments i and j)."""
+    return body_model.pair_depths(start, end, radius, f, i, j)
 
 
 def _runs(mask):

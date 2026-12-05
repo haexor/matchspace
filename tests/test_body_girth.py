@@ -1,7 +1,10 @@
 """Body girth from person masks (tools/girth_measure.py, tools/body_girth.py; 019 T033)."""
+import json
 import sys
+import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import numpy as np
 
@@ -132,6 +135,27 @@ class Apply(unittest.TestCase):
     def test_box_overlap(self):
         self.assertEqual(body_girth.box_overlap((0, 0, 10, 10), (20, 20, 30, 30)), 0.0)
         self.assertAlmostEqual(body_girth.box_overlap((0, 0, 10, 10), (5, 0, 10, 10)), 1.0)
+
+
+class Save(unittest.TestCase):
+    def test_players_with_another_figure_are_corrected_again(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            meta = {"entities": [{"id": "own-1", "kind": "player", "figure": "youth-14-male-slim"},
+                                 {"id": "own-2", "kind": "player"}, {"id": "own-3", "kind": "player", "figure": "youth-14-male-broad"},
+                                 {"id": "ball", "kind": "ball"}]}
+            before = {"own-1": None, "own-2": None, "own-3": "youth-14-male-broad", "ball": None}
+            with mock.patch.object(body_girth.body_collision, "correct_step") as step:
+                changed = body_girth.save(tmp, meta, before, {"built": {}})
+            self.assertEqual(changed, {"own-1"})
+            step.assert_called_once_with(tmp, {"own-1"}, {"built": {}})
+            self.assertEqual(json.loads((Path(tmp) / "meta.json").read_text()), meta)
+
+    def test_nothing_changed_needs_no_correction(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            meta = {"entities": [{"id": "own-1", "kind": "player"}]}
+            with mock.patch.object(body_girth.body_collision, "correct_step") as step:
+                self.assertEqual(body_girth.save(tmp, meta, {"own-1": None}, {}), set())
+            step.assert_not_called()
 
 
 class FrameSamples(unittest.TestCase):
