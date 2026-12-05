@@ -28,6 +28,8 @@ import * as THREE from 'three'
 import type { AvatarFactory, Looks } from '~/composables/useSceneAssets'
 import type { Track } from './track'
 import { runFrames } from './figure-frames'
+import { selfCollisionMeter } from './self-collision'
+import type { SelfCollisionReport } from './self-collision'
 import type { ClothView, ShownReader } from './cloth/cloth-report-run'
 import { TARGET, TOLERANCE, buildGrid, centroids, combine, corner, incomplete, inPart, measureAlongNormal, restCover, summarise, trianglesNear, verdict } from './penetration'
 import type { FigureSummary, FrameRecord, Incomplete, Measure, Reach, RestCover, RestGarment, CheckVerdict } from './penetration'
@@ -68,6 +70,8 @@ export interface FigureReport extends FigureSummary {
   incomplete: Incomplete | null
   /** Shorts through the shirt; null when the figure does not wear both. */
   shortsInShirt: LayerReport | null
+  /** Body parts through each other (026, contract self-collision); null when the figure's preset has no body model. */
+  selfCollision: SelfCollisionReport | null
 }
 
 export interface FigureCheckResult {
@@ -198,11 +202,14 @@ interface Subject {
   preset: string | null
   body: Layer
   shorts: Layer | null
+  /** Body parts through each other (026); null when the preset has no body model. */
+  self: ReturnType<typeof selfCollisionMeter> | null
 }
 
 const SHIRTS = ['Garment_shirt', 'Garment_shirtLong']
 
-function prepare(entity: number, id: string, team: string, slot: number, avatar: ReturnType<AvatarFactory['create']>, view?: ClothView): Subject {
+function prepare(entity: number, id: string, team: string, slot: number, avatar: ReturnType<AvatarFactory['create']>, view?: ClothView,
+  bodyModel?: AvatarFactory['bodyModel']): Subject {
   avatar.root.updateMatrixWorld(true)
   const read = view?.attach(avatar.root) ?? null
   let body: Skinned | null = null
@@ -215,8 +222,11 @@ function prepare(entity: number, id: string, team: string, slot: number, avatar:
   if (!body) throw new Error(`figure check: ${id} has no template body (figure=legacy is not checked)`)
   const shorts = worn.find((m) => m.name === 'Garment_shorts' && m.visible)
   const shirt = worn.find((m) => SHIRTS.includes(m.name) && m.visible)
-  return { id, team, slot, entity, root: avatar.root, setPose: avatar.setPose, dispose: avatar.dispose, preset: (avatar.root.userData.preset as string | undefined) ?? null,
-    body: prepareLayer(body, worn, false, read), shorts: shorts && shirt ? prepareLayer(shorts, [shirt], true, read) : null }
+  const preset = (avatar.root.userData.preset as string | undefined) ?? null
+  const model = preset ? bodyModel?.(preset) ?? null : null
+  return { id, team, slot, entity, root: avatar.root, setPose: avatar.setPose, dispose: avatar.dispose, preset,
+    body: prepareLayer(body, worn, false, read), shorts: shorts && shirt ? prepareLayer(shorts, [shirt], true, read) : null,
+    self: model ? selfCollisionMeter(model) : null }
 }
 
 /** `tube`: the inner mesh is a garment around the body (only its outer wall is checked, outerWall). */
@@ -312,7 +322,7 @@ export async function figureCheck(track: Track, looks: Looks, factory: AvatarFac
     for (const [i, entity] of track.entities.entries()) {
       const slot = track.playerSlots.get(i)
       if (entity.kind !== 'player' || slot === undefined) continue
-      subjects.push(prepare(i, entity.id, entity.team, slot, looks.avatarFor(entity, factory), view))
+      subjects.push(prepare(i, entity.id, entity.team, slot, looks.avatarFor(entity, factory), view, factory.bodyModel))
     }
     const joints = track.joints.map(() => new THREE.Vector3()), ground = new THREE.Vector3()
     // as the match scene: position on the ground, then the pose relative to it; a player without either is not drawn posed
@@ -325,6 +335,7 @@ export async function figureCheck(track: Track, looks: Looks, factory: AvatarFac
     const run = await runFrames(track, subjects, view ? 1 : step, joints, ground, (k, f) => {
       const s = subjects[k]!
       s.root.updateMatrixWorld(true)
+      if (f % step === 0) s.self?.measure(joints, track.jointIndex) // the joints it was just posed with (body parts, 026)
       if (view) posed.push(k); else measureSubject(s, f)
     },
     () => new Promise((resolve) => setTimeout(resolve)), // let the page breathe between frames
@@ -352,7 +363,8 @@ export async function figureCheck(track: Track, looks: Looks, factory: AvatarFac
       return { id: s.id, team: s.team, preset: s.preset, garments: s.body.garments.map((g) => g.mesh.name),
         covered: Object.fromEntries(s.body.garments.map((g) => [g.mesh.name, g.cover.vertices.length])), ...summary,
         fitFrame, noPose, unloaded, incomplete: incomplete({ frames: summary.frames, unloaded, fitUncertain }),
-        shortsInShirt: s.shorts ? { covered: s.shorts.vertices.length, throughAtRest: s.shorts.garments[0]!.cover.through, ...summarise(s.shorts.records) } : null }
+        shortsInShirt: s.shorts ? { covered: s.shorts.vertices.length, throughAtRest: s.shorts.garments[0]!.cover.through, ...summarise(s.shorts.records) } : null,
+        selfCollision: s.self?.report() ?? null }
     })
     const result = verdict(figures)
     const layered = figures.filter((f) => f.shortsInShirt).map((f) => ({ share: f.shortsInShirt!.share, incomplete: f.incomplete }))

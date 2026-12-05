@@ -193,5 +193,24 @@ class ReadyTest(unittest.TestCase):
         self.assertNotIn("status", vs.READY)
 
 
+
+
+class SelfCollisionLinesTest(unittest.TestCase):
+    def test_figures_with_body_parts_in_each_other_are_listed_with_their_pairs(self):
+        clean = {"id": "a", "selfCollision": {"tolerance": 0.01, "frames": 50, "overlapping": 0, "pairs": []}}
+        legs = {"id": "bb", "selfCollision": {"tolerance": 0.01, "frames": 50, "overlapping": 7,
+                                               "pairs": [{"pair": "thigh.l/thigh.r", "frames": 7, "deepest": 0.052}]}}
+        lines = vs.self_collision_lines({"figures": [clean, legs, {"id": "c", "selfCollision": None}]})
+        self.assertIn("more than 1 cm deep", lines[0])
+        self.assertEqual(len(lines), 3)
+        self.assertIn("bb", lines[1])
+        self.assertIn("thigh.l/thigh.r 7 (5.2 cm)", lines[1])
+        self.assertIn("7 of 100 figure frames (7.0%)", lines[2])
+        self.assertIn("1 figures without a body model", lines[2])
+
+    def test_no_body_model_no_lines(self):
+        self.assertEqual(vs.self_collision_lines({"figures": [{"id": "a"}]}), [])
+
+
 if __name__ == "__main__":
     unittest.main()

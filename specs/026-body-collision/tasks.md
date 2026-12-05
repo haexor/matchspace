@@ -148,11 +148,11 @@ Expected: every player is measured; the leg pairs are found; both places give th
 - [x] T019 [P] [US1] Add `bodyModel` to the type of a built preset in `web/app/lib/scene/presets.ts`.
 - [x] T020 [US1] Create `web/app/lib/scene/body-model.ts` with the same placing and depths as `tools/body_model.py`. Input: the figure's
   joints (the `P`, `J` that `setPose` receives) and `k` from the figure's fit.
-- [ ] T021 [US1] Create `web/app/lib/scene/self-collision.ts` and call it from `web/app/lib/scene/figure-check.ts`:
+- [x] T021 [US1] Create `web/app/lib/scene/self-collision.ts` and call it from `web/app/lib/scene/figure-check.ts`:
   - per figure and checked frame, the depths of every forbidden pair;
   - `selfCollision` per figure with frames above 0.01 and the deepest overlap per pair ([contract self-collision](contracts/self-collision.md)).
   Keep `figure-check.ts` under 500 lines (the measure lives in its own module).
-- [ ] T022 [US1] Print the figures' `selfCollision` next to the garment check in the `--penetration` output of `tools/viewer_shot.py`.
+- [x] T022 [US1] Print the figures' `selfCollision` next to the garment check in the `--penetration` output of `tools/viewer_shot.py`.
   Extend its test in `tests/test_viewer_shot.py`.
 - [ ] T023 [US1] Baseline on the demo scene, with the templates of T014 (overlay as in 025):
   - `tools/body_collision.py --measure`, `tools/check_motion.py` and `tools/viewer_shot.py --penetration`;
