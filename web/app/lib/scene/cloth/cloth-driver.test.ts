@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
 import { createClothDriver } from './cloth-driver'
-import type { ClothScene } from './cloth-player'
+import type { ClothScenes } from './cloth-player'
 import { BLEND_SECONDS } from './cloth-lod'
 
 /** A stand-in for the engine: players that record their switch and blend level. */
@@ -18,7 +18,7 @@ function fakeScene() {
     advance: () => 0,
     dispose: () => {},
   }
-  return { scene: scene as unknown as ClothScene, made }
+  return { scene: scene as unknown as ClothScenes, made }
 }
 
 /** A figure root whose hips stand at z (the camera looks down -z from z = 10). */
