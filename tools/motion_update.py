@@ -6,7 +6,9 @@ motion has to be rebuilt without touching the rest. This tool runs the scene pip
 the scene came from into a temporary folder, checks that it produced the same entities in the same order and the same number of frames,
 moves the scene's current `poses/` and `tracks.bin` (with a copy of meta.json) into `motion.previous/` (only the first time: the previous motion stays the one before
 the whole piece of work until the owner accepts it) and copies the new `poses/`, `tracks.bin`, `motion/raw.npz` in. meta.json gets the
-new `poses` block, the new `filled` list and `motion: {version, previous}`; everything else stays.
+new `poses` block, the new `filled` list, the build's `bodyCollision` report and `motion: {version, previous}`; everything else stays.
+The build corrects body parts not through each other with the team's figures; players that wear a figure of their own
+(`entities[].figure`, tools/body_girth.py) are then corrected again with its body model (tools/body_collision.py).
 
 Usage:
     .venv/bin/python tools/motion_update.py SCENE -- <arguments of tools/veo_scene.py for the run the scene came from>
@@ -26,6 +28,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 import atomic_write  # noqa: E402
+import body_collision  # noqa: E402
 
 PREVIOUS = "motion.previous"
 MOVED = ("poses", "tracks.bin")
@@ -138,7 +141,12 @@ def update(scene, build, version=None, reason="pose chain changed") -> float:
         if "filled" in new_meta:
             meta["filled"] = new_meta["filled"]
         meta["motion"] = {"version": version, "previous": f"{PREVIOUS}/"}
+        if "bodyCollision" in new_meta:
+            meta["bodyCollision"] = new_meta["bodyCollision"]
         atomic_write.write_json(scene / "meta.json", meta, trailing_newline=True, indent=2, ensure_ascii=False)
+    figured = {e["id"] for e in meta["entities"] if e.get("kind") == "player" and e.get("figure")}
+    if figured:     # the build knew only the team presets; these players wear a figure of their own (tools/body_girth.py)
+        body_collision.correct_step(scene, figured)
     return seconds
 
 

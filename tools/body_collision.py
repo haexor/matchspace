@@ -154,9 +154,26 @@ def correct_scene(scene_dir, presets, only=None, dry_run=False, jobs=None, weigh
         if changed.any():
             write_poses(scene_dir, meta, _raw(scene_dir, meta, players)[:meta["frames"]], corrected, changed)
         meta = json.loads((Path(scene_dir) / "meta.json").read_text())
-        meta["bodyCollision"] = {k: v for k, v in report.items() if k not in ("before", "after")} | {
-            "before": before["total"], "after": after["total"]}
+        entry = {k: v for k, v in report.items() if k not in ("before", "after")} | {"before": before["total"], "after": after["total"]}
+        if only and "bodyCollision" in meta:      # some players again (their figure changed): the scene's first report stays
+            meta["bodyCollision"]["after"] = after["total"]
+            meta["bodyCollision"]["again"] = entry
+        else:
+            meta["bodyCollision"] = entry
         atomic_write.write_json(Path(scene_dir) / "meta.json", meta, trailing_newline=True, indent=2, ensure_ascii=False)
+    return report
+
+
+def correct_step(scene_dir, only=None, presets=None):
+    """The correction as a step of another tool (the scene build, tools/motion_update.py, tools/body_girth.py): prints the summary and
+    returns the report, or None with a note when the presets listing is missing or has no body model for the scene's players (the
+    scene then stays as it is)."""
+    try:
+        report = correct_scene(scene_dir, presets if presets is not None else self_collision.listing(), only)
+    except (OSError, ValueError, KeyError) as err:
+        print(f"body collision not corrected: {err}", file=sys.stderr)
+        return None
+    print_correction(report)
     return report
 
 
@@ -206,7 +223,7 @@ def main(argv=None):
         return 1
     if a.json:
         Path(a.json).parent.mkdir(parents=True, exist_ok=True)
-        Path(a.json).write_text(json.dumps(report, indent=1))
+        atomic_write.write_text(a.json, json.dumps(report, indent=1))
     return 0
 
 

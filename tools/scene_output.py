@@ -10,6 +10,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
 import atomic_write  # noqa: E402
+import body_collision  # noqa: E402
 import ball_carry  # noqa: E402
 import ball_motion  # noqa: E402
 import ball_physics  # noqa: E402
@@ -194,7 +195,8 @@ def final_paths(game, meta: dict) -> np.ndarray:
 
 def finish_scene(run, game, result, carried: list, merged: list) -> None:
     """Final part of the scene, after the gaps are closed (tools/scene_fill.py rewrote tracks.bin and meta.json): ball events, contacts, held-ball runs and
-    `quality` from the paths as they are now, so they cover filled stretches; then the report with the check for impossible movements."""
+    `quality` from the paths as they are now, so they cover filled stretches; then the body collision correction (tools/body_collision.py)
+    and the report with the check for impossible movements."""
     out_dir, ball = game.out_dir, game.ball
     meta = json.loads((out_dir / "meta.json").read_text())
     if ball is not None:
@@ -207,6 +209,7 @@ def finish_scene(run, game, result, carried: list, merged: list) -> None:
         meta["quality"] = scene_quality.quality(meta, xy, run.cam)
         meta.update(closing)
     atomic_write.write_json(out_dir / "meta.json", meta, trailing_newline=True, indent=2, ensure_ascii=False)
+    body_collision.correct_step(out_dir)        # body parts not through each other; the check below sees the corrected scene
     report(result, game.total, out_dir)
 
 

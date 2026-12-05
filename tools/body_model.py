@@ -149,6 +149,32 @@ def _share(point, a, b):
     return np.where(length > 1e-12, np.linalg.norm(point - a, axis=-1) / np.maximum(length, 1e-12), 0.0)
 
 
+def pair_depths(start, end, radius, f, i, j):
+    """Depth of segment pairs (frame f, segments i and j; arrays of one length) of placed parts (start, end (T, S, 3), radius (S, 2)): the
+    radii at the deepest of the closest points minus their distance (as `depths`), with the shares s, t along both axes and the unit
+    vector from the point on j to the point on i (where the axes cross: from the middle of j to the middle of i). Used by the solver
+    (tools/collision_terms.py) and the template build (tools/template_body.py clear_at_rest)."""
+    p0, p1, q0, q1 = start[f, i], end[f, i], start[f, j], end[f, j]
+    candidates, d = segment_distance_candidates(p0, p1, q0, q1)
+    best = np.full(len(f), -np.inf)
+    s_best, t_best, n_best = np.zeros(len(f)), np.zeros(len(f)), np.zeros((len(f), 3))
+    for cp, cq in candidates:
+        gap = cp - cq
+        dist = np.linalg.norm(gap, axis=-1)
+        s, t = _share(cp, p0, p1), _share(cq, q0, q1)
+        r = radius[i, 0] + s * (radius[i, 1] - radius[i, 0]) + radius[j, 0] + t * (radius[j, 1] - radius[j, 0])
+        depth = np.where(dist <= d + 1e-9, r - dist, -np.inf)
+        take = depth > best
+        best = np.where(take, depth, best)
+        s_best, t_best = np.where(take, s, s_best), np.where(take, t, t_best)
+        n_best = np.where(take[:, None], gap / np.maximum(dist, 1e-9)[:, None], n_best)
+    flat = np.linalg.norm(n_best, axis=-1) < 0.5          # axes cross: push the segments' middles apart
+    if flat.any():
+        mid = (p0 + p1 - q0 - q1)[flat] / 2
+        n_best[flat] = mid / np.maximum(np.linalg.norm(mid, axis=-1, keepdims=True), 1e-9)
+    return best, s_best, t_best, n_best
+
+
 def depths(placed, pairs):
     """Depth per frame and pair of parts (T, len(pairs)): over their segments, the largest of radii at the closest points of the two axes
     minus their distance (contract step 5)."""

@@ -15,7 +15,7 @@ import atomic_write as aw
 TOOLS = Path(__file__).parent.parent / "tools"
 # Tools whose results are read back by later runs (cache, meta, detections, tracks, indexes); their writes must go through atomic_write.
 ATOMIC = ("appearance avatar_bake convert_veo detector_bench game_analysis jersey_eval jersey_reader kit_player kit_sheet line_check looks_clean looks_eval "
-          "looks_from_photo own_match photo_ai photo_candidates player_rating pose_selfcontact scene_finder scene_keypoints scene_quality scene_reference "
+          "looks_from_photo own_match photo_ai photo_candidates player_rating body_collision scene_finder scene_keypoints scene_quality scene_reference "
           "synth_poses team_text track_limits veo_align veo_backdrop veo_colors veo_detect veo_feet veo_ground veo_keypoints veo_looks").split()
 DIRECT_WRITES = {"write_text", "write_bytes", "savez", "savez_compressed", "save", "tofile", "dump"}
 
