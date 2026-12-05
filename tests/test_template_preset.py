@@ -130,13 +130,13 @@ class SplitCurrentTest(unittest.TestCase):
         self.assertEqual(stale, ["b", "c", "d"])      # changed inputs, no fingerprint, preset no longer defined
 
 
-def fake_glb(path, fingerprint=None):
-    """A GLB with only a JSON chunk (one mesh node) and a small binary chunk, stamped with `fingerprint` when given."""
+def fake_glb(path, fingerprint=None, body_model=None):
+    """A GLB with only a JSON chunk (one mesh node) and a small binary chunk, stamped with `fingerprint` (and `body_model`) when given."""
     text = json.dumps({"asset": {"version": "2.0"}, "nodes": [{"name": "Body", "mesh": 0}]}).encode()
     text += b" " * (-len(text) % 4)
     binary = b"\x01\x02\x03\x04"
     raw = struct.pack("<IIIII", 0x46546C67, 2, 20 + len(text) + 8 + len(binary), len(text), 0x4E4F534A) + text + struct.pack("<II", len(binary), 0x004E4942) + binary
-    Path(path).write_bytes(template_build.stamp(raw, fingerprint) if fingerprint else raw)
+    Path(path).write_bytes(template_build.stamp(raw, fingerprint, body_model=body_model) if fingerprint else raw)
 
 
 class ListingTest(unittest.TestCase):
@@ -158,6 +158,14 @@ class ListingTest(unittest.TestCase):
         self.assertEqual(info["bytes"] % 4, 0)
         fake_glb(self.out / "old.glb")
         self.assertIsNone(template_build.describe(self.out / "old.glb")["fingerprint"])
+
+    def test_the_body_model_goes_into_the_listing(self):
+        model = {"version": 1, "legLength": 0.8, "parts": [], "touch": [], "fit": {}}
+        fake_glb(self.out / "template-youth-14-male.glb", tp.current_fingerprint(self.data, "youth-14-male"), model)
+        built, _ = self.listed()
+        self.assertEqual(built["youth-14-male"]["bodyModel"], model)
+        fake_glb(self.out / "template-youth-14-male.glb", tp.current_fingerprint(self.data, "youth-14-male"))
+        self.assertNotIn("bodyModel", self.listed()[0]["youth-14-male"])      # built before the body model: none listed
 
     def test_stale_figures_are_left_out_and_named(self):
         fake_glb(self.out / "template-youth-14-male.glb", tp.current_fingerprint(self.data, "youth-14-male"))

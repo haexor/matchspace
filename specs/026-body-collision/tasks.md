@@ -75,7 +75,7 @@ Expected: every player is measured; the leg pairs are found; both places give th
 
 ### Tests for User Story 1
 
-- [ ] T005 [P] [US1] Tests in `tests/test_template_body.py` on synthetic point clouds (the numpy part of `template_body.py`, no Blender):
+- [x] T005 [P] [US1] Tests in `tests/test_template_body.py` on synthetic point clouds (the numpy part of `template_body.py`, no Blender):
   - a cylinder of radius 5 cm along a segment gives a capsule with radii 0.05 ± 0.002;
   - a cone gives a tapered capsule whose radii follow it;
   - an elliptic cylinder (half-width 0.16 m, half-depth 0.10 m) gives three trunk capsules of radius 0.10 ± 0.005 whose ends reach the
@@ -96,7 +96,7 @@ Expected: every player is measured; the leg pairs are found; both places give th
   - poses with no overlap give zero.
 - [x] T008 [P] [US1] Tests in `web/app/lib/scene/body-model.test.ts`: the same fixture gives the same `k`, ends, radii and depths as in
   Python (1e-6). Read the JSON from `tests/fixtures/` relative to the repository root.
-- [ ] T009 [P] [US1] Extend `tests/test_template_preset.py`:
+- [x] T009 [P] [US1] Extend `tests/test_template_preset.py`:
   - a figure stamped with a body model lists `bodyModel` in the listing;
   - one stamped without it lists none.
   Extend `fake_glb` with the extras.
@@ -107,7 +107,7 @@ Expected: every player is measured; the leg pairs are found; both places give th
 
 ### Implementation for User Story 1
 
-- [ ] T011 [US1] Create `tools/template_body.py` (research R2, [contract body-model](contracts/body-model.md)):
+- [x] T011 [US1] Create `tools/template_body.py` (research R2, [contract body-model](contracts/body-model.md)):
   - **numpy fit functions**: tapered capsule, trunk capsules, head sphere and the fit report. The radius at an end is the 90th percentile of
     the distance from the axis in a band around that end.
   - **Blender part**: the vertices weighted ≥ 0.5 to each part's bone; the template's rest joints as the 20-joint skeleton.
@@ -116,9 +116,9 @@ Expected: every player is measured; the leg pairs are found; both places give th
     - take heel, toe and the hand's end from the foot's and hand's vertices, and check them against how `pose-driver.ts` turns foot and hand.
   - **Output**: the object of the contract: `version` 1, `legLength`, `parts`, `touch`, `fit`.
   - Keep the file under 500 lines.
-- [ ] T012 [US1] Call `template_body` in `tools/template_blender.py` on the full body, before `template_garments.build` removes the covered
+- [x] T012 [US1] Call `template_body` in `tools/template_blender.py` on the full body, before `template_garments.build` removes the covered
   faces. Print the fit per part and write the model to `SPEC["output"] + ".body.json"`.
-- [ ] T013 [US1] In `tools/template_build.py`:
+- [x] T013 [US1] In `tools/template_build.py`:
   - unlink a stale `.body.json` before the build;
   - read it after the build;
   - stamp it into `asset.extras.bodyModel`;

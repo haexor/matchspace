@@ -15,6 +15,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).parent))
 from pose_limits import CHAIN_SHARE, SHARE  # noqa: E402
 from synth_poses import I  # noqa: E402
+from segment_geometry import segment_distance  # noqa: E402,F401  (here since 023; moved for the template build, which has no scipy)
 
 REFERENCE = 1.75   # m: the stature the radii below are given for
 # name, start joint, end joint (the same for the head: a sphere), radius at REFERENCE (m)
@@ -47,30 +48,6 @@ def capsules(joints):
     """End points of the parts: (..., 12, 2, 3)."""
     j = np.asarray(joints, float)
     return np.stack([j[..., _START, :], j[..., _END, :]], axis=-2)
-
-
-def segment_distance(p0, p1, q0, q1):
-    """Closest points and distance between segments p0-p1 and q0-q1 (broadcast over leading axes): (point on p, point on q, distance)."""
-    d1, d2, r = p1 - p0, q1 - q0, p0 - q0
-    a = np.einsum("...i,...i->...", d1, d1)
-    e = np.einsum("...i,...i->...", d2, d2)
-    f = np.einsum("...i,...i->...", d2, r)
-    c = np.einsum("...i,...i->...", d1, r)
-    b = np.einsum("...i,...i->...", d1, d2)
-    denom = a * e - b * b
-    safe_a, safe_e = np.maximum(a, 1e-12), np.maximum(e, 1e-12)
-    s = np.where(denom > 1e-12, np.clip((b * f - c * e) / np.maximum(denom, 1e-12), 0, 1), 0.0)
-    s = np.where(a <= 1e-12, 0.0, s)
-    # If q is a point, project it onto p instead of leaving s at zero.
-    s = np.where((e <= 1e-12) & (a > 1e-12), np.clip(-c / safe_a, 0, 1), s)
-    t = np.where(e <= 1e-12, 0.0, (b * s + f) / safe_e)
-    # t outside [0, 1]: clamp it and recompute s for the clamped t
-    t_clamped = np.clip(t, 0, 1)
-    s = np.where(t != t_clamped, np.where(a <= 1e-12, 0.0, np.clip((b * t_clamped - c) / safe_a, 0, 1)), s)
-    t = t_clamped
-    cp = p0 + d1 * s[..., None]
-    cq = q0 + d2 * t[..., None]
-    return cp, cq, np.linalg.norm(cp - cq, axis=-1)
 
 
 def overlap(joints_a, radii_a, joints_b, radii_b):

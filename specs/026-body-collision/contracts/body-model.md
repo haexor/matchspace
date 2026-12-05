@@ -41,7 +41,8 @@ For a player with joint positions `P` (20 joints) in one frame:
    the left direction of the frame:
    - the hip line at the pelvis, the shoulder line at the chest, interpolated in between (as the viewer bends the spine);
    - their distance is `left` and `right` times the half-width (hip or shoulder, interpolated the same way).
-4. The head sphere's centre is the head joint plus `centre × k`, with `centre` as (left, up, forward) in the head frame (up: neck → head;
+4. The head sphere's centre is the neck joint plus `centre × k` (the viewer hangs the head on the spine above the neck, not on the head
+   joint of the data), with `centre` as (left, up, forward) in the head frame (up: neck → head;
    forward: towards the nose, square to up; left: up × forward). Its radius is `radius × k`. Template figures keep their head at the
    figure's scale (only the fallback figure without a template enlarges the head of small players).
 5. The depth of a pair is `r_a + r_b − d`, where `d` is the closest distance of the two axes (a sphere is an axis of length 0) and `r_a`,

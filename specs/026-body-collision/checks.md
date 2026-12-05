@@ -9,6 +9,35 @@ body with fitted volumes or checks leg against leg. Reused and replaced artifact
 
 ## Fit of the body model (US1, SC-007)
 
+Five presets rebuilt in the worktree (2026-12-05), limbs as chains of tapered capsules with station offsets in the limb's frame (calf behind
+the shin bone), radius the 70th percentile of the vertices' distance at each station (head 60th), trunk as three capsules across the body.
+Per part the worst preset: share of its skin within 1 cm of the volume's surface, and how far the volume stands out of the skin (95th
+percentile). No part had to shrink at rest (T-pose).
+
+| Part | Within 1 cm (lowest) | Outward p95 (largest) |
+|---|---|---|
+| forearm | 0.95 | 0.4 cm |
+| shin | 0.81 | 0.8 cm |
+| trunk, waist | 0.82 | 1.0 cm |
+| upper arm | 0.75 | 1.2 cm |
+| thigh | 0.68 | 1.9 cm |
+| foot | 0.64 | 1.8 cm |
+| head | 0.61 | 2.4 cm |
+| trunk, pelvis | 0.64 | 2.5 cm |
+| hand | 0.43 | 2.6 cm |
+| trunk, chest | 0.55 | 3.6 cm |
+
+SC-007 (95 % within 1 cm, at most 1 cm out) is met by the forearm only. Steps measured on youth-14-male:
+
+| Step | Thigh | Shin | Head |
+|---|---|---|---|
+| one tapered capsule per limb, head sphere, 85th percentile | 0.58 / 3.1 cm | 0.43 / 3.4 cm | 0.42 / 3.5 cm |
+| chains of 3–4 stations, head capsule | 0.58 / 3.3 cm | 0.42 / 3.9 cm | 0.65 / 2.7 cm |
+| station offsets in the limb's frame | 0.70 / 2.6 cm | 0.92 / 0.8 cm | 0.65 / 2.7 cm |
+| 70th percentile (head 60th) | 0.72 / 1.5 cm | 0.93 / 0.5 cm | 0.61 / 2.3 cm |
+
+Leaving 5 % instead of 2 % of the trunk's points outside made the chest worse (0.43 within 1 cm); kept at 2 %.
+
 ## Baseline (US1)
 
 Before this feature (2026-12-04, `tools/body_volumes.py` capsules with hand-set radii, every pair of parts of the same player that do not
