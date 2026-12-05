@@ -104,4 +104,11 @@ Tries (each on the whole scene; numbers after the tries above):
 - weights: overlap 30/100/300, smoothness (speed 3-20, jerk 30-200), closeness, stand, bone 10-100, limit 10-100. None improved all
   targets at once; the chosen ones are in `tools/collision_solver.py` WEIGHTS.
 
+Clips for the owner (local, `data/work/body-collision/`, before | after, four camera angles, speed 0.25):
+- `legs-own-1007.mp4`: legs crossed in the reading (left knee right of the right knee, thighs 12.6 cm through each other); after, the
+  thighs side by side and the shins crossing one in front of the other (0.8 cm at most);
+- `legs-own-1006.mp4`: legs crossed from the first frame of the scene on (the largest jumps of the correction);
+- `hand-opponent-15.mp4`: hand 8.2 cm in the own thigh.
+Hands at the head do not occur in the demo scene (no hand against head over 1 cm before the correction). Owner's verdict: pending.
+
 ## Viewer (US3)

@@ -227,11 +227,11 @@ Then the clips go to the owner.
 - [x] T031 [US2] Remove `tools/pose_selfcontact.py` and `tests/test_pose_selfcontact.py`:
   - take it out of the module list in `tests/test_atomic_write.py`;
   - replace the README's section on it (around line 217) with the body collision step.
-- [ ] T032 [US2] Correct the demo scene through `tools/motion_update.py`, so the motion before stays as the ghost; on a copy, if the update
+- [x] T032 [US2] Correct the demo scene through `tools/motion_update.py`, so the motion before stays as the ghost; on a copy, if the update
   needs the build inputs. Then:
   - record the correction report and the `check_motion` result in `checks.md` against SC-001–SC-005 and SC-010;
   - run `tools/fidelity_report.py veo-szene-nah-ki --against baseline` and record the change (SC-006).
-- [ ] T033 [US2] If a target is missed, tune the weights and the window margin in `tools/collision_solver.py` (named constants, each with
+- [x] T033 [US2] If a target is missed, tune the weights and the window margin in `tools/collision_solver.py` (named constants, each with
   its reason), and run T032 again. Record each try in `checks.md`.
 - [ ] T034 [US2] Write the clips for the owner under `data/work/body-collision/`:
   - **what**: crossing steps, arms in front of the body, hands at the head (choose the players from the baseline listing);
