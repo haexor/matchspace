@@ -13,9 +13,9 @@ collision_solver.py chooses them). The terms:
 - rigid feet: heel and toe keep their place against the ankle (the foot moves as a whole);
 - joint limits: how far the pose lies outside the joint limits of the pose chain (its distance to the limited pose, beyond what the pose
   without correction already has), so that the solve stays inside them instead of having them clamp its result afterwards.
-The overlap rows are differentiated through the body model's placement by finite differences of the segment ends (any joint may move a
-segment: limb frames, trunk and head depend on several joints), then analytically through the closest points; the limit rows likewise
-through the limits.
+The overlap rows are differentiated through the complete depth calculation (including closest-point shares and tapered radii) by finite
+differences of the placed segments (any joint may move a segment: limb frames, trunk and head depend on several joints); the limit rows
+likewise go through the limits.
 Tests: tests/test_collision_solver.py.
 """
 import numpy as np
@@ -209,7 +209,7 @@ class Window:
 
     def _overlap(self, joints, with_jacobian):
         ends = ends_of(self.model, joints, self.k)
-        depth, s, t, normal = row_depths(ends[:, :, 0], ends[:, :, 1], self.radius, self.f, self.i, self.j)
+        depth, *_ = row_depths(ends[:, :, 0], ends[:, :, 1], self.radius, self.f, self.i, self.j)
         excess = np.maximum(depth - self.target, 0.0)
         if not with_jacobian:
             return self.w["overlap"] * excess, None
@@ -223,13 +223,14 @@ class Window:
         for c in range(width):
             moved[c + 1, :, self.moving[c // 3], c % 3] += STEP
         ends_moved = ends_of(self.model, moved.reshape((-1,) + sub.shape[1:]), self.k).reshape((width + 1, len(frames)) + ends.shape[1:])
-        grad = np.moveaxis((ends_moved[1:] - ends_moved[:1]) / STEP, 0, -1)    # (frames, S, 2, 3, width)
         at = np.searchsorted(frames, self.f[active])
-        sa, ta, na = s[active, None], t[active, None], normal[active]
-        g = (-np.einsum("rk,rkc->rc", na, grad[at, self.i[active], 0]) * (1 - sa)
-             - np.einsum("rk,rkc->rc", na, grad[at, self.i[active], 1]) * sa
-             + np.einsum("rk,rkc->rc", na, grad[at, self.j[active], 0]) * (1 - ta)
-             + np.einsum("rk,rkc->rc", na, grad[at, self.j[active], 1]) * ta)
+        perturbed = ends_moved[1:][:, at]
+        shape = (width * len(active), perturbed.shape[2], 3)
+        moved_depth = body_model.pair_depths(
+            perturbed[:, :, :, 0].reshape(shape), perturbed[:, :, :, 1].reshape(shape),
+            self.radius, np.zeros(len(active) * width, int), np.tile(self.i[active], width), np.tile(self.j[active], width),
+        )[0].reshape(width, len(active))
+        g = ((moved_depth - depth[active][None]) / STEP).T
         r, c = np.nonzero(np.abs(g) > 1e-9)
         cols = (self.f[active][r] - self.lo) * width + c
         jac = sparse.csr_matrix((self.w["overlap"] * g[r, c], (active[r], cols)), shape=(len(self.f), self.x_size))

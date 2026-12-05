@@ -17,11 +17,12 @@ import ball_physics  # noqa: E402
 import check_motion  # noqa: E402
 import motion_raw  # noqa: E402
 import scene_quality  # noqa: E402
+import self_collision  # noqa: E402
 import track_file  # noqa: E402
 from own_scene import BALL_REACH, attach_ball  # noqa: E402
 from scene_poses import CHUNK_FRAMES, MISSING, POSE_SCALE, SEEN_SHARE  # noqa: E402
 from scene_positions import OUT_FPS  # noqa: E402
-from synth_poses import BONES, JOINTS, NAMES  # noqa: E402
+from synth_poses import BONES, I, JOINTS, NAMES  # noqa: E402
 
 
 RELEASE_FRAMES = 3   # frames before the end of a run in the hand: there a contact still counts as a release
@@ -209,8 +210,41 @@ def finish_scene(run, game, result, carried: list, merged: list) -> None:
         meta["quality"] = scene_quality.quality(meta, xy, run.cam)
         meta.update(closing)
     atomic_write.write_json(out_dir / "meta.json", meta, trailing_newline=True, indent=2, ensure_ascii=False)
-    body_collision.correct_step(out_dir)        # body parts not through each other; the check below sees the corrected scene
+    correction = body_collision.correct_step(out_dir)        # body parts not through each other; the check below sees the corrected scene
+    if correction is not None:
+        realign_held_ball(out_dir, run.cam)
     report(result, game.total, out_dir)
+
+
+def realign_held_ball(out_dir: Path, cam: dict) -> None:
+    """Keep the stored ball at the corrected wrist midpoint during each recorded hand-held run."""
+    meta, players, joints, _ = self_collision.load_poses(out_dir)
+    held = meta.get("ballHeld", [])
+    if not held:
+        return
+    entities = meta["entities"]
+    ball = next((i for i, entity in enumerate(entities) if entity.get("kind") == "ball"), None)
+    player_index = {entity["id"]: i for i, entity in enumerate(players)}
+    if ball is None or any(item["player"] not in player_index for item in held):
+        return
+    raw = track_file.read_raw(out_dir, meta)
+    paths = track_file.to_metres(raw, meta)
+    scale = meta["tracks"]["scale"]
+    for item in held:
+        a, b = item["fromFrame"], item["toFrame"]
+        entity_index = next(i for i, entity in enumerate(entities) if entity["id"] == item["player"])
+        wrists = joints[a:b, player_index[item["player"]], [I["lWrist"], I["rWrist"]]].copy()
+        wrists[:, :, :2] += paths[a:b, entity_index, :2][:, None, :]
+        position = ball_carry.ball_in_hands(wrists)
+        valid = np.isfinite(position).all(axis=1)
+        frames = np.arange(a, b)[valid]
+        raw[frames, ball, :2] = np.clip(np.round(position[valid, :2] / scale), -32767, 32767).astype("<i2")
+        raw[frames, ball, 2] = np.clip(np.round(np.maximum(position[valid, 2] - ball_physics.RADIUS, 0) / scale),
+                                       -32767, 32767).astype("<i2")
+    atomic_write.write_bytes(out_dir / meta["tracks"]["file"], raw.astype("<i2").tobytes())
+    paths = track_file.to_metres(raw, meta)
+    meta["quality"] = scene_quality.quality(meta, paths[:, :, :2], cam)
+    atomic_write.write_json(out_dir / "meta.json", meta, trailing_newline=True, indent=2, ensure_ascii=False)
 
 
 def report(result, total: int, out_dir: Path) -> None:

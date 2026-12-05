@@ -111,6 +111,13 @@ def write_poses(scene_dir, meta, joints, changed):
         atomic_write.write_bytes(path, raw.tobytes())
 
 
+def stored_poses(meta, joints):
+    """The present joints as `write_poses` stores them, including its millimetre rounding and int16 bounds."""
+    scale = meta["poses"]["scale"]
+    values = np.clip(np.round(np.nan_to_num(joints) / scale), -32767, 32767) * scale
+    return np.where(np.isnan(joints), np.nan, values)
+
+
 def correct_scene(scene_dir, presets, only=None, dry_run=False, jobs=None, weights=None):
     """Corrects the players of a built scene (all, or the ids in `only`) and returns the correction report; writes the pose chunks and
     meta.bodyCollision unless dry_run. weights: the solver's (collision_solver.WEIGHTS unless given). Raises ValueError if no player's
@@ -122,8 +129,6 @@ def correct_scene(scene_dir, presets, only=None, dry_run=False, jobs=None, weigh
     ids = [e["id"] for e in meta["entities"]]
     pos = np.stack([tracks[:, ids.index(e["id"]), :2] for e in players], axis=1) if players else np.zeros((len(joints), 0, 2))
     before = self_collision.measure_joints(meta, players, joints, present, presets)[0]
-    if players and not before["players"]:
-        raise ValueError("no player's preset has a body model: rebuild the templates with tools/template_build.py")
     chosen, tasks = [], []
     for p, entity in enumerate(players):
         model = body_model.load(presets, body_model.preset_of(meta, entity, presets))
@@ -131,6 +136,8 @@ def correct_scene(scene_dir, presets, only=None, dry_run=False, jobs=None, weigh
             continue
         chosen.append(p)
         tasks.append((model, joints[:, p], pos[:, p], meta["fps"], weights or collision_solver.WEIGHTS))
+    if players and not chosen:
+        raise CorrectionUnavailable("no selected player's preset has a body model: rebuild the templates with tools/template_build.py")
     corrected = joints.copy()
     left, hits = [], [0, 0]
     for p, (out, info) in zip(chosen, _run(tasks, jobs or os.cpu_count() or 1)):
@@ -138,22 +145,26 @@ def correct_scene(scene_dir, presets, only=None, dry_run=False, jobs=None, weigh
         hits[0] += info["limitsHit"][0]
         hits[1] += info["limitsHit"][1]
         left += [{"id": players[p]["id"], **entry} for entry in info["left"]]
-    after = self_collision.measure_joints(meta, players, corrected, present, presets)[0]
-    joint_change, frame_change, bone = changes(joints[:, chosen], corrected[:, chosen], present[:, chosen])
+    stored = stored_poses(meta, corrected)
+    after = self_collision.measure_joints(meta, players, stored, present, presets)[0]
+    joint_change, frame_change, bone = changes(joints[:, chosen], stored[:, chosen], present[:, chosen])
+    chosen_ids = {players[p]["id"] for p in chosen}
+    left = [{"id": player["id"], **pair} for player in after["players"] if player["id"] in chosen_ids for pair in player["pairs"]]
     report = {"before": before, "after": after, "jointChange": joint_change, "frameChange": frame_change,
               "footSlip": {"before": _slip(joints[:, chosen], pos[:, chosen], meta["fps"]),
-                           "after": _slip(corrected[:, chosen], pos[:, chosen], meta["fps"])},
+                           "after": _slip(stored[:, chosen], pos[:, chosen], meta["fps"])},
               "boneLength": bone, "limitsHit": {"before": hits[0], "after": hits[1]}, "left": left,
               "players": [players[p]["id"] for p in chosen], "seconds": round(time.perf_counter() - start, 1)}
     if not dry_run:
         changed = np.zeros(present.shape, bool)
-        changed[:, chosen] = np.any(np.nan_to_num(corrected[:, chosen] - joints[:, chosen]) != 0, axis=(2, 3))
+        changed[:, chosen] = np.any(np.nan_to_num(stored[:, chosen] - joints[:, chosen]) != 0, axis=(2, 3))
         if changed.any():
-            write_poses(scene_dir, meta, corrected, changed)
+            write_poses(scene_dir, meta, stored, changed)
         meta = json.loads((Path(scene_dir) / "meta.json").read_text())
-        entry = {k: v for k, v in report.items() if k not in ("before", "after")} | {"before": before["total"], "after": after["total"]}
+        entry = dict(report)
+        entry["after"] = after
         if only and "bodyCollision" in meta:      # some players again (their figure changed): the scene's first report stays
-            meta["bodyCollision"]["after"] = after["total"]
+            meta["bodyCollision"]["after"] = after
             meta["bodyCollision"]["again"] = entry
         else:
             meta["bodyCollision"] = entry
@@ -166,8 +177,13 @@ def correct_step(scene_dir, only=None, presets=None):
     returns the report, or None with a note when the presets listing is missing or has no body model for the scene's players (the
     scene then stays as it is)."""
     try:
-        report = correct_scene(scene_dir, presets if presets is not None else self_collision.listing(), only)
-    except (OSError, ValueError, KeyError) as err:
+        available = presets if presets is not None else self_collision.listing()
+    except OSError as err:
+        print(f"body collision not corrected: {err}", file=sys.stderr)
+        return None
+    try:
+        report = correct_scene(scene_dir, available, only)
+    except CorrectionUnavailable as err:
         print(f"body collision not corrected: {err}", file=sys.stderr)
         return None
     print_correction(report)
@@ -176,7 +192,14 @@ def correct_step(scene_dir, only=None, presets=None):
 
 def print_correction(report):
     b, a = report["before"]["total"], report["after"]["total"]
-    print(f"player frames with two body parts in each other: {b['overlapping']} of {b['measured']} before, {a['overlapping']} after")
+    print(f"player frames with two body parts in each other: {b['overlapping']} of {b['measured']} before, {a['overlapping']} of {a['measured']} after")
+    for label in ("before", "after"):
+        for player in report[label]["players"]:
+            if player["pairs"]:
+                pairs = ", ".join(f"{q['pair']} {q['frames']} ({q['deepest'] * 100:.1f} cm)" for q in player["pairs"])
+                print(f"  {label} {player['id']:16s} {player['preset']:22s} {pairs}")
+        for skipped in report[label]["skipped"]:
+            print(f"  {label} skipped {skipped['id']} (preset {skipped['preset']}): {skipped['reason']}")
     print(f"joint change: mean {report['jointChange']['mean'] * 100:.1f} cm, largest {report['jointChange']['max'] * 100:.1f} cm; "
           f"from frame to frame: 99 % within {report['frameChange']['p99'] * 100:.1f} cm, largest {report['frameChange']['max'] * 100:.1f} cm")
     slip = report["footSlip"]
@@ -186,6 +209,10 @@ def print_correction(report):
     for entry in report["left"]:
         print(f"  left: {entry['id']} {entry['pair']} {entry['frames']} frames ({entry['deepest'] * 100:.1f} cm)")
     print(f"{report['seconds']} s")
+
+
+class CorrectionUnavailable(ValueError):
+    """A required body model is absent; the optional correction step may be skipped before any writes."""
 
 
 def main(argv=None):

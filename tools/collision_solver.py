@@ -33,6 +33,8 @@ ITERATIONS = 20         # Levenberg-Marquardt steps per solve at most
 SETTLED = 0.002         # m: a solve stops once no row lies more than this beyond its target and a step gains less than 1 %
 ROUNDS = 3              # solves per window: the limits may bring an overlap back, then it is solved again with more clearance
 LIMIT_ANGLE = 3 * pose_limits.DEG   # a joint limit intervenes when it turns a bone further than this (as pose_limits counts)
+MAX_JOINT_MOVE = 0.15               # m: SC-005
+MAX_FRAME_STEP = 0.01               # m: SC-002; the p99 objective and hard 0.03 m ceiling
 WEIGHTS = {
     "overlap": 100.0,   # per m of overlap: far above everything else, the overlap goes
     "close": closeness_weights(trunk=1.0, middle=0.3, ends=0.2),   # per m of correction: the limbs give way before trunk and head
@@ -124,6 +126,24 @@ def limit_hits(joints, lean):
     return int((np.arccos(cos)[:, 1:] > LIMIT_ANGLE).sum())
 
 
+def feasible_partial(base, candidate):
+    """Keep a uniform feasible fraction when hard limiting and planting exceed SC-002 or SC-005."""
+    delta = np.nan_to_num(candidate - base)
+    move = np.linalg.norm(delta, axis=-1)
+    steps = np.linalg.norm(np.diff(delta, axis=0), axis=-1)
+    p99 = float(np.percentile(steps, 99)) if steps.size else 0.0
+    largest_step = float(steps.max(initial=0.0))
+    largest_move = float(move.max(initial=0.0))
+    factors = [1.0]
+    if largest_move > MAX_JOINT_MOVE:
+        factors.append(MAX_JOINT_MOVE / largest_move)
+    if p99 > MAX_FRAME_STEP:
+        factors.append(MAX_FRAME_STEP / p99)
+    if largest_step > 0.03:
+        factors.append(0.03 / largest_step)
+    return base + delta * min(factors)
+
+
 def stands_of(joints, pos, fps, present):
     """Frames in which each foot stands (foot_planting.contacts on the ankle over the grass)."""
     world = joints.copy()
@@ -204,13 +224,18 @@ def correct_window(model, base, k, pairs, span, stands, lengths, weights=WEIGHTS
         keys |= set(zip(*segment_rows(model, out, k, pairs, NEAR)))       # the pairs near now (the limits may bring new ones)
         rows = tuple(np.array(r, int) for r in zip(*sorted(keys)))
         moving = movable(model, set(part[rows[1]]) | set(part[rows[2]]))
+        if not len(moving):
+            depth = body_model.depths(body_model.place(model, out, k), pairs)
+            return out, depth
         target = TARGET - np.array([extra.get(key, 0.0) for key in zip(*rows)])
         window = Window(model, base, k, lo, hi, moving, stands, weights, rows, target, lambda j, f: limited(j, lengths, lean[f]))
         if hi > lo:
             solved = window.joints(solve(window, window.unknowns_of(window.correction(out))))
             out = base.copy()
-            out[lo:hi] = planted(base[lo:hi] + limited(solved[lo:hi], lengths, lean[lo:hi]) - plain[lo:hi], solved[lo:hi], base[lo:hi],
-                                 {side: stand[lo:hi] for side, stand in stands.items()})
+            corrected = base[lo:hi] + limited(solved[lo:hi], lengths, lean[lo:hi]) - plain[lo:hi]
+            corrected = planted(corrected, solved[lo:hi], base[lo:hi], {side: stand[lo:hi] for side, stand in stands.items()})
+            corrected = base[lo:hi] + limited(corrected, lengths, lean[lo:hi]) - plain[lo:hi]
+            out[lo:hi] = feasible_partial(base[lo:hi], corrected)
         depth = body_model.depths(body_model.place(model, out, k), pairs)
         if not (depth > TOLERANCE).any():
             break
