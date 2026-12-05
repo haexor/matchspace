@@ -1,15 +1,16 @@
 """Smooth correction of a player's motion so that no two body parts that may not touch lie in each other (feature 026, research R4-R6).
 
 The frames with an overlap above the touching tolerance are found with the player's body model (tools/body_model.py) and widened by
-MARGIN on each side into windows, merged where they meet and widened further so that no stand of a foot is cut. Each window is one sparse
-least-squares problem (tools/collision_terms.py) over the corrections of every joint but the pelvis, solved with
-scipy.optimize.least_squares (trust-region reflective). Frames outside the windows stay exactly as they were; inside, the correction
-starts gently before an overlap and ends gently after it (FR-008), so frames close to an overlap may move a little too.
+MARGIN on each side into windows, merged where they meet and widened over a short stand of a foot. Each window is one sparse
+least-squares problem (tools/collision_terms.py) over the corrections of the limb joints near an overlap (trunk and head stay), solved by
+Levenberg-Marquardt with a banded direct solve; a standing foot has one horizontal shift for its whole stand. Frames outside the windows
+stay exactly as they were; inside, the correction starts gently before an overlap and ends gently after it (FR-008), so frames close to
+an overlap may move a little too (research R4).
 
 Afterwards the corrected poses go through the joint limits and the player's bone lengths (tools/pose_limits.py: directions_of,
-limit_directions, build). Only the difference this makes against the poses without correction is taken over, so frames without
-correction stay bit for bit. If that brings an overlap back, the window is solved again with more clearance for those pairs (at most
-ROUNDS times); what is left is reported, never hidden.
+limit_directions, build), and standing feet are planted again where the solve put them (two-bone knee). Only the difference the limits
+make against the poses without correction is taken over, so frames without correction stay bit for bit. If that brings an overlap back,
+the window is solved again with more clearance for those pairs (at most ROUNDS times); what is left is reported, never hidden.
 Tests: tests/test_collision_solver.py.
 """
 import time
