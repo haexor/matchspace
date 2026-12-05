@@ -51,13 +51,15 @@ Measured on 2026-12-05 with the body models of this feature (templates rebuilt i
 | `tools/body_collision.py --measure` (every frame) | 1749 of 5000 (35.0 %) |
 | viewer figure check (every 5th frame) | 345 of 1000 (34.5 %) |
 
-The two agree player by player in pairs and depths. Most frequent pairs over the scene (tool):
+The tool measures every present frame; the viewer samples every fifth frame. Their totals (1,749 of 5,000 and 345 of 1,000) use different
+denominators. Pair depths agree player by player at the same sampled frames. Most frequent pairs over the scene (tool):
 - thigh against thigh: every player, up to 12.6 cm deep;
 - hand against the own thigh: most players, up to 8 cm (hands hanging at the hips);
 - shin against shin, foot against foot, hand against hand, forearm and hand against the waist: fewer.
 
-Seen in the viewer at the deepest frames: hands lying on the thigh with the fingers in it, and the hip side merging with a hand. The
-depths of 5–8 cm exceed what the model's fit could add (hand and thigh stand out of the skin by 2.6 and 1.9 cm at most).
+Seen in the viewer at the deepest frames: hands lying on the thigh with the fingers in it, and the hip side merging with a hand. These
+depths of 5–8 cm exceed the reported outward p95 values for the hand and thigh (2.6 and 1.9 cm). The local fit error at these contact
+points was not measured, so this percentile comparison does not rule out false contact.
 
 The model counts more than the hand-set capsules before (11 %): it follows the actual figure, and it checks the hands.
 

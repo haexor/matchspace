@@ -27,3 +27,21 @@ def segment_distance(p0, p1, q0, q1):
     cp = p0 + d1 * s[..., None]
     cq = q0 + d2 * t[..., None]
     return cp, cq, np.linalg.norm(cp - cq, axis=-1)
+
+
+def segment_distance_candidates(p0, p1, q0, q1):
+    """Closest pair plus endpoint projections that may share the same minimum distance (parallel segment axes)."""
+    cp, cq, distance = segment_distance(p0, p1, q0, q1)
+    candidates = [(cp, cq)]
+    d1, d2 = p1 - p0, q1 - q0
+    a = np.einsum("...i,...i->...", d1, d1)
+    e = np.einsum("...i,...i->...", d2, d2)
+    for s in (np.zeros_like(a), np.ones_like(a)):
+        point = p0 + d1 * s[..., None]
+        t = np.clip(np.einsum("...i,...i->...", point - q0, d2) / np.maximum(e, 1e-12), 0, 1)
+        candidates.append((point, q0 + d2 * t[..., None]))
+    for t in (np.zeros_like(e), np.ones_like(e)):
+        point = q0 + d2 * t[..., None]
+        s = np.clip(np.einsum("...i,...i->...", point - p0, d1) / np.maximum(a, 1e-12), 0, 1)
+        candidates.append((p0 + d1 * s[..., None], point))
+    return candidates, distance

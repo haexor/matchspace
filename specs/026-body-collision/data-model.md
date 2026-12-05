@@ -28,8 +28,10 @@ is stored in the template's rest space but expressed relative to that skeleton, 
 
 ## Placed part (per player and frame, computed, not stored)
 
-Two end points in the pitch and two radii, from the part volume, the player's joints of that frame and the player's scale `k`. The viewer
-computes the same from the figure's joints (`body-model.ts`), with the same formulas (shared fixture).
+Each neighbouring pair of stations defines a placed tapered segment: its axis endpoints are the two station positions and its endpoint
+radii are the corresponding radius entries. A one-station part is a sphere, represented by a zero-length axis and its single radius.
+They come from the part volume, the player's joints of that frame and the player's scale `k`. The viewer computes the same from the
+figure's joints (`body-model.ts`), with the same formulas (shared fixture).
 
 ## Self-collision measure (per scene)
 

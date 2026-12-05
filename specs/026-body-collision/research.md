@@ -79,7 +79,7 @@ viewer fits the figure (`pose-driver.ts`):
   chest's front while the limb is nearly straight);
 - the trunk volumes lie in the trunk's frame: pelvis to neck, left from the hip line at the pelvis and from the shoulder line at the chest
   (as the viewer bends the spine between pelvis and chest), their width from the player's hip and shoulder width;
-- the head sphere follows the head joint and the viewer's head scale for small players.
+- the upright head capsule follows the neck in the head frame; template figures keep their fitted scale, matching the body-model contract.
 
 **Rationale**: SC-008 asks that the viewer, without its own arm check, shows no part through another: the correction must therefore be
 computed on the body the viewer draws. With the joints from the data and the same `k`, the volumes sit where the drawn body is.
@@ -91,7 +91,7 @@ computed on the body the viewer draws. With the joints from the data and the sam
 **Decision**: a sparse nonlinear least-squares problem per player and *window* (the frames with an overlap, widened by one second on each
 side, merged where windows meet), solved with `scipy.optimize.least_squares` (trust-region reflective) and an analytic sparse Jacobian.
 
-- **Unknowns**: a correction of every joint position below the pelvis in each frame of the window (the pelvis and the path stay).
+- **Unknowns**: a correction of every joint position except the pelvis in each frame of the window (the pelvis and the path stay).
 - **Residuals** (weighted):
   - *overlap*: for every pair that may not touch, `max(0, r_a + r_b − tolerance − distance)`, high weight;
   - *bone length*: each bone's length minus the player's length, high weight (exact again after the solve, R5);
@@ -100,7 +100,8 @@ side, merged where windows meet), solved with `scipy.optimize.least_squares` (tr
   - *standing feet*: during a stand, the correction of ankle, heel and toe is the same in every frame of the stand (the foot may move as a
     whole for the whole stand, never during it; FR-010), and the foot stays on the ground;
   - *window ends*: the correction fades to zero at both ends of the window.
-- Poses without an overlap in a window's reach are not touched (FR-007).
+- **Hard constraint**: every pose without an overlap has zero correction, including non-overlapping frames inside a widened window. Smoothness
+  and window-end residuals apply only among the remaining movable corrections and cannot relax this constraint (FR-007).
 
 **Rationale**: the measured trial that decided per frame which leg moves and how far jumped by up to 26 cm between frames: discrete choices
 per frame switch from one frame to the next. A least-squares problem over the motion makes one continuous choice for the whole window;

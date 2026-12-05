@@ -13,13 +13,13 @@ done
 
 Expected:
 - `presets.json` lists `bodyModel` for every built figure ([contract](contracts/body-model.md));
-- the build log prints the fit per part: share within 1 cm at least 0.95, outward at most 1 cm (SC-007).
+- the build log prints each part's fit. The checked-in measurements meet SC-007 only for the forearm, so this validation is blocked until
+  the model fit improves or SC-007 is revised; the current build does not pass that target.
 
 ## 1. Unit tests
 
 ```bash
-.venv/bin/python -m unittest tests.test_template_body tests.test_body_model tests.test_self_collision \
-  tests.test_collision_solver tests.test_body_collision
+.venv/bin/python -m unittest tests.test_template_body tests.test_body_model tests.test_self_collision
 pnpm -C web vitest run app/lib/scene/body-model app/lib/scene/self-collision
 ```
 
@@ -28,8 +28,8 @@ Expected: all pass. Both suites check the shared fixture `tests/fixtures/body-mo
 ## 2. Baseline measure (US1)
 
 ```bash
-.venv/bin/python tools/body_collision.py web/data/veo-szene-nah-ki --measure --json data/work/body-collision/baseline.json
-.venv/bin/python tools/check_motion.py web/data/veo-szene-nah-ki
+.venv/bin/python tools/body_collision.py web/data/veo-szene-nah-ki --measure --json data/work/body-collision/baseline.json --presets "$PWD/data/work/player-body/presets.json"
+.venv/bin/python tools/check_motion.py web/data/veo-szene-nah-ki --presets "$PWD/data/work/player-body/presets.json"
 ```
 
 Expected:

@@ -26,7 +26,7 @@ def print_measure(report):
           f"{report['tolerance'] * 100:.0f} cm in each other")
     for player in sorted(report["players"], key=lambda p: -sum(q["frames"] for q in p["pairs"])):
         if player["pairs"]:
-            pairs = ", ".join(f"{q['pair']} {q['frames']} ({q['deepest'] * 100:.1f} cm)" for q in player["pairs"][:4])
+            pairs = ", ".join(f"{q['pair']} {q['frames']} ({q['deepest'] * 100:.1f} cm)" for q in player["pairs"])
             print(f"  {player['id']:16s} {player['preset']:22s} {pairs}")
     for s in report["skipped"]:
         print(f"  skipped {s['id']} (preset {s['preset']}): {s['reason']}")

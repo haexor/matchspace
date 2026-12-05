@@ -324,6 +324,14 @@ export async function figureCheck(track: Track, looks: Looks, factory: AvatarFac
       if (entity.kind !== 'player' || slot === undefined) continue
       subjects.push(prepare(i, entity.id, entity.team, slot, looks.avatarFor(entity, factory), view, factory.bodyModel))
     }
+    for (const s of subjects) {
+      const setPose = s.setPose
+      let fitted = false
+      s.setPose = (P, J) => {
+        setPose(P, J)
+        if (!fitted) { s.self?.initialize(P, J); fitted = true }
+      }
+    }
     const joints = track.joints.map(() => new THREE.Vector3()), ground = new THREE.Vector3()
     // as the match scene: position on the ground, then the pose relative to it; a player without either is not drawn posed
     const measureSubject = (s: Subject, f: number) => {

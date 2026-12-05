@@ -108,8 +108,8 @@ Expected: every player is measured; the leg pairs are found; both places give th
 ### Implementation for User Story 1
 
 - [x] T011 [US1] Create `tools/template_body.py` (research R2, [contract body-model](contracts/body-model.md)):
-  - **numpy fit functions**: tapered capsule, trunk capsules, head sphere and the fit report. The radius at an end is the 90th percentile of
-    the distance from the axis in a band around that end.
+  - **numpy fit functions**: tapered capsule chains for limb parts, trunk capsules, an upright head capsule chain and the fit report.
+    Stations use the adopted 70th percentile (60th for the head) of the distance from the axis in a band around each station.
   - **Blender part**: the vertices weighted ≥ 0.5 to each part's bone; the template's rest joints as the 20-joint skeleton.
     - map the rig bones as `web/app/lib/scene/pose-driver.ts` `BONE` does: `lHip` = head of `thigh_l`, `lKnee` = head of `calf_l`,
       `lAnkle` = head of `foot_l`, `lShoulder` = head of `upperarm_l`, `lElbow` = head of `lowerarm_l`, `lWrist` = head of `hand_l`, and so on;
@@ -125,15 +125,15 @@ Expected: every player is measured; the leg pairs are found; both places give th
   - return it from `describe`;
   - list it as `bodyModel` in `built_figures`.
   Add `template_body.py` to `FINGERPRINT_TOOLS` in `tools/template_preset.py`.
-- [x] T014 [US1] Rebuild the five presets into `data/work/player-body` (outside nix develop, absolute `--out` and `--work`). Record the fit
+- [ ] T014 [US1] Rebuild the five presets into `data/work/player-body` (outside nix develop, absolute `--out` and `--work`). Record the fit
   per preset and part in `checks.md`. If a part misses SC-007, adjust the fit (percentile, bands) before going on.
 - [x] T015 [US1] Create `tools/body_model.py` ([contract body-model](contracts/body-model.md), research R3, R8, R10):
   - `load(listing, preset)`;
   - `preset_of(meta, entity, listing)`, the same choice as `web/app/lib/scene/presets.ts`;
   - the contact table;
   - `place(model, joints, k)` for frames (T, 20, 3);
-  - `depths(placed, pairs)`: the depth `r_a + r_b − d` per frame and pair, with `body_volumes.segment_distance` and the radius interpolated
-    at the closest point.
+  - `depths(placed, pairs)`: the depth `r_a + r_b − d` per frame and pair, using `segment_geometry` and the largest radius sum among tied
+    closest-point pairs.
 - [x] T016 [US1] Create `tools/self_collision.py`: `measure(scene_dir, listing)` returns the self-collision measure of the data model
   (`tolerance` 0.01, `players[]`, `total`, `skipped`). Read the pose chunks as `tools/check_motion.load` does.
 - [x] T017 [US1] Create `tools/body_collision.py` with `--measure`, `--players`, `--json` ([contract body-collision-cli](contracts/body-collision-cli.md)).
