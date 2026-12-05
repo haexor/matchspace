@@ -235,7 +235,7 @@ player from the report.
 
 - [x] T034 [US3] Create `web/app/lib/scene/cloth/cloth-lod.ts`: rank players by projected size each frame, simulate the nearest N (12 at
   standard; all at high when offline rendering), and blend the others to bound. Wire it into the scene loop.
-- [ ] T035 [US3] Measure the frame time with `--frame-time --headed --prime --windows 3` at standard and high with `cloth=1`, and with
+- [x] T035 [US3] Measure the frame time with `--frame-time --headed --prime --windows 3` at standard and high with `cloth=1`, and with
   `cloth=0`. Record in `checks.md`.
 - [x] T036 [US3] Only if the cloth step time exceeds 8 ms per frame or SC-005 fails: move `cloth-world` into a Web Worker
   (`web/app/lib/scene/cloth/cloth-worker.ts`). Bone matrices go in and cloth points come out as transferable buffers, with one frame of

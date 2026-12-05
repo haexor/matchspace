@@ -90,7 +90,22 @@ UHD 770 only, where the frame is bound by the GPU.
 
 On Intel the cloth no longer shows in the frame time. Level of detail alone looks as good there because the page's work overlaps the
 GPU's; on NVIDIA (about 14 ms per frame at standard) 28 ms of cloth per frame on the page's thread would set the frame time, which is why
-the worker is in. SC-005 (NVIDIA: standard below 33 ms, high below 50 ms) is still to be measured.
+the worker is in.
+
+NVIDIA RTX A2000 (`--prime`, 2026-12-06, after a restart), same scene and size, two runs each:
+
+| Viewer | Standard | High |
+|---|---|---|
+| main (all 20 players simulated in the page) | 112–154 ms | 117–133 ms |
+| level of detail and worker | 15.2–16.2 ms | 16.5–17.1 ms |
+| cloth off | 14.7–14.9 ms | 16.4–16.9 ms |
+
+SC-005 is met (standard below 33 ms, high below 50 ms): the cloth adds about 1 ms at standard and nothing measurable at high.
+
+The worker took 40 ms per step that day (3.4 ms per player and step; the day before 22 ms and 1.9 ms), with the CPU on the balanced
+power profile and the powersave governor; main's frame time was slower by the same factor. At 40 ms per step the worker manages about
+25 of the 30 steps per second: the steps it cannot take are dropped (at most MAX_STEPS per job), so the cloth then moves a little less than
+the scene. A limit that follows the worker's measured cost would keep it at 30 Hz; not built.
 
 Where the cost was (page's thread, 20 players, before US3, per frame while playing): Jolt 38 ms (1.4 steps per frame), guard 10 ms,
 normals 6 ms (computed for every image), smoothing 4 ms, skinning 3 ms. Changes:
