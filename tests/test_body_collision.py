@@ -26,6 +26,8 @@ def scene(folder, entities=None):
     meta["tracks"] = {"file": "tracks.bin", "scale": 0.01, "missing": -32768}
     (folder / "meta.json").write_text(json.dumps(meta))
     np.zeros((60, len(entities), 3), "<i2").tofile(folder / "tracks.bin")
+    chunk = np.fromfile(folder / "poses" / "000.bin", "<i2").reshape(60, 2, 20, 3)          # a chunk longer than the scene, as the build writes
+    np.concatenate([chunk, np.full((40, 2, 20, 3), -32768, "<i2")]).tofile(folder / "poses" / "000.bin")
     listing = folder.parent / "presets.json"
     listing.write_text(json.dumps(LISTING))
     return folder, listing
@@ -53,6 +55,8 @@ class CorrectionTest(unittest.TestCase):
             code, out, _ = run(folder, "--presets", listing, "--jobs", 1)
             self.assertEqual(code, 0)
             self.assertNotEqual(chunk(folder), before)
+            self.assertEqual(len(chunk(folder)), len(before))
+            self.assertEqual(chunk(folder)[-40 * 2 * 20 * 3 * 2:], before[-40 * 2 * 20 * 3 * 2:])
             report = json.loads((folder / "meta.json").read_text())["bodyCollision"]
             self.assertEqual(set(report), FIELDS)
             self.assertGreater(report["before"]["overlapping"], 0)

@@ -180,7 +180,7 @@ Then the clips go to the owner.
 
 ### Tests for User Story 2
 
-- [ ] T025 [P] [US2] Tests in `tests/test_collision_solver.py` on synthetic motions of one player (25 fps), with the fixture's model:
+- [x] T025 [P] [US2] Tests in `tests/test_collision_solver.py` on synthetic motions of one player (25 fps), with the fixture's model:
   - **swing leg crossing**: a swing leg crossing through the standing leg for 0.4 s → no pair deeper than 0.01 afterwards; the frame change
     stays ≤ 0.01 m at the 99th percentile and ≤ 0.03 m everywhere;
   - **standing foot**: ankle, heel and toe of a standing foot keep one position during each stand;
@@ -189,7 +189,7 @@ Then the clips go to the owner.
   - **window ends**: the correction is zero at both ends of a window;
   - **bones and limits**: bone lengths change by less than 0.001 m; `pose_limits.limit_directions` holds afterwards;
   - **not removable**: an overlap the limits cannot remove is reported in `left`.
-- [ ] T026 [P] [US2] Tests in `tests/test_body_collision.py` on a small synthetic scene folder:
+- [x] T026 [P] [US2] Tests in `tests/test_body_collision.py` on a small synthetic scene folder:
   - the correction writes the pose chunks and `meta.bodyCollision` (fields of the correction report in data-model);
   - a second run changes nothing;
   - `--players` limits it to those players;
@@ -198,7 +198,7 @@ Then the clips go to the owner.
 
 ### Implementation for User Story 2
 
-- [ ] T027 [US2] Create `tools/collision_solver.py` (research R4–R6):
+- [x] T027 [US2] Create `tools/collision_solver.py` (research R4–R6):
   - **Windows**: frames over the tolerance, widened by 1 s, merged.
   - **Unknowns**: corrections of every joint but the pelvis.
   - **Residuals with named weights**:
@@ -212,19 +212,19 @@ Then the clips go to the owner.
   - **Afterwards**: `pose_limits.directions_of`, `limit_directions` and `build` with the player's lengths; at most three rounds.
   - **Returns**: the poses and the numbers of the correction report.
   - Move the residuals into a module of their own if the file nears 500 lines.
-- [ ] T028 [US2] Add the correction mode to `tools/body_collision.py` ([contract body-collision-cli](contracts/body-collision-cli.md)):
+- [x] T028 [US2] Add the correction mode to `tools/body_collision.py` ([contract body-collision-cli](contracts/body-collision-cli.md)):
   - per player: preset, model, solver;
   - write the pose chunks atomically;
   - write `meta.bodyCollision`: before, after, `jointChange`, `frameChange`, `footSlip`, `boneLength`, `limitsHit`, `left`, `seconds`;
   - print a summary.
-- [ ] T029 [US2] Wire it into the scene build:
+- [x] T029 [US2] Wire it into the scene build:
   - remove `pose_selfcontact.keep_arms_out` from `tools/scene_poses.py`;
   - call the correction in `tools/scene_output.py` `finish_scene` after `meta.json` is written and before `report`, so `check_motion`
     reports the corrected scene;
   - `tools/motion_update.py` reaches it through the same path; check this and test it in `tests/test_motion_update.py`.
-- [ ] T030 [US2] In `tools/body_girth.py`, after writing `entities[].figure`, call the correction with `--players` for the players whose
+- [x] T030 [US2] In `tools/body_girth.py`, after writing `entities[].figure`, call the correction with `--players` for the players whose
   figure changed. Test it in `tests/test_body_girth.py`.
-- [ ] T031 [US2] Remove `tools/pose_selfcontact.py` and `tests/test_pose_selfcontact.py`:
+- [x] T031 [US2] Remove `tools/pose_selfcontact.py` and `tests/test_pose_selfcontact.py`:
   - take it out of the module list in `tests/test_atomic_write.py`;
   - replace the README's section on it (around line 217) with the body collision step.
 - [ ] T032 [US2] Correct the demo scene through `tools/motion_update.py`, so the motion before stays as the ghost; on a copy, if the update
