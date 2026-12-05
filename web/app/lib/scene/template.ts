@@ -210,6 +210,17 @@ interface PresetSettings {
   faces: FaceTextures
   /** The garments get the cloth (feature 025, QualityEffects.cloth) where the preset has cloth meshes; a ClothScene moves them. */
   cloth?: boolean
+  /** The preset's body model (feature 026), null when it was built before it. */
+  bodyModel?: BodyModel | null
+}
+
+/**
+ * The skull the arms are kept out of (head-clearance.ts), or null. A preset with a body model needs none: the scene build corrects every
+ * player's motion with that model (tools/body_collision.py), arms against the head included, so the viewer draws the corrected body
+ * without a second correction of its own. A preset built before the body model keeps the skull check.
+ */
+export function skullFor<T>(bodyModel: BodyModel | null | undefined, measure: () => T | null): T | null {
+  return bodyModel ? null : measure()
 }
 
 /** The garments that fold at the joints (boots and gloves do not), with the crease attribute of creases.ts on their geometry. */
@@ -231,7 +242,7 @@ function addCreases(meshes: Record<string, StandardMesh>): void {
 }
 
 /** One preset (`name`, for the figures' `root.userData.preset`): the loaded model prepared for driving, and a create function. */
-async function loadPreset(name: string, url: string, physical: boolean, { useSheet = true, layer = 'both', faces, cloth: clothMotion = false }: PresetSettings) {
+async function loadPreset(name: string, url: string, physical: boolean, { useSheet = true, layer = 'both', faces, cloth: clothMotion = false, bodyModel = null }: PresetSettings) {
   const gltf = await new GLTFLoader().loadAsync(url)
   const template = gltf.scene
   template.updateMatrixWorld(true)
@@ -260,7 +271,7 @@ async function loadPreset(name: string, url: string, physical: boolean, { useShe
   if (physical) addCreases(meshes) // bend-driven creases of the garments (creases.ts), on the shared geometries once per preset
   const driver = poseDriver(template)
   curlFingers(template)
-  const skull = measureSkull(template, body, Object.values(meshes).filter((m) => m.name.startsWith('Hair_')))
+  const skull = skullFor(bodyModel, () => measureSkull(template, body, Object.values(meshes).filter((m) => m.name.startsWith('Hair_'))))
   const skinMean = meanColour(body.material.map)
   const textureMean: Record<string, THREE.Color | null> = {} // typical colour of the hair textures, for tinting them to the player's hair colour
   for (const m of Object.values(meshes)) if (m.name.startsWith('Hair_')) textureMean[m.name] = meanColour(m.material.map, 0.5)
@@ -469,7 +480,7 @@ export async function loadTemplate({ presets, base, physical = true, teams = {},
   const settings = { useSheet: kit, layer, faces }
   // a preset that cannot be loaded does not take the others with it: its teams wear the default preset (which must load)
   const results = await Promise.all(names.map(async (n) => {
-    try { return [n, await loadPreset(n, `${base}${built[n]!.file}`, physical, { ...settings, cloth })] as const } catch (err) {
+    try { return [n, await loadPreset(n, `${base}${built[n]!.file}`, physical, { ...settings, cloth, bodyModel: built[n]!.bodyModel ?? null })] as const } catch (err) {
       if (n === name) throw err
       console.warn(`template preset ${n} not loaded, the default is used instead`, err)
       return null
