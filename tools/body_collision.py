@@ -95,23 +95,20 @@ def changes(before, after, present):
             r(bone.max(initial=0.0)))
 
 
-def write_poses(scene_dir, meta, raw, joints, changed):
-    """Writes the corrected joints of the changed frames and players into the pose chunks (atomically, one chunk at a time)."""
+def write_poses(scene_dir, meta, joints, changed):
+    """Writes the corrected joints of the changed frames and players into the pose chunks, atomically, one chunk at a time. Every chunk
+    keeps its length (a chunk may hold more frames than the scene, filled with the missing value) and every other value."""
     poses = meta["poses"]
-    scale, size = poses["scale"], poses["chunkFrames"]
+    scale, size, players = poses["scale"], poses["chunkFrames"], joints.shape[1]
     values = np.clip(np.round(np.nan_to_num(joints) / scale), -32767, 32767).astype("<i2")
-    out = np.where(changed[:, :, None, None], values, raw).astype("<i2")
     for k in range(poses["chunks"]):
-        a, b = k * size, min((k + 1) * size, len(out))
-        if changed[a:b].any():
-            atomic_write.write_bytes(Path(scene_dir) / poses["path"].format(chunk=f"{k:03d}"), out[a:b].tobytes())
-
-
-def _raw(scene_dir, meta, players):
-    poses = meta["poses"]
-    chunks = [np.fromfile(Path(scene_dir) / poses["path"].format(chunk=f"{k:03d}"), "<i2").reshape(-1, len(players), len(NAMES), 3)
-              for k in range(poses["chunks"])]
-    return np.concatenate(chunks)
+        a, b = k * size, min((k + 1) * size, len(joints))
+        if a >= b or not changed[a:b].any():
+            continue
+        path = Path(scene_dir) / poses["path"].format(chunk=f"{k:03d}")
+        raw = np.fromfile(path, "<i2").reshape(-1, players, len(NAMES), 3)
+        raw[:b - a] = np.where(changed[a:b, :, None, None], values[a:b], raw[:b - a])
+        atomic_write.write_bytes(path, raw.tobytes())
 
 
 def correct_scene(scene_dir, presets, only=None, dry_run=False, jobs=None, weights=None):
@@ -152,7 +149,7 @@ def correct_scene(scene_dir, presets, only=None, dry_run=False, jobs=None, weigh
         changed = np.zeros(present.shape, bool)
         changed[:, chosen] = np.any(np.nan_to_num(corrected[:, chosen] - joints[:, chosen]) != 0, axis=(2, 3))
         if changed.any():
-            write_poses(scene_dir, meta, _raw(scene_dir, meta, players)[:meta["frames"]], corrected, changed)
+            write_poses(scene_dir, meta, corrected, changed)
         meta = json.loads((Path(scene_dir) / "meta.json").read_text())
         entry = {k: v for k, v in report.items() if k not in ("before", "after")} | {"before": before["total"], "after": after["total"]}
         if only and "bodyCollision" in meta:      # some players again (their figure changed): the scene's first report stays

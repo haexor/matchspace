@@ -100,8 +100,31 @@ side, merged where windows meet), solved with `scipy.optimize.least_squares` (tr
   - *standing feet*: during a stand, the correction of ankle, heel and toe is the same in every frame of the stand (the foot may move as a
     whole for the whole stand, never during it; FR-010), and the foot stays on the ground;
   - *window ends*: the correction fades to zero at both ends of the window.
-- **Hard constraint**: every pose without an overlap has zero correction, including non-overlapping frames inside a widened window. Smoothness
-  and window-end residuals apply only among the remaining movable corrections and cannot relax this constraint (FR-007).
+- **Frames without an overlap** (FR-007 against FR-008, settled in the implementation): frames outside the windows stay bit for bit.
+  Inside a window the correction may already rise in the frames before an overlap and fall after it. A strict zero for every frame
+  without an overlap would force the jump FR-008 forbids: thighs that go from 2 cm apart to 8 cm into each other within two frames
+  would need the correction to jump by 6 cm.
+
+**As built (US2, measured on the demo scene)**:
+- *Solve*: Levenberg-Marquardt with a direct banded solve of the normal equations. A frame's unknowns couple only with the next two
+  frames. `least_squares(method="trf")` with its iterative inner solver took 108 s for one player (38 s in lsmr alone, because the
+  overlap weighs far more than the closeness); the banded solve takes 1-16 s per player. Players run in parallel processes with one
+  BLAS thread each; with shared threads it was three times slower.
+- *Unknowns*: the limb joints below the trunk of the parts near an overlap (elbow, wrist; knee, ankle, heel, toe) and every joint
+  hanging below them. Trunk and head stay: the limbs give way, and freeing the trunk triples the unknowns per frame (the banded solve
+  then took 0.2 s per step).
+- *Derivatives*: finite differences of the body model's placement for every unknown coordinate, batched into one call, then
+  analytically through the closest points.
+- *Joint limits*: a term of the problem (the distance to the limited pose beyond what the uncorrected pose has), differentiated
+  through `limit_directions` by finite differences. With an identity Jacobian the solve chased the limits: legs moved by up to 58 cm.
+  With limits only after the solve, the clamp undid the correction: jumps of up to 18 cm.
+- *Standing feet*: a hard condition. A foot's correction is one horizontal shift for its whole stand: shared unknowns, solved by a
+  Schur complement beside the banded rest. Where a stand reaches past a fixed window end, the foot does not move. After the limits the
+  standing foot is planted again: a two-bone knee in its own plane, with the frame's own lengths. As a soft tie the standing foot
+  slid by up to 4 cm.
+- *Rejected*: solving on the projected pose (limits, lengths and planting inside the residuals) so that what is solved is what comes
+  out. The projection's clamps gave the step derivatives too poor for the solve: it stopped with 54 player-frames left instead of 19,
+  and was three times slower with steps large enough to converge.
 
 **Rationale**: the measured trial that decided per frame which leg moves and how far jumped by up to 26 cm between frames: discrete choices
 per frame switch from one frame to the next. A least-squares problem over the motion makes one continuous choice for the whole window;
@@ -120,9 +143,10 @@ player-frames overlap, so the problems are a few thousand unknowns each. `scipy`
 ## R5 Bone lengths and joint limits
 
 **Decision**: after each solve, the corrected poses go through `pose_limits.directions_of`, `limit_directions` (the hard limits of the
-scene build) and `build` with the player's lengths: bone lengths are exact and the limits hold. If the limits bring an overlap back, the
-window is solved again from the limited poses (at most three rounds); what remains is reported (FR-013, edge case "no correction
-possible").
+scene build) and `build` with the player's lengths: bone lengths are exact and the limits hold. Only the change this makes against the
+uncorrected pose is taken, so a frame without correction stays bit for bit (rebuilding a stored pose alone moves it by up to 3 mm:
+rounding to mm, lengths per frame). If the limits bring an overlap back, the window is solved again (at most three rounds, the pairs
+near the new pose added, more clearance for the rows still over); what remains is reported (FR-013, edge case "no correction possible").
 
 **Rationale**: the same limit functions as the rest of the pose chain, so a corrected pose is as possible as any other (FR-009).
 
