@@ -59,8 +59,8 @@ class CorrectionTest(unittest.TestCase):
             self.assertEqual(chunk(folder)[-40 * 2 * 20 * 3 * 2:], before[-40 * 2 * 20 * 3 * 2:])
             report = json.loads((folder / "meta.json").read_text())["bodyCollision"]
             self.assertEqual(set(report), FIELDS)
-            self.assertGreater(report["before"]["overlapping"], 0)
-            self.assertEqual(report["after"]["overlapping"], 0)
+            self.assertGreater(report["before"]["total"]["overlapping"], 0)
+            self.assertEqual(report["after"]["total"]["overlapping"], 0)
             self.assertIn("after", out)
 
     def test_a_second_run_changes_nothing(self):
@@ -88,6 +88,16 @@ class CorrectionTest(unittest.TestCase):
             self.assertEqual(chunk(folder), before)
             self.assertEqual((folder / "meta.json").read_text(), meta)
             self.assertEqual(json.loads((Path(tmp) / "report.json").read_text())["after"]["total"]["overlapping"], 0)
+
+
+class StepTest(unittest.TestCase):
+    def test_a_scene_without_poses_is_left_as_it_is(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "meta.json").write_text(json.dumps({"frames": 10, "entities": []}))
+            err = io.StringIO()
+            with contextlib.redirect_stderr(err):
+                self.assertIsNone(body_collision.correct_step(tmp, presets=LISTING))
+            self.assertIn("no poses", err.getvalue())
 
 
 class ExitTest(unittest.TestCase):
