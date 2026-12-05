@@ -313,6 +313,28 @@ def penetration_lines(result):
         failed = sum(f["share"] >= target for f in result["figures"])
         lines.append(f"verdict: {verdict.upper()} ({failed} of {count} figures at or above {target:.0%})")
     lines += shorts_lines(result)
+    lines += self_collision_lines(result)
+    return lines
+
+
+def self_collision_lines(result):
+    """Body parts through each other (window.__figureCheck's `selfCollision` per figure, feature 026): one line per figure with frames over the
+    touching tolerance, its pairs with the most frames first, and the total."""
+    measured = [f for f in result["figures"] if f.get("selfCollision")]
+    if not measured:
+        return []
+    tolerance = measured[0]["selfCollision"]["tolerance"]
+    lines = [f"body parts in each other (pairs of parts that may not touch, more than {tolerance * 100:g} cm deep):"]
+    width = max(len(f["id"]) for f in measured)
+    for f in sorted(measured, key=lambda f: (-f["selfCollision"]["overlapping"], f["id"])):
+        s = f["selfCollision"]
+        if not s["overlapping"]:
+            continue
+        pairs = ", ".join(f"{p['pair']} {p['frames']} ({p['deepest'] * 100:.1f} cm)" for p in s["pairs"][:3])
+        lines.append(f"  {f['id']:<{width}}  {s['overlapping']:>3}/{s['frames']:<3} frames  {pairs}")
+    total, over = sum(f["selfCollision"]["frames"] for f in measured), sum(f["selfCollision"]["overlapping"] for f in measured)
+    lines.append(f"body parts total: {over} of {total} figure frames ({over / max(total, 1):.1%}); "
+                 f"{len(result['figures']) - len(measured)} figures without a body model")
     return lines
 
 

@@ -17,6 +17,7 @@ import { curlFingers, measureSkull, poseDriver } from './pose-driver'
 import type { SetPose } from './pose-driver'
 import { numberTexture } from './props.js'
 import { presetFor, scenePresets } from './presets'
+import type { BodyModel } from './body-model'
 import { hiddenGarments, sleevesOf } from './sleeves'
 import type { PresetListing, SceneTeams } from './presets'
 
@@ -92,6 +93,8 @@ export interface AvatarFactory {
   dispose?: () => void
   /** Resolves once the textures the figures made so far asked for have arrived (the fidelity report renders only complete figures). */
   settled?: () => Promise<void>
+  /** The body model of a preset (feature 026, presets.json), null when the preset has none (built before it). */
+  bodyModel?: (preset: string) => BodyModel | null
 }
 
 const HAIR_STYLE = 'short' // without a measured style (looks.hair, tools/hair_style.py)
@@ -477,5 +480,5 @@ export async function loadTemplate({ presets, base, physical = true, teams = {},
   function create(kit: AvatarKit, number: number | null, seed?: string | number, look?: AvatarLook | null, outfit?: AvatarOutfit | null, who: AvatarWho | null = null): Avatar {
     return (loaded.get(presetFor(who?.team, teams, presets, who?.figure)) ?? loaded.get(name)!).create(kit, number, seed, look, outfit, who?.face ?? null)
   }
-  return { create, dispose: () => faces.dispose(), settled: () => faces.settled() }
+  return { create, dispose: () => faces.dispose(), settled: () => faces.settled(), bodyModel: (preset) => built[preset]?.bodyModel ?? null }
 }
