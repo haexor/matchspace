@@ -143,6 +143,8 @@ def update(scene, build, version=None, reason="pose chain changed") -> float:
         meta["motion"] = {"version": version, "previous": f"{PREVIOUS}/"}
         if "bodyCollision" in new_meta:
             meta["bodyCollision"] = new_meta["bodyCollision"]
+        else:
+            meta.pop("bodyCollision", None)
         atomic_write.write_json(scene / "meta.json", meta, trailing_newline=True, indent=2, ensure_ascii=False)
     figured = {e["id"] for e in meta["entities"] if e.get("kind") == "player" and e.get("figure")}
     if figured:     # the build knew only the team presets; these players wear a figure of their own (tools/body_girth.py)

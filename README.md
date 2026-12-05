@@ -216,9 +216,10 @@ its own browser (`playwright install chromium`) and the graphics of the machine.
   figure has a skeleton in every frame.
 - Body parts not through each other (`body_collision.py`, feature 026): each preset's template figure carries a body
   model, chains of tapered capsules fitted to the figure (`template_body.py`, `body_model.py`). At the end of the scene build
-  every player's motion is corrected so that no two parts that may not touch lie more than 1 cm in each other (leg against
-  leg, hand in the thigh, arm through the trunk or head). The correction is one smooth least-squares problem per stretch of
-  frames with an overlap (`collision_solver.py`): smallest change, smooth over time, bone lengths and joint limits kept,
+  every player's motion is corrected to reduce overlaps below 1 cm (leg against leg, hand in the thigh, arm through the trunk or head).
+  This is a target, not a guarantee: unresolved overlaps may remain; inspect `meta.bodyCollision.after` and `left`. The correction is one
+  smooth least-squares problem per stretch of frames with an overlap (`collision_solver.py`): smallest change, smooth over time, bone lengths
+  and joint limits are correction objectives; inspect `meta.bodyCollision.limitsHit` for the measured joint-limit interventions,
   a standing foot moves only as a whole for its whole stand. Frames away from an overlap stay exactly as they were.
   `meta.bodyCollision` reports before and after; `check_motion.py` checks the result (rule "Body part in body part").
   Run it on a built scene with `python tools/body_collision.py SCENE` (`--measure` only measures, `--dry-run` writes nothing).

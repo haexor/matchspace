@@ -171,7 +171,14 @@ def pair_depths(start, end, radius, f, i, j):
     flat = np.linalg.norm(n_best, axis=-1) < 0.5          # axes cross: push the segments' middles apart
     if flat.any():
         mid = (p0 + p1 - q0 - q1)[flat] / 2
-        n_best[flat] = mid / np.maximum(np.linalg.norm(mid, axis=-1, keepdims=True), 1e-9)
+        length = np.linalg.norm(mid, axis=-1, keepdims=True)
+        fallback = np.cross(p1[flat] - p0[flat], [0.0, 0.0, 1.0])
+        parallel = np.linalg.norm(fallback, axis=-1) < 1e-9
+        fallback[parallel] = np.cross(p1[flat][parallel] - p0[flat][parallel], [0.0, 1.0, 0.0])
+        degenerate = np.linalg.norm(fallback, axis=-1) < 1e-9
+        fallback[degenerate] = [1.0, 0.0, 0.0]
+        fallback /= np.maximum(np.linalg.norm(fallback, axis=-1, keepdims=True), 1e-9)
+        n_best[flat] = np.where(length > 1e-9, mid / np.maximum(length, 1e-9), fallback)
     return best, s_best, t_best, n_best
 
 

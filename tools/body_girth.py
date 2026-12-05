@@ -168,7 +168,24 @@ def save(folder, meta, figures, listing):
     atomic_write.write_json(Path(folder) / "meta.json", meta, trailing_newline=True, indent=2, ensure_ascii=False)
     changed = {e["id"] for e in meta["entities"] if e.get("kind") == "player" and e.get("figure") != figures.get(e["id"])}
     if changed:
-        body_collision.correct_step(folder, changed, listing)
+        def restore_figures():
+            for entity in meta["entities"]:
+                if entity["id"] not in changed:
+                    continue
+                previous = figures.get(entity["id"])
+                if previous is None:
+                    entity.pop("figure", None)
+                else:
+                    entity["figure"] = previous
+            atomic_write.write_json(Path(folder) / "meta.json", meta, trailing_newline=True, indent=2, ensure_ascii=False)
+        try:
+            corrected = body_collision.correct_step(folder, changed, listing)
+        except Exception:
+            restore_figures()
+            raise
+        if corrected is None:
+            restore_figures()
+            return set()
     return changed
 
 
