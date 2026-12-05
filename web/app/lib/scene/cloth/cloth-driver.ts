@@ -1,10 +1,10 @@
-// The cloth of a viewer page (025 T025): the page's ClothScene, loaded in the background (the engine is a WebAssembly module), the
+// The cloth of a viewer page (025 T025): the page's cloth (in a worker, cloth-worker-scene.ts), loaded in the background, the
 // figures that carry cloth (template.ts root.userData.cloth) and the switch. The page calls `figure` for each shown figure after setting
 // its pose and `advance` once per frame after all of them; until the engine is loaded, and when it fails, the kit stays bound. With a
 // `limit` only that many players largest on screen are simulated (cloth-lod.ts, US3); the others blend to the bound kit.
 import * as THREE from 'three'
-import type { ClothFigure, ClothPlayer } from './cloth-player'
-import { ClothScene } from './cloth-player'
+import type { ClothFigure, ClothPlayer, ClothScenes } from './cloth-player'
+import { createPageCloth } from './cloth-worker-scene'
 import { blendLevel, chooseSimulated, screenSizes } from './cloth-lod'
 
 export interface ClothDriver {
@@ -33,14 +33,14 @@ interface Entry {
 
 const hipsOf = (entry: Entry) => new THREE.Vector3().setFromMatrixPosition((entry.root.userData.cloth as ClothFigure).shirt.skeleton.bones[0]!.matrixWorld)
 
-export function createClothDriver({ on, onFailed, create = ClothScene.create, limit = Infinity, now = () => performance.now() / 1000 }: {
-  on: boolean, onFailed: (cause: unknown) => void, create?: () => Promise<ClothScene>,
+export function createClothDriver({ on, onFailed, create = createPageCloth, limit = Infinity, now = () => performance.now() / 1000 }: {
+  on: boolean, onFailed: (cause: unknown) => void, create?: () => Promise<ClothScenes>,
   /** At most this many players simulated (the largest on screen); without a camera at `advance` every shown player is. */
   limit?: number
   /** Wall clock (s) of the blends: they also run while the scene is paused. */
   now?: () => number
 }): ClothDriver {
-  let scene: ClothScene | null = null, disposed = false, enabled = on, chosen = new Set<number | string>(), last: number | null = null
+  let scene: ClothScenes | null = null, disposed = false, enabled = on, chosen = new Set<number | string>(), last: number | null = null
   const players = new Map<number | string, Entry>()
   /** The player's cloth simulated while it is wanted or still blending out; off at once when the player is hidden or the switch off. */
   const apply = (entry: Entry) => {

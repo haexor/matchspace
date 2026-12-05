@@ -92,7 +92,8 @@ export interface ClothOptions {
 // Measured on the shirt of the youth figure: at 5 iterations the solver did not converge (the hem sagged 1.5 cm at rest, edges 20 % off
 // their length); at 20 it holds. Inextensible edges with a stiff bend left a tube of fabric no room to swing (3 mm after a stop from 4 m/s);
 // a little give in the edges lets the hem swing 2 cm and settle, with 6.5 mm of sag at rest. Only the part with moving points is
-// simulated (simulatedPart): about 3 ms per step for 20 players.
+// simulated (simulatedPart): on the templates of 2026-12-05 about 1000 points per player (shirt 710, shorts 288), 1.5 ms per player and
+// step (Node and Chrome alike), which is why the viewer steps the cloth in a worker for at most 12 players (US3).
 export const CLOTH_DEFAULTS: ClothOptions = { iterations: 20, backStop: 0, backStopRadius: 0.3, bendCompliance: 1e-3, compliance: 1e-5, gravity: 1, damping: 0.1 }
 
 const LAYER = 0
@@ -108,7 +109,7 @@ let module: Promise<Jolt> | null = null
 function loadJolt(): Promise<Jolt> {
   module ??= (async () => {
     const init = (await import('jolt-physics/wasm')).default as unknown as (options?: object) => Promise<Jolt>
-    if (typeof window === 'undefined') return init()
+    if (typeof (globalThis as { process?: { versions?: { node?: string } } }).process?.versions?.node === 'string') return init() // Node (tests): the module finds its file
     const wasm = (await import('jolt-physics/jolt-physics.wasm.wasm?url')).default as string
     return init({ locateFile: () => wasm })
   })()
