@@ -8,6 +8,7 @@ from tests import helpers  # noqa: F401  (makes tools/ importable)
 from tests.helpers import standing
 import body_model
 import collision_solver as cs
+import collision_terms
 import pose_limits
 from synth_poses import I, NAMES, PARENT
 
@@ -91,6 +92,28 @@ class CrossingTest(unittest.TestCase):
         self.assertLess(np.abs(bones(self.after) - bones(self.before)).max(), 0.001)
         lean = np.maximum(cs.leans(self.before), pose_limits.MAX_LEAN) + 1e-3
         self.assertLessEqual(cs.limit_hits(self.after, lean), cs.limit_hits(self.before, lean))
+
+
+class JacobianTest(unittest.TestCase):
+    def test_the_overlap_rows_follow_their_finite_differences(self):
+        base = crossing()
+        k = body_model.scale(MODEL, base[:1])
+        rows = collision_terms.segment_rows(MODEL, base, k, PAIRS, cs.NEAR)
+        part = body_model.place(MODEL, base[:1], k).part
+        moving = collision_terms.movable(MODEL, set(part[rows[1]]) | set(part[rows[2]]))
+        lengths, lean = cs.player_lengths(base), np.maximum(cs.leans(base), pose_limits.MAX_LEAN) + 1e-3
+        none = {"l": np.zeros(len(base), bool), "r": np.zeros(len(base), bool)}
+        window = collision_terms.Window(MODEL, base, k, 1, len(base) - 1, moving, none, cs.WEIGHTS, rows,
+                                        np.full(len(rows[0]), cs.TARGET), lambda j, f: cs.limited(j, lengths, lean[f]))
+        rng = np.random.default_rng(1)
+        z, dz = rng.normal(0, 0.005, window.size), rng.normal(0, 1e-5, window.size)
+        n = len(window.f)
+        here, there = window.residuals(z)[:n], window.residuals(z + dz)[:n]
+        clear = (here > 0.05) & (there > 0.05)              # rows well inside an overlap in several frames (not at the hinge)
+        self.assertGreater(len(np.unique(window.f[clear])), 3)
+        predicted = (window.jacobian(z) @ dz)[:n]
+        miss = np.linalg.norm(predicted[clear] - (there - here)[clear]) / np.linalg.norm((there - here)[clear])
+        self.assertLess(miss, 0.2)          # the closest points are taken as fixed for a step: close, not exact
 
 
 class WindowEndTest(unittest.TestCase):

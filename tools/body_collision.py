@@ -123,6 +123,8 @@ def correct_scene(scene_dir, presets, only=None, dry_run=False, jobs=None, weigh
     meta.bodyCollision unless dry_run. weights: the solver's (collision_solver.WEIGHTS unless given). Raises ValueError if no player's
     preset has a body model."""
     start = time.perf_counter()
+    if not json.loads((Path(scene_dir) / "meta.json").read_text()).get("poses"):
+        raise CorrectionUnavailable("the scene has no poses")
     meta, players, joints, present = self_collision.load_poses(scene_dir)
     joints = np.where(present[:, :, None, None], joints, np.nan)
     tracks = track_file.read_tracks(scene_dir, meta, 0, meta["frames"])
@@ -212,7 +214,8 @@ def print_correction(report):
 
 
 class CorrectionUnavailable(ValueError):
-    """A required body model is absent; the optional correction step may be skipped before any writes."""
+    """Nothing to correct with (no poses, or no body model for the players); the optional correction step is skipped before any
+    writes."""
 
 
 def main(argv=None):
