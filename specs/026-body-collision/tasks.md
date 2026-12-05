@@ -125,7 +125,7 @@ Expected: every player is measured; the leg pairs are found; both places give th
   - return it from `describe`;
   - list it as `bodyModel` in `built_figures`.
   Add `template_body.py` to `FINGERPRINT_TOOLS` in `tools/template_preset.py`.
-- [ ] T014 [US1] Rebuild the five presets into `data/work/player-body` (outside nix develop, absolute `--out` and `--work`). Record the fit
+- [x] T014 [US1] Rebuild the five presets into `data/work/player-body` (outside nix develop, absolute `--out` and `--work`). Record the fit
   per preset and part in `checks.md`. If a part misses SC-007, adjust the fit (percentile, bands) before going on.
 - [x] T015 [US1] Create `tools/body_model.py` ([contract body-model](contracts/body-model.md), research R3, R8, R10):
   - `load(listing, preset)`;
