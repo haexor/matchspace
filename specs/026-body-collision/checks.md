@@ -111,4 +111,54 @@ Clips for the owner (local, `data/work/body-collision/`, before | after, four ca
 - `hand-opponent-15.mp4`: hand 8.2 cm in the own thigh.
 Hands at the head do not occur in the demo scene (no hand against head over 1 cm before the correction). Owner's verdict: pending.
 
+## Scenes corrected on main (2026-12-05)
+
+After PR #72, the 15 current real scenes corrected with `tools/body_collision.py` on main's code and presets. The poses before are kept
+locally as `poses.before-body-collision`, meta as `meta.before-body-collision.json`. Left alone: the older comparison states (`-alt`,
+`-alt3`, `-alt4`, `-018`), the synthetic games and `pose-test`. On the demo scene the numbers differ slightly from the US2 copy (20 left
+instead of 19, bone lengths 1.3 mm instead of 0.5 mm): main measures after rounding the stored poses to millimetres.
+
+| Scene | Player-frames | Over 1 cm before | After | Frame change 99 % / largest | Slip before → after (m/s) | Limits before → after | Time |
+|---|---|---|---|---|---|---|---|
+| nah-ki | 5000 | 1748 | 20 | 1.1 / 8.2 cm | 0.256 → 0.259 | 0 → 21 | 31 s |
+| nah-foto | 5000 | 1001 | 0 | 0.2 / 2.9 cm | 0.117 → 0.117 | 0 → 0 | 13 s |
+| nah-eigen | 5000 | 1001 | 0 | 0.2 / 2.9 cm | 0.117 → 0.117 | 0 → 0 | 12 s |
+| nah2-ki | 6259 | 1536 | 14 | 0.7 / 6.2 cm | 0.128 → 0.128 | 6 → 10 | 36 s |
+| nah2-foto | 6279 | 1555 | 15 | 0.7 / 6.2 cm | 0.142 → 0.145 | 6 → 10 | 37 s |
+| wurf-ki | 4767 | 857 | 10 | 0.2 / 7.1 cm | 0.136 → 0.136 | 0 → 1 | 15 s |
+| wurf-foto | 4977 | 967 | 10 | 0.3 / 7.1 cm | 0.140 → 0.140 | 0 → 1 | 15 s |
+| wurf-eigen | 4767 | 850 | 10 | 0.2 / 7.1 cm | 0.136 → 0.136 | 0 → 1 | 13 s |
+| 705 | 12778 | 1950 | 18 | 0.6 / 7.2 cm | 0.123 → 0.123 | 0 → 8 | 101 s |
+| 705-eigen | 13470 | 2590 | 8 | 0.6 / 5.9 cm | 0.131 → 0.131 | 1 → 4 | 96 s |
+| 722 | 12500 | 1763 | 20 | 0.6 / 8.0 cm | 0.138 → 0.138 | 1 → 11 | 72 s |
+| 722-eigen | 13289 | 2265 | 12 | 0.5 / 5.2 cm | 0.161 → 0.164 | 2 → 8 | 65 s |
+| 4928-eigen | 24018 | 5903 | 53 | 0.6 / 8.6 cm | 0.124 → 0.125 | 51 → 49 | 343 s |
+| 4928-koerper | 24037 | 6142 | 72 | 0.7 / 10.3 cm | 0.128 → 0.129 | 45 → 31 | 305 s |
+| 4928-luft | 24037 | 5919 | 57 | 0.6 / 10.2 cm | 0.125 → 0.125 | 48 → 27 | 333 s |
+| **all** | 166,178 | 36,047 | 319 (0.19 %) | | | | |
+
 ## Viewer (US3)
+
+Template figures with a body model are drawn without the viewer's skull check (`skullFor` in `template.ts`); the fallback figure keeps it.
+
+Figure check (`tools/viewer_shot.py --penetration --step 1`), demo scene, every frame:
+
+| | Original poses, viewer of main | Corrected, viewer of main (skull check) | Corrected, this viewer (no skull check) |
+|---|---|---|---|
+| figure-frames with body parts in each other over 1 cm | 1748 of 5000 | 20 | 20 |
+| garment check: frames of body outside the garments | 57 (6 figures over 1 %) | 61 (6) | 61 (6) |
+| shorts out of the shirt | 3 figures over 1 % | 3 | 3 |
+
+The viewer counts the same 20 as the build (same pairs, same depths). Without the skull check the garment check is the same frame for frame;
+the correction itself adds 4 garment frames (boots and socks at the calf, 4 figures, out of 5000 figure-frames). SC-008: the 20 left are
+the build's misses (SC-001), not the viewer's.
+
+Frame time (`viewer_shot.py --headed --no-vsync --frame-time --windows 5`, demo scene, 1200×800, alternating runs). The NVIDIA GPU was not
+usable (driver and kernel module out of step until a restart), so on Intel UHD 770:
+
+| | Run 1 | Run 2 |
+|---|---|---|
+| viewer of main (skull check) | 53.3 ms | 53.6 ms |
+| this viewer (no skull check) | 53.2 ms | 51.9 ms |
+
+The frame time does not rise (SC-008).

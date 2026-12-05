@@ -166,6 +166,10 @@ computed before and after (SC-003).
 `tools/check_motion.py` measures self-collision with the same model (rule "Body part in body part"), so the build's final check reports
 it (FR-004). The viewer reads the body model from `presets.json` and measures in its figure check (US1, US3).
 
+The viewer no longer corrects template figures with a body model: `template.ts` passes no skull for them (`skullFor`), as the build
+has already corrected the poses. `head-clearance.ts` and the skull in `pose-driver.ts` stay for the fallback figure (`avatar.js`)
+and for presets built before the body model, which have none.
+
 **Rationale**: the girth class, and with it the body model, is known only after the scene build; a tool on a built scene can run at both
 points, and on scenes built before (FR-012). The arm correction today runs inside the pose chain; moving it out loses nothing, the poses
 are final there.
