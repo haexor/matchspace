@@ -253,17 +253,17 @@ not higher.
 
 ### Tests for User Story 3
 
-- [ ] T036 [P] [US3] Test in `web/app/lib/scene/template.test.ts` (or the existing template tests): a template figure is attached without
+- [x] T036 [P] [US3] Test in `web/app/lib/scene/template.test.ts` (or the existing template tests): a template figure is attached without
   a skull (`AttachOptions.skull` null). The previous figure (`avatar.js`, the fallback while no template is built) keeps its skull check:
   it has no body model.
 
 ### Implementation for User Story 3
 
-- [ ] T037 [US3] In `web/app/lib/scene/template.ts`, stop measuring and passing the skull for template figures. Remove whatever is then
+- [x] T037 [US3] In `web/app/lib/scene/template.ts`, stop measuring and passing the skull for template figures. Remove whatever is then
   unused in `pose-driver.ts`. Keep `head-clearance.ts` for `avatar.js`, and note that in research R7.
-- [ ] T038 [US3] Run the viewer's figure check on the corrected demo scene (`tools/viewer_shot.py --penetration`) and measure the frame
+- [x] T038 [US3] Run the viewer's figure check on the corrected demo scene (`tools/viewer_shot.py --penetration`) and measure the frame
   time before and after on the same machine. Record both in `checks.md` (SC-008).
-- [ ] T039 [US3] Run all tests, lint and typecheck. Open the PR for US3 with numbers only.
+- [x] T039 [US3] Run all tests, lint and typecheck. Open the PR for US3 with numbers only.
 
 **Checkpoint**: the viewer draws the corrected body without a second correction.
 
@@ -271,11 +271,11 @@ not higher.
 
 ## Phase 6: Polish & Cross-Cutting Concerns
 
-- [ ] T040 [P] README: a section on the body model and the body collision tool:
+- [x] T040 [P] README: a section on the body model and the body collision tool:
   - where it runs in the scene pipeline (end of the build, the girth step);
   - how to measure a scene;
   - the rule "Body part in body part" of `check_motion`.
-- [ ] T041 Check that every new or touched file stays under 500 lines, that no file holds local absolute paths, and that `specs/026-body-collision/`
+- [x] T041 Check that every new or touched file stays under 500 lines, that no file holds local absolute paths, and that `specs/026-body-collision/`
   records all numbers.
 
 ---

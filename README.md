@@ -223,6 +223,8 @@ its own browser (`playwright install chromium`) and the graphics of the machine.
   a standing foot moves only as a whole for its whole stand. Frames away from an overlap stay exactly as they were.
   `meta.bodyCollision` reports before and after; `check_motion.py` checks the result (rule "Body part in body part").
   Run it on a built scene with `python tools/body_collision.py SCENE` (`--measure` only measures, `--dry-run` writes nothing).
+  It runs again for the players whose figure `body_girth.py` or `motion_update.py` changes. The viewer draws these poses without a
+  correction of its own and counts the same overlaps in its figure check (`viewer_shot.py --penetration`).
 - Balance: How far a player leans towards the camera or away from it, a camera cannot see.
   This lean is chosen so that he does not fall over: centre of mass above the standing feet, shifted by
   what acceleration and cornering require (`pose_limits.balance_depth`). The distance to the camera
