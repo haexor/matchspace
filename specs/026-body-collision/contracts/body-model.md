@@ -57,8 +57,9 @@ For a player with joint positions `P` (20 joints) in one frame:
    joint of the data), each point as (left, up, forward) in the head frame (up: neck → head;
    forward: towards the nose, square to up; left: up × forward). Its radius is `radius × k`. Template figures keep their head at the
    figure's scale (only the fallback figure without a template enlarges the head of small players).
-5. The depth of a pair is the largest over the two parts' segments of `r_a + r_b − d`, where `d` is the closest distance of the two
-   segments' axes (a sphere is an axis of length 0) and `r_a`, `r_b` are each segment's radius interpolated at its closest point.
+5. The depth of a pair is the largest over the two parts' segments and all tied closest-point pairs of `r_a + r_b − d`, where `d` is
+   the closest distance of the two segments' axes (a sphere is an axis of length 0) and `r_a`, `r_b` are each segment's radius
+   interpolated at that closest point. This makes the result independent of which tied points a closest-segment routine returns.
 
 Python and TypeScript implement steps 1–5 with the same formulas; `tests/fixtures/body-model.json` holds joints, a model and the expected
 depths, and both test suites check them.

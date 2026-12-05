@@ -23,7 +23,7 @@ def listing(path=None):
     return json.loads(Path(path or LISTING).read_text())
 
 
-def measure_joints(meta, players, joints, present, presets, tolerance=TOLERANCE):
+def measure_joints(meta, players, joints, present, presets, tolerance=TOLERANCE, fit_joints=None):
     """The measure for the players (entities) with their joints (T, P, 20, 3) and presence (T, P). Returns (report, deepest overlap per
     frame and player (T, P; NaN where not measured), the pair of that overlap per frame and player (T, P; '' where none))."""
     T, P = present.shape
@@ -43,7 +43,8 @@ def measure_joints(meta, players, joints, present, presets, tolerance=TOLERANCE)
             continue
         j = joints[here, p]
         pairs = body_model.forbidden(model)
-        placed = body_model.place(model, j, body_model.scale(model, j))
+        fit = fit_joints[p] if fit_joints is not None else j[0]
+        placed = body_model.place(model, j, body_model.scale(model, fit[None]))
         depth = body_model.depths(placed, pairs)
         worst = depth.argmax(axis=1)
         deepest[here, p] = depth.max(axis=1)
@@ -57,6 +58,29 @@ def measure_joints(meta, players, joints, present, presets, tolerance=TOLERANCE)
         report["total"]["overlapping"] += int(over.sum())
         report["total"]["measured"] += int(len(here))
     return report, deepest, pair_of
+
+
+def first_pose_joints(scene_dir, meta):
+    """The first posed joints per player in a scene, without loading the rest of the clip."""
+    scene_dir = Path(scene_dir)
+    poses = meta["poses"]
+    players = [e for e in meta["entities"] if e["kind"] == "player"]
+    names = poses["skeleton"]["joints"]
+    count = len(names)
+    first = np.full((len(players), count, 3), np.nan, dtype=np.float32)
+    missing_players = np.ones(len(players), dtype=bool)
+    for k in range(poses["chunks"]):
+        raw = np.fromfile(scene_dir / poses["path"].format(chunk=f"{k:03d}"), "<i2")
+        raw = raw.reshape(-1, len(players), count, 3)
+        valid = (raw != poses["missing"]).all(axis=(2, 3))
+        for p in np.flatnonzero(missing_players):
+            frames = np.flatnonzero(valid[:, p])
+            if len(frames):
+                first[p] = raw[frames[0], p].astype(np.float32) * poses["scale"]
+                missing_players[p] = False
+        if not missing_players.any():
+            break
+    return first
 
 
 def load_poses(scene_dir):

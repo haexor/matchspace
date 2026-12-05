@@ -79,7 +79,9 @@ export function limbFrame(at: (name: string) => V, part: Pick<BodyPart, 'from' |
   const front = chain === LEG ? cross(unit(sub(at('lHip'), at('rHip'))), up) : cross(unit(sub(at('lShoulder'), at('rShoulder'))), up)
   const sign = chain === LEG ? 1 : -1
   const axis = unit(sub(at(part.to!), at(part.from!)))
-  const forward = unit(square(add(mul(unit(out), w * sign), mul(front, 1 - w)), axis))
+  let bent = mul(unit(out), sign)
+  if (dot(bent, front) < 0) bent = mul(bent, -1)
+  const forward = unit(square(add(mul(bent, w), mul(front, 1 - w)), axis))
   return [forward, cross(axis, forward)]
 }
 
@@ -156,6 +158,21 @@ function closest(p0: V, p1: V, q0: V, q1: V): { s: number, t: number, d: number 
   return { s, t, d: norm(sub(add(p0, mul(d1, s)), add(q0, mul(d2, t)))) }
 }
 
+/** Closest pairs including endpoint projections, which cover the tied minimum interval for parallel axes. */
+function closestTies(p0: V, p1: V, q0: V, q1: V): Array<{ s: number, t: number, d: number }> {
+  const best = closest(p0, p1, q0, q1), d1 = sub(p1, p0), d2 = sub(q1, q0)
+  const a = dot(d1, d1), e = dot(d2, d2), candidates = [best]
+  for (const s of [0, 1]) {
+    const point = add(p0, mul(d1, s)), t = e > 1e-12 ? Math.min(1, Math.max(0, dot(sub(point, q0), d2) / e)) : 0
+    candidates.push({ s, t, d: norm(sub(point, add(q0, mul(d2, t)))) })
+  }
+  for (const t of [0, 1]) {
+    const point = add(q0, mul(d2, t)), s = a > 1e-12 ? Math.min(1, Math.max(0, dot(sub(point, p0), d1) / a)) : 0
+    candidates.push({ s, t, d: norm(sub(add(p0, mul(d1, s)), point)) })
+  }
+  return candidates.filter((candidate) => candidate.d <= best.d + 1e-9)
+}
+
 /** Depth of each pair of parts in one frame: the largest over their segments (contract step 5). */
 export function depths(placed: Placed, pairs: ReadonlyArray<readonly [number, number]>): Float64Array {
   const v = (arr: Float64Array, i: number): V => [arr[3 * i]!, arr[3 * i + 1]!, arr[3 * i + 2]!]
@@ -164,10 +181,12 @@ export function depths(placed: Placed, pairs: ReadonlyArray<readonly [number, nu
   pairs.forEach(([a, b], k) => {
     for (const i of segments(a)) {
       for (const j of segments(b)) {
-        const { s, t, d } = closest(v(placed.start, i), v(placed.end, i), v(placed.start, j), v(placed.end, j))
-        const ri = placed.radius[2 * i]! + s * (placed.radius[2 * i + 1]! - placed.radius[2 * i]!)
-        const rj = placed.radius[2 * j]! + t * (placed.radius[2 * j + 1]! - placed.radius[2 * j]!)
-        out[k] = Math.max(out[k]!, ri + rj - d)
+        const tied = closestTies(v(placed.start, i), v(placed.end, i), v(placed.start, j), v(placed.end, j))
+        for (const { s, t, d } of tied) {
+          const ri = placed.radius[2 * i]! + s * (placed.radius[2 * i + 1]! - placed.radius[2 * i]!)
+          const rj = placed.radius[2 * j]! + t * (placed.radius[2 * j + 1]! - placed.radius[2 * j]!)
+          out[k] = Math.max(out[k]!, ri + rj - d)
+        }
       }
     }
   })

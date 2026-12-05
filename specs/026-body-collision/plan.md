@@ -10,9 +10,10 @@ One body model per preset, one measurement over all pairs of body parts that may
 overlaps over a player's whole motion. It replaces the arm-only corrections of today.
 
 **Body model** (research R2, R3): built with each template. Per preset:
-- a tapered capsule per limb part (upper arm, forearm, hand, thigh, shin, foot);
+- a chain of tapered capsules per limb part (upper arm, forearm, hand, thigh, shin, foot), with stations fitted at the adopted 70th percentile
+  (60th for the head);
 - three capsules across the trunk (pelvis, waist, chest);
-- a sphere for the head.
+- an upright capsule chain around the head, anchored at the neck.
 
 All of them are fitted to the template's body mesh. They are stored with the preset and placed on a player exactly as the viewer fits the
 figure (scale from the leg, limb parts between the player's own joints). The contact table allows only parts that meet at a joint to

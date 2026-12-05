@@ -14,7 +14,8 @@ One measure, three places that show it. Fields: [data-model.md](../data-model.md
 ## On a built scene (`tools/body_collision.py SCENE --measure`)
 
 Prints per player the pairs with frames and deepest overlap, and the totals; with `--json FILE` writes the measure as JSON (fields of the
-data model). Exit 0 whatever it finds (a measure never blocks).
+data model). Exit 0 when a measurement completes, whatever it finds (a measure never blocks). Exit 1 when the scene or presets listing is
+unreadable, or no player's preset has a body model; exit 2 for wrong arguments.
 
 ## In the viewer's figure check (`window.__figureCheck`)
 

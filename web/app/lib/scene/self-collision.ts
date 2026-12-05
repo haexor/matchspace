@@ -30,9 +30,13 @@ export function selfCollisionMeter(model: BodyModel) {
   const frames = new Map<number, { frames: number, deepest: number }>()
   let k: number | null = null, measured = 0, overlapping = 0
   return {
+    /** Fix scale on the figure's first setPose call, even when that frame is not sampled for measurement. */
+    initialize(P: readonly Point[], J: JointIndex): void {
+      k ??= scaleOf(model, P, J)
+    },
     /** One frame's pose (the joints setPose received). */
     measure(P: readonly Point[], J: JointIndex): void {
-      k ??= scaleOf(model, P, J) // the figure is fitted once, on its first posed frame
+      k ??= scaleOf(model, P, J) // fallback for callers that do not initialize explicitly
       const d = depths(place(model, P, J, k), pairs)
       measured++
       let over = false

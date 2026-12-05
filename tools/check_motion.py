@@ -142,20 +142,22 @@ def load(folder, start=None, end=None):
     return meta, a, pos, present, joints
 
 
-def body_rule(meta, players, joints, present, presets):
-    """The rule "Body part in body part": (violations (T, P), deepest overlap in cm, the pair per frame and player, players skipped), or
-    None without a presets listing."""
+def body_rule(meta, players, joints, present, presets, fit_joints=None):
+    """The body collision rule: violations, depths in cm, labels, skipped players and measured player-frame count."""
     if not presets:
         return None
-    report, deepest, pairs = self_collision.measure_joints(meta, players, joints, present, presets)
+    report, deepest, pairs = self_collision.measure_joints(meta, players, joints, present, presets, fit_joints=fit_joints)
     with np.errstate(invalid="ignore"):
-        return np.nan_to_num(deepest, nan=-1.0) > self_collision.TOLERANCE, deepest * 100, pairs, report["skipped"]
+        return (np.nan_to_num(deepest, nan=-1.0) > self_collision.TOLERANCE, deepest * 100, pairs,
+                report["skipped"], report["total"]["measured"])
 
 
 def presets_listing(path=None):
     try:
         return self_collision.listing(path)
     except FileNotFoundError:
+        if path is not None:
+            raise
         return None
 
 
@@ -164,7 +166,7 @@ def check(folder, start=None, end=None, presets=None):
     fps, entities = meta["fps"], meta["entities"]
     players = [i for i, e in enumerate(entities) if e["kind"] == "player"]
     found = {}     # rule -> (frames, players) bool
-    labels, notes = {}, []
+    labels, notes, denominators = {}, [], {}
     presets = presets_listing() if presets is None else presets
 
     xy = pos[:, players, :2]
@@ -229,9 +231,12 @@ def check(folder, start=None, end=None, presets=None):
         with np.errstate(invalid="ignore"):
             lean, _ = balance(j, n, np.where(here[..., None], xy, np.nan), fps)
             found["Balance"] = np.nan_to_num(lean) > 0.30
-        body = body_rule(meta, [entities[i] for i in players], j, here, presets)
+        fit_joints = self_collision.first_pose_joints(folder, meta) if presets is not None else None
+        body = body_rule(meta, [entities[i] for i in players], j, here, presets, fit_joints)
         if body is not None:
-            found["Body part in body part"], values["Body part in body part"], labels["Body part in body part"], skipped = body
+            (found["Body part in body part"], values["Body part in body part"], labels["Body part in body part"], skipped,
+             measured_body_frames) = body
+            denominators["Body part in body part"] = measured_body_frames
             notes += [f"no body model for {s['id']} (preset {s['preset']})" for s in skipped]
         else:
             notes.append("Body part in body part not checked: no presets listing with body models (tools/template_build.py)")
@@ -242,7 +247,8 @@ def check(folder, start=None, end=None, presets=None):
     edge[0] = False
     for k in found:
         found[k] = found[k] & (edge if k in ("Speed", "Jump", "Acceleration", "Body turn", "Bone spin") else here)
-    return {"meta": meta, "first": first, "players": players, "present": here, "found": found, "values": values, "labels": labels, "notes": notes}
+    return {"meta": meta, "first": first, "players": players, "present": here, "found": found, "values": values,
+            "labels": labels, "notes": notes, "denominators": denominators}
 
 
 def report(result, listing=6):
@@ -257,7 +263,8 @@ def report(result, listing=6):
             continue
         bad = found[rule]
         any_bad |= bad
-        line = f"  {rule:22s} {int(bad.sum()):7d} player frames ({bad.sum() / max(total, 1):6.2%}), {int(bad.any(axis=0).sum()):2d} players"
+        denominator = result.get("denominators", {}).get(rule, total)
+        line = f"  {rule:22s} {int(bad.sum()):7d} player frames ({bad.sum() / max(denominator, 1):6.2%}), {int(bad.any(axis=0).sum()):2d} players"
         if bad.any() and listing:
             v = np.where(bad, np.nan_to_num(values[rule]), -np.inf)
             worst = []
@@ -284,4 +291,9 @@ if __name__ == "__main__":
     a = ap.parse_args()
     if len(a.window) not in (0, 2):
         ap.error("give START_S and END_S only together")
-    report(check(a.match_dir, *a.window, presets=presets_listing(a.presets) if a.presets else None), a.listing)
+    try:
+        result = check(a.match_dir, *a.window, presets=presets_listing(a.presets) if a.presets else None)
+    except (OSError, ValueError) as err:
+        print(f"could not read presets listing: {err}", file=sys.stderr)
+        sys.exit(1)
+    report(result, a.listing)

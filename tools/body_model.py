@@ -14,7 +14,7 @@ from itertools import combinations
 
 import numpy as np
 
-from segment_geometry import segment_distance
+from segment_geometry import segment_distance_candidates
 from synth_poses import I
 
 # Parts that meet at a joint and may touch (research R10); every other pair is checked.
@@ -98,7 +98,9 @@ def limb_frame(j, part):
         sign, front = 1.0, np.cross(_unit(j[:, I["lHip"]] - j[:, I["rHip"]]), up)
     else:
         sign, front = -1.0, np.cross(_unit(j[:, I["lShoulder"]] - j[:, I["rShoulder"]]), up)
-    forward = w * sign * _unit(out) + (1 - w) * front
+    bent = sign * _unit(out)
+    bent = np.where((bent * front).sum(axis=-1, keepdims=True) < 0, -bent, bent)
+    forward = w * bent + (1 - w) * front
     axis = _unit(j[:, I[part["to"]]] - j[:, I[part["from"]]])
     forward = _unit(forward - axis * np.sum(forward * axis, axis=-1, keepdims=True))
     return forward, np.cross(axis, forward)
@@ -158,12 +160,18 @@ def depths(placed, pairs):
                 which.append(k)
     i, j = np.asarray([p[0] for p in seg_pairs], int), np.asarray([p[1] for p in seg_pairs], int)
     p0, p1, q0, q1 = placed.start[:, i], placed.end[:, i], placed.start[:, j], placed.end[:, j]
-    cp, cq, d = segment_distance(p0, p1, q0, q1)
-    s, t = _share(cp, p0, p1), _share(cq, q0, q1)
-    ri = placed.radius[i, 0] + s * (placed.radius[i, 1] - placed.radius[i, 0])
-    rj = placed.radius[j, 0] + t * (placed.radius[j, 1] - placed.radius[j, 0])
+    candidates, d = segment_distance_candidates(p0, p1, q0, q1)
+    candidate_depths = []
+    for cp, cq in candidates:
+        candidate_distance = np.linalg.norm(cp - cq, axis=-1)
+        valid = candidate_distance <= d + 1e-9
+        s, t = _share(cp, p0, p1), _share(cq, q0, q1)
+        ri = placed.radius[i, 0] + s * (placed.radius[i, 1] - placed.radius[i, 0])
+        rj = placed.radius[j, 0] + t * (placed.radius[j, 1] - placed.radius[j, 0])
+        candidate_depths.append(np.where(valid, ri + rj - candidate_distance, -np.inf))
+    pair_depth = np.maximum.reduce(candidate_depths)
     out = np.full((placed.start.shape[0], len(pairs)), -np.inf)
-    np.maximum.at(out.T, np.asarray(which), (ri + rj - d).T)
+    np.maximum.at(out.T, np.asarray(which), pair_depth.T)
     return out
 
 
