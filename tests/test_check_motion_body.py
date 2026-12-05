@@ -12,7 +12,7 @@ from synth_poses import I
 class BodyRuleTest(unittest.TestCase):
     def test_crossing_thighs_count_and_the_pair_is_named(self):
         joints = np.stack([crossing(6, [2, 3]), apart(6)], axis=1)
-        found, value, pairs, skipped = check_motion.body_rule({"teams": {}}, [{"id": "own-1", "team": "own"}, {"id": "own-2", "team": "own"}],
+        found, value, pairs, skipped, measured = check_motion.body_rule({"teams": {}}, [{"id": "own-1", "team": "own"}, {"id": "own-2", "team": "own"}],
                                                               joints, np.ones((6, 2), bool), LISTING)
         self.assertEqual(found[:, 0].tolist(), [False, False, True, True, False, False])
         self.assertFalse(found[:, 1].any())
