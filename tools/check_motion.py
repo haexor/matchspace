@@ -16,11 +16,13 @@ Counted are frames per player in which a rule is violated:
     Trunk twist    shoulders twisted more than 60° against the pelvis
     Body turn      pelvis turns faster than 720°/s
     Bone spin      a bone turns faster than 2000°/s
-    Arm in trunk   forearm or hand more than 3 cm deep inside the own torso (elliptic cylinder around the pelvis–neck line, tools/pose_selfcontact.py)
+    Body part in body part
+                   two parts of the player that may not touch overlap by more than 1 cm (the body model of the player's preset,
+                   tools/self_collision.py); the listing names the pair
     Floating       both feet more than 15 cm above the grass for longer than 0.6 s
 
 Usage:
-    .venv/bin/python tools/check_motion.py MATCH_DIR [START_S END_S] [--listing N]
+    .venv/bin/python tools/check_motion.py MATCH_DIR [START_S END_S] [--listing N] [--presets PRESETS.json]
 
 Prints per rule the number of player frames and the worst spots (player, second) so they can
 be looked at in the viewer: ?match=...&t=SECOND&mode=follow&player=PLAYER
@@ -34,15 +36,14 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
-import pose_selfcontact  # noqa: E402
+import self_collision  # noqa: E402
 import scene_util  # noqa: E402
 from scene_util import unit  # noqa: E402
 import track_file  # noqa: E402
 
 DEG = np.pi / 180
 MAX_SPEED, MAX_ACCEL, MAX_STEP = 9.0, 9.0, 0.5
-ARM_IN_TORSO = 0.03          # m: how deep an arm may reach into the torso
-RULES = ("Speed", "Acceleration", "Jump", "Bone length", "Ground", "Knee", "Hip", "Neck", "Trunk twist", "Body turn", "Bone spin", "Floating", "Balance", "Arm in trunk")
+RULES = ("Speed", "Acceleration", "Jump", "Bone length", "Ground", "Knee", "Hip", "Neck", "Trunk twist", "Body turn", "Bone spin", "Floating", "Balance", "Body part in body part")
 MASS = (("pelvis", "neck", 0.50), ("head", "head", 0.08), ("lShoulder", "lElbow", 0.027), ("rShoulder", "rElbow", 0.027), ("lElbow", "lWrist", 0.022),
         ("rElbow", "rWrist", 0.022), ("lHip", "lKnee", 0.10), ("rHip", "rKnee", 0.10), ("lKnee", "lAnkle", 0.047), ("rKnee", "rAnkle", 0.047),
         ("lAnkle", "lToe", 0.014), ("rAnkle", "rToe", 0.014))     # body parts: from, to, share of the mass
@@ -141,11 +142,30 @@ def load(folder, start=None, end=None):
     return meta, a, pos, present, joints
 
 
-def check(folder, start=None, end=None):
+def body_rule(meta, players, joints, present, presets):
+    """The rule "Body part in body part": (violations (T, P), deepest overlap in cm, the pair per frame and player, players skipped), or
+    None without a presets listing."""
+    if not presets:
+        return None
+    report, deepest, pairs = self_collision.measure_joints(meta, players, joints, present, presets)
+    with np.errstate(invalid="ignore"):
+        return np.nan_to_num(deepest, nan=-1.0) > self_collision.TOLERANCE, deepest * 100, pairs, report["skipped"]
+
+
+def presets_listing(path=None):
+    try:
+        return self_collision.listing(path)
+    except FileNotFoundError:
+        return None
+
+
+def check(folder, start=None, end=None, presets=None):
     meta, first, pos, present, joints = load(folder, start, end)
     fps, entities = meta["fps"], meta["entities"]
     players = [i for i, e in enumerate(entities) if e["kind"] == "player"]
     found = {}     # rule -> (frames, players) bool
+    labels, notes = {}, []
+    presets = presets_listing() if presets is None else presets
 
     xy = pos[:, players, :2]
     here = present[:, players]
@@ -209,16 +229,20 @@ def check(folder, start=None, end=None):
         with np.errstate(invalid="ignore"):
             lean, _ = balance(j, n, np.where(here[..., None], xy, np.nan), fps)
             found["Balance"] = np.nan_to_num(lean) > 0.30
-        inner = np.stack([pose_selfcontact.penetration(j[:, k]) for k in range(j.shape[1])], axis=1).max(axis=2)      # deepest arm in the torso (m)
-        found["Arm in trunk"] = inner > ARM_IN_TORSO
-        values.update({"Arm in trunk": inner * 100, "Bone length": dev, "Ground": low, "Knee": knee / DEG, "Hip": hip / DEG, "Neck": neck / DEG, "Trunk twist": twist / DEG,
+        body = body_rule(meta, [entities[i] for i in players], j, here, presets)
+        if body is not None:
+            found["Body part in body part"], values["Body part in body part"], labels["Body part in body part"], skipped = body
+            notes += [f"no body model for {s['id']} (preset {s['preset']})" for s in skipped]
+        else:
+            notes.append("Body part in body part not checked: no presets listing with body models (tools/template_build.py)")
+        values.update({"Bone length": dev, "Ground": low, "Knee": knee / DEG, "Hip": hip / DEG, "Neck": neck / DEG, "Trunk twist": twist / DEG,
                        "Body turn": turn / DEG, "Bone spin": spin / DEG, "Floating": feet, "Balance": np.nan_to_num(lean)})
     # transitions at the start and end of presence do not count
     edge = here & np.roll(here, 1, axis=0)
     edge[0] = False
     for k in found:
         found[k] = found[k] & (edge if k in ("Speed", "Jump", "Acceleration", "Body turn", "Bone spin") else here)
-    return {"meta": meta, "first": first, "players": players, "present": here, "found": found, "values": values}
+    return {"meta": meta, "first": first, "players": players, "present": here, "found": found, "values": values, "labels": labels, "notes": notes}
 
 
 def report(result, listing=6):
@@ -233,17 +257,21 @@ def report(result, listing=6):
             continue
         bad = found[rule]
         any_bad |= bad
-        line = f"  {rule:15s} {int(bad.sum()):7d} player frames ({bad.sum() / max(total, 1):6.2%}), {int(bad.any(axis=0).sum()):2d} players"
+        line = f"  {rule:22s} {int(bad.sum()):7d} player frames ({bad.sum() / max(total, 1):6.2%}), {int(bad.any(axis=0).sum()):2d} players"
         if bad.any() and listing:
             v = np.where(bad, np.nan_to_num(values[rule]), -np.inf)
             worst = []
             for k in np.argsort(-v.max(axis=0))[:listing]:
                 if np.isfinite(v[:, k].max()):
                     f = int(v[:, k].argmax())
-                    worst.append(f"{ids[k]} {(result['first'] + f) / fps:.1f}s ({v[f, k]:.1f})")
+                    label = result.get("labels", {}).get(rule)
+                    extra = f", {label[f, k]}" if label is not None and label[f, k] else ""
+                    worst.append(f"{ids[k]} {(result['first'] + f) / fps:.1f}s ({v[f, k]:.1f}{extra})")
             line += "  worst: " + ", ".join(worst)
         print(line)
     print(f"  at least one rule violated: {int(any_bad.sum())} player frames ({any_bad.sum() / max(total, 1):.2%})")
+    for note in result.get("notes", []):
+        print(f"  note: {note}")
     return any_bad
 
 
@@ -252,7 +280,8 @@ if __name__ == "__main__":
     ap.add_argument("match_dir")
     ap.add_argument("window", nargs="*", metavar="START_S END_S")
     ap.add_argument("--listing", type=int, default=6)
+    ap.add_argument("--presets", help="presets listing with the body models (default web/models/player/presets.json)")
     a = ap.parse_args()
     if len(a.window) not in (0, 2):
         ap.error("give START_S and END_S only together")
-    report(check(a.match_dir, *a.window), a.listing)
+    report(check(a.match_dir, *a.window, presets=presets_listing(a.presets) if a.presets else None), a.listing)
