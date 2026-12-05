@@ -23,7 +23,7 @@ is stored in the template's rest space but expressed relative to that skeleton, 
 | `share` | `[start, end]` along `from` → `to` | start < end |
 | `radius` | `[at start, at end]` (m, template size) | > 0; a capsule has both equal |
 | `frame` | trunk parts: `height` (share between pelvis and neck), `left` and `right` (shares of the half-width there, between hip and shoulder half-width), `forward` (m, template size) | only for trunk parts |
-| `centre` | head: offset from the head joint as (left, up, forward) in the head frame (m, template size) | only for the head |
+| `centre` | head: offset from the neck joint as (left, up, forward) in the head frame (m, template size) | only for the head |
 
 ## Placed part (per player and frame, computed, not stored)
 

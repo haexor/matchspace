@@ -58,6 +58,16 @@
     "radius": [
      0.06,
      0.06
+    ],
+    "offset": [
+     [
+      0.02,
+      0.0
+     ],
+     [
+      0.02,
+      0.0
+     ]
     ]
    },
    {
@@ -142,6 +152,16 @@
     "radius": [
      0.06,
      0.06
+    ],
+    "offset": [
+     [
+      0.02,
+      0.0
+     ],
+     [
+      0.02,
+      0.0
+     ]
     ]
    },
    {
@@ -217,14 +237,15 @@
    {
     "name": "head",
     "kind": "sphere",
-    "centre": [
-     0.01,
-     0.02,
-     0.03
-    ],
     "radius": [
-     0.1,
      0.1
+    ],
+    "points": [
+     [
+      0.01,
+      0.17,
+      0.03
+     ]
     ]
    }
   ],
@@ -299,7 +320,7 @@
  "cases": [
   {
    "name": "standing",
-   "why": "thighs 0.1 m apart with radius 0.06: depth 0.02; feet 0.1 apart with radius 0.03: -0.04; forearm 0.2425 from the waist capsule's end: 0.04 + 0.1 - 0.2425",
+   "why": "thighs 0.1 m apart (both moved 0.02 forward: the legs are straight, so forward is the pelvis's front, -y) with radius 0.06: depth 0.02; feet 0.1 apart with radius 0.03: -0.04; forearm 0.2425 from the waist capsule's end: 0.04 + 0.1 - 0.2425",
    "joints": {
     "pelvis": [
      0,
@@ -408,12 +429,12 @@
      "ends": [
       [
        0.05,
-       0,
+       -0.02,
        0.9
       ],
       [
        0.05,
-       0,
+       -0.02,
        0.5
       ]
      ],
@@ -499,12 +520,12 @@
       [
        0.01,
        -0.03,
-       1.72
+       1.67
       ],
       [
        0.01,
        -0.03,
-       1.72
+       1.67
       ]
      ],
      "radii": [
@@ -648,7 +669,7 @@
   },
   {
    "name": "hand-at-head",
-   "why": "the hand's far end (0.09, -0.03, 1.72) lies 0.08 m from the head centre; radii 0.03 and 0.1",
+   "why": "the hand's far end (0.09, -0.03, 1.67) lies 0.08 m from the head centre (neck + (0.01 left, 0.17 up, 0.03 forward)); radii 0.03 and 0.1",
    "joints": {
     "pelvis": [
      0,
@@ -683,7 +704,7 @@
     "lElbow": [
      0.3,
      -0.03,
-     1.72
+     1.67
     ],
     "rElbow": [
      -0.3,
@@ -693,7 +714,7 @@
     "lWrist": [
      0.15,
      -0.03,
-     1.72
+     1.67
     ],
     "rWrist": [
      -0.3,
@@ -758,12 +779,12 @@
       [
        0.15,
        -0.03,
-       1.72
+       1.67
       ],
       [
        0.09,
        -0.03,
-       1.72
+       1.67
       ]
      ],
      "radii": [
@@ -777,6 +798,140 @@
      "hand.l",
      "head",
      0.05
+    ]
+   ]
+  },
+  {
+   "name": "bent-knee",
+   "why": "the left knee bent 0.15 forward: the thigh's forward turns towards the bend, so its 0.02 offset points along the knee's way out; values from tools/body_model.py (its bend test checks the direction)",
+   "joints": {
+    "pelvis": [
+     0,
+     0,
+     0.9
+    ],
+    "neck": [
+     0,
+     0,
+     1.5
+    ],
+    "head": [
+     0,
+     0,
+     1.7
+    ],
+    "nose": [
+     0,
+     -0.1,
+     1.72
+    ],
+    "lShoulder": [
+     0.18,
+     0,
+     1.45
+    ],
+    "rShoulder": [
+     -0.18,
+     0,
+     1.45
+    ],
+    "lElbow": [
+     0.3,
+     0,
+     1.2
+    ],
+    "rElbow": [
+     -0.3,
+     0,
+     1.2
+    ],
+    "lWrist": [
+     0.3,
+     0,
+     0.95
+    ],
+    "rWrist": [
+     -0.3,
+     0,
+     0.95
+    ],
+    "lHip": [
+     0.05,
+     0,
+     0.9
+    ],
+    "rHip": [
+     -0.05,
+     0,
+     0.9
+    ],
+    "lKnee": [
+     0.05,
+     -0.15,
+     0.5
+    ],
+    "rKnee": [
+     -0.05,
+     0,
+     0.5
+    ],
+    "lAnkle": [
+     0.05,
+     0,
+     0.1
+    ],
+    "rAnkle": [
+     -0.05,
+     0,
+     0.1
+    ],
+    "lHeel": [
+     0.05,
+     0.05,
+     0.02
+    ],
+    "rHeel": [
+     -0.05,
+     0.05,
+     0.02
+    ],
+    "lToe": [
+     0.05,
+     -0.15,
+     0.02
+    ],
+    "rToe": [
+     -0.05,
+     -0.15,
+     0.02
+    ]
+   },
+   "k": 1.0680004681646915,
+   "parts": {
+    "thigh.l": {
+     "ends": [
+      [
+       0.05,
+       -0.020000000000000004,
+       0.9075
+      ],
+      [
+       0.05,
+       -0.16999999999999998,
+       0.5075
+      ]
+     ],
+     "radii": [
+      0.06408002808988149,
+      0.06408002808988149
+     ]
+    }
+   },
+   "depths": [
+    [
+     "thigh.l",
+     "thigh.r",
+     0.02815080848002148
     ]
    ]
   }

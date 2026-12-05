@@ -33,7 +33,7 @@ describe('the body model on a figure', () => {
       const { P, J } = pose(c)
       const placed = place(model, P, J, c.k)
       for (const [name, want] of Object.entries(c.parts)) {
-        const i = placed.names.indexOf(name)
+        const i = placed.part.indexOf(placed.names.indexOf(name))
         for (let d = 0; d < 3; d++) {
           expect(placed.start[3 * i + d]).toBeCloseTo(want.ends[0][d]!, 9)
           expect(placed.end[3 * i + d]).toBeCloseTo(want.ends[1][d]!, 9)

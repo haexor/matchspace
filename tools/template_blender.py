@@ -19,6 +19,7 @@ from mathutils import Matrix, Vector
 HAIR_TEXTURE = 1024
 SPEC = json.loads(Path(sys.argv[sys.argv.index("--") + 1]).read_text())
 sys.path.insert(0, SPEC["tools"])
+import template_body  # noqa: E402
 import template_faces  # noqa: E402
 import template_garments  # noqa: E402
 import template_skin  # noqa: E402
@@ -115,6 +116,9 @@ def main():
             obj.name = f"Hair_{style}" if style else obj.name
         elif kind in ("Eyes", "Eyebrows", "Eyelashes"):
             obj.name = kind
+    body_model = template_body.build(body, root)        # the body model (feature 026), from the whole body before the garments cut it
+    print("body model fit:", {name: (f["within1cm"], f["outward95"], f.get("shrunkAtRest", 0)) for name, f in body_model["fit"].items()})
+    Path(SPEC["output"] + ".body.json").write_text(json.dumps(body_model))
     garments = template_garments.build(body, root)
     boots = bpy.data.objects.get("Garment_boots")
     if boots is None:
