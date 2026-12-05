@@ -13,16 +13,23 @@ export interface SurfaceGuard {
   triangles: Uint32Array
   /** +1 or -1: turns the triangles' winding normals outwards (away from the body). */
   outward: number
+  /** The triangles any guarded point is tested against, and as scratch of keepOutside per triangle its outward unit normal and the
+   *  normal's dot product with its first corner (its plane). */
+  used: Uint32Array
+  planes: Float64Array
 }
 
 /** m: below this depth under a triangle a point counts as under the surface there (a deeper one lies under another wall of the garment). */
 const DEPTH = 0.03
+/** m: a point less than this under a triangle's plane is not moved. A point of the cloth is a corner of the triangles around it and lies on
+ *  their planes up to rounding; testing those against the triangle cost more than all the rest of the guard. */
+const BELOW = 1e-6
 
 const cross = (p: ArrayLike<number>, a: number, b: number, c: number, out: Float64Array) => {
   const ux = p[3 * b]! - p[3 * a]!, uy = p[3 * b + 1]! - p[3 * a + 1]!, uz = p[3 * b + 2]! - p[3 * a + 2]!
   const vx = p[3 * c]! - p[3 * a]!, vy = p[3 * c + 1]! - p[3 * a + 1]!, vz = p[3 * c + 2]! - p[3 * a + 2]!
   out[0] = uy * vz - uz * vy; out[1] = uz * vx - ux * vz; out[2] = ux * vy - uy * vx
-  const l = Math.hypot(out[0], out[1], out[2]) || 1
+  const l = Math.sqrt(out[0] * out[0] + out[1] * out[1] + out[2] * out[2]) || 1 // Math.hypot is several times slower
   out[0] /= l; out[1] /= l; out[2] /= l
   return out
 }
@@ -57,16 +64,25 @@ export function surfaceGuard(mesh: ClothMesh, margin = 0.01): SurfaceGuard {
     points.push(v)
     start.push(triangles.length)
   }
-  return { points: Uint32Array.from(points), start: Uint32Array.from(start), triangles: Uint32Array.from(triangles), outward: facing >= 0 ? 1 : -1 }
+  return { points: Uint32Array.from(points), start: Uint32Array.from(start), triangles: Uint32Array.from(triangles), outward: facing >= 0 ? 1 : -1,
+    used: Uint32Array.from(new Set(triangles)), planes: new Float64Array(4 * tris) }
 }
 
 const w = new Float64Array(3), n = new Float64Array(3)
 
 /**
  * Puts the guarded points whose shown place (`skinned` plus `offset`, three floats per point) lies under a near skinned triangle back
- * onto it, by changing their offset; returns how many were moved.
+ * onto it, by changing their offset; returns how many were moved. A point can only be under a triangle within DEPTH of its plane, so the
+ * plane is tested first (one dot product) and the closest point on the triangle is found only for the few that pass.
  */
 export function keepOutside(guard: SurfaceGuard, indices: ArrayLike<number>, skinned: ArrayLike<number>, offset: Float32Array): number {
+  const planes = guard.planes, s = guard.outward
+  for (let u = 0; u < guard.used.length; u++) {
+    const t = guard.used[u]!, a = indices[3 * t]!
+    cross(skinned, a, indices[3 * t + 1]!, indices[3 * t + 2]!, n)
+    planes[4 * t] = s * n[0]!; planes[4 * t + 1] = s * n[1]!; planes[4 * t + 2] = s * n[2]!
+    planes[4 * t + 3] = planes[4 * t]! * skinned[3 * a]! + planes[4 * t + 1]! * skinned[3 * a + 1]! + planes[4 * t + 2]! * skinned[3 * a + 2]!
+  }
   let moved = 0
   for (let k = 0; k < guard.points.length; k++) {
     const v = guard.points[k]!, o = 3 * v
@@ -74,15 +90,17 @@ export function keepOutside(guard: SurfaceGuard, indices: ArrayLike<number>, ski
     let px = skinned[o]! + offset[o]!, py = skinned[o + 1]! + offset[o + 1]!, pz = skinned[o + 2]! + offset[o + 2]!
     let pushed = false
     for (let e = guard.start[k]!; e < guard.start[k + 1]!; e++) {
-      const t = guard.triangles[e]!, a = indices[3 * t]!, b = indices[3 * t + 1]!, c = indices[3 * t + 2]!
+      const t = guard.triangles[e]!
+      const plane = planes[4 * t]! * px + planes[4 * t + 1]! * py + planes[4 * t + 2]! * pz - planes[4 * t + 3]!
+      if (!(plane < -BELOW && plane > -DEPTH)) continue // above the triangle's plane, or under another wall of the garment
+      const a = indices[3 * t]!, b = indices[3 * t + 1]!, c = indices[3 * t + 2]!
       closestBary(px, py, pz, skinned[3 * a]!, skinned[3 * a + 1]!, skinned[3 * a + 2]!, skinned[3 * b]!, skinned[3 * b + 1]!, skinned[3 * b + 2]!,
         skinned[3 * c]!, skinned[3 * c + 1]!, skinned[3 * c + 2]!, w)
       if (w[0]! < 1e-4 || w[1]! < 1e-4 || w[2]! < 1e-4) continue // beside the triangle, not under it
-      cross(skinned, a, b, c, n)
       const qx = w[0]! * skinned[3 * a]! + w[1]! * skinned[3 * b]! + w[2]! * skinned[3 * c]!
       const qy = w[0]! * skinned[3 * a + 1]! + w[1]! * skinned[3 * b + 1]! + w[2]! * skinned[3 * c + 1]!
       const qz = w[0]! * skinned[3 * a + 2]! + w[1]! * skinned[3 * b + 2]! + w[2]! * skinned[3 * c + 2]!
-      const s = guard.outward, d = s * ((px - qx) * n[0]! + (py - qy) * n[1]! + (pz - qz) * n[2]!)
+      const d = (px - qx) * planes[4 * t]! + (py - qy) * planes[4 * t + 1]! + (pz - qz) * planes[4 * t + 2]!
       if (d < 0 && d > -DEPTH) { px = qx; py = qy; pz = qz; pushed = true }
     }
     if (pushed) {
