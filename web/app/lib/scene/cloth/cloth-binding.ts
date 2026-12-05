@@ -24,10 +24,12 @@ export function clothNormals(points: ArrayLike<number>, indices: ArrayLike<numbe
     const ux = points[b]! - points[a]!, uy = points[b + 1]! - points[a + 1]!, uz = points[b + 2]! - points[a + 2]!
     const vx = points[c]! - points[a]!, vy = points[c + 1]! - points[a + 1]!, vz = points[c + 2]! - points[a + 2]!
     const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx
-    for (const p of [a, b, c]) { out[p] += nx; out[p + 1] += ny; out[p + 2] += nz }
+    out[a] += nx; out[a + 1] += ny; out[a + 2] += nz
+    out[b] += nx; out[b + 1] += ny; out[b + 2] += nz
+    out[c] += nx; out[c + 1] += ny; out[c + 2] += nz
   }
   for (let p = 0; p < out.length; p += 3) {
-    const l = Math.hypot(out[p]!, out[p + 1]!, out[p + 2]!) || 1
+    const l = Math.sqrt(out[p]! * out[p]! + out[p + 1]! * out[p + 1]! + out[p + 2]! * out[p + 2]!) || 1 // Math.hypot is several times slower
     out[p] /= l; out[p + 1] /= l; out[p + 2] /= l
   }
   return out
