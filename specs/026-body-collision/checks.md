@@ -44,6 +44,26 @@ Before this feature (2026-12-04, `tools/body_volumes.py` capsules with hand-set 
 meet at a joint, demo scene `veo-szene-nah-ki`, 20 players, 250 frames): 555 of 4997 player-frames overlap by more than 1 cm; thigh against
 thigh 380 (230 above 3 cm), shin against shin 268 (155), foot against foot 94 (34), forearm against trunk 8, forearm against forearm 2.
 
+Measured on 2026-12-05 with the body models of this feature (templates rebuilt in the worktree):
+
+| Where | Player-frames over 1 cm |
+|---|---|
+| `tools/body_collision.py --measure` (every frame) | 1749 of 5000 (35.0 %) |
+| viewer figure check (every 5th frame) | 345 of 1000 (34.5 %) |
+
+The two agree player by player in pairs and depths. Most frequent pairs over the scene (tool):
+- thigh against thigh: every player, up to 12.6 cm deep;
+- hand against the own thigh: most players, up to 8 cm (hands hanging at the hips);
+- shin against shin, foot against foot, hand against hand, forearm and hand against the waist: fewer.
+
+Seen in the viewer at the deepest frames: hands lying on the thigh with the fingers in it, and the hip side merging with a hand. The
+depths of 5–8 cm exceed what the model's fit could add (hand and thigh stand out of the skin by 2.6 and 1.9 cm at most).
+
+The model counts more than the hand-set capsules before (11 %): it follows the actual figure, and it checks the hands.
+
+Garment check in the same viewer run (unchanged by this feature): body through garments 4 of 20 figures (boots and socks), shorts through
+the shirt 3 of 20 figures.
+
 ## Correction (US2)
 
 ## Viewer (US3)

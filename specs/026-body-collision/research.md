@@ -25,24 +25,40 @@ No artifact models the whole body with fitted volumes or checks leg against leg.
 ## R2 Body model: shapes and fit
 
 **Decision**: per preset, a set of part volumes fitted to the template's body mesh in the template build, from the full body before the
-build removes the faces under the garments:
+build removes the faces under the garments. Every part is a *chain*: a radius per station and a tapered capsule between neighbouring
+stations (one station is a sphere).
 
-- **Limbs** (upper arm, forearm, hand, thigh, shin, foot; left and right): a *tapered capsule* (two spheres of different radii joined by
-  their tangent cone) along the segment between two joints of the 20-joint skeleton, given by the share along the segment where it starts
-  and ends and the two radii.
-- **Trunk**: three *capsules across the body* (pelvis, waist, chest), each from left to right at its height, with the radius of half the
-  body's depth there: three capsules side by side give the oval section that a single round capsule cannot (a round trunk capsule as wide as
-  the body stood out of the belly by up to 8 cm in 025).
-- **Head**: a sphere around the skull (the hair is not body), its centre and radius fitted to the head vertices above the jaw.
+- **Limbs** (upper arm, forearm, hand, thigh, shin, foot; left and right): stations along the segment between two joints of the 20-joint
+  skeleton (thigh and shin 4, arms and foot 3, hand 2). Each station is moved to the middle of the limb's cross-section, as an offset in
+  the limb's frame (R3): the calf lies behind the shin bone, the thigh's flesh around the femur is not centred on it.
+- **Trunk**: three capsules across the body (pelvis, waist, chest), each from left to right at its height, with the radius of half the
+  body's depth there: side by side they give the oval section that a single round capsule cannot (a round trunk capsule as wide as the
+  body stood out of the belly by up to 8 cm in 025).
+- **Head**: an upright capsule around the skull (the hair is not body), anchored at the neck as the viewer hangs the head on the spine.
 
-Fit: the vertices weighted mostly (weight ≥ 0.5) to the part's bone; per volume end the radius is the 90th percentile of the vertices'
-distance from the axis in a band around that end. The fit is reported (FR-005, SC-007): per part, the share of its vertices within 1 cm of
-the volume's surface and how far the volume stands out of the skin (95th percentile).
+Fit: the vertices weighted mostly (weight ≥ 0.5) to the part's bones; at each station the radius is the 70th percentile of their distance
+from the station (the head's 60th). At rest the template's skin does not pass through itself, so two parts that may not touch and overlap
+at rest shrink there until they only touch. The fit is reported per part (FR-005, SC-007): the share of its skin within 1 cm of the
+volume's surface and how far the volume stands out of the skin (95th percentile).
 
-**Rationale**: spheres, capsules and tapered capsules are the shapes game physics engines use for ragdolls (Jolt has sphere, capsule and
-tapered capsule shapes), so a later body physics feature can use the model unchanged (FR-015). Distance between two of them is the
-closest-point distance of two segments minus the interpolated radii: exact, fast and differentiable, which the solver needs (R4).
-Fitting from the template body keeps the sizes of the figure that is shown, per body type, instead of hand-set radii.
+Measured on youth-14-male (share within 1 cm / outward), each step kept because it helped:
+
+| Step | Thigh | Shin | Head |
+|---|---|---|---|
+| one tapered capsule per limb, head sphere, 85th percentile | 0.58 / 3.1 cm | 0.43 / 3.4 cm | 0.42 / 3.5 cm |
+| chains of 3–4 stations, head capsule | 0.58 / 3.3 cm | 0.42 / 3.9 cm | 0.65 / 2.7 cm |
+| station offsets in the limb's frame | 0.70 / 2.6 cm | 0.92 / 0.8 cm | 0.65 / 2.7 cm |
+| 70th percentile (head 60th) | 0.72 / 1.5 cm | 0.93 / 0.5 cm | 0.61 / 2.3 cm |
+
+For a collision model, standing out of the skin is the worse error (it reports contact that is not there and would push limbs apart for
+nothing), so the lower percentile was kept. Hand, chest, pelvis and head still stand out by 2.4–3.6 cm at the 95th percentile (checks.md);
+SC-007 is met by the forearm only.
+
+**Rationale**: spheres, capsules and tapered capsules (and compounds of them) are the shapes game physics engines use for ragdolls (Jolt
+has sphere, capsule, tapered capsule and compound shapes), so a later body physics feature can use the model unchanged (FR-015). Distance
+between two of them is the closest-point distance of two segments minus the interpolated radii: exact enough, fast and differentiable,
+which the solver needs (R4). Fitting from the template body keeps the sizes of the figure that is shown, per body type, instead of
+hand-set radii.
 
 **Alternatives considered**:
 - Hand-set radii scaled by stature (`body_volumes.py`, `pose_selfcontact.py`): what the owner called fiddly; they do not follow the
@@ -58,7 +74,9 @@ Fitting from the template body keeps the sizes of the figure that is shown, per 
 viewer fits the figure (`pose-driver.ts`):
 
 - the scale `k` = (player's thigh + shin) / template's thigh + shin, from the player's joint distances; all radii are multiplied by `k`;
-- limb volumes lie between the player's own joints (the viewer sets the limb bones to the player's joint distances);
+- limb volumes lie between the player's own joints (the viewer sets the limb bones to the player's joint distances); their stations move
+  in the limb's frame as `pose-driver.ts` turns the limb (forward towards the bend of knee or away from the elbow's, the pelvis's or
+  chest's front while the limb is nearly straight);
 - the trunk volumes lie in the trunk's frame: pelvis to neck, left from the hip line at the pelvis and from the shoulder line at the chest
   (as the viewer bends the spine between pelvis and chest), their width from the player's hip and shoulder width;
 - the head sphere follows the head joint and the viewer's head scale for small players.
