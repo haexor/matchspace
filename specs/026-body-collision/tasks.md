@@ -237,7 +237,7 @@ Then the clips go to the owner.
   - **what**: crossing steps, arms in front of the body, hands at the head (choose the players from the baseline listing);
   - **how**: `/compare` with the previous motion as the ghost, speed 0.25, four camera angles.
   The owner judges them (SC-009); record the verdict in `checks.md`.
-- [ ] T035 [US2] Run all tests, lint and typecheck. Open the PR for US2 with numbers only. After merging, correct the scenes on main with
+- [x] T035 [US2] Run all tests, lint and typecheck. Open the PR for US2 with numbers only. After merging, correct the scenes on main with
   the tool.
 
 **Checkpoint**: no part through another in the built scene; the owner's verdict on the clips.
