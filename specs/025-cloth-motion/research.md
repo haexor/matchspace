@@ -131,6 +131,11 @@ the back stop alone is not enough (thigh lifting the hem).
 - **Rendering**: the garment's vertex shader takes the cloth mesh points from a float data texture per player. It applies the binding of
   R2 instead of skinning, wherever the cloth point is free.
 - **Checking**: a CPU function applies the same binding, for the garment check and the report.
+- **As built (US3)**: the engine side of a player (`cloth-core.ts`: skinning, Jolt, smoothing, guard, change of the normals) runs in a
+  worker in the match viewer (`cloth-worker.ts`, `cloth-worker-host.ts`, `cloth-worker-scene.ts`) and in the page's thread for the
+  report and the tests (`ClothScene`). The page sends the skinning matrices of a frame; the worker answers with the offsets and normal
+  changes of the last two steps in a transferred buffer, and the page hands the old one back with the next step. One job is out at a time;
+  the answer is shown a frame or two later. The change of the normals is computed at the steps and blended between them like the offsets.
 
 **Rationale**:
 - With 20 players, about 400,000 render vertices are moved each frame; on the GPU this costs almost nothing.
@@ -165,6 +170,15 @@ Level of detail per player, by size on screen:
 Offline clip rendering (high, no frame-time limit) simulates every player.
 
 **Rationale**: FR-009 and FR-011, the 022 budget (SC-005), and phones later: their cost is read from the report.
+
+**As built (US3)**: `cloth-lod.ts` ranks the players by size on screen (1 / distance, 0 outside the view) and keeps the 12 largest
+(`CLOTH_PLAYERS`); a player outside them takes the place of the smallest only when 1.25 times larger, so one at the edge does not flip.
+The blend scales the cloth's offset (`clothLevel`) over 0.3 s of wall-clock time, so it also runs while the scene is paused; a player
+blending out is simulated until its level reaches 0. The report (`--cloth-report`) simulates every player, as before. Offline clips go
+through the compare page, which shows one figure, so no limit applies there.
+
+The steps run in a worker (R5, T036): at 12 players one step costs about 22 ms (1.5 ms per player in Jolt alone, 20 iterations on about
+1000 points per player), more than a frame at 60 Hz can carry on the page's thread.
 
 ## R8 Measurement
 
