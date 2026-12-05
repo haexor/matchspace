@@ -158,7 +158,7 @@ Expected: every player is measured; the leg pairs are found; both places give th
   - `tools/body_collision.py --measure`, `tools/check_motion.py` and `tools/viewer_shot.py --penetration`;
   - record per pair the frames and the deepest overlap in `checks.md`;
   - check that the build check and the viewer agree within the frames the viewer samples.
-- [ ] T024 [US1] Run all tests, lint and typecheck. Open the PR for US1 with numbers only. After merging, rebuild the presets on main.
+- [x] T024 [US1] Run all tests, lint and typecheck. Open the PR for US1 with numbers only. After merging, rebuild the presets on main.
 
 **Checkpoint**: one measurement over every pair, the same in the build and the viewer; the owner sees the baseline.
 
