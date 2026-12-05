@@ -77,4 +77,43 @@ with and without cloth (feature 026).
 
 ## US3
 
+Demo scene `veo-szene-nah-ki` playing, 1200×800, 2026-12-05. Frame time from `<html data-frame-ms>` (5 s windows; the scene lasts 10 s, so
+the first two windows are playing). The NVIDIA GPU was not usable that day (driver and kernel module out of step until a restart): Intel
+UHD 770 only, where the frame is bound by the GPU.
+
+| Viewer | Standard | High |
+|---|---|---|
+| main (all 20 players simulated in the page) | 77 / 85 ms | 73 / 78 ms |
+| level of detail (12 players, in the page) | 47 / 49 ms | 55 / 61 ms |
+| level of detail and worker | 46 / 50 ms | 53 / 62 ms |
+| cloth off | 45 / 50 ms | 54 / 60 ms |
+
+On Intel the cloth no longer shows in the frame time. Level of detail alone looks as good there because the page's work overlaps the
+GPU's; on NVIDIA (about 14 ms per frame at standard) 28 ms of cloth per frame on the page's thread would set the frame time, which is why
+the worker is in. SC-005 (NVIDIA: standard below 33 ms, high below 50 ms) is still to be measured.
+
+Where the cost was (page's thread, 20 players, before US3, per frame while playing): Jolt 38 ms (1.4 steps per frame), guard 10 ms,
+normals 6 ms (computed for every image), smoothing 4 ms, skinning 3 ms. Changes:
+- the guard tests a triangle's plane before the closest point, and skips points lying on their own triangles' planes;
+- `Math.hypot` replaced by `Math.sqrt` in the guard and the normals; no array per triangle in the normals;
+- the change of the normals at the steps instead of every image (blended like the offsets);
+- skinning matrices only in frames with a step.
+
+Cost per simulated player:
+- worker, 12 players: 22 ms per step, 1.8–1.9 ms per player and step (`<html data-cloth-step-ms>`, `data-cloth-player-ms`); at 30 Hz
+  about 68 % of one core;
+- Jolt alone (Node and Chrome alike): 1.5 ms per player and step (shirt 710 points, shorts 288, 20 iterations);
+- report, every player in the page's thread: 41 ms per frame (p95 79 ms), 2.06 ms per simulated player (US2: 47 ms, 2.3 ms).
+
+Phones (CPU about 4 times slower): about 7.5 ms per player and step; at 30 Hz the worker carries 4 players, at 15 Hz 8. A phone level
+would need fewer players or iterations; not part of this story.
+
+The worker leaves the same state as the page's thread (difference below 1 µm over a walk and stop, `cloth-worker-scene.test.ts`). Offsets
+in the worker's answers up to 3.6 cm. The change of a normal exceeds a half turn at 289 of 587,065 point-answers (0.05 %, free points
+where the fabric folds); the computation is the one of US2.
+
+Report with cloth on (`--cloth-report`, every player): verdict as in US2 (fail on SC-001 and SC-004). The poses have been corrected by
+feature 026 since, so the counts differ a little from US2: shorts through the shirt 6 frames off, 2 on (deepest 5.1 mm); points beyond the
+maximum distance 38 472, stretch over the limit 464 612.
+
 ## US4
