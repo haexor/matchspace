@@ -10,7 +10,8 @@ Per moving player and step (the touch-downs and stances of tools/gait_measure.py
 - swingKnee: the largest knee bend in the swing that follows;
 - armSwing: over the stride, the phase of the arms' swing against the legs' (180 = opposite, as in human gait); from the correlation of
   (left wrist - right wrist) and (left ankle - right ankle) along the body's forward. Arms that barely move (under ARM_STILL m) count
-  as 0: in step, not swinging;
+  as 0: in step, not swinging. Strides in which the arms do something else are left out (armAction): the ball within ACTION_BALL
+  (reaching, shielding, a throw-in) or a hand above its shoulder (an appeal, a header, celebrating);
 - armSize: the arms' swing, peak to peak (m), reported only;
 - trunkLean: forward lean of pelvis -> neck along the direction of travel (degrees), median over the step;
 - stepLength: distance of the two footprints over body height; height from the leg (hip to ankle = LEG_SHARE of the height);
@@ -33,6 +34,7 @@ BANDS = [name for name, _, _ in gm.BANDS4]
 MIN_STEPS = 4
 ARM_STILL = 0.05        # m peak to peak of the wrists' difference: below this the arms do not swing
 LEG_SWING = 0.10        # m peak to peak of the ankles' difference: below this the stride gives no arm phase
+ACTION_BALL = 1.5       # m: this near the ball the limbs may do something else than walking (kick, control, shielding)
 LEG_SHARE = 0.49        # hip to ankle over body height (anthropometry: Drillis & Contini 1966, via Winter 2009)
 DEG = 180 / np.pi
 # Published ranges per measure and band (lo, hi): research R5 with its sources and marks; armSwing in degrees of phase.
@@ -76,8 +78,19 @@ def _arm_phase(world, fwd, I, a, b):
     return float(np.degrees(np.arccos(np.clip(c, -1, 1)))), size
 
 
-def player_nature(world, pos, fps, I, angles=None):
-    """Steps and crouch frames of one player: world joints (T, 20, 3) on the pitch, ground positions (T, 2); NaN where absent.
+def arm_action(world, pos, I, ball=None):
+    """Frames (T,) in which the arms may do something else than swing with the gait: the ball (T, 2) within ACTION_BALL, or a wrist
+    above its shoulder."""
+    with np.errstate(invalid="ignore"):
+        busy = (world[:, I["lWrist"], 2] > world[:, I["lShoulder"], 2]) | (world[:, I["rWrist"], 2] > world[:, I["rShoulder"], 2])
+        if ball is not None:
+            busy |= np.linalg.norm(ball - pos, axis=1) < ACTION_BALL
+    return busy
+
+
+def player_nature(world, pos, fps, I, angles=None, ball=None):
+    """Steps and crouch frames of one player: world joints (T, 20, 3) on the pitch, ground positions (T, 2); NaN where absent; ball (T, 2)
+    ball positions or None.
 
     Returns {"steps": [{"band", "frames": (t0, t1), measure: value}], "crouch": bool (T,), "moving": {band: bool (T,)}}."""
     present = ~np.isnan(pos[:, 0]) & ~np.isnan(world[:, 0, 0])
@@ -98,6 +111,7 @@ def player_nature(world, pos, fps, I, angles=None):
     with np.errstate(invalid="ignore", divide="ignore"):
         hd = heading / np.linalg.norm(heading, axis=1, keepdims=True)
         lean = np.degrees(np.arctan2((trunk[:, :2] * hd).sum(axis=1), trunk[:, 2]))
+    busy = arm_action(world, pos, I, ball)
     downs = gm.touchdowns(stand)
     by_side = {s: [d for d in downs if d[2] == s] for s in "lr"}
     steps = []
@@ -120,7 +134,8 @@ def player_nature(world, pos, fps, I, angles=None):
                                if np.isfinite(height) and height > 0 else np.nan),
                 "stepRate": 60.0 * fps / (t1 - t0)}
         phase, size = _arm_phase(world, fwd, I, t0, t2) if t2 is not None and present[t0:t2].all() else (np.nan, np.nan)
-        step["armSwing"], step["armSize"] = phase, size
+        step["armAction"] = bool(t2 is not None and busy[t0:t2].any())
+        step["armSwing"], step["armSize"] = (np.nan, np.nan) if step["armAction"] else (phase, size)
         steps.append(step)
     moving = {band: present & (bands == band) & (np.nan_to_num(pace) >= gm.MOVING) for band in BANDS}
     crouch = np.zeros(len(pos), bool)
@@ -155,8 +170,8 @@ def bands_summary(steps, crouch_frames, moving_frames) -> dict:
     return out
 
 
-def scene_nature(world, ground, present, fps, I):
-    """Gait naturalness of a scene: world joints (T, P, 20, 3), ground positions (T, P, 2), present (T, P).
+def scene_nature(world, ground, present, fps, I, ball=None):
+    """Gait naturalness of a scene: world joints (T, P, 20, 3), ground positions (T, P, 2), present (T, P); ball (T, 2) or None.
 
     Returns {"players": {p: player_nature}, "bands": bands_summary over all players, "crouch": overall share of moving frames}."""
     players = {}
@@ -168,7 +183,7 @@ def scene_nature(world, ground, present, fps, I):
             continue
         w = np.where(present[:, p, None, None], world[:, p], np.nan)
         g = np.where(present[:, p, None], ground[:, p], np.nan)
-        res = player_nature(w, g, fps, I)
+        res = player_nature(w, g, fps, I, ball=ball)
         if not res["steps"] and not any(m.any() for m in res["moving"].values()):
             continue
         players[p] = res

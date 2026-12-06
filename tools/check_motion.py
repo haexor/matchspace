@@ -175,7 +175,7 @@ def presets_listing(path=None):
         return None
 
 
-def nature_rules(found, values, labels, extra, j, n, xy, here, fps):
+def nature_rules(found, values, labels, extra, j, n, xy, here, fps, ball=None):
     """Rules "Joint range", "Crouch" and "Gait range" (feature 027, contracts/naturalness-report.md); fills extra["jointRange"] and
     extra["nature"] for the listing and the reports."""
     joints = np.where(here[..., None, None], j, np.nan)
@@ -185,7 +185,7 @@ def nature_rules(found, values, labels, extra, j, n, xy, here, fps):
     found["Joint range"], values["Joint range"], labels["Joint range"] = bad, largest, label
     world = joints.astype(float)
     world[..., :2] += np.where(here[..., None], xy, np.nan)[:, :, None, :]
-    nature = gait_nature.scene_nature(world, np.where(here[..., None], xy, np.nan), here, fps, n)
+    nature = gait_nature.scene_nature(world, np.where(here[..., None], xy, np.nan), here, fps, n, ball=ball)
     crouch, gait, value, gait_label = gait_nature.rules(nature, here.shape)
     with np.errstate(invalid="ignore"):
         found["Crouch"], values["Crouch"] = crouch, np.nan_to_num(np.fmin(ang["knee.flexion.l"], ang["knee.flexion.r"]))
@@ -273,7 +273,8 @@ def check(folder, start=None, end=None, presets=None):
             notes += [f"no body model for {s['id']} (preset {s['preset']})" for s in skipped]
         else:
             notes.append("Body part in body part not checked: no presets listing with body models (tools/template_build.py)")
-        nature_rules(found, values, labels, extra, j, n, xy, here, fps)
+        balls = [i for i, e in enumerate(entities) if e["kind"] == "ball"]
+        nature_rules(found, values, labels, extra, j, n, xy, here, fps, pos[:, balls[0], :2] if balls else None)
         denominators["Crouch"] = extra["nature"]["movingFrames"]
         for rule, (bad, value, label) in visible_faults.rules(meta, [entities[i] for i in players], j, xy, here, fps, n, presets,
                                                                fit_joints).items():

@@ -6,7 +6,7 @@ ranges of tools/gait_nature.py). Per moving frame, with the weight `1 - detail` 
 
 - stance knee: the knee of a leg in stance is brought into the band's stance range;
 - swing knee: a leg in swing bends at least to the band's swing range, rising and falling with the swing;
-- arms: the upper arm swings opposite to the thigh of its side, the elbow bends by the band;
+- arms: the upper arm swings opposite to the thigh of its side, the elbow bends by the band (not while a hand is above its shoulder);
 - trunk lean: brought into the band's lean range along the travel;
 - head: in line with the trunk, a little forward.
 
@@ -29,7 +29,7 @@ from synth_poses import I  # noqa: E402
 DEG = np.pi / 180
 BLIND_PX, FULL_PX = 80.0, 160.0   # body height in the image: below BLIND_PX the limbs are not readable, from FULL_PX they are
 TRUST_FULL = 0.3        # quality of a body-model reading (tools/motion_smoothing.quality) from which it counts as fully read
-ACTION_BALL = 1.5       # m: this near the ball the limbs may do something else than walking (kick, control, shielding)
+ACTION_BALL = gn.ACTION_BALL   # m: this near the ball the limbs may do something else than walking
 EASE = 7                # frames over which the weight fades in and out
 MIN_SWING, MAX_SWING = 0.12, 0.8   # s: a forward swing of the thigh shorter or longer than this is no step
 # Elbow bend by band, degrees (walking about 20-30, running 70-110: Hinrichs 1990; Pontzer et al. 2009)
@@ -188,6 +188,12 @@ def shape(d, pos, fps, det, skip=None, ball=None):
     bands = _bands(pace)
     counts["lean"] = _lean(d, pos, w, bands, fps)
     up, left, fwd = frames(d)
+    # A hand above its shoulder does something else than swing with the gait (an appeal, a header, celebrating): the arms stay as read
+    raised = np.zeros(T, bool)
+    for side in "lr":
+        with np.errstate(invalid="ignore"):
+            raised |= d[:, I[side + "Elbow"], 2] + d[:, I[side + "Wrist"], 2] > 0
+    w_arms = np.minimum(w * ~raised, convolve_same(w * ~raised, np.ones(EASE) / EASE))
     for side in "lr":
         theta = thigh_swing(d, up, fwd, side)
         knee = knee_flexion(d, side, -fwd)
@@ -216,10 +222,10 @@ def shape(d, pos, fps, det, skip=None, ball=None):
         upper = _unit(_turn(upper, fwd, sign * ARM_OUT * DEG * np.ones((T, 1))))   # outwards: fwd x down = left
         elbow = _per_band(bands, ELBOW, 0.0) * DEG
         fore = _unit(_turn(upper, -left, elbow[:, None]))
-        wa = w[:, None]
+        wa = w_arms[:, None]
         for name, target_dir in ((side + "Elbow", upper), (side + "Wrist", fore)):
             d[:, I[name]] = np.where(wa > 0, _blend(d[:, I[name]], target_dir, wa), d[:, I[name]])
-        counts["arms"] += int((w > 0.05).sum())
+        counts["arms"] += int((w_arms > 0.05).sum())
     head = d[:, I["head"]]
     target = _unit(up + np.tan(HEAD_FORWARD * DEG) * fwd)
     new = np.where(w[:, None] > 0, _blend(head, target, w[:, None]), head)

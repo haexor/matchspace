@@ -106,6 +106,16 @@ class ShapeTest(unittest.TestCase):
             arm = np.arctan2(gs._dot(out[:, I[side + "Elbow"]], fwd)[:, 0], -gs._dot(out[:, I[side + "Elbow"]], up)[:, 0])[s]
             self.assertLess(float(np.corrcoef(theta, arm)[0, 1]), -0.8, side)
 
+    def test_a_raised_arm_is_left_as_read(self):
+        d, pos = walk()
+        T = len(d)
+        d[:, I["rElbow"]] = np.tile([0.3, 0, 0.95], (T, 1))
+        d[:, I["rWrist"]] = np.tile([0, 0, 1.0], (T, 1))
+        d[:, I["rElbow"]] /= np.linalg.norm(d[:, I["rElbow"]], axis=1, keepdims=True)
+        out, _ = gs.shape(d, pos, FPS, np.zeros(T))
+        for name in ("lElbow", "rElbow", "lWrist", "rWrist"):
+            np.testing.assert_allclose(out[:, I[name]][self.inner(d)], d[:, I[name]][self.inner(d)], atol=1e-9, err_msg=name)
+
     def test_the_thighs_and_so_the_timing_and_place_of_the_steps_stay(self):
         d, pos = walk(crouch=60.0, arms_in_step=True)
         out, _ = gs.shape(d, pos, FPS, np.zeros(len(d)))

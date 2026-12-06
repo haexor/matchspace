@@ -247,8 +247,10 @@ players look human to the owner.
 - [X] T040 [P] [US3] Write `tests/test_gait_shape.py` for the chosen method: a crouched synthetic walk with low trust is lifted into the
   band's stance range; a trusted reading is not changed; arms in step with the legs at low trust swing opposite afterwards; the timing and
   place of the steps stay (touch-downs within one frame, feet within 1 mm).
-- [ ] T040a [P] [US3] Add eligibility tests so SC-005 excludes strides where the arms perform another action (for example reaching for
+- [X] T040a [P] [US3] Add eligibility tests so SC-005 excludes strides where the arms perform another action (for example reaching for
   the ball), even when their measured arm phase is finite.
+  `gait_nature.arm_action`: the ball within 1.5 m or a hand above its shoulder (`armAction` per step); `gait_shape` leaves raised arms
+  as read.
 - [ ] T040b [P] [US3] Add a per-step foot-alignment measure to the leg's bending plane; report its published range and share of steps
   inside for each speed band, as required by FR-004.
 - [ ] T041 [US3] Create `tools/gait_shape.py` with the method of T024 (research R8 after the baseline: all three candidates, in this
