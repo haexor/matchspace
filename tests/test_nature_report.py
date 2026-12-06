@@ -11,6 +11,10 @@ from tests.gait_walker import walker
 from tests.test_check_motion_nature import write_scene
 import check_motion
 import nature_report
+FIXTURE_PRESETS = {
+    "default": "fixture",
+    "built": {"fixture": {"bodyModel": json.loads((Path(__file__).parent / "fixtures" / "body-model.json").read_text())["model"]}},
+}
 from synth_poses import I
 
 
@@ -95,13 +99,13 @@ class NatureReportTest(unittest.TestCase):
         self.assertIn(" -> n/a", text)
 
     def test_build_counts_and_line(self):
-        result = check_motion.check(write_scene(self.root / "f", [folded_walker(), walker()]))
+        result = check_motion.check(write_scene(self.root / "f", [folded_walker(), walker()]), presets=FIXTURE_PRESETS)
         counts = nature_report.build_counts(result)
         self.assertEqual(counts["version"], 1)
         self.assertEqual(counts["key"], "ankle.dorsiflexion.l")
         self.assertGreater(counts["frames"], 0)
         self.assertRegex(nature_report.build_line(counts), r"^Joint range: \d+ player-frames beyond \(\d+\.\d\d%\), largest [\d.]+° "
-                                                           r"\(ankle\.dorsiflexion\.l\); crouched in [\d.]+% of moving frames$")
+                                                           r"\(ankle\.dorsiflexion\.l\); crouched in [\d.]+% of moving frames; legs crossed [\d.]+%; arm in shirt [\d.]+%; gliding [\d.]+%$")
 
 
 if __name__ == "__main__":

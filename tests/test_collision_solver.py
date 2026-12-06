@@ -10,6 +10,7 @@ import body_model
 import collision_solver as cs
 import collision_terms
 import pose_limits
+import range_projection
 from synth_poses import I, NAMES, PARENT
 
 MODEL = json.loads((Path(__file__).parent / "fixtures" / "body-model.json").read_text())["model"]
@@ -44,6 +45,19 @@ def crossing(frames=60, a=25, b=35):
         p[:, I[joint], 0] -= 0.12 * w
     for joint in ("lAnkle", "lHeel", "lToe"):
         p[:, I[joint], 2] += 0.08 * w
+    return feet_in_range(p)
+
+
+def feet_in_range(p):
+    """The feet turned into the ankle's range against the leg (feature 027), each bone keeping its length in every frame: the scene build
+    hands the correction poses within the ranges, so the limits do not act differently on the pose before and after it."""
+    d = range_projection.project(pose_limits.directions_of(p))
+    for side in "lr":
+        ankle, heel, toe = (I[side + n] for n in ("Ankle", "Heel", "Toe"))
+        heel_len = np.linalg.norm(p[:, heel] - p[:, ankle], axis=-1, keepdims=True)
+        toe_len = np.linalg.norm(p[:, toe] - p[:, heel], axis=-1, keepdims=True)
+        p[:, heel] = p[:, ankle] + d[:, heel] * heel_len
+        p[:, toe] = p[:, heel] + d[:, toe] * toe_len
     return p
 
 

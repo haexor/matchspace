@@ -15,6 +15,7 @@ import gait_nature as gn  # noqa: E402
 import gait_report  # noqa: E402
 import joint_angles  # noqa: E402
 import joint_ranges  # noqa: E402
+import visible_faults  # noqa: E402
 
 WORST = 10              # worst player-frames kept in the report
 SC001_SHARE, SC001_LARGEST = 0.005, 5.0
@@ -54,7 +55,8 @@ def section(folder) -> dict:
     out = {"version": table["version"], "jointRange": joint_section(ids, grounded, present, fps, table), "gait": nature["bands"],
            "players": {ids[p]: bands for p, bands in nature["playerBands"].items()},
            "crouch": nature["crouch"], "movingFrames": nature["movingFrames"],
-           "armSwing": {"strides": len(arm), "opposite": float(np.mean([gn.inside("armSwing", "walk", a) for a in arm])) if arm else None}}
+           "armSwing": {"strides": len(arm), "opposite": float(np.mean([gn.inside("armSwing", "walk", a) for a in arm])) if arm else None},
+           "faults": visible_faults.scene_shares(folder, ids, grounded, ground, present, fps, I)}
     out["verdicts"] = [list(v) for v in verdicts(out)]
     return {"nature": out}
 
@@ -133,6 +135,11 @@ def lines(rep, count=10):
                    f"{_ba(before and before['crouch']['share'], entry['crouch']['share'])}")
         for m in gn.MEASURES:
             out.append(f"    {m:11} {(_cell(before[m]) + ' -> ') if before else ''}{_cell(entry[m])}")
+    if n.get("faults"):
+        pf = p.get("faults") or {}
+        out.append("visible faults (share of player-frames): " + ", ".join(
+            f"{rule.lower()} {(f'{pf[rule]:.1%} -> ') if rule in pf and pf[rule] is not None else ''}"
+            f"{'n/a' if share is None else f'{share:.1%}'}" for rule, share in n["faults"].items()))
     for name, ok, text in n["verdicts"]:
         out.append(f"natural body {name}: {'ok  ' if ok else 'miss'} {text}")
     return out
@@ -149,11 +156,14 @@ def build_counts(result) -> dict:
     worst = np.unravel_index(int(np.argmax(largest)), largest.shape) if bad.any() else None
     return {"version": result["jointRange"]["table"]["version"], "frames": int(bad.sum()), "share": _r(bad.sum() / max(int(here.sum()), 1)),
             "largest": _r(float(largest[worst]), 1) if worst else 0.0, "key": str(labels["Joint range"][worst]) if worst else None,
-            "crouch": result["nature"]["crouch"], "gaitFrames": int((found["Gait range"] & here).sum())}
+            "crouch": result["nature"]["crouch"], "gaitFrames": int((found["Gait range"] & here).sum()),
+            "faults": visible_faults.counts(result)}
 
 
 def build_line(counts) -> str:
     crouch = "-" if counts["crouch"] is None else f"{counts['crouch']:.1%}"
     worst = f" ({counts['key']})" if counts["key"] else ""
     return (f"Joint range: {counts['frames']} player-frames beyond ({counts['share']:.2%}), largest {counts['largest']}°{worst}; "
-            f"crouched in {crouch} of moving frames")
+            f"crouched in {crouch} of moving frames"
+            + "".join(f"; {rule.lower()} {'n/a' if share is None else f'{share:.1%}'}"
+                     for rule, share in (counts.get("faults") or {}).items()))

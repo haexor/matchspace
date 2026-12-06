@@ -90,13 +90,16 @@ def smooth_vectors(v: np.ndarray, valid: np.ndarray, half: int = SMOOTH) -> np.n
     return out
 
 
-def apply(joints: np.ndarray, pos: np.ndarray, foot2d: np.ndarray, lens: np.ndarray, cam: dict, names: list, rays) -> tuple:
+def apply(joints: np.ndarray, pos: np.ndarray, foot2d: np.ndarray, lens: np.ndarray, cam: dict, names: list, rays,
+          return_seen: bool = False) -> tuple:
     """Foot position from the image points. joints (n, 20, 3): joints relative to the position pos (n, 2), height absolute; foot2d (n, 4, 3) as foot_points
     (pixels of the lens lens (n,), NaN without detection); names: joint names; rays(cam, lens name, pixel) -> directions (veo_camera.rays).
-    Returns: (new joints, number of frames per foot that were set from the image)."""
+    Returns: (new joints, number of frames per foot that were set from the image); with `return_seen`, also the per-frame, per-side
+    mask of feet set from the image."""
     out = joints.copy()
     I = {n: i for i, n in enumerate(names)}
     changed = 0
+    seen = np.zeros((len(pos), 2), bool)
     for k, side in enumerate("lr"):
         ankle, heel, toe = I[side + "Ankle"], I[side + "Heel"], I[side + "Toe"]
         shift = np.column_stack([pos, np.zeros(len(pos))])
@@ -123,8 +126,10 @@ def apply(joints: np.ndarray, pos: np.ndarray, foot2d: np.ndarray, lens: np.ndar
         for i in range(len(pos)):
             if not np.isnan(vh_s[i]).any():
                 out[i, heel] = A[i] + vh_s[i] - shift[i]
+                seen[i, k] = True
             if not np.isnan(vt_s[i]).any():
                 out[i, toe] = out[i, heel] + vt_s[i]
+                seen[i, k] = True
             if not (np.isnan(vh_s[i]).any() and np.isnan(vt_s[i]).any()):
                 changed += 1
         for i in range(len(pos)):
@@ -132,4 +137,4 @@ def apply(joints: np.ndarray, pos: np.ndarray, foot2d: np.ndarray, lens: np.ndar
                 continue
             out[i, heel] = lift_to_sole(out[i, heel], out[i, ankle], r_h[i], SOLE["Heel"])
             out[i, toe] = lift_to_sole(out[i, toe], out[i, heel], r_t[i], SOLE["Toe"])
-    return out, changed
+    return (out, changed, seen) if return_seen else (out, changed)

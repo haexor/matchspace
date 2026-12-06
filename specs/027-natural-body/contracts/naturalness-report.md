@@ -19,6 +19,12 @@ feature adds the following.
   where at least 4 steps are measured and more than 10 % are outside (SC-003). Step rate and length are reported but do not count as
   failures because FR-009 preserves their video-derived timing and placement. Arm swing counts as broken when it is opposite in fewer
   than 90 % of eligible strides (SC-005); US3 adds the eligibility rule for strides where the arms perform another action.
+- Three rules for what the US1 clips showed (FR-017, `tools/visible_faults.py`), after `Gait range`:
+  - `Legs crossed`: moving, the left ankle more than 5 cm right of the right ankle (the trunk's left axis); value in cm.
+  - `Arm in shirt`: a forearm or hand more than 1 cm inside the trunk plus its garment (shirt 2.3 cm over chest and waist, shorts 1.4 cm
+    over the pelvis, from `tools/template_garments.py`); the listing names the pair.
+  - `Gliding`: a player's standing feet slip more than 0.05 m/s (median), or in a pace band with at least a second of frames a foot
+    stands more than 10 percentage points less or more of the time than people do; the listing names the slip or the band and side.
 - The line `at least one rule violated` includes the new rules.
 - Exit status unchanged.
 

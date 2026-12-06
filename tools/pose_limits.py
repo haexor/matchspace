@@ -29,7 +29,9 @@ import numpy as np
 from scipy.signal import butter, filtfilt
 
 sys.path.insert(0, str(Path(__file__).parent))
+import joint_ranges  # noqa: E402
 import motion_smoothing  # noqa: E402
+import range_projection  # noqa: E402
 from scene_util import convolve_same, segments, unit  # noqa: E402
 from synth_poses import I, NAMES, ORDER, PARENT  # noqa: E402
 
@@ -53,6 +55,8 @@ DROOP_RANGE = (SHOULDER_DROOP - 25 * DEG, SHOULDER_DROOP + 12 * DEG)   # shoulde
 # slightly): against the rest droop (frames without a reading hang at it) the shoulder width may change by at most this share, so that
 # the drawn shoulder line stays a bone of fixed length within the 3 % of tools/check_motion.py whatever the player's mix of frames.
 SHRUG_WIDTH = 0.012   # both ends together stay below 2.5 %, whichever the player usually uses
+TABLE = joint_ranges.load()
+SPINE_TWIST = next(e["max"] for e in TABLE["joints"] if (e["joint"], e["direction"]) == ("spine", "rotation")) * DEG
 MAX_PELVIS_TILT = 20 * DEG  # the hip line may tilt this far against the plane square to the trunk (standing on one leg, hip drop in a feint: 5-15°)
 # Body proportions as a share of the "chain" leg (hip-knee-ankle) plus trunk (hip line to shoulder line). The chain is what
 # can be measured most reliably from the detected keypoints; the shares are measured on the keypoints of all
@@ -120,6 +124,10 @@ def limit_directions(d, max_lean=MAX_LEAN, freedom=None):
     droop as read (shrug). Elsewhere (default) the pelvis stays square to the trunk and the shoulders hang at SHOULDER_DROOP: keypoint fits
     and running patterns are not precise enough for these details and nothing is invented. The legs are limited in the trunk's frame.
 
+    The joints' own ranges (hip, knee, ankle, shoulder turn, elbow, spine's bend, neck) come from the shared table
+    (web/app/lib/scene/joint-ranges.json) through tools/range_projection.py; the trunk's lean, the pelvis, the shoulder girdle and the arm
+    not reaching through the trunk stay here.
+
     Last step before building the figure: smoothing over time can violate limits again
     (thigh and trunk are each smoothed on their own). max_lean: number or per frame (T,)."""
     out = d.copy()
@@ -139,14 +147,8 @@ def limit_directions(d, max_lean=MAX_LEAN, freedom=None):
     tilt = free * np.clip(np.arcsin(np.clip(dot(hips, up), -1, 1)), -MAX_PELVIS_TILT, MAX_PELVIS_TILT)   # pelvis tilt of its own, within the human range
     line = np.cos(tilt) * left + np.sin(tilt) * up
     x[:, I["lHip"]], x[:, I["rHip"]] = line, -line
-    for side, away in (("l", left), ("r", -left)):
-        knee, ankle = I[side + "Knee"], I[side + "Ankle"]
-        t2, s2 = limit_leg(x[:, knee], x[:, ankle], left, up, fwd, away)
-        for foot in (I[side + "Heel"], I[side + "Toe"]):          # the foot turns along with the shank
-            x[:, foot] = rotate_to(x[:, foot], x[:, ankle], s2)
-        x[:, knee], x[:, ankle] = t2, s2
     line = unit(x[:, I["lShoulder"]] - x[:, I["rShoulder"]])
-    twist = np.clip(np.arctan2(dot(line, fwd), dot(line, left)), -45 * DEG, 45 * DEG)
+    twist = np.clip(np.arctan2(dot(line, fwd), dot(line, left)), -SPINE_TWIST, SPINE_TWIST)
     tilt = np.clip(np.arcsin(np.clip(dot(line, up), -1, 1)), -20 * DEG, 20 * DEG)
     line = np.cos(tilt) * (np.cos(twist) * left + np.sin(twist) * fwd) + np.sin(tilt) * up
     flat = unit(line - dot(line, up) * up)
@@ -162,10 +164,10 @@ def limit_directions(d, max_lean=MAX_LEAN, freedom=None):
         x[:, I[side + "Shoulder"]] = unit(np.cos(droop) * sign * line - np.sin(droop) * below)
         elbow, wrist = I[side + "Elbow"], I[side + "Wrist"]
         x[:, elbow], x[:, wrist] = limit_arm(x[:, elbow], x[:, wrist], sign * flat, chest, up)
-    head = clamp_cone(x[:, I["head"]], up, 45 * DEG)
-    x[:, I["nose"]] = rotate_to(x[:, I["nose"]], x[:, I["head"]], head)
-    x[:, I["head"]] = head
-    out[ok] = x
+    full = np.zeros((len(x), 20, 3))
+    full[:, 1:] = x[:, 1:]
+    full = range_projection.project(full, TABLE)       # legs, feet, arms' turn, elbow, spine's bend and head: the range table
+    out[ok] = full
     return out
 
 

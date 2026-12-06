@@ -130,6 +130,17 @@ class ApplyTest(unittest.TestCase):
             got_dir = (out[3, toe_i] - out[3, heel_i]) / 0.25
             self.assertGreater(float(truth_dir @ got_dir), 0.9)
 
+    def test_return_seen_marks_each_foot_that_was_fitted(self):
+        j = joints_template()
+        pos = np.zeros((6, 2))
+        foot2d = np.zeros((6, 4, 3))
+        heel, toe = self.observed(j, 2, 0)
+        foot2d[:, 2] = (*pixel_of(heel), 0.9)
+        foot2d[:, 0] = (*pixel_of(toe), 0.9)
+        _, _, seen = ff.apply(j, pos, foot2d, np.zeros(6), CAM, NAMES, fake_rays, return_seen=True)
+        self.assertTrue(seen[:, 0].all())
+        self.assertFalse(seen[:, 1].any())
+
     def test_unseen_frames_keep_the_template(self):
         j = joints_template()
         out, changed = ff.apply(j, np.zeros((6, 2)), np.zeros((6, 4, 3)), np.zeros(6), CAM, NAMES, fake_rays)

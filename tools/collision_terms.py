@@ -74,14 +74,14 @@ def segment_rows(model, joints, k, pairs, near):
     T = len(joints)
     f = np.repeat(np.arange(T), len(a))
     i, j = np.tile(a, T), np.tile(b, T)
-    depth = row_depths(placed.start, placed.end, placed.radius, f, i, j)[0]
+    depth = row_depths(placed.start, placed.end, placed.radius, f, i, j, placed.extra)[0]
     keep = depth > -near
     return f[keep], i[keep], j[keep]
 
 
-def row_depths(start, end, radius, f, i, j):
+def row_depths(start, end, radius, f, i, j, extra=None):
     """body_model.pair_depths: depth, shares and unit vector of the rows (frame f, segments i and j)."""
-    return body_model.pair_depths(start, end, radius, f, i, j)
+    return body_model.pair_depths(start, end, radius, f, i, j, extra)
 
 
 def _runs(mask):
@@ -111,7 +111,8 @@ class Window:
         self.w = weights
         self.f, self.i, self.j = rows
         self.target = target
-        self.radius = body_model.place(model, base[:1], k).radius
+        placed = body_model.place(model, base[:1], k)
+        self.radius, self.extra = placed.radius, placed.extra
         self.bones = [(b, c, p) for b, (c, p) in enumerate(BONES) if self.column[c] >= 0 or self.column[p] >= 0]
         self.lengths = np.stack([np.linalg.norm(base[:, c] - base[:, p], axis=-1) for c, p in BONES], axis=1)   # (n, bones)
         self.limit = limit
@@ -210,7 +211,7 @@ class Window:
 
     def _overlap(self, joints, with_jacobian):
         ends = ends_of(self.model, joints, self.k)
-        depth, s, t, normal = row_depths(ends[:, :, 0], ends[:, :, 1], self.radius, self.f, self.i, self.j)
+        depth, s, t, normal = row_depths(ends[:, :, 0], ends[:, :, 1], self.radius, self.f, self.i, self.j, self.extra)
         excess = np.maximum(depth - self.target, 0.0)
         if not with_jacobian:
             return self.w["overlap"] * excess, None
@@ -273,4 +274,4 @@ class Window:
     def depths(self, z):
         """Depth of every overlap row with the correction of the unknowns z."""
         ends = ends_of(self.model, self.joints(z), self.k)
-        return row_depths(ends[:, :, 0], ends[:, :, 1], self.radius, self.f, self.i, self.j)[0]
+        return row_depths(ends[:, :, 0], ends[:, :, 1], self.radius, self.f, self.i, self.j, self.extra)[0]
