@@ -147,7 +147,7 @@ today it reports 0 rules broken (SC-002).
   (about 20 %) and the crouch show up as broken rules.
 - [X] T024 [US1] From T022 and T023, fill the R8 decision in `specs/027-natural-body/research.md`: which gait measures fail where, and
   which US3 candidate follows. Amend Phase 5 below to match.
-- [ ] T025 [US1] Commit, push and open the US1 PR (numbers only, no images of minors); the owner judges before US2.
+- [X] T025 [US1] Commit, push and open the US1 PR (numbers only, no images of minors); the owner judges before US2. PR #76.
 
 **Checkpoint**: the measurement shows what the owner saw; the US3 method is fixed.
 
