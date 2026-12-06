@@ -13,6 +13,8 @@ Per moving player and step (the touch-downs and stances of tools/gait_measure.py
   as 0: in step, not swinging. Strides in which the arms do something else are left out (armAction): the ball within ACTION_BALL
   (reaching, shielding, a throw-in) or a hand above its shoulder (an appeal, a header, celebrating);
 - armSize: the arms' swing, peak to peak (m), reported only;
+- footAlign: at mid-stance, the foot's direction on the ground against the leg's: square to the knee's hinge axis (the hip line where the
+  knee is nearly straight), + turned out (degrees); its range is the joint range table's foot turn at a straight knee (research R2);
 - trunkLean: forward lean of pelvis -> neck along the direction of travel (degrees), median over the step;
 - stepLength: distance of the two footprints over body height; height from the leg (hip to ankle = LEG_SHARE of the height);
 - stepRate: steps per minute;
@@ -34,6 +36,7 @@ BANDS = [name for name, _, _ in gm.BANDS4]
 MIN_STEPS = 4
 ARM_STILL = 0.05        # m peak to peak of the wrists' difference: below this the arms do not swing
 LEG_SWING = 0.10        # m peak to peak of the ankles' difference: below this the stride gives no arm phase
+STRAIGHT_KNEE = 10.0    # degrees: below this knee bend the hinge axis is taken from the hip line
 ACTION_BALL = 1.5       # m: this near the ball the limbs may do something else than walking (kick, control, shielding)
 LEG_SHARE = 0.49        # hip to ankle over body height (anthropometry: Drillis & Contini 1966, via Winter 2009)
 DEG = 180 / np.pi
@@ -44,6 +47,7 @@ RANGES = {
     "pushOff": {"walk": (10, 25), "jog": (6, 28), "run": (11, 32), "sprint": (11, 32)},
     "swingKnee": {"walk": (50, 70), "jog": (73, 114), "run": (87, 140), "sprint": (105, 130)},
     "armSwing": {band: (135, 180) for band in BANDS},
+    "footAlign": {band: (-10, 25) for band in BANDS},
     "trunkLean": {"walk": (0, 10), "jog": (5, 20), "run": (5, 20), "sprint": (5, 25)},
     "stepRate": {"walk": (90, 130), "jog": (150, 180), "run": (160, 200), "sprint": (200, 290)},
     "stepLength": {"walk": (0.35, 0.50), "jog": (0.50, 0.70), "run": (0.65, 0.95), "sprint": (0.95, 1.25)},
@@ -76,6 +80,22 @@ def _arm_phase(world, fwd, I, a, b):
         return 0.0, size
     c = np.corrcoef(arms, legs)[0, 1]
     return float(np.degrees(np.arccos(np.clip(c, -1, 1)))), size
+
+
+def foot_align(world, I, side):
+    """Turn (T,) degrees of the foot on the ground against the leg's direction, + out: the leg's direction lies square to the knee's
+    hinge axis (thigh x shank), or to the hip line where the knee bends less than STRAIGHT_KNEE."""
+    hip, knee, ankle = (world[:, I[side + n]] for n in ("Hip", "Knee", "Ankle"))
+    thigh, shank = knee - hip, ankle - knee
+    with np.errstate(invalid="ignore", divide="ignore"):
+        axis = np.cross(thigh, shank)
+        bent = np.linalg.norm(axis, axis=1) / (np.linalg.norm(thigh, axis=1) * np.linalg.norm(shank, axis=1)) > np.sin(np.radians(STRAIGHT_KNEE))
+        hips = world[:, I["lHip"]] - world[:, I["rHip"]]
+        axis = np.where(bent[:, None], axis * np.sign((axis * hips).sum(axis=1, keepdims=True)), hips)[:, :2]   # points to the body's left
+        leg = np.column_stack([axis[:, 1], -axis[:, 0]])                                                         # left turned to forward
+        foot = (world[:, I[side + "Toe"]] - world[:, I[side + "Heel"]])[:, :2]
+        turn = np.degrees(np.arctan2(leg[:, 0] * foot[:, 1] - leg[:, 1] * foot[:, 0], (leg * foot).sum(axis=1)))   # + to the left
+    return turn if side == "l" else -turn
 
 
 def arm_action(world, pos, I, ball=None):
@@ -112,6 +132,7 @@ def player_nature(world, pos, fps, I, angles=None, ball=None):
         hd = heading / np.linalg.norm(heading, axis=1, keepdims=True)
         lean = np.degrees(np.arctan2((trunk[:, :2] * hd).sum(axis=1), trunk[:, 2]))
     busy = arm_action(world, pos, I, ball)
+    align = {s: foot_align(world, I, s) for s in "lr"}
     downs = gm.touchdowns(stand)
     by_side = {s: [d for d in downs if d[2] == s] for s in "lr"}
     steps = []
@@ -129,6 +150,7 @@ def player_nature(world, pos, fps, I, angles=None, ball=None):
                 "landing": _window(pitch[side], t0 - 2, t0 + 2),
                 "pushOff": _window(plantar[side], end0 - 2, end0 + min(max(2, (end0 - t0) // 2), max(1, ((t2 or len(pos)) - end0) // 2))),
                 "swingKnee": _window(knee[side], end0, t2) if t2 is not None and present[end0:t2].all() else np.nan,
+                "footAlign": float(align[side][mid]),
                 "trunkLean": float(np.nanmedian(lean[t0:t1])) if np.isfinite(lean[t0:t1]).any() else np.nan,
                 "stepLength": (float(np.linalg.norm(world[t1, I[side1 + "Ankle"], :2] - world[t0, I[side + "Ankle"], :2]) / height)
                                if np.isfinite(height) and height > 0 else np.nan),
