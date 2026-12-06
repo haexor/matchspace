@@ -139,13 +139,13 @@ today it reports 0 rules broken (SC-002).
 
 ### Baseline for User Story 1
 
-- [ ] T022 [US1] Baseline on all real scenes (quickstart §2): `check_motion.py --listing 3` and `motion_report.py` on
+- [X] T022 [US1] Baseline on all real scenes (quickstart §2): `check_motion.py --listing 3` and `motion_report.py` on
   `veo-szene-nah-ki`, `-nah-foto`, `-722`, `-705`, `-nah2-ki`, `-4928-luft`, `-wurf-ki` and every other real scene under `web/data/`.
   Record in `checks.md` per scene: player-frames beyond a range per joint and direction, the largest excess, and the gait measures per band.
-- [ ] T023 [US1] Measure the 023 US2 motion set aside: copy `web/data/veo-szene-nah-ki` to a scratch scene under `web/data/` (git-ignored)
-  with `motion.023-steps/` as its motion; run both tools; record the numbers next to the current motion. SC-002: the folded feet (about
-  20 %) and the crouch show up as broken rules. Delete the scratch scene afterwards with `mv` to `data/work/`, not `rm`.
-- [ ] T024 [US1] From T022 and T023, fill the R8 decision in `specs/027-natural-body/research.md`: which gait measures fail where, and
+- [X] T023 [US1] Measure the 023 US2 motion set aside, in place: `web/data/veo-szene-nah-ki/motion.023-steps/` is a complete motion
+  folder (meta, poses, tracks), so both tools read it directly; record the numbers next to the current motion. SC-002: the folded feet
+  (about 20 %) and the crouch show up as broken rules.
+- [X] T024 [US1] From T022 and T023, fill the R8 decision in `specs/027-natural-body/research.md`: which gait measures fail where, and
   which US3 candidate follows. Amend Phase 5 below to match.
 - [ ] T025 [US1] Commit, push and open the US1 PR (numbers only, no images of minors); the owner judges before US2.
 
@@ -220,8 +220,10 @@ players look human to the owner.
 - [ ] T040 [P] [US3] Write `tests/test_gait_shape.py` for the chosen method: a crouched synthetic walk with low trust is lifted into the
   band's stance range; a trusted reading is not changed; arms in step with the legs at low trust swing opposite afterwards; the timing and
   place of the steps stay (touch-downs within one frame, feet within 1 mm).
-- [ ] T041 [US3] Create `tools/gait_shape.py` with the method of T024 (R8 candidates: stance knee and crouch from the band's range where
-  018 trust is low; arm swing phase from the legs' phase; trunk lean by speed through `max_lean`). At most 500 lines.
+- [ ] T041 [US3] Create `tools/gait_shape.py` with the method of T024 (research R8 after the baseline: all three candidates, in this
+  order: stance knee and crouch from the band's range where 018 trust is low; arm swing phase from the legs' phase where the arms are not
+  read; trunk lean by speed through `max_lean`, after checking whether the limits or the readings cause the spread). Step rate and length
+  stay as the video shows them (FR-009). Measure the gait again after US2 first: the feet change the touch-downs. At most 500 lines.
 - [ ] T042 [US3] Wire `gait_shape` into `tools/scene_poses.py` before the final `limit_directions` pass, so the ranges still hold.
 - [ ] T043 [US3] Run all tests; rebuild all real scenes (as T036–T037); record SC-003, SC-004, SC-005 and again SC-001, SC-006, SC-007,
   SC-010 in `checks.md`.

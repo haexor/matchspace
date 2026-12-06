@@ -20,6 +20,77 @@ the rules of `check_motion` call `joint_ranges` and `gait_nature`.
 
 ## Baseline (US1)
 
+Measured on 2026-12-06 with table version 1 (`tools/nature_report.py` and `tools/check_motion.py` of this branch) on the 15 real scenes
+of 026 and on the 023 US2 motion set aside (`web/data/veo-szene-nah-ki/motion.023-steps/`, measured in place: it is a complete motion
+folder). The demo scene carries the 018 motion plus the 026 correction. Its body-model readings (`motion/raw.npz`) had gone into
+`motion.023-steps/` when the scene was set back; they were copied back, so that `tools/motion_report.py` runs there. The readings come
+from the same video and body model.
+
+"Beyond a range": player-frames with any joint more than 3° beyond its range. "Gait measures": the measures with at least 4 steps in a
+band that have at least 90 % of their steps inside the published range (SC-003; the arm swing is SC-005). "Rules before 027": how many of
+the 14 older rules of the motion check report anything.
+
+| Scene | Player-frames | Beyond a range | Largest | Most frequent | Crouched (moving) | Gait measures with 90 % inside | Arms opposite | Rules before 027 broken |
+|---|---|---|---|---|---|---|---|---|
+| nah-ki | 5000 | 8.8% | 32.4° | ankle.footTurnIn.l, ankle.footTurnIn.r | 7.7% | 1 of 21 | 71% of 204 | 0 |
+| nah-ki, 023 US2 motion | 5000 | 42.2% | 88.7° | ankle.dorsiflexion.r, ankle.dorsiflexion.l | 18.7% | 3 of 21 | 60% of 334 | 3 |
+| nah-foto | 5000 | 9.1% | 37.9° | ankle.footTurnIn.r, ankle.footTurnIn.l | 8.4% | 2 of 21 | 73% of 188 | 0 |
+| nah-eigen | 5000 | 9.1% | 37.9° | ankle.footTurnIn.r, ankle.footTurnIn.l | 8.4% | 2 of 21 | 73% of 188 | 0 |
+| nah2-ki | 6259 | 53.2% | 94.8° | ankle.dorsiflexion.l, ankle.footTurnIn.r | 12.4% | 5 of 28 | 80% of 257 | 4 |
+| nah2-foto | 6279 | 53.1% | 94.8° | ankle.dorsiflexion.l, ankle.footTurnIn.r | 12.2% | 4 of 28 | 79% of 266 | 6 |
+| wurf-ki | 4767 | 10.1% | 92.8° | ankle.footTurnIn.r, ankle.footTurnIn.l | 8.2% | 4 of 21 | 73% of 124 | 3 |
+| wurf-foto | 4977 | 10.0% | 90.4° | ankle.footTurnIn.r, ankle.footTurnIn.l | 8.0% | 4 of 21 | 72% of 126 | 5 |
+| wurf-eigen | 4767 | 10.1% | 90.4° | ankle.footTurnIn.r, ankle.footTurnIn.l | 8.3% | 4 of 21 | 73% of 124 | 3 |
+| 705 | 12778 | 41.7% | 136.7° | ankle.dorsiflexion.r, ankle.footTurnIn.l | 5.1% | 4 of 28 | 84% of 894 | 4 |
+| 705-eigen | 13470 | 42.3% | 94.8° | ankle.dorsiflexion.r, ankle.footTurnIn.l | 5.3% | 4 of 28 | 86% of 855 | 5 |
+| 722 | 12500 | 39.8% | 143.3° | ankle.footTurnIn.l, ankle.dorsiflexion.r | 5.4% | 3 of 28 | 86% of 755 | 8 |
+| 722-eigen | 13289 | 42.3% | 108.0° | ankle.footTurnIn.l, ankle.dorsiflexion.r | 5.7% | 3 of 28 | 87% of 720 | 4 |
+| 4928-eigen | 24018 | 45.7% | 94.9° | ankle.footTurnIn.r, ankle.footTurnIn.l | 6.4% | 3 of 28 | 82% of 1263 | 5 |
+| 4928-koerper | 24037 | 44.5% | 95.0° | ankle.footTurnIn.r, ankle.footTurnIn.l | 6.4% | 3 of 28 | 81% of 1222 | 5 |
+| 4928-luft | 24037 | 45.6% | 94.9° | ankle.footTurnIn.r, ankle.dorsiflexion.r | 6.3% | 3 of 28 | 82% of 1263 | 5 |
+
+No scene meets SC-001 (at most 0.5 % of player-frames beyond a range), SC-003, SC-004 (at most 5 % crouched) or SC-005 (arms opposite in
+90 % of strides).
+
+Per joint, in the scenes built before 018 (nah2, 705, 722, 4928):
+- the foot turned in against the knee in 21–30 % of the frames with a bent knee;
+- toes pulled up beyond the ankle's range in 9–14 % of the frames per foot;
+- the upper arm turned in beyond its range in 4–12 % of the frames per arm.
+
+The upper arm's turn is read from the forearm's direction with the elbow bent at least 20°. Whether the large values (up to 95° beyond)
+are real poses or a weakness of the reading on nearly straight elbows is checked in the clips before US2 acts on them.
+
+**SC-002**: on the demo scene, the motion check sees the difference between the 018 motion and the 023 US2 motion:
+- player-frames beyond a range: 8.8 % → 42.2 %;
+- toes pulled up too far: 1.0–1.5 % → 16.1–16.5 % per foot;
+- crouched: 7.7 % → 18.7 % of moving frames.
+
+The 14 older rules report nothing on the 018 motion. On this copy of the 023 US2 motion they report three rules: bone spin, balance, and
+body part in body part.
+
+Gait, all real scenes pooled (023 US2 motion excluded): share of steps inside the published range.
+
+| Band | Steps | stanceKnee | landing | pushOff | swingKnee | armSwing | trunkLean | stepRate | stepLength |
+|---|---|---|---|---|---|---|---|---|---|
+| walk | 4110 | 77% | 8% | 14% | 44% | 82% | 53% | 56% | 39% |
+| jog | 2577 | 61% | 99% | 12% | 49% | 80% | 51% | 48% | 42% |
+| run | 1738 | 67% | 100% | 2% | 81% | 83% | 59% | 60% | 39% |
+| sprint | 345 | 54% | 100% | 0% | 64% | 95% | 83% | 65% | 61% |
+
+What this shows:
+- **The feet** fail most:
+  - walkers almost never land on the heel (8 %);
+  - nobody pushes off over the toe (0–14 %);
+  - the foot turns in against the knee, and the toes are pulled up too far.
+  The ranges for landing while jogging and running include a flat landing (midfoot strikers), which is why landing passes there.
+- **Crouching**: 5–12 % of moving frames have both knees bent beyond the band's limit; the stance knee is in range in 54–77 % of steps.
+- **Arms**: opposite to the legs in 71–87 % of strides.
+- **Trunk**: leaning as published in about half of the steps.
+- **Step rate and length**: in range in 39–65 %. They come from the video's path and the detected touch-downs; FR-009 keeps them.
+  Part of the spread is the touch-down detection on one camera.
+
+Measuring a scene takes 1.6–7.9 s (motion check and report section together).
+
 ## Joint ranges (US2)
 
 ## Gait (US3)
