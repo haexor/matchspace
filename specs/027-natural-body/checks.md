@@ -18,6 +18,28 @@ the rules of `check_motion` call `joint_ranges` and `gait_nature`.
 
 ## Run arguments of the real scenes (US2)
 
+T026. The scenes are rebuilt with `tools/motion_update.py SCENE -- <arguments>`. `$W` = `data/work/veo-2026-11-01` and `$R` =
+`data/raw/veo/2026-11-01/scenes`; the last argument (`OUT`) is replaced by the tool.
+
+Only the demo scene and 722 have recorded arguments (018 and 023 checks). The build logs hold no command lines, so the others are
+reconstructed from the inputs in `$W` and the scene's `meta.source`. `motion_update.py` refuses a rebuild whose entities, order or frame
+count differ from the scene, so a wrong reconstruction cannot overwrite a scene; the column "status" records the outcome of the first
+rebuild.
+
+The `-ki`, `-foto` and `-eigen` variants of one run share its motion and differ only in looks, so each is rebuilt with the same arguments.
+
+| Scenes | Arguments of `tools/veo_scene.py` | Source | Status |
+|---|---|---|---|
+| nah-ki, nah-foto, nah-eigen | `- $W/camera.json - $R/nah_1466.mp4 1480 $W/nah/nah.det.json web/data/veo-2026-11-01 OUT` | recorded (018) | |
+| nah2-ki, nah2-foto | `- $W/camera.json - $R/nah2_4928.mp4 4928 $W/nah2/nah2.det.json web/data/veo-2026-11-01 OUT` | reconstructed | |
+| wurf-ki, wurf-foto | `- $W/camera.json - $R/wurf_906.mp4 906 $W/wurf/wurf.det.json web/data/veo-2026-11-01 OUT` | reconstructed | |
+| wurf-eigen | not found: `meta.source` names second 942 and no video or detections of that start exist | | left out |
+| 705 | `data/raw/veo/2026-11-01 $W/camera.json $W/veo_align.json $W/scene_705.mp4 705 $W/scene_705.det.json web/data/veo-2026-11-01 OUT` | README | Veo positions as built; only the poses are recomputed (as 722 in 018) |
+| 705-eigen | `- $W/camera.json - $W/scene_705.mp4 705 $W/scene_705.det.json web/data/veo-2026-11-01 OUT` | README | |
+| 722 | `data/raw/veo/2026-11-01 $W/camera.json $W/veo_align.json $W/scene_722.mp4 722 $W/scene_722.det.json web/data/veo-2026-11-01 OUT` | recorded (018) | as 705 |
+| 722-eigen | `- $W/camera.json - $W/scene_722.mp4 722 $W/scene_722.det.json web/data/veo-2026-11-01 OUT` | reconstructed (as 705-eigen) | |
+| 4928-eigen, 4928-koerper, 4928-luft | `- $W/camera.json - $R/panorama_4928_45s.mp4 4928 $W/scenes/4928_45s.det.json web/data/veo-2026-11-01 OUT` | reconstructed; the camera may be `$W/camera-eigen.json` | |
+
 ## Baseline (US1)
 
 Measured on 2026-12-06 with table version 1 (`tools/nature_report.py` and `tools/check_motion.py` of this branch) on the 15 real scenes

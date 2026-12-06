@@ -177,7 +177,7 @@ SC-010 hold; the clips show no folded feet.
 
 ### Run arguments
 
-- [ ] T026 [US2] Collect the `tools/veo_scene.py` arguments of the run each real scene came from: from `meta.json` of each scene, the run
+- [X] T026 [US2] Collect the `tools/veo_scene.py` arguments of the run each real scene came from: from `meta.json` of each scene, the run
   logs under `data/work/`, and `specs/*/checks.md` (the demo scene and 722 are in `specs/023-gait-and-contact/checks.md`). Record per scene
   in `specs/027-natural-body/checks.md` the arguments, or "not found → pose step only" or "left out", with the reason.
 
