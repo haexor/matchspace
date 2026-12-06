@@ -25,6 +25,8 @@ import foot_planting  # noqa: E402
 from scene_util import segments  # noqa: E402
 
 BANDS = (("walk", 1.0, 2.0), ("jog", 2.0, 4.0), ("sprint", 4.0, np.inf))
+# The four bands of the published gait norms (feature 027, specs/027-natural-body/research.md R5); BANDS stays for the 023 numbers.
+BANDS4 = (("walk", 1.0, 2.0), ("jog", 2.0, 3.5), ("run", 3.5, 5.5), ("sprint", 5.5, np.inf))
 EXPECTED_PLANTED = {"walk": 0.60, "jog": 0.38, "sprint": 0.27}     # share of the time a foot is down (general gait figures)
 BOUNCE_RANGE = {"walk": (0.01, 0.04), "run": (0.04, 0.09)}           # m peak to peak (SC-002); "run" = faster than RUN_PACE
 RUN_PACE = 3.0          # m/s: from here a step counts as running for the bounce and its phase
@@ -39,11 +41,32 @@ def _r(x, digits=3):
     return None if x is None or not np.isfinite(x) else round(float(x), digits)
 
 
-def band_of(pace):
-    for name, lo, hi in BANDS:
+def band_of(pace, bands=BANDS):
+    for name, lo, hi in bands:
         if lo <= pace < hi:
             return name
     return None
+
+
+def band4_of(pace):
+    """Speed band of the published gait norms (BANDS4)."""
+    return band_of(pace, BANDS4)
+
+
+def stances(world, pos, present, fps, I):
+    """Pace (T,) and standing feet {side: bool (T,)} of one player (world joints (T, 20, 3), ground positions (T, 2))."""
+    pace = np.full(len(pos), np.nan)
+    stand = {side: np.zeros(len(pos), bool) for side in "lr"}
+    for a, b in segments(present, 8):
+        pace[a:b] = foot_planting.body_pace(pos[a:b], fps)
+        for side in "lr":
+            stand[side][a:b] = foot_planting.contacts(world[a:b, I[side + "Ankle"]], pos[a:b], fps)
+    return pace, stand
+
+
+def touchdowns(stand):
+    """Stances of both feet as (first frame, end, side), in time order."""
+    return sorted((a, b, side) for side in "lr" for a, b in segments(stand[side], 1))
 
 
 def _jitter(points):
@@ -62,20 +85,9 @@ def player_gait(joints, pos, fps, I):
     present = ~np.isnan(pos[:, 0]) & ~np.isnan(joints[:, 0, 0])
     world = joints.copy()
     world[:, :, :2] += pos[:, None, :]
-    pace = np.full(len(pos), np.nan)
-    stand = {side: np.zeros(len(pos), bool) for side in "lr"}
-    for a, b in segments(present, 8):
-        pace[a:b] = foot_planting.body_pace(pos[a:b], fps)
-        for side in "lr":
-            stand[side][a:b] = foot_planting.contacts(world[a:b, I[side + "Ankle"]], pos[a:b], fps)
+    pace, stand = stances(world, pos, present, fps, I)
     bands = np.array([band_of(p) if np.isfinite(p) else None for p in pace], dtype=object)
-
-    # touch-downs: the first frame of each stance
-    downs = []
-    for side in "lr":
-        for a, b in segments(stand[side], 1):
-            downs.append((a, b, side))
-    downs.sort()
+    downs = touchdowns(stand)   # touch-downs: the first frame of each stance
     steps = []
     for (t0, end0, side), (t1, _, side1) in zip(downs[:-1], downs[1:]):
         if t1 - t0 < 2 or not present[t0:t1].all() or not np.isfinite(pace[t0]) or pace[t0] < MOVING:

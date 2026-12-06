@@ -2,8 +2,8 @@
 // as tools/joint_angles.py; tests/fixtures/joint-angles.json keeps both within 0.1°.
 //
 // Keys are "joint.direction.side" ("ankle.dorsiflexion.l") or "joint.direction" for spine and neck, in degrees, each the positive part
-// of its signed angle. NaN where undefined: the hip's and the foot's turn need the knee bent at least BENT degrees, the shoulder's turn the
-// elbow; the shoulder's sagittal, frontal and horizontal angles need the arm near their plane; missing joints give NaN.
+// of its signed angle. NaN where undefined: the hip's and the foot's turn need the knee bent at least BENT degrees (the foot's turn also
+// the foot across the shank, not folded along it), the shoulder's turn the elbow; the shoulder's sagittal, frontal and horizontal angles need the arm near their plane; missing joints give NaN.
 // Frames: trunk (up = pelvis → neck, left = the hip line square to up, forward = left × up) and chest (left = the shoulder line square to
 // the trunk's up, forward = left × up). Axes of the data: x forward, y left, z up; the formulas only use the body's own frames.
 
@@ -11,6 +11,7 @@ import type { JointIndex } from './body-model'
 
 export const BENT = 20
 const ARM_PLANE = 0.7
+const FOOT_ACROSS = 0.5
 const DEG = 180 / Math.PI
 
 type V = [number, number, number]
@@ -86,7 +87,8 @@ export function jointAngles(points: ArrayLike<number>, index: JointIndex, offset
     const front = unit(sub(t, mul(sk, dot(t, sk))))
     const nk = unit(cross(t, sk))
     const fp = flat(f, s)
-    const turn = bent ? sign * Math.atan2(dot(fp, nk), dot(fp, front)) * DEG : NaN
+    const across = Math.hypot(fp[0], fp[1], fp[2]) >= FOOT_ACROSS
+    const turn = bent && across ? sign * Math.atan2(dot(fp, nk), dot(fp, front)) * DEG : NaN
     out[`ankle.footTurnOut.${side}`] = pos(turn)
     out[`ankle.footTurnIn.${side}`] = pos(-turn)
     // arm

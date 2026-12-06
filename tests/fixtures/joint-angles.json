@@ -1,5 +1,5 @@
 {
- "note": "Poses of the 20-joint skeleton (x forward, y left, z up) built from known angles; expected: degrees, null = undefined. Built for specs/027-natural-body (T006); shared by tests/test_joint_angles.py and web/app/lib/scene/joint-angles.test.ts.",
+ "note": "Poses of the 20-joint skeleton (x forward, y left, z up) built from known angles; expected: degrees, null = undefined. Built by tests/fixtures/make_joint_angles.py (027 T006); shared by tests/test_joint_angles.py and web/app/lib/scene/joint-angles.test.ts.",
  "names": [
   "pelvis",
   "neck",
@@ -410,6 +410,122 @@
     {
      "key": "ankle.footTurnOut.l",
      "excess": 5
+    }
+   ]
+  },
+  {
+   "name": "knee bent 90, toes folded along the shin",
+   "joints": [
+    [
+     0.0,
+     0.0,
+     0.95
+    ],
+    [
+     0.0,
+     0.0,
+     1.45
+    ],
+    [
+     0.0,
+     0.0,
+     1.62
+    ],
+    [
+     0.1,
+     0.0,
+     1.62
+    ],
+    [
+     0.0,
+     0.18,
+     1.42
+    ],
+    [
+     0.0,
+     -0.18,
+     1.42
+    ],
+    [
+     0.0,
+     0.18,
+     1.14
+    ],
+    [
+     0.0,
+     -0.18,
+     1.14
+    ],
+    [
+     0.0,
+     0.18,
+     0.89
+    ],
+    [
+     0.0,
+     -0.18,
+     0.89
+    ],
+    [
+     0.0,
+     0.1,
+     0.95
+    ],
+    [
+     0.0,
+     -0.1,
+     0.95
+    ],
+    [
+     0.43,
+     0.1,
+     0.95
+    ],
+    [
+     0.0,
+     -0.1,
+     0.52
+    ],
+    [
+     0.43,
+     0.1,
+     0.53
+    ],
+    [
+     0.0,
+     -0.1,
+     0.1
+    ],
+    [
+     0.421318,
+     0.1,
+     0.41076
+    ],
+    [
+     -0.05,
+     -0.1,
+     0.03
+    ],
+    [
+     0.45952,
+     0.1,
+     0.627417
+    ],
+    [
+     0.17,
+     -0.1,
+     0.03
+    ]
+   ],
+   "expected": {
+    "ankle.dorsiflexion.l": 80,
+    "ankle.footTurnOut.l": null,
+    "ankle.footTurnIn.l": null
+   },
+   "violations": [
+    {
+     "key": "ankle.dorsiflexion.l",
+     "excess": 50
     }
    ]
   },

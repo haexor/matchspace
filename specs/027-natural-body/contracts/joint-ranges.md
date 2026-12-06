@@ -36,7 +36,8 @@ On the 20-joint skeleton (x forward, y left, z up in the body; [R3](../research.
 | forearm, wrist | pronation/supination, flexion/extension, deviation | the figure's bones only (`scope: viewer`) |
 
 An angle that is undefined in a frame is skipped there, not counted as a violation:
-- the hip's and the foot's turn need the knee bent at least 20°;
+- the hip's and the foot's turn need the knee bent at least 20°; the foot's turn also needs the foot across the shank (its part square
+  to the shank at least half its length), not folded along it;
 - the shoulder's turn needs the elbow bent at least 20°.
 
 ## Guarantees

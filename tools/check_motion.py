@@ -20,6 +20,12 @@ Counted are frames per player in which a rule is violated:
                    two parts of the player that may not touch overlap by more than 1 cm (the body model of the player's preset,
                    tools/self_collision.py); the listing names the pair
     Floating       both feet more than 15 cm above the grass for longer than 0.6 s
+    Joint range    a joint beyond its human range by more than the tolerance (web/app/lib/scene/joint-ranges.json, tools/joint_ranges.py);
+                   the listing below names joint, direction and side
+    Crouch         moving with both knees bent beyond the crouch limit of the speed band, counted when the scene is crouched in more
+                   than 5 % of its moving frames (tools/gait_nature.py)
+    Gait range     steps outside the published range of a gait measure, counted for a measure and band with more than 10 % of its
+                   steps outside (tools/gait_nature.py)
 
 Usage:
     .venv/bin/python tools/check_motion.py MATCH_DIR [START_S END_S] [--listing N] [--presets PRESETS.json]
@@ -36,6 +42,9 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
+import gait_nature  # noqa: E402
+import joint_angles  # noqa: E402
+import joint_ranges  # noqa: E402
 import self_collision  # noqa: E402
 import scene_util  # noqa: E402
 from scene_util import unit  # noqa: E402
@@ -43,7 +52,8 @@ import track_file  # noqa: E402
 
 DEG = np.pi / 180
 MAX_SPEED, MAX_ACCEL, MAX_STEP = 9.0, 9.0, 0.5
-RULES = ("Speed", "Acceleration", "Jump", "Bone length", "Ground", "Knee", "Hip", "Neck", "Trunk twist", "Body turn", "Bone spin", "Floating", "Balance", "Body part in body part")
+RULES = ("Speed", "Acceleration", "Jump", "Bone length", "Ground", "Knee", "Hip", "Neck", "Trunk twist", "Body turn", "Bone spin", "Floating", "Balance", "Body part in body part",
+         "Joint range", "Crouch", "Gait range")
 MASS = (("pelvis", "neck", 0.50), ("head", "head", 0.08), ("lShoulder", "lElbow", 0.027), ("rShoulder", "rElbow", 0.027), ("lElbow", "lWrist", 0.022),
         ("rElbow", "rWrist", 0.022), ("lHip", "lKnee", 0.10), ("rHip", "rKnee", 0.10), ("lKnee", "lAnkle", 0.047), ("rKnee", "rAnkle", 0.047),
         ("lAnkle", "lToe", 0.014), ("rAnkle", "rToe", 0.014))     # body parts: from, to, share of the mass
@@ -161,12 +171,31 @@ def presets_listing(path=None):
         return None
 
 
+def nature_rules(found, values, labels, extra, j, n, xy, here, fps):
+    """Rules "Joint range", "Crouch" and "Gait range" (feature 027, contracts/naturalness-report.md); fills extra["jointRange"] and
+    extra["nature"] for the listing and the reports."""
+    joints = np.where(here[..., None, None], j, np.nan)
+    table = joint_ranges.load()
+    ang = joint_angles.angles(joints)
+    bad, largest, label, over = joint_ranges.rule(joints, table, ang)
+    found["Joint range"], values["Joint range"], labels["Joint range"] = bad, largest, label
+    world = joints.astype(float)
+    world[..., :2] += np.where(here[..., None], xy, np.nan)[:, :, None, :]
+    nature = gait_nature.scene_nature(world, np.where(here[..., None], xy, np.nan), here, fps, n)
+    crouch, gait, value, gait_label = gait_nature.rules(nature, here.shape)
+    with np.errstate(invalid="ignore"):
+        found["Crouch"], values["Crouch"] = crouch, np.nan_to_num(np.fmin(ang["knee.flexion.l"], ang["knee.flexion.r"]))
+    found["Gait range"], values["Gait range"], labels["Gait range"] = gait, value, gait_label
+    extra["jointRange"] = {"over": over, "table": table}
+    extra["nature"] = nature
+
+
 def check(folder, start=None, end=None, presets=None):
     meta, first, pos, present, joints = load(folder, start, end)
     fps, entities = meta["fps"], meta["entities"]
     players = [i for i, e in enumerate(entities) if e["kind"] == "player"]
     found = {}     # rule -> (frames, players) bool
-    labels, notes, denominators = {}, [], {}
+    labels, notes, denominators, extra = {}, [], {}, {}
     presets = presets_listing() if presets is None else presets
 
     xy = pos[:, players, :2]
@@ -240,6 +269,7 @@ def check(folder, start=None, end=None, presets=None):
             notes += [f"no body model for {s['id']} (preset {s['preset']})" for s in skipped]
         else:
             notes.append("Body part in body part not checked: no presets listing with body models (tools/template_build.py)")
+        nature_rules(found, values, labels, extra, j, n, xy, here, fps)
         values.update({"Bone length": dev, "Ground": low, "Knee": knee / DEG, "Hip": hip / DEG, "Neck": neck / DEG, "Trunk twist": twist / DEG,
                        "Body turn": turn / DEG, "Bone spin": spin / DEG, "Floating": feet, "Balance": np.nan_to_num(lean)})
     # transitions at the start and end of presence do not count
@@ -248,7 +278,7 @@ def check(folder, start=None, end=None, presets=None):
     for k in found:
         found[k] = found[k] & (edge if k in ("Speed", "Jump", "Acceleration", "Body turn", "Bone spin") else here)
     return {"meta": meta, "first": first, "players": players, "present": here, "found": found, "values": values,
-            "labels": labels, "notes": notes, "denominators": denominators}
+            "labels": labels, "notes": notes, "denominators": denominators, **extra}
 
 
 def report(result, listing=6):
@@ -276,6 +306,10 @@ def report(result, listing=6):
                     worst.append(f"{ids[k]} {(result['first'] + f) / fps:.1f}s ({v[f, k]:.1f}{extra})")
             line += "  worst: " + ", ".join(worst)
         print(line)
+        if rule == "Joint range" and bad.any() and "jointRange" in result:
+            for sub in joint_ranges.listing(result["jointRange"]["over"], result["jointRange"]["table"], ids, result["first"], fps, here,
+                                            min(listing, 3)):
+                print(sub)
     print(f"  at least one rule violated: {int(any_bad.sum())} player frames ({any_bad.sum() / max(total, 1):.2%})")
     for note in result.get("notes", []):
         print(f"  note: {note}")

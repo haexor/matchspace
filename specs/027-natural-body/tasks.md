@@ -95,46 +95,46 @@ today it reports 0 rules broken (SC-002).
 
 ### Tests for User Story 1
 
-- [ ] T011 [P] [US1] Write `tests/test_joint_ranges.py` (violations part): `violations(joints, table)` on the fixture poses gives the
+- [X] T011 [P] [US1] Write `tests/test_joint_ranges.py` (violations part): `violations(joints, table)` on the fixture poses gives the
   expected `joint`, `direction`, `side` and `excess`; an angle within `max` + `tolerance` is no violation; undefined angles are skipped;
   the `by` limits interpolate linearly between their points and hold the end values beyond them.
-- [ ] T012 [P] [US1] Write `tests/test_gait_nature.py`: synthetic players built with `pose_limits.build` and a speed track:
+- [X] T012 [P] [US1] Write `tests/test_gait_nature.py`: synthetic players built with `pose_limits.build` and a speed track:
   - a natural walk at 1.4 m/s and a run at 4 m/s, with every measure inside its band's range;
   - a crouched walk (both knees at 40° throughout) → `crouch` fails;
   - toes folded at push-off → `pushOff` outside;
   - arms in step with the legs (same phase) → `armSwing` fails;
   - a band with fewer than 4 steps → `n/a`;
   - the same input twice → the same numbers (FR-005).
-- [ ] T013 [P] [US1] Write `tests/test_check_motion_nature.py`: the rules "Joint range", "Crouch" and "Gait range" in the line format of
+- [X] T013 [P] [US1] Write `tests/test_check_motion_nature.py`: the rules "Joint range", "Crouch" and "Gait range" in the line format of
   [contract naturalness-report](contracts/naturalness-report.md); the line `at least one rule violated` includes them; the exit status is
   unchanged.
-- [ ] T014 [P] [US1] Extend the tests of `tools/gait_measure.py` (`tests/test_gait_measure.py`): the four bands of R5 (`walk` 1–2 m/s,
+- [X] T014 [P] [US1] Extend the tests of `tools/gait_measure.py` (`tests/test_gait_measure.py`): the four bands of R5 (`walk` 1–2 m/s,
   `jog` 2–3.5, `run` 3.5–5.5, `sprint` from 5.5) next to the old three, whose numbers stay unchanged.
 
 ### Implementation for User Story 1
 
-- [ ] T015 [US1] Create `tools/joint_ranges.py`: `load(path=None)` reads the table (default `web/app/lib/scene/joint-ranges.json` by its
+- [X] T015 [US1] Create `tools/joint_ranges.py`: `load(path=None)` reads the table (default `web/app/lib/scene/joint-ranges.json` by its
   path in the repository); `limit(entry, angles)` gives the limit per frame, with `by`; `violations(joints, table)` returns per player-frame
   the joint, direction, side and excess beyond `max` + `tolerance`; `summary(...)` gives per joint and direction the count, share, median
   and largest excess, and the worst player-frames.
-- [ ] T016 [US1] Extend `tools/gait_measure.py` with the R5 bands as `band4_of(pace)`, shared with `gait_nature`; `band_of` and its
+- [X] T016 [US1] Extend `tools/gait_measure.py` with the R5 bands as `band4_of(pace)`, shared with `gait_nature`; `band_of` and its
   numbers stay as they are (023 comparability).
-- [ ] T017 [US1] Create `tools/gait_nature.py` (research R5, data-model "Gait naturalness measures"): per moving player and step, from
+- [X] T017 [US1] Create `tools/gait_nature.py` (research R5, data-model "Gait naturalness measures"): per moving player and step, from
   the touch-downs of `gait_measure.player_gait` and the stances of `foot_planting.contacts`:
   - `stanceKnee`, `landing`, `pushOff`, `swingKnee`, `armSwing` (phase against the legs, and size), `trunkLean`, `stepLength` and
     `stepRate` (scaled by body height), `crouch`;
   - per band: median, published range, share of steps inside; `n/a` with fewer than 4 steps;
   - the ranges of the R5 table in one dictionary at the top of the module, with their source keys.
   At most 500 lines.
-- [ ] T018 [US1] Add the rules "Joint range", "Crouch" and "Gait range" to `tools/check_motion.py`, after `Body part in body part`, as
+- [X] T018 [US1] Add the rules "Joint range", "Crouch" and "Gait range" to `tools/check_motion.py`, after `Body part in body part`, as
   [contract naturalness-report](contracts/naturalness-report.md) states: the logic stays in `joint_ranges` and `gait_nature`;
   `check_motion.py` only calls them and prints. It has 299 lines and must stay under 500.
-- [ ] T019 [US1] Add the sections "Joint range" and "Natural gait" with verdicts SC-001, SC-003, SC-004 and SC-005 to
+- [X] T019 [US1] Add the sections "Joint range" and "Natural gait" with verdicts SC-001, SC-003, SC-004 and SC-005 to
   `tools/motion_report.py`, with `before → after` under `--previous`, and the `nature` section in `report.json` (data-model "Naturalness
   report"). The section lives in `tools/nature_report.py`, a sibling of `tools/gait_report.py`, so `motion_report.py` only calls it.
-- [ ] T020 [US1] Print the build line of the contract in `tools/scene_poses.py` (`Joint range: P player-frames beyond (S %), largest X°
+- [X] T020 [US1] Print the build line of the contract in `tools/scene_poses.py` (`Joint range: P player-frames beyond (S %), largest X°
   (joint.direction)`) and write the counts into `meta.motion.nature`. Information only: the run does not fail.
-- [ ] T021 [US1] Run the tests of T005, T007, T009, T011–T014 and the full `python -m unittest discover -s tests` and `vitest run`; all
+- [X] T021 [US1] Run the tests of T005, T007, T009, T011–T014 and the full `python -m unittest discover -s tests` and `vitest run`; all
   pass.
 
 ### Baseline for User Story 1

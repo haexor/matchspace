@@ -16,6 +16,7 @@ import ball_motion  # noqa: E402
 import ball_physics  # noqa: E402
 import check_motion  # noqa: E402
 import motion_raw  # noqa: E402
+import nature_report  # noqa: E402
 import scene_quality  # noqa: E402
 import self_collision  # noqa: E402
 import track_file  # noqa: E402
@@ -266,4 +267,11 @@ def report(result, total: int, out_dir: Path) -> None:
           f"after pinning at {result.slip_after / max(1, result.slip_frames):.2f} m/s ({result.slip_frames} foot frames with ground contact)")
     print(f"-> {out_dir}")
     print("Check for impossible movements (tools/check_motion.py):")
-    check_motion.report(check_motion.check(out_dir))
+    checked = check_motion.check(out_dir)
+    check_motion.report(checked)
+    counts = nature_report.build_counts(checked)
+    if counts:   # information only (feature 027): it does not fail the run
+        print(nature_report.build_line(counts))
+        meta = json.loads((out_dir / "meta.json").read_text())
+        meta.setdefault("motion", {})["nature"] = counts
+        atomic_write.write_json(out_dir / "meta.json", meta, trailing_newline=True, indent=2, ensure_ascii=False)
