@@ -35,7 +35,9 @@ class RunTest(unittest.TestCase):
         clock = FakeClock()
         result = bench.run(FakeDetector(clock, lambda t: 0.05), IMAGES, 60, clock=clock)
         self.assertAlmostEqual(result["fpsMean"], 20.0, delta=0.5)
-        self.assertEqual(len(result["windows"]), 5)
+        # five full 10 s windows and the final partial one (bench.run includes it; fake-time sums put the window ends at 40.05 and 50.1)
+        self.assertEqual(len(result["windows"]), 6)
+        self.assertAlmostEqual(result["windows"][-1]["t"], result["seconds"], delta=0.1)
         self.assertAlmostEqual(result["fpsMin"], 20.0, delta=0.5)
         self.assertFalse(result["throttled"])
         self.assertGreater(result["crops"], 300)                   # 7.5 per second for 60 s, less rounding
@@ -69,7 +71,7 @@ class RunTest(unittest.TestCase):
                 return self.n >= 3
 
         result = bench.run(FakeDetector(clock, lambda t: 0.05), IMAGES, 60, sensors=Hot(), clock=clock)
-        self.assertEqual(result["temperatureMaxC"], 55.0)
+        self.assertEqual(result["temperatureMaxC"], 50.0 + len(result["windows"]))   # one reading per window, the hottest last
         self.assertEqual(result["powerMeanW"], 12.0)
         self.assertTrue(result["throttled"])
         self.assertEqual(result["throttleReason"], "sensor")

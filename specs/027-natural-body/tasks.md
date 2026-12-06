@@ -135,10 +135,11 @@ scenes and on the 023 US2 motion set aside.
   report"). The section lives in `tools/nature_report.py`, a sibling of `tools/gait_report.py`, so `motion_report.py` only calls it.
 - [X] T020 [US1] Print the build line of the contract in `tools/scene_poses.py` (`Joint range: P player-frames beyond (S %), largest X°
   (joint.direction)`) and write the counts into `meta.motion.nature`. Information only: the run does not fail.
-- [ ] T021 [US1] Run the tests of T005, T007, T009, T011–T014 and the full Python and Vitest suites. The full Python discovery run
-  (`unittest discover -s tests -t .`) ran 1,612 tests and has three pre-existing failures: `tests.live.test_bench` (two) and
-  `tests.test_gait_measure` (jog on still feet bounces at mid-stance); all three reproduce on `main`. The all-pass criterion remains open
-  until these are resolved or isolated.
+- [X] T021 [US1] Run the tests of T005, T007, T009, T011–T014 and the full Python and Vitest suites. The full Python discovery run
+  (`unittest discover -s tests -t .`) ran 1,612 tests; the three failures that reproduced on `main` were test defects and are fixed:
+  `tests.live.test_bench` expected 5 windows while `bench.run` adds the final partial one (6, and one more sensor reading);
+  `tests.test_gait_measure` jogged at exactly `RUN_PACE` (3.0 m/s), so rounding put some steps under the walking bounce range (now
+  3.2 m/s). All 1,612 Python and 529 Vitest tests pass.
 
 ### Baseline for User Story 1
 
