@@ -1,0 +1,79 @@
+# Quickstart: Natural body
+
+Python tools in the devShell: `nix develop` and `.venv/bin/python`. The viewer's frame-time runs go outside the devShell (`--prime
+--headed` for NVIDIA). Scenes, clips and renders stay local (`web/data/`, `data/work/`); only numbers go into `checks.md` and PRs.
+
+## 1. Tests
+
+```bash
+nix develop --command bash -c '.venv/bin/python -m unittest discover -s tests -p "test_joint_*.py" && \
+  .venv/bin/python -m unittest tests.test_gait_nature tests.test_foot_pose tests.test_check_motion'
+nix develop --command bash -c 'cd web && npx vitest run app/lib/scene/joint-angles.test.ts app/lib/scene/joint-range-check.test.ts'
+```
+
+Expected:
+- Python and TypeScript read the fixture's angles within 0.1°;
+- a pose with toes folded onto the shin is an ankle violation;
+- a synthetic crouched walk fails `crouch`.
+
+## 2. Baseline (US1)
+
+```bash
+for s in veo-szene-nah-ki veo-szene-nah-foto veo-szene-722 veo-szene-705 veo-szene-nah2-ki veo-szene-4928-luft veo-szene-wurf-ki; do
+  .venv/bin/python tools/check_motion.py web/data/$s --listing 3 | sed -n '/Joint range/,$p'
+  .venv/bin/python tools/motion_report.py $s | sed -n '/Joint range/,$p'
+done
+```
+
+The 023 US2 motion set aside (`web/data/veo-szene-nah-ki/motion.023-steps/`) is measured on a copy of the scene with that motion. The
+tasks name the steps.
+
+Expected (SC-002):
+- the 023 US2 motion shows the folded feet (about 20 % of feet) and more crouching than the current motion;
+- today's motion check reports 0 rules broken on both, so the new rule is what makes the difference visible.
+
+Record per scene in `checks.md`: violations per joint and direction, and the gait measures per band.
+
+## 3. Rebuild and compare (US2, US3)
+
+```bash
+.venv/bin/python tools/motion_update.py SCENE -- <arguments of tools/veo_scene.py for the run the scene came from>
+.venv/bin/python tools/motion_report.py SCENE --previous
+.venv/bin/python tools/check_motion.py web/data/SCENE
+.venv/bin/python tools/fidelity_report.py SCENE --against baseline
+```
+
+- **Arguments**: the run arguments of the demo scene and of 722 are in `specs/023-gait-and-contact/checks.md`. For the other real scenes,
+  the tasks collect them first.
+- **Previous motion**: `motion_update.py` keeps it in `motion.previous/` until the owner accepts.
+- **Overlap correction**: the 026 correction runs at the end of the build.
+
+Expected:
+- US2: SC-001 (at most 0.5 % of player-frames beyond a range, none more than 5°);
+- SC-006: fidelity at most 2 % worse, no extra slip;
+- SC-007: the overlap measure no worse;
+- SC-010: at most 1 minute longer to build;
+- US3: SC-003–SC-005.
+
+## 4. Clips for the owner
+
+```bash
+.venv/bin/python tools/viewer_shot.py veo-szene-nah-ki data/work/natural-body/PLAYER.mp4 --page compare --clip \
+  --query "player=PLAYER&from=S&to=S&speed=0.25"
+```
+
+Four camera angles, slow motion, with the previous motion as a ghost. The tasks pick the worst and the most typical cases from the report:
+- folded feet;
+- crouched walking;
+- arms in step with the legs;
+- running, turning and kicking players.
+
+## 5. Viewer (US4)
+
+```bash
+.venv/bin/python tools/viewer_shot.py veo-szene-nah-ki data/work/natural-body/check.png --penetration data/work/natural-body/check.json
+```
+
+Expected:
+- `jointRange.share` is 0 (SC-008);
+- the frame time is unchanged within the measuring noise (`--frame-time --headed --prime`).
