@@ -59,6 +59,9 @@ export class ClothPlayer {
   private readonly matrices: Float32Array
   private pendingReset = true
   private enabled = false
+  private failed = false
+  private retryable = false
+  private activation = 0
   /** How much of the cloth's offset is shown (0 bound … 1 simulated): the blend of the level of detail (cloth-lod.ts). */
   private level = 1
   private displayedFrames = 0
@@ -111,9 +114,11 @@ export class ClothPlayer {
 
   /** Cloth on or off for this player. On: the bodies are made and placed on the skinned kit at the next frame; off: the bound kit at once. */
   setEnabled(on: boolean): void {
+    if (on && this.failed) return
     if (on === this.enabled) return
     this.engine.setEnabled(on)
     this.enabled = on
+    this.activation++
     if (on) {
       this.buffer.fill(0) // nothing of an earlier time on until the first step
       this.pendingReset = true
@@ -126,6 +131,32 @@ export class ClothPlayer {
     return this.enabled
   }
 
+  /** Changes whenever a worker result from the player's current activation or timeline becomes obsolete. */
+  get generation(): number {
+    return this.activation
+  }
+
+  /** Keeps a failed player's bound kit visible until an explicit retry or the player is removed. */
+  fail(retryable: boolean): void {
+    this.activation++
+    this.failed = true
+    this.retryable = retryable
+    if (this.enabled) {
+      try { this.engine.setEnabled(false) } catch { /* the bound kit is still safe to show */ }
+    }
+    this.enabled = false
+    this.pendingReset = false
+    for (const g of this.garments) g.uniforms.clothLevel.value = 0
+  }
+
+  /** Clears a retryable worker allocation failure, called only when the cloth switch is explicitly turned back on. */
+  retry(): void {
+    if (!this.failed || !this.retryable) return
+    this.failed = false
+    this.retryable = false
+    this.activation++
+  }
+
   /** The share of the cloth's offset that is shown (cloth-lod.ts). */
   setLevel(level: number): void {
     this.level = Math.min(1, Math.max(0, level))
@@ -133,7 +164,9 @@ export class ClothPlayer {
 
   /** Places the cloth on the skinned kit at the next frame (the player entered, was filled in or jumped). */
   reset(): void {
+    this.activation++
     this.pendingReset = true
+    this.buffer.fill(0)
   }
 
   /** Whether the cloth is to be placed on the skinned kit at this frame; clears the request. */

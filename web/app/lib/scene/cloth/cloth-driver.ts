@@ -35,7 +35,8 @@ const hipsOf = (entry: Entry) => new THREE.Vector3().setFromMatrixPosition((entr
 
 export function createClothDriver({ on, onFailed, create = createPageCloth, limit = Infinity, now = () => performance.now() / 1000 }: {
   on: boolean, onFailed: (cause: unknown) => void, create?: () => Promise<ClothScenes>,
-  /** At most this many players simulated (the largest on screen); without a camera at `advance` every shown player is. */
+  /** At most this many players are chosen for simulation (largest on screen; without a camera, the first shown players). Players
+   *  leaving the chosen set keep simulating during the roughly 0.3 s blend-out. */
   limit?: number
   /** Wall clock (s) of the blends: they also run while the scene is paused. */
   now?: () => number
@@ -102,9 +103,13 @@ export function createClothDriver({ on, onFailed, create = createPageCloth, limi
       scene.advance(time, playing)
     },
     setEnabled(value) {
+      const retrying = value && !enabled
       enabled = value
       scene?.setEnabled(value)
-      for (const entry of players.values()) apply(entry)
+      for (const entry of players.values()) {
+        if (retrying) entry.player?.retry()
+        apply(entry)
+      }
     },
     active: () => scene !== null && enabled,
     dispose() {

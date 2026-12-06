@@ -30,14 +30,20 @@ export class WorkerClothScene implements ClothScenes {
   private nextPlayer = 1
   private nextMesh = 1
   private enabled = true
+  private failed = false
   private busy = false
+  /** Player generation captured by the outstanding job; old activations must not replace the displayed state. */
+  private inFlight = new Map<number, number>()
   private due = { steps: 0, reset: false }
+  /** Interpolation progress for the latest received state; unlike the page clock, this never wraps before a new buffer arrives. */
+  private interpolation = 1
   /** The worker's time per step job and the steps and players in them, summed until published. */
   private spent = { ms: 0, steps: 0, players: 0, jobs: 0 }
   private sentSteps = 0
 
   private constructor(private readonly port: WorkerPort) {
     port.onmessage = (event) => this.receive(event.data)
+    port.onerror = (event) => this.failScene(`the cloth worker stopped: ${String(event)}`)
   }
 
   /** The scene once the worker has loaded the engine; rejects when it cannot. */
@@ -83,6 +89,7 @@ export class WorkerClothScene implements ClothScenes {
   }
 
   setEnabled(on: boolean): void {
+    if (this.failed) return
     this.enabled = on
     for (const p of this.players.values()) p.setEnabled(on)
     if (on) this.clock.pendingReset = true
@@ -94,11 +101,18 @@ export class WorkerClothScene implements ClothScenes {
 
   advance(time: number, playing = true): number {
     const began = performance.now()
+    const previous = this.clock.last
     const { steps, reset } = advance(this.clock, time, playing)
-    this.due = { steps: Math.min(MAX_STEPS, this.due.steps + steps), reset: this.due.reset || reset }
-    if (!this.busy) this.send()
-    const alpha = this.clock.carry * RATE // the part of a step since the last one
-    for (const p of this.players.values()) p.read(alpha)
+    if (reset) {
+      for (const p of this.players.values()) p.reset()
+      this.interpolation = 0
+      this.due = { steps: 0, reset: true }
+    } else {
+      this.due = { steps: Math.min(MAX_STEPS, this.due.steps + steps), reset: this.due.reset }
+      if (previous !== null && time >= previous) this.interpolation = Math.min(1, this.interpolation + (time - previous) * RATE)
+    }
+    if (!this.failed && !this.busy) this.send()
+    for (const p of this.players.values()) p.read(this.interpolation)
     return performance.now() - began
   }
 
@@ -117,25 +131,48 @@ export class WorkerClothScene implements ClothScenes {
     }
     this.due = { steps: 0, reset: false }
     if (!entries.length) return
-    this.port.postMessage({ type: 'step', steps, players: entries }, transfer)
     this.busy = true
     this.sentSteps = steps
+    this.inFlight = new Map(entries.map(({ player }) => [player, this.players.get(player)!.generation]))
+    try {
+      this.port.postMessage({ type: 'step', steps, players: entries }, transfer)
+    } catch (cause) {
+      this.failScene(`the cloth worker could not accept a step: ${String(cause)}`)
+    }
   }
 
   private receive(message: FromWorker): void {
     if (message.type === 'stepped') {
       for (const { player, buffer } of message.players) {
         const p = this.players.get(player)
-        if (p?.on) this.spare.set(player, p.swapBuffer(buffer))
+        if (!p) continue
+        if (p.on && this.inFlight.get(player) === p.generation) this.spare.set(player, p.swapBuffer(buffer))
+        else this.spare.set(player, buffer)
       }
       this.busy = false
+      this.inFlight.clear()
+      this.interpolation = this.clock.carry * RATE
       this.measure(message.ms, message.players.length)
     } else if (message.type === 'error') {
       console.error(`the cloth of a player could not be made; its kit stays bound: ${message.message}`)
-      this.players.get(message.player)?.setEnabled(false)
+      this.players.get(message.player)?.fail(true)
     } else if (message.type === 'failed') {
-      console.error(`the cloth worker failed; the kit stays as it is: ${message.message}`)
+      this.failScene(`the cloth worker failed; the kit stays bound: ${message.message}`)
     }
+  }
+
+  /** A step may have partly advanced the world, so this scene cannot safely resume in the same worker. */
+  private failScene(reason: string): void {
+    if (this.failed) return
+    console.error(reason)
+    this.failed = true
+    this.enabled = false
+    this.busy = false
+    this.inFlight.clear()
+    this.due = { steps: 0, reset: false }
+    this.spare.clear()
+    this.port.terminate()
+    for (const p of this.players.values()) p.fail(false)
   }
 
   /** The worker's cost, published on the page every JOBS step jobs (tools/viewer_shot.py reads it): ms per step and per player and step. */
