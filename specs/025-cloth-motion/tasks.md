@@ -237,7 +237,7 @@ player from the report.
   standard; all at high when offline rendering), and blend the others to bound. Wire it into the scene loop.
 - [x] T035 [US3] Measure the frame time with `--frame-time --headed --prime --windows 3` at standard and high with `cloth=1`, and with
   `cloth=0`. Record in `checks.md`.
-- [ ] T036 [US3] Only if the cloth step time exceeds 8 ms per frame or SC-005 fails: move `cloth-world` into a Web Worker
+- [x] T036 [US3] Only if the cloth step time exceeds 8 ms per frame or SC-005 fails: move `cloth-world` into a Web Worker
   (`web/app/lib/scene/cloth/cloth-worker.ts`). Bone matrices go in and cloth points come out as transferable buffers, with one frame of
   latency. Remeasure.
 - [x] T037 [US3] Record the cost per simulated player and an estimate for phones (×4 slower CPU) in `checks.md`. Open the PR for US3.

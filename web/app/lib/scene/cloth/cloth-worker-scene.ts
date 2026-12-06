@@ -2,7 +2,8 @@
 // shown (cloth-player.ts); the steps run in the worker (cloth-worker-host.ts). One step job is out at a time: the page sends the poses of
 // the frame and goes on drawing with the state it has; the answer comes a frame or two later and is shown from then on. Steps due while
 // a job is out are added to the next one (at most MAX_STEPS, as in the page's thread), so a worker that cannot keep up slows the cloth down
-// instead of piling up work.
+// instead of piling up work; the driver keeps it from that by simulating only as many players as the measured cost fits (cloth-budget.ts).
+import { WORKER_STEP_MS, smoothed } from './cloth-budget'
 import { ClothPlayer, ClothScene } from './cloth-player'
 import type { ClothFigure, ClothScenes } from './cloth-player'
 import { MAX_STEPS, RATE, advance, clothClock } from './cloth-time'
@@ -37,8 +38,10 @@ export class WorkerClothScene implements ClothScenes {
   private due = { steps: 0, reset: false }
   /** Interpolation progress for the latest received state; unlike the page clock, this never wraps before a new buffer arrives. */
   private interpolation = 1
-  /** The worker's time per step job and the steps and players in them, summed until published. */
-  private spent = { ms: 0, steps: 0, players: 0, jobs: 0 }
+  /** The worker's time per step job and the steps and players in them, and the steps due and dropped, summed until published. */
+  private spent = { ms: 0, steps: 0, players: 0, jobs: 0, due: 0, dropped: 0 }
+  private cost: number | null = null
+  readonly stepBudget = WORKER_STEP_MS
   private sentSteps = 0
 
   private constructor(private readonly port: WorkerPort) {
@@ -108,6 +111,8 @@ export class WorkerClothScene implements ClothScenes {
       this.interpolation = 0
       this.due = { steps: 0, reset: true }
     } else {
+      this.spent.due += steps
+      this.spent.dropped += Math.max(0, this.due.steps + steps - MAX_STEPS)
       this.due = { steps: Math.min(MAX_STEPS, this.due.steps + steps), reset: this.due.reset }
       if (previous !== null && time >= previous) this.interpolation = Math.min(1, this.interpolation + (time - previous) * RATE)
     }
@@ -175,21 +180,33 @@ export class WorkerClothScene implements ClothScenes {
     for (const p of this.players.values()) p.fail(false)
   }
 
-  /** The worker's cost, published on the page every JOBS step jobs (tools/viewer_shot.py reads it): ms per step and per player and step. */
+  stepCost(): number | null {
+    return this.cost
+  }
+
+  /**
+   * The worker's cost: smoothed for the driver after every job with steps, and published on the page every JOBS step jobs
+   * (for measuring in a browser): ms per step, ms per player and step, and the share of the steps due that were dropped (%).
+   */
   private measure(ms: number, players: number): void {
     const s = this.spent
+    if (this.sentSteps > 0 && players > 0) this.cost = smoothed(this.cost, ms / (this.sentSteps * players))
     s.ms += ms; s.steps += Math.max(1, this.sentSteps); s.players += players * Math.max(1, this.sentSteps); s.jobs++
     if (s.jobs < JOBS || typeof document === 'undefined') return
-    document.documentElement.dataset.clothStepMs = (s.ms / s.steps).toFixed(2)
-    document.documentElement.dataset.clothPlayerMs = s.players ? (s.ms / s.players).toFixed(2) : ''
-    this.spent = { ms: 0, steps: 0, players: 0, jobs: 0 }
+    const html = document.documentElement.dataset
+    html.clothStepMs = (s.ms / s.steps).toFixed(2)
+    html.clothPlayerMs = s.players ? (s.ms / s.players).toFixed(2) : ''
+    html.clothDropped = s.due ? (100 * s.dropped / s.due).toFixed(1) : '0'
+    this.spent = { ms: 0, steps: 0, players: 0, jobs: 0, due: 0, dropped: 0 }
   }
 
   dispose(): void {
     for (const p of this.players.values()) p.dispose()
     this.players.clear()
     this.port.terminate()
-    if (typeof document !== 'undefined') { delete document.documentElement.dataset.clothStepMs; delete document.documentElement.dataset.clothPlayerMs }
+    if (typeof document === 'undefined') return
+    const html = document.documentElement.dataset
+    delete html.clothStepMs; delete html.clothPlayerMs; delete html.clothDropped
   }
 }
 
