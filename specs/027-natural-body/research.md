@@ -108,7 +108,7 @@ These are the frames that `limit_directions` uses today.
 | ankle | dorsiflexion = 90° minus the angle between the shank (ankle → knee) and the foot (heel → toe); inversion = the roll of the plane heel–ankle–toe about the foot's length, against the knee's bending plane; foot turn = the foot's direction square to the shank, against the knee's bending plane, only with the knee bent ≥ 20° |
 | spine | rotation = the shoulder line against the hip line about the trunk's up; lateral bend = their tilt against each other |
 | shoulder | upper arm in the chest frame; rotation = the elbow's bending plane, only with the elbow bent ≥ 20° |
-| elbow | the angle between upper arm and forearm |
+| elbow | flexion = the angle between upper arm and forearm; its overstretch is not observable on three points (a bend the wrong way looks like a bend with the upper arm turned), so `elbow.extension` is checked on the viewer's figure only (`scope: viewer`) |
 | neck | neck → head against the trunk's up (flexion, extension, lateral bend); rotation = head → nose about neck → head, against the chest's forward |
 | forearm, wrist | only on the viewer's figure bones (`scope: viewer`) |
 
