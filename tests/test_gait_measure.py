@@ -54,7 +54,9 @@ def jog(seconds=6.0, speed=3.0, step_frames=10, stance_frames=8, dip=0.06, slide
 
 class GaitTest(unittest.TestCase):
     def test_a_jog_on_still_feet_is_planted_carried_and_bounces_at_mid_stance(self):
-        g = gm.player_gait(*jog(), FPS, I)
+        # 3.2 m/s, clearly above RUN_PACE: at exactly 3.0 m/s the mean pace of a step rounds to either side, and the steps below it
+        # are judged against the walking bounce range
+        g = gm.player_gait(*jog(speed=3.2), FPS, I)
         self.assertAlmostEqual(g["plantedShare"]["jog"]["l"], 0.4, delta=0.06)
         self.assertAlmostEqual(g["plantedShare"]["jog"]["r"], 0.4, delta=0.06)
         self.assertLess(g["slip"], 0.05)
