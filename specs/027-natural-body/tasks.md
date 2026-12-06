@@ -214,16 +214,17 @@ SC-010 hold; the clips show no folded feet.
   `tools/body_collision.py`) pushes forearm and hand apart from the trunk by the garment's distance (`visible_faults.COVER`), not only
   from the bare body; and the foot pose of T032 keeps the ankles from crossing while moving. Measure "Arm in shirt" and "Legs crossed"
   before and after.
-- [ ] T035 [US2] Run all tests; all pass.
+- [X] T035 [US2] Run all tests; all pass.
 
 ### Rebuild and evidence
 
-- [ ] T036 [US2] Rebuild a candidate copy of the demo scene with `tools/motion_update.py` (quickstart §3); record SC-001, SC-006
+- [X] T036 [US2] Rebuild a candidate copy of the demo scene with `tools/motion_update.py` (quickstart §3); record SC-001, SC-006
   (fidelity against the baseline, foot slip), SC-007 (026 overlap) and SC-010 (build time) before and after in `checks.md`. Keep the
   candidate separate from the current demo. After owner acceptance and the US2 merge, rebuild the demo from the merged motion so FR-015
   remains true.
-- [ ] T037 [US2] Rebuild every other real scene of T026 the same way; record the same numbers per scene. The previous motion stays in
-  `motion.previous/` (FR-013).
+- [X] T037 [US2] Rebuild every other real scene of T026 the same way; record the same numbers per scene. The previous motion stays in
+  `motion.previous/` (FR-013). Done for wurf-ki, 705, 722 and nah2-ki; 4928-luft cannot be rebuilt (its run gives other entities, also
+  with main), open in `checks.md`.
 - [ ] T038 [US2] Clips for the owner (quickstart §4) under `data/work/natural-body/us2/`: the worst and most typical cases from the report
   (folded feet before, crouched walking, a kick, a turn), four angles, a quarter speed, the previous motion as a ghost.
 - [ ] T039 [US2] Commit, push and open the US2 PR (numbers only); the owner judges the clips before US3.

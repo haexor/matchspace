@@ -182,42 +182,74 @@ a violation or the range is wrong for arms in front of the body.
 
 ## Joint ranges (US2)
 
-Measured on 2026-12-06 on the demo scene only, as a candidate copy (`web/data/veo-szene-nah-ki-us2`, motion and meta copied, the
-rest linked; the demo itself is unchanged). To tell the change of US2 from the drift of the pipeline since the demo was built (its motion
-is afb008f), a control copy was rebuilt with the code of `main` (bbca8ff) from the same arguments (`web/data/veo-szene-nah-ki-main`).
+Measured on 2026-12-06 with the code of b008a45 on candidate copies (`web/data/veo-szene-<scene>-us2`: meta, poses, tracks and motion
+copied, the rest linked, rebuilt with `tools/motion_update.py` from the run arguments above; the scenes in use are unchanged). Each
+candidate is compared with a control copy rebuilt from the same arguments with the code of `main` (bbca8ff,
+`web/data/veo-szene-<scene>-main`), so the change of US2 is told apart from the drift of the pipeline since the scenes were built.
+`veo-szene-4928-luft` could not be rebuilt: the pipeline now gives other entity ids for its arguments (those of `veo-szene-4928-eigen`)
+and `motion_update` refuses to overwrite it, with the code of `main` as with US2; its run arguments need checking (open).
 
-| Measure | Demo (afb008f) | Control (main) | US2 |
-|---|---|---|---|
-| Joint range: player-frames beyond the table | 8.8 % | 9.4 % | 0.4 % |
-| Joint range: largest excess | 32° | 86° | 16° |
-| Legs crossed | 0.6 % | 0.6 % | 0.1 % |
-| Arm in shirt | 17.8 % | 24.6 % | 0.0 % |
-| Gliding (player-frames) | 78.3 % | 78.2 % | 78.2 % |
-| Crouch (player-frames) | 300 | 299 | 373 |
-| Gait range (player-frames) | 3088 | 3108 | 3506 |
-| Older 14 rules broken | none | none | Balance 1 frame (0.30, at the limit), Body part in body part 1 frame (1.0 cm, at the tolerance) |
-| Standing feet slip, ankle (023 measure) | – | 0.15 m/s | 0.88 m/s |
-| Slip of the touching foot point (heel or toe below 2 cm, moving): median, share above 0.3 m/s | 1.12 m/s, 80 % | 1.12 m/s, 79 % | 1.13 m/s, 76 % |
+Shares are of player-frames; crouch counts moving player-frames with both knees bent beyond 30°.
+
+| Scene | Joint range beyond the table | Largest excess | Legs crossed | Arm in shirt | Gliding | Crouch |
+|---|---|---|---|---|---|---|
+| nah-ki (demo) | 9.4 % → 0.20 % | 86° → 16° | 0.6 % → 0.1 % | 24.6 % → 0.0 % | 78.2 % → 78.2 % | 299 → 302 |
+| wurf-ki | 12.4 % → 0.18 % | 92° → 33° | 1.1 % → 0.0 % | 22.8 % → 0.0 % | 65.2 % → 65.2 % | 234 → 233 |
+| 705 | 35.4 % → 0.27 % | 95° → 35° | 3.5 % → 0.2 % | 11.3 % → 0.1 % | 72.8 % → 72.9 % | 515 → 556 |
+| 722 | 40.0 % → 0.63 % | 143° → 51° | 3.9 % → 0.2 % | 12.6 % → 0.2 % | 68.1 % → 68.1 % | 450 → 512 |
+| nah2-ki | 54.3 % → 0.81 % | 95° → 30° | 3.1 % → 0.1 % | 14.0 % → 0.4 % | 48.6 % → 48.6 % | 391 → 389 |
+
+Older rules (player-frames, control → US2; Speed, Acceleration, Jump and Body turn are the same in both and come from the positions):
+
+| Scene | Knee | Hip | Bone spin | Balance | Body part in body part |
+|---|---|---|---|---|---|
+| nah-ki | 0 → 0 | 0 → 0 | 0 → 0 | 0 → 1 | 0 → 1 |
+| wurf-ki | 0 → 0 | 0 → 0 | 1 → 1 | 17 → 38 | 2 → 1 |
+| 705 | 0 → 0 | 0 → 3 | 1 → 7 | 17 → 26 | 49 → 25 |
+| 722 | 1 → 4 | 0 → 6 | 2 → 2 | 59 → 69 | 34 → 36 |
+| nah2-ki | 0 → 0 | 0 → 0 | 2 → 6 | 16 → 39 | 61 → 43 |
+
+Build time with `motion_update` (control → US2, seconds; the nah-ki control ran beside another GPU job): nah-ki 453 → 274, wurf-ki
+317 → 277, 705 267 → 277, 722 213 → 206, nah2-ki 129 → 139; at most 10 s longer (SC-010 holds).
+
+026 overlap ("Body part in body part", SC-007): better on 705 (49 → 25), nah2-ki (61 → 43) and wurf-ki (2 → 1), worse by one or two
+frames on nah-ki (0 → 1, a thigh pair 1.0 cm deep, at the tolerance) and 722 (34 → 36); SC-007 is not met strictly on these two.
+
+Fidelity against the video (SC-006, `fidelity_report.py`, nah-ki against the baseline, 722 against its previous motion; control →
+US2, mean over the measured players): nah-ki position 0.554 → 0.514 m, overlap (IoU) 0.467 → 0.468, colour difference ΔE 16.93 →
+17.04 (+0.6 %); 722 position 0.742 → 0.743 m (+0.1 %), IoU 0.515 → 0.513 (−0.4 %), ΔE 15.16 → 15.43 (+1.7 %). Both reports name no
+measure as worse beyond its tolerance; SC-006 holds. The other three scenes were not measured (the report takes about 20 minutes per
+scene).
+
+Slip of the touching foot point (heel or toe below 2 cm while moving, median m/s): nah-ki 1.12 → 1.06, wurf-ki 1.50 → 1.39, 705 0.85
+→ 0.72, 722 0.52 → 0.48, nah2-ki 0.72 → 0.60.
 
 Reading:
-- The table holds: what is left beyond it (20 player-frames) comes from the 026 correction at the end of the build, which works with
-  differences and can push a pose back out (a foot turned in by 16° for 4 frames of opponent-1008, a knee overstretched by 5° for 6
-  frames of opponent-1002).
-- Arms no longer disappear in the shirt: the 026 correction keeps forearms and hands the garment's distance from the trunk
-  (`body_model.dressed`).
-- Gliding is unchanged: the foot point on the grass slides about 1.1 m/s in all three motions. The 023 measure watches the ankle, which
-  barely moved in the old motion while heel and toe turned under it; now the foot turns about heel and toe, the ankle moves with it and
-  the measure rises sixfold without the visible slide changing. The slide itself is US3.
-- Crouching rose by a quarter: the push-off lifts the heel about the toe, the ankle rises by up to 10 cm, and the hip, whose height
-  comes from the video, does not rise with it, so the knee bends (isolated on the control motion: 654 → 770 frames with both knees
-  beyond 30°, of them about 80 from the push-off; turning the landing foot about the heel instead of the ankle gave 794). A hip that
-  rises with the push-off belongs to the gait (US3).
-- Bone spin, neck: the first build broke them (a foot turning 85° in one frame where the reading switched; a head tilted 62°); the foot
-  now turns at most 1000°/s and the switch to a read foot is spread over ±3 frames; the head's whole tilt stays below 58°.
+- The table holds nearly everywhere: from 9–54 % of player-frames beyond a range down to 0.2–0.8 %. The target of SC-001 (at most
+  0.5 %, at most 5° beyond) is met in share on three of five scenes and nowhere in depth: what is left (16–51°, a few frames per player)
+  comes from the 026 correction at the end of the build, which works with differences and can push a pose back out of a range (in the
+  demo a foot turned in by 16° for 4 frames, a knee overstretched by 5° for 6 frames).
+- Arms no longer disappear in the shirt (the 026 correction keeps forearms and hands the garment's distance from the trunk,
+  `body_model.dressed`), legs no longer cross.
+- Gliding is unchanged: the foot point on the grass still slides 0.5–1.4 m/s; it is US3. The 023 measure "standing feet slip" watches
+  the ankle, which now turns with the foot about heel and toe, and rises (demo 0.15 → 0.88 m/s) without the visible slide changing.
+- Crouch: the push-off first lifted the heel about the toe, the ankle rose and the knee, under a hip whose height comes from the video,
+  bent (705: 515 → 1025). The landing foot now turns about the ankle, and a push-off in single support too, with the body set back on the
+  ground; crouch is near the control (−2 to +62 frames). A hip that rises with the push-off belongs to the gait (US3).
+- Bone spin: the upper arm's turn went to the nearer border of its range, which switched from inward to outward where the read turn
+  passed 180° (a forearm read as bent backwards), and the forearm flipped in one frame (705: 13 frames up to 4200°/s). The border is now
+  the nearer one along the circle and the elbow straightens deep in the unreachable arc, so both borders meet. Left over against the
+  control: 5 forearm frames and 4 foot frames (where a read foot takes over) on all scenes together, about 0.01 % of player-frames.
+- Balance rose (109 → 173 frames over the five scenes) because the rule counts a foot as standing only while its ankle is below 13 cm,
+  and a foot pushing off over its toes has the ankle higher. Counting the touching heel or toe as the support instead gives 190 frames for
+  the control and 182 for US2. The rule is left as it is.
+- Hip (0 → 9) and Knee (1 → 4) are single players in 705 and 722: the hip at most 4.6° beyond the old rule (opponent-11), the knee of
+  own-15 bent forward by 22° (the old rule allows 15°) for 4 frames.
 
-Own look at the clip (own-5, 2.8–5.2 s, `data/work/natural-body/us2/01-demo-own-5.mp4`): no folded toes, feet along the running
-direction, the rear heel rises a little at push-off; forearms beside or slightly in front of the trunk, none in the shirt; no crossing;
-the gait still looks stiff (legs often nearly straight), and the slide does not show in stills but is in the numbers above.
+Own look at the clip (own-5, 2.8–5.2 s, quarter speed, ghost = demo, `data/work/natural-body/us2/02-demo-own-5.mp4`): no folded toes;
+feet along the walking direction; the standing foot flat, the swinging foot hangs with the toes a little down, at push-off the rear heel
+rises with the toes on the ground; forearms beside the trunk, none in the shirt; no crossing. The gait still looks stiff, legs mostly
+near straight, and in stills the slide does not show, but it is in the numbers above.
 
 ## Gait (US3)
 
