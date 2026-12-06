@@ -270,6 +270,7 @@ def check(folder, start=None, end=None, presets=None):
         else:
             notes.append("Body part in body part not checked: no presets listing with body models (tools/template_build.py)")
         nature_rules(found, values, labels, extra, j, n, xy, here, fps)
+        denominators["Crouch"] = extra["nature"]["movingFrames"]
         values.update({"Bone length": dev, "Ground": low, "Knee": knee / DEG, "Hip": hip / DEG, "Neck": neck / DEG, "Trunk twist": twist / DEG,
                        "Body turn": turn / DEG, "Bone spin": spin / DEG, "Floating": feet, "Balance": np.nan_to_num(lean)})
     # transitions at the start and end of presence do not count
@@ -308,8 +309,15 @@ def report(result, listing=6):
         print(line)
         if rule == "Joint range" and bad.any() and "jointRange" in result:
             for sub in joint_ranges.listing(result["jointRange"]["over"], result["jointRange"]["table"], ids, result["first"], fps, here,
-                                            min(listing, 3)):
+                                            listing):
                 print(sub)
+        if rule == "Gait range" and "nature" in result:
+            for band, entry in result["nature"]["bands"].items():
+                for measure in gait_nature.MEASURES:
+                    summary = entry[measure]
+                    if summary is not None:
+                        outside = 1 - summary["inside"]
+                        print(f"      {band:6s} {measure:12s} {outside:6.2%} of {summary['n']} steps outside")
     print(f"  at least one rule violated: {int(any_bad.sum())} player frames ({any_bad.sum() / max(total, 1):.2%})")
     for note in result.get("notes", []):
         print(f"  note: {note}")

@@ -81,6 +81,28 @@ class GaitNatureTest(unittest.TestCase):
         crouch, gait, _, _ = gn.rules(nature, (len(p), 1))
         self.assertFalse(crouch.any() or gait.any())
 
+    def test_share_thresholds_use_full_precision(self):
+        steps = [{"band": "walk", **{m: np.nan for m in gn.MEASURES}, "stanceKnee": 10.0} for _ in range(2001)]
+        for step in steps[1800:]:
+            step["stanceKnee"] = 30.0
+        bands = gn.bands_summary(steps, {}, {})
+        self.assertAlmostEqual(bands["walk"]["stanceKnee"]["inside"], 1800 / 2001)
+        self.assertIn(("walk", "stanceKnee"), gn.failing(bands))
+        exact_steps = [{"band": "walk", **{m: np.nan for m in gn.MEASURES}, "stanceKnee": 10.0} for _ in range(10)]
+        exact_steps[-1]["stanceKnee"] = 30.0
+        exact = gn.bands_summary(exact_steps, {}, {})
+        self.assertEqual(exact["walk"]["stanceKnee"]["inside"], 0.9)
+        self.assertNotIn(("walk", "stanceKnee"), gn.failing(exact))
+
+    def test_crouch_rule_uses_full_precision_at_five_percent(self):
+        crouched = np.zeros(2010, bool)
+        crouched[:101] = True
+        nature = {"crouch": 101 / 2010, "players": {0: {"crouch": crouched}}, "steps": [], "bands": {}}
+        self.assertTrue(gn.rules(nature, (2010, 1))[0][:, 0].any())
+        crouched[100] = False
+        nature["crouch"] = 100 / 2000
+        self.assertFalse(gn.rules(nature, (2010, 1))[0][:, 0].any())
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -90,8 +90,8 @@ fill-in.
 **Goal**: the motion check and the motion report show joint ranges and gait naturalness, before and after; the baseline on all real
 scenes and on the 023 US2 motion set aside.
 
-**Independent test**: run the motion check on the demo scene with the 023 US2 motion; it reports the folded feet and the crouch, where
-today it reports 0 rules broken (SC-002).
+**Independent test**: run the motion check on the demo scene with the 023 US2 motion; it reports the folded feet and the crouch, while the
+14 older rules report three violations there (SC-002).
 
 ### Tests for User Story 1
 
@@ -123,7 +123,8 @@ today it reports 0 rules broken (SC-002).
   the touch-downs of `gait_measure.player_gait` and the stances of `foot_planting.contacts`:
   - `stanceKnee`, `landing`, `pushOff`, `swingKnee`, `armSwing` (phase against the legs, and size), `trunkLean`, `stepLength` and
     `stepRate` (scaled by body height), `crouch`;
-  - per band: median, published range, share of steps inside; `n/a` with fewer than 4 steps;
+  - per player and band in `report.json`: median, published range, share of steps inside; `n/a` with fewer than 4 steps. Keep the
+    separate scene-pooled bands for the combined motion-check rule;
   - the ranges of the R5 table in one dictionary at the top of the module, with their source keys.
   At most 500 lines.
 - [X] T018 [US1] Add the rules "Joint range", "Crouch" and "Gait range" to `tools/check_motion.py`, after `Body part in body part`, as
@@ -134,8 +135,10 @@ today it reports 0 rules broken (SC-002).
   report"). The section lives in `tools/nature_report.py`, a sibling of `tools/gait_report.py`, so `motion_report.py` only calls it.
 - [X] T020 [US1] Print the build line of the contract in `tools/scene_poses.py` (`Joint range: P player-frames beyond (S %), largest X°
   (joint.direction)`) and write the counts into `meta.motion.nature`. Information only: the run does not fail.
-- [X] T021 [US1] Run the tests of T005, T007, T009, T011–T014 and the full `python -m unittest discover -s tests` and `vitest run`; all
-  pass.
+- [ ] T021 [US1] Run the tests of T005, T007, T009, T011–T014 and the full Python and Vitest suites. The full Python discovery run
+  (`unittest discover -s tests -t .`) ran 1,612 tests and has three pre-existing failures: `tests.live.test_bench` (two) and
+  `tests.test_gait_measure` (jog on still feet bounces at mid-stance); all three reproduce on `main`. The all-pass criterion remains open
+  until these are resolved or isolated.
 
 ### Baseline for User Story 1
 
@@ -144,10 +147,13 @@ today it reports 0 rules broken (SC-002).
   Record in `checks.md` per scene: player-frames beyond a range per joint and direction, the largest excess, and the gait measures per band.
 - [X] T023 [US1] Measure the 023 US2 motion set aside, in place: `web/data/veo-szene-nah-ki/motion.023-steps/` is a complete motion
   folder (meta, poses, tracks), so both tools read it directly; record the numbers next to the current motion. SC-002: the folded feet
-  (about 20 %) and the crouch show up as broken rules.
+  (about 20 %) and the crouch show up as broken rules; the 14 older rules report three violations there and none on the 018 motion.
 - [X] T024 [US1] From T022 and T023, fill the R8 decision in `specs/027-natural-body/research.md`: which gait measures fail where, and
   which US3 candidate follows. Amend Phase 5 below to match.
+- [ ] T024a [US1] Create the US1 owner clips from the worst and most typical measured cases (quickstart §4), with before/after, slow
+  motion and several camera angles; keep footage under `data/work/`.
 - [X] T025 [US1] Commit, push and open the US1 PR (numbers only, no images of minors); the owner judges before US2. PR #76.
+- [ ] T025a [US1] Have the owner review the US1 numbers and clips and accept the measurement story before starting US2.
 
 **Checkpoint**: the measurement shows what the owner saw; the US3 method is fixed.
 
@@ -197,8 +203,10 @@ SC-010 hold; the clips show no folded feet.
 
 ### Rebuild and evidence
 
-- [ ] T036 [US2] Rebuild the demo scene with `tools/motion_update.py` (quickstart §3); record SC-001, SC-006 (fidelity against the
-  baseline, foot slip), SC-007 (026 overlap) and SC-010 (build time) before and after in `checks.md`.
+- [ ] T036 [US2] Rebuild a candidate copy of the demo scene with `tools/motion_update.py` (quickstart §3); record SC-001, SC-006
+  (fidelity against the baseline, foot slip), SC-007 (026 overlap) and SC-010 (build time) before and after in `checks.md`. Keep the
+  candidate separate from the current demo. After owner acceptance and the US2 merge, rebuild the demo from the merged motion so FR-015
+  remains true.
 - [ ] T037 [US2] Rebuild every other real scene of T026 the same way; record the same numbers per scene. The previous motion stays in
   `motion.previous/` (FR-013).
 - [ ] T038 [US2] Clips for the owner (quickstart §4) under `data/work/natural-body/us2/`: the worst and most typical cases from the report
@@ -220,10 +228,15 @@ players look human to the owner.
 - [ ] T040 [P] [US3] Write `tests/test_gait_shape.py` for the chosen method: a crouched synthetic walk with low trust is lifted into the
   band's stance range; a trusted reading is not changed; arms in step with the legs at low trust swing opposite afterwards; the timing and
   place of the steps stay (touch-downs within one frame, feet within 1 mm).
+- [ ] T040a [P] [US3] Add eligibility tests so SC-005 excludes strides where the arms perform another action (for example reaching for
+  the ball), even when their measured arm phase is finite.
+- [ ] T040b [P] [US3] Add a per-step foot-alignment measure to the leg's bending plane; report its published range and share of steps
+  inside for each speed band, as required by FR-004.
 - [ ] T041 [US3] Create `tools/gait_shape.py` with the method of T024 (research R8 after the baseline: all three candidates, in this
   order: stance knee and crouch from the band's range where 018 trust is low; arm swing phase from the legs' phase where the arms are not
   read; trunk lean by speed through `max_lean`, after checking whether the limits or the readings cause the spread). Step rate and length
-  stay as the video shows them (FR-009). Measure the gait again after US2 first: the feet change the touch-downs. At most 500 lines.
+  stay as the video shows them and are reported but not included in SC-003 (FR-009). T040a–T040b cover action eligibility and foot alignment
+  and per-player reporting. Measure the gait again after US2 first: the feet change the touch-downs. At most 500 lines.
 - [ ] T042 [US3] Wire `gait_shape` into `tools/scene_poses.py` before the final `limit_directions` pass, so the ranges still hold.
 - [ ] T043 [US3] Run all tests; rebuild all real scenes (as T036–T037); record SC-003, SC-004, SC-005 and again SC-001, SC-006, SC-007,
   SC-010 in `checks.md`.

@@ -143,7 +143,7 @@ def _arm(j, side, up, c_left, c_fwd, out):
     out[f"shoulder.abduction.{side}"] = np.where(np.abs(fwd_part) < ARM_PLANE, _pos(front), np.nan)
     raised = np.arccos(np.clip(-up_part, -1, 1)) * DEG >= 45
     horizontal = np.arctan2(fwd_part, side_part) * DEG              # 0 out to the side, 90 forward, beyond: across the chest
-    out[f"shoulder.horizontalAdduction.{side}"] = np.where(raised, _pos(horizontal), np.nan)
+    out[f"shoulder.horizontalAdduction.{side}"] = np.where(raised & (np.abs(up_part) < ARM_PLANE), _pos(horizontal), np.nan)
     bend = _angle(u, w)
     out[f"elbow.flexion.{side}"] = bend
     # the upper arm's turn: the forearm against where it points at rest (arm hanging, forearm forward), carried along by the arm's swing

@@ -106,7 +106,7 @@ export function jointAngles(points: ArrayLike<number>, index: JointIndex, offset
     if (frontal < -120) frontal += 360
     out[`shoulder.abduction.${side}`] = Math.abs(fwdPart) < ARM_PLANE ? pos(frontal) : NaN
     const raised = Math.acos(clamp(-upPart)) * DEG >= 45
-    out[`shoulder.horizontalAdduction.${side}`] = raised ? pos(Math.atan2(fwdPart, sidePart) * DEG) : NaN
+    out[`shoulder.horizontalAdduction.${side}`] = raised && Math.abs(upPart) < ARM_PLANE ? pos(Math.atan2(fwdPart, sidePart) * DEG) : NaN
     const elbowBend = angle(u, w)
     out[`elbow.flexion.${side}`] = elbowBend
     const ref = flat(rotateRest(mul(up, -1), u, cFwd), u)

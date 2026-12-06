@@ -7,14 +7,15 @@ Python tools in the devShell: `nix develop` and `.venv/bin/python`. The viewer's
 
 ```bash
 nix develop --command bash -c '.venv/bin/python -m unittest discover -s tests -p "test_joint_*.py" && \
-  .venv/bin/python -m unittest tests.test_gait_nature tests.test_foot_pose tests.test_check_motion_nature'
-nix develop --command bash -c 'cd web && npx vitest run app/lib/scene/joint-angles.test.ts app/lib/scene/joint-range-check.test.ts'
+  .venv/bin/python -m unittest tests.test_gait_nature tests.test_check_motion_nature'
+nix develop --command bash -c 'cd web && npx vitest run app/lib/scene/joint-angles.test.ts'
 ```
 
 Expected:
 - Python and TypeScript read the fixture's angles within 0.1°;
-- a pose with toes folded onto the shin is an ankle violation;
 - a synthetic crouched walk fails `crouch`.
+
+US2 adds `tests.test_foot_pose`; US4 adds `joint-range-check.test.ts`.
 
 ## 2. Baseline (US1)
 
@@ -31,22 +32,25 @@ place. The motion report needs the scene's body-model readings (`motion/raw.npz`
 
 Expected (SC-002):
 - the 023 US2 motion shows the folded feet (about 20 % of feet) and more crouching than the current motion;
-- today's motion check reports 0 rules broken on both, so the new rule is what makes the difference visible.
+- the 018 motion has no violations from the 14 older rules; the 023 US2 motion has three (bone spin, balance, and body part in body part).
 
 Record per scene in `checks.md`: violations per joint and direction, and the gait measures per band.
 
 ## 3. Rebuild and compare (US2, US3)
 
 ```bash
-.venv/bin/python tools/motion_update.py SCENE -- <arguments of tools/veo_scene.py for the run the scene came from>
-.venv/bin/python tools/motion_report.py SCENE --previous
-.venv/bin/python tools/check_motion.py web/data/SCENE
-.venv/bin/python tools/fidelity_report.py SCENE --against baseline
+SCENE_NAME=veo-szene-name
+SCENE_PATH=web/data/$SCENE_NAME
+.venv/bin/python tools/motion_update.py "$SCENE_PATH" -- <arguments of tools/veo_scene.py for the run the scene came from>
+.venv/bin/python tools/motion_report.py "$SCENE_PATH" --previous
+.venv/bin/python tools/check_motion.py "$SCENE_PATH"
+.venv/bin/python tools/fidelity_report.py "$SCENE_NAME" --against baseline
 ```
 
 - **Arguments**: the run arguments of the demo scene and of 722 are in `specs/023-gait-and-contact/checks.md`. For the other real scenes,
   the tasks collect them first.
-- **Previous motion**: `motion_update.py` keeps it in `motion.previous/` until the owner accepts.
+- **Before rebuilding**: confirm `fidelity/baseline.json` represents the current SC-006 motion. If it is missing or stale, create it with `.venv/bin/python tools/fidelity_report.py "$SCENE_NAME" --camera CAMERA.json --video CLIP.mp4 --detections DETECTIONS --set-baseline`; these inputs are needed on the first run and then saved in `fidelity/inputs.json`. Use `--force` only to replace an existing baseline.
+- **Previous motion**: inspect `motion.previous/` before the first rebuild. Keep it if it is the intended comparison baseline; otherwise archive or remove it after owner acceptance. `motion_update.py` preserves an existing snapshot instead of replacing it.
 - **Overlap correction**: the 026 correction runs at the end of the build.
 
 Expected:

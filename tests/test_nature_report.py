@@ -35,6 +35,17 @@ class NatureReportTest(unittest.TestCase):
         verdicts = {name: ok for name, ok, _ in n["verdicts"]}
         self.assertEqual(verdicts, {"SC-001": True, "SC-003": True, "SC-004": True, "SC-005": True})
 
+    def test_report_keeps_each_players_gait_summary(self):
+        good, ground = walker(seconds=30)
+        bad, bad_ground = walker(seconds=3, pelvis=0.83)
+        padded_bad = np.full_like(good, np.nan)
+        padded_ground = np.full_like(ground, np.nan)
+        padded_bad[:len(bad)], padded_ground[:len(bad_ground)] = bad, bad_ground
+        n = nature_report.section(write_scene(self.root / "players", [(good, ground), (padded_bad, padded_ground)]))["nature"]
+        self.assertEqual(set(n["players"]), {"own-1", "own-2"})
+        self.assertLess(n["players"]["own-2"]["walk"]["stanceKnee"]["inside"], 0.9)
+        self.assertGreaterEqual(n["gait"]["walk"]["stanceKnee"]["inside"], 0.9)
+
     def test_folded_toes_and_a_crouch_miss_their_criteria(self):
         n = nature_report.section(write_scene(self.root / "b", [folded_walker(), walker(pelvis=0.83)]))["nature"]
         self.assertGreater(n["jointRange"]["share"], 0.4)
@@ -58,6 +69,30 @@ class NatureReportTest(unittest.TestCase):
         self.assertIn("ankle.dorsiflexion.l", text)
         self.assertIn("natural body SC-005: ok", text)
         self.assertIn("stanceKnee", text)
+        self.assertRegex(text, r"share [\d.]+% -> [\d.]+%")
+
+    def test_sc001_verdict_uses_unrounded_measurements(self):
+        gait = {band: {m: None for m in nature_report.gn.MEASURES} for band in nature_report.gn.BANDS}
+        nature = {"jointRange": {"share": 1 / 199, "largest": 0}, "gait": gait, "crouch": 0.05,
+                  "armSwing": {"opposite": 0.9, "strides": 10}}
+        verdicts = {name: ok for name, ok, _ in nature_report.verdicts(nature)}
+        self.assertFalse(verdicts["SC-001"])
+        nature["jointRange"] = {"share": 1 / 200, "largest": 5.0}
+        self.assertTrue({name: ok for name, ok, _ in nature_report.verdicts(nature)}["SC-001"])
+        nature["jointRange"] = {"share": 0.0, "largest": 5.04}
+        self.assertFalse({name: ok for name, ok, _ in nature_report.verdicts(nature)}["SC-001"])
+
+    def test_previous_only_band_remains_in_the_comparison(self):
+        now = nature_report.section(write_scene(self.root / "g", [walker()]))
+        before = nature_report.section(write_scene(self.root / "h", [walker()]))
+        band = now["nature"]["gait"]["walk"]
+        band["steps"] = 0
+        band["crouch"]["moving"] = 0
+        for measure in nature_report.gn.MEASURES:
+            band[measure] = None
+        text = "\n".join(nature_report.lines({**now, "previous": before}))
+        self.assertIn("walk", text)
+        self.assertIn(" -> n/a", text)
 
     def test_build_counts_and_line(self):
         result = check_motion.check(write_scene(self.root / "f", [folded_walker(), walker()]))

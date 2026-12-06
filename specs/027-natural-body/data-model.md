@@ -76,7 +76,8 @@ range, and the share of steps inside it ([R5](research.md)).
 In the motion report's `report.json`, a `nature` section next to `gait` and `contact` (023):
 - the table `version`;
 - `jointRange`: per joint and direction, the count, the share and the excesses; the worst player-frames;
-- `gait`: per band, every measure;
+- `gait`: scene-pooled summaries per band, every measure;
+- `players`: each player's gait summaries per band, so pooled results cannot hide an individual player's out-of-range measures;
 - `verdicts`: SC-001, SC-003, SC-004 and SC-005, each `ok` or `miss` with the value;
 - with `--previous`, the same for the previous motion.
 

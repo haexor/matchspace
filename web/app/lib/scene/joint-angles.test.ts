@@ -25,6 +25,20 @@ describe('joint angles (shared fixture with tools/joint_angles.py)', () => {
     for (const key of ['hip.internalRotation.l', 'ankle.footTurnOut.r', 'shoulder.externalRotation.l']) expect(Number.isNaN(got[key])).toBe(true)
   })
 
+  it('leaves horizontal adduction undefined for an overhead arm', () => {
+    const pose = fixture.poses[0]!
+    const points = new Float32Array(pose.joints.flat())
+    const shoulder = index.lShoulder!, elbow = index.lElbow!, wrist = index.lWrist!
+    const direction = [0.01, -0.1, 0.995]
+    const length = Math.hypot(...direction)
+    for (let axis = 0; axis < 3; axis++) {
+      const step = direction[axis]! / length
+      points[elbow * 3 + axis] = points[shoulder * 3 + axis]! + 0.28 * step
+      points[wrist * 3 + axis] = points[elbow * 3 + axis]! + 0.25 * step
+    }
+    expect(Number.isNaN(jointAngles(points, index)['shoulder.horizontalAdduction.l'])).toBe(true)
+  })
+
   it('reads a pose at an offset', () => {
     const pose = fixture.poses[1]!
     const points = new Float32Array([...new Array(60).fill(0), ...pose.joints.flat()])

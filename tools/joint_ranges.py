@@ -102,9 +102,9 @@ def listing(over, table, ids, first, fps, present, count=3) -> list:
     for key, s in summary(over, table, present).items():
         v = np.where(bad[key] & present, over[key], -np.inf)
         worst = []
-        for k in np.argsort(-v.max(axis=0))[:count]:
-            if np.isfinite(v[:, k].max()):
-                f = int(v[:, k].argmax())
+        for flat in np.argsort(-v, axis=None, kind="stable")[:count]:
+            f, k = np.unravel_index(flat, v.shape)
+            if np.isfinite(v[f, k]):
                 worst.append(f"{ids[k]} {(first + f) / fps:.1f}s ({v[f, k]:.0f}°)")
         lines.append(f"      {key:34s} {s['count']:6d} ({s['share']:6.2%}), excess median {s['median']:.0f}° largest {s['largest']:.0f}°"
                      + (("  worst: " + ", ".join(worst)) if worst else ""))
