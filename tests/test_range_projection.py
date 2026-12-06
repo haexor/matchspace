@@ -64,6 +64,26 @@ class ProjectTest(unittest.TestCase):
         a = joint_angles.angles(pose_limits.build(d, {k: 0.3 for k in rp.I if k != "pelvis"}))
         self.assertLessEqual(float(a["ankle.dorsiflexion.l"][0]), 30.0 + 0.1)
 
+    def test_a_forearm_turned_through_the_unreachable_arc_never_flips(self):
+        d = pose_limits.directions_of(helpers.standing(1))
+        up = d[0, rp.I["neck"]]
+        left = rp._unit(rp._flat(d[0, rp.I["lShoulder"]] - d[0, rp.I["rShoulder"]], up))
+        fwd = np.cross(left, up)
+        side = np.cross(fwd, -left)                                        # perpendicular to the upper arm, which points forwards
+        turns = np.radians(np.arange(0, 360, 1.0))
+        d = np.repeat(d, len(turns), axis=0)
+        d[:, rp.I["rElbow"]] = fwd
+        bend = np.radians(80)
+        d[:, rp.I["rWrist"]] = np.cos(bend) * fwd + np.sin(bend) * rp._turn(np.repeat(side[None], len(turns), 0), np.repeat(fwd[None], len(turns), 0),
+                                                                           turns[:, None])
+        out = rp.project(d, TABLE)
+        forearm = out[:, rp.I["rWrist"]]
+        step = np.degrees(np.arccos(np.clip((forearm[1:] * forearm[:-1]).sum(-1), -1, 1)))
+        self.assertLess(float(step.max()), 5.0)                            # 1° of input turn never moves the forearm much more
+        for k in range(0, len(turns), 15):
+            excess, key = worst(out[k:k + 1])
+            self.assertLessEqual(excess, 0.1, f"turn {k}°: {key} {excess:.2f}° beyond")
+
 
 if __name__ == "__main__":
     unittest.main()

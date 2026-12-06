@@ -31,6 +31,8 @@ from synth_poses import I  # noqa: E402
 
 DEG = np.pi / 180
 HEAD_CONE = 58 * DEG   # the head's whole tilt from the spine (nod and sideways bend together); check_motion's "Neck" flags 60°
+TURN_FADE = 10.0       # degrees of elbow bend below joint_angles.BENT over which the upper arm's turn limit fades in
+STRAIGHTEN = 0.5       # share of the unreachable turn arc's half from where the elbow straightens, fully at the arc's middle
 
 
 def _dot(a, b):
@@ -207,8 +209,16 @@ def _arm(x, side, up, c_left, c_fwd, ent):
     ref = _unit(_flat(_to(c_fwd, -up, u), u))
     wp = _flat(w, u)
     rot = -sign * np.arctan2(_dot(np.cross(ref, wp), u), _dot(ref, wp))     # + external
-    rot2 = np.clip(rot, -_limit(ent, "shoulder", "internalRotation"), _limit(ent, "shoulder", "externalRotation"))
-    rot2 = np.where(bend >= joint_angles.BENT * DEG, rot2, rot)
+    # a turn the shoulder cannot reach goes to the nearer border along the circle; deep in that arc (a forearm read as bent backwards)
+    # the elbow straightens, fully at the arc's middle, so the two borders meet and the forearm never flips from one to the other
+    inner, outer = _limit(ent, "shoulder", "internalRotation"), _limit(ent, "shoulder", "externalRotation")
+    half = np.pi - 0.5 * (inner + outer)
+    beyond = np.mod(rot - outer, 2 * np.pi)
+    depth = np.where(beyond < 2 * half, np.minimum(beyond, 2 * half - beyond), 0.0)
+    back = np.where(beyond < half, -depth, depth)
+    read = np.clip((bend / DEG - joint_angles.BENT + TURN_FADE) / TURN_FADE, 0, 1)     # the turn is read from BENT on
+    rot2 = rot + read * back
+    bend2 = bend2 * (1 - read * np.clip((depth - STRAIGHTEN * half) / ((1 - STRAIGHTEN) * half), 0, 1))
     moved = (np.abs(bend2 - bend) > 1e-12) | (np.abs(rot2 - rot) > 1e-12)
     w2 = np.cos(bend2) * u + np.sin(bend2) * _turn(ref, u, -sign * rot2)
     x[:, wr] = np.where(moved, w2, w)
