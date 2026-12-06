@@ -20,6 +20,7 @@ import body_colour  # noqa: E402
 import body_pose  # noqa: E402
 import foot_fit  # noqa: E402
 import foot_planting  # noqa: E402
+import foot_pose  # noqa: E402
 import motion_raw  # noqa: E402
 import motion_signals  # noqa: E402
 import motion_smoothing  # noqa: E402
@@ -27,6 +28,7 @@ import overlap  # noqa: E402
 import ground_motion  # noqa: E402
 import pose_fit  # noqa: E402
 import pose_limits  # noqa: E402
+import range_projection  # noqa: E402
 import track_limits  # noqa: E402
 import veo_camera  # noqa: E402
 from own_scene import MIN_APPEARANCE  # noqa: E402
@@ -192,9 +194,18 @@ def fit_poses(run, observed, smooth, joints, floor, game) -> PoseResult:
         joint_pos, before, after, count = foot_planting.plant_feet(pose_limits.build(d, lengths), pos, OUT_FPS, lengths, skip=down)
         # Pinning the feet can overstretch the hip: apply the limits one last time (the foot then yields)
         joint_pos = pose_limits.build(pose_limits.limit_directions(pose_limits.directions_of(joint_pos), allowed, pose_limits.caps_only(freedom)), lengths)
+        seen_feet = np.zeros(total, bool)
         if foot_out is not None and not sam.any():   # heel and toe from the image instead of from the running direction
+            unfitted = joint_pos[:, foot_pose.FEET]
             joint_pos, fed = foot_fit.apply(joint_pos, pos, foot_out, lens_feet, cam, NAMES, veo_camera.rays)
+            seen_feet = (np.abs(np.nan_to_num(joint_pos[:, foot_pose.FEET] - unfitted)) > 1e-6).any(axis=(1, 2))
             result.feet_from_video += fed
+        # The foot from the step phase where neither the body model nor the image read it, then the ranges once more; their change is
+        # smoothed over ±3 frames (feature 027, research R6 and R7)
+        joint_pos = foot_pose.place(joint_pos, pos, lengths, OUT_FPS, trust, down, seen_feet)
+        d_feet = pose_limits.directions_of(joint_pos)
+        d_limited = range_projection.smooth_change(d_feet, pose_limits.limit_directions(d_feet, allowed, pose_limits.caps_only(freedom)))
+        joint_pos = pose_limits.build(pose_limits.limit_directions(d_limited, allowed, pose_limits.caps_only(freedom)), lengths)
         for side in "lr":
             result.toes.append(joint_pos[:, NAMES.index(side + "Toe"), :2] + pos)
         wrists = np.stack([joint_pos[:, NAMES.index(side + "Wrist")] for side in "lr"], axis=1)

@@ -166,7 +166,8 @@ def limit_directions(d, max_lean=MAX_LEAN, freedom=None):
         x[:, elbow], x[:, wrist] = limit_arm(x[:, elbow], x[:, wrist], sign * flat, chest, up)
     full = np.zeros((len(x), 20, 3))
     full[:, 1:] = x[:, 1:]
-    out[ok] = range_projection.project(full, TABLE)    # legs, feet, arms' turn, elbow, spine's bend and head: the range table
+    full = range_projection.project(full, TABLE)       # legs, feet, arms' turn, elbow, spine's bend and head: the range table
+    out[ok] = full
     return out
 
 

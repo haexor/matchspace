@@ -36,6 +36,7 @@ class Placed:
     end: np.ndarray
     radius: np.ndarray
     station: np.ndarray     # (S, 2): the part's stations (index into its radius list) at both ends of each segment
+    extra: np.ndarray = None    # (S, S): added to the depth of a segment pair, the garment between two parts (`dressed`); zero for the bare body
 
     def segments_of(self, name):
         return np.flatnonzero(self.part == self.names.index(name))
@@ -133,8 +134,14 @@ def place(model, joints, k):
             ends.append(at[b])
             radii.append([r[a], r[b]])
             links.append((a, b))
-    return Placed([p["name"] for p in model["parts"]], np.asarray(owner), np.stack(starts, axis=1), np.stack(ends, axis=1),
-                  np.asarray(radii, float), np.asarray(links, int))
+    names = [p["name"] for p in model["parts"]]
+    cover = np.zeros((len(names), len(names)))
+    for a, b, c in model.get("cover", ()):
+        if a in names and b in names:
+            cover[names.index(a), names.index(b)] = cover[names.index(b), names.index(a)] = c * k
+    owner = np.asarray(owner)
+    return Placed(names, owner, np.stack(starts, axis=1), np.stack(ends, axis=1), np.asarray(radii, float), np.asarray(links, int),
+                  cover[owner[:, None], owner[None, :]])
 
 
 def forbidden(model):
@@ -149,10 +156,11 @@ def _share(point, a, b):
     return np.where(length > 1e-12, np.linalg.norm(point - a, axis=-1) / np.maximum(length, 1e-12), 0.0)
 
 
-def pair_depths(start, end, radius, f, i, j):
+def pair_depths(start, end, radius, f, i, j, extra=None):
     """Depth of segment pairs (frame f, segments i and j; arrays of one length) of placed parts (start, end (T, S, 3), radius (S, 2)): the
     radii at the deepest of the closest points minus their distance (as `depths`), with the shares s, t along both axes and the unit
-    vector from the point on j to the point on i (where the axes cross: from the middle of j to the middle of i). Used by the solver
+    vector from the point on j to the point on i (where the axes cross: from the middle of j to the middle of i); `extra` (S, S) is added
+    (Placed.extra, the garment of a dressed model). Used by the solver
     (tools/collision_terms.py) and the template build (tools/template_body.py clear_at_rest)."""
     p0, p1, q0, q1 = start[f, i], end[f, i], start[f, j], end[f, j]
     candidates, d = segment_distance_candidates(p0, p1, q0, q1)
@@ -163,6 +171,8 @@ def pair_depths(start, end, radius, f, i, j):
         dist = np.linalg.norm(gap, axis=-1)
         s, t = _share(cp, p0, p1), _share(cq, q0, q1)
         r = radius[i, 0] + s * (radius[i, 1] - radius[i, 0]) + radius[j, 0] + t * (radius[j, 1] - radius[j, 0])
+        if extra is not None:
+            r = r + extra[i, j]
         depth = np.where(dist <= d + 1e-9, r - dist, -np.inf)
         take = depth > best
         best = np.where(take, depth, best)
@@ -201,11 +211,18 @@ def depths(placed, pairs):
         s, t = _share(cp, p0, p1), _share(cq, q0, q1)
         ri = placed.radius[i, 0] + s * (placed.radius[i, 1] - placed.radius[i, 0])
         rj = placed.radius[j, 0] + t * (placed.radius[j, 1] - placed.radius[j, 0])
-        candidate_depths.append(np.where(valid, ri + rj - candidate_distance, -np.inf))
+        candidate_depths.append(np.where(valid, ri + rj + placed.extra[i, j] - candidate_distance, -np.inf))
     pair_depth = np.maximum.reduce(candidate_depths)
     out = np.full((placed.start.shape[0], len(pairs)), -np.inf)
     np.maximum.at(out.T, np.asarray(which), pair_depth.T)
     return out
+
+
+def dressed(model, cover, parts):
+    """A copy of the model in which each of `parts` keeps the garment of the parts in `cover` ({part: m at template scale}) between them
+    (feature 027 FR-017: the correction keeps forearms and hands out of the shirt, not only out of the bare body; an upper arm hanging
+    against its side, sleeve on shirt, stays as it is)."""
+    return dict(model, cover=[[a, b, c] for a in parts for b, c in cover.items()])
 
 
 def load(listing, preset):

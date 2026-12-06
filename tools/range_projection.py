@@ -30,6 +30,7 @@ import joint_ranges  # noqa: E402
 from synth_poses import I  # noqa: E402
 
 DEG = np.pi / 180
+HEAD_CONE = 58 * DEG   # the head's whole tilt from the spine (nod and sideways bend together); check_motion's "Neck" flags 60°
 
 
 def _dot(a, b):
@@ -225,6 +226,14 @@ def _neck(x, up, c_left, c_fwd, ent):
     h2 = np.where((np.abs(nod2 - nod) > 1e-12) | (np.abs(side2 - side) > 1e-12), h2, h)
     x[:, I["nose"]] = _to(x[:, I["nose"]], h, h2)
     x[:, I["head"]] = h = h2
+    # nodding and the sideways bend together: the head's whole tilt from the spine stays within HEAD_CONE (check_motion "Neck")
+    c = np.clip(_dot(h, up), -1, 1)[:, 0]
+    over = np.arccos(c) > HEAD_CONE
+    if over.any():
+        h3 = np.cos(HEAD_CONE) * up + np.sin(HEAD_CONE) * _unit(h - c[:, None] * up)
+        h3 = np.where(over[:, None], h3, h)
+        x[:, I["nose"]] = _to(x[:, I["nose"]], h, h3)
+        x[:, I["head"]] = h = h3
     nose = x[:, I["nose"]]
     face = _flat(nose, h)
     ref = _unit(_flat(c_fwd, h))
@@ -256,4 +265,24 @@ def project(d, table=None):
         _arm(x, side, up, c_left, c_fwd, ent)
     _neck(x, up, c_left, c_fwd, ent)
     out[ok] = x
+    return out
+
+
+def smooth_change(before, after, frames=3):
+    """Directions `after` (T, 20, 3) whose change against `before` is averaged over ±frames within each run of finite frames (research R7:
+    where the projection acts it may not jump from one frame to the next). Callers check the ranges again afterwards."""
+    change = np.where(np.isfinite(after) & np.isfinite(before), after - before, 0.0)
+    ok = np.isfinite(before).all(axis=(1, 2))
+    out = np.array(after, float, copy=True)
+    start = None
+    for t, good in enumerate(list(ok) + [False]):
+        if good and start is None:
+            start = t
+        elif not good and start is not None:
+            c = np.cumsum(np.concatenate([np.zeros((1,) + change.shape[1:]), change[start:t]]), axis=0)
+            k = np.arange(t - start)
+            lo, hi = np.maximum(k - frames, 0), np.minimum(k + frames + 1, t - start)
+            mean = (c[hi] - c[lo]) / (hi - lo)[:, None, None]
+            out[start:t, 1:] = _unit(before[start:t, 1:] + mean[:, 1:])
+            start = None
     return out

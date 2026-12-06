@@ -186,7 +186,7 @@ SC-010 hold; the clips show no folded feet.
 - [X] T027 [P] [US2] `tests/test_range_projection.py` (the projection lives in its own module, T030): `project(directions, table)` leaves a pose inside the ranges
   unchanged (to 1e-9); a pose outside lands on the border (its angle equals `max` within 0.1°); the projection is continuous (a small
   change in → a small change out); bone lengths stay; NaN rows stay.
-- [ ] T028 [P] [US2] Write `tests/test_foot_pose.py`: phases from a synthetic walk (`landing` the first 15 % of a stance, `pushOff` at the
+- [X] T028 [P] [US2] Write `tests/test_foot_pose.py`: phases from a synthetic walk (`landing` the first 15 % of a stance, `pushOff` at the
   latest the last 25 %, `swing`, `none` for a still player); the foot in `landing` toes up by the band's angle; flat in `stance`; in
   `pushOff` the heel rises when dorsiflexion would pass its `max`, so the ankle never passes it; relaxed in `swing`; standing feet stay
   planted (toe and heel within 1 mm of their place); the foot is never below the ground.
@@ -200,15 +200,17 @@ SC-010 hold; the clips show no folded feet.
 - [X] T031 [US2] Make `pose_limits.limit_directions` use `joint_ranges.project` in place of its hard-coded leg, arm, shoulder-line and head
   limits, keeping its signature (the 026 `collision_solver` calls it). `pose_limits.py` has 464 lines; the new code goes into
   `joint_ranges.py`, so the file shrinks.
-- [ ] T032 [US2] Create `tools/foot_pose.py` (research R6): `phases(joints, positions, fps)` per leg and frame from
+- [X] T032 [US2] Create `tools/foot_pose.py` (research R6): `phases(joints, positions, fps)` per leg and frame from
   `foot_planting.contacts` and the touch-downs of `gait_measure`; `apply(joints, phases, band, trust)` sets heel and toe against the shank
   by phase, keeps trusted body-model readings within the range, and turns the foot about the toe in `pushOff`.
-- [ ] T033 [US2] Stop `pose_limits.directions_from_h36m` and `pose_fit.follow_through` from setting the foot level and forward in the
-  world; leave the foot to `foot_pose`.
-- [ ] T034 [US2] Wire the order of research R7 in `tools/scene_poses.py`: the limits; foot planting; `limit_directions` with the table;
+- [X] T033 [US2] Stop `pose_limits.directions_from_h36m` and `pose_fit.follow_through` from setting the foot level and forward in the
+  world; leave the foot to `foot_pose`. Done by order, not by removal: the level foot stays the starting value of the chain (foot
+  planting and the limits need a foot), and `foot_pose.place` replaces it in every frame that neither the body model (trust ≥
+  `FOOT_TRUST`) nor the image (`foot_fit`) read.
+- [X] T034 [US2] Wire the order of research R7 in `tools/scene_poses.py`: the limits; foot planting; `limit_directions` with the table;
   `foot_fit`; then `foot_pose`; smooth the change of the projection over ±3 frames where it acts and check again. Keep the 026 correction
   at the end of the build.
-- [ ] T034a [US2] Keep forearms and hands out of the shirt and shorts (FR-017): the 026 body collision (`tools/collision_solver.py`,
+- [X] T034a [US2] Keep forearms and hands out of the shirt and shorts (FR-017): the 026 body collision (`tools/collision_solver.py`,
   `tools/body_collision.py`) pushes forearm and hand apart from the trunk by the garment's distance (`visible_faults.COVER`), not only
   from the bare body; and the foot pose of T032 keeps the ankles from crossing while moving. Measure "Arm in shirt" and "Legs crossed"
   before and after.

@@ -1,0 +1,307 @@
+"""The foot from the step phase (feature 027 US2, research R6, data model "step phase").
+
+Feet are a few pixels in the video, so the step phase is the most reliable information about them. Before this module the foot was set
+level and forward in the world whatever the shank did, which folded the toes onto the shin.
+
+- `phases(joints, positions, fps)`: per leg and frame the step phase. A stance comes from tools/gait_measure.stances (the pipeline's own
+  rule, tools/foot_planting.contacts); its first LANDING share is `landing`, its last PUSH share `pushOff`, the rest `stance`. A moving foot
+  off the ground is in `swing`; a player below walking pace stands (`none`).
+- `apply(joints, positions, phases, bands, lengths, ...)`: heel and toe by phase:
+  - landing: toes up by the band's landing angle (the middle of the published range, tools/gait_nature.RANGES), flattening to the
+    ground by the end of the phase; the foot turns about the heel;
+  - stance and none: flat on the ground;
+  - pushOff: the heel rises towards the band's push-off angle at lift-off, and at once wherever a flat foot would need more
+    dorsiflexion than the range allows; the foot turns about the toe, the leg follows (tools/foot_planting.reach_leg);
+  - swing: the ankle eases from its push-off angle to RELAX and on to the next landing; the toe stays above the grass.
+  Legs do not cross while moving: where the left ankle lies right of the right one (tools/visible_faults.py "Legs crossed"), the leg in
+  the air steps out (both half where both are in the air or both stand), smoothed over ±SMOOTH frames; the knee follows.
+  The foot points along the knee's bending plane (the trunk's forward where the knee is nearly straight), turned out by FOOT_OUT. A foot
+  the body model read with high trust keeps its reading (FOOT_TRUST). Lying players (skip) keep their feet. The result goes through the
+  range table (tools/range_projection.py) in tools/scene_poses.py.
+
+Tests: tests/test_foot_pose.py.
+"""
+import sys
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).parent))
+import foot_planting  # noqa: E402
+import gait_measure as gm  # noqa: E402
+import gait_nature  # noqa: E402
+from scene_util import segments  # noqa: E402
+from synth_poses import I  # noqa: E402
+
+DEG = np.pi / 180
+LANDING, PUSH = 0.15, 0.25          # shares of a stance: loading after touch-down; the latest start of the push-off
+RELAX = -10 * DEG                   # ankle in the swing: about 10° plantarflexed
+FOOT_OUT = 7 * DEG                  # the foot's resting turn-out against the knee's plane (within the table's typical footTurnOut)
+DORSI_KEEP = 27 * DEG               # a stance foot lifts its heel before the ankle passes this (the table's 30° less a margin)
+FOOT_TRUST = 0.8                    # body-model trust from which its foot reading is kept, fully at 1
+SMOOTH = 2                          # frames on each side over which the foot's heading and the ankles' uncrossing are averaged
+BLEND = 3                           # frames on each side over which the switch to and from a read foot is spread (R7)
+TURN = 1000 * DEG                   # per second: the fastest the foot turns (check_motion "Bone spin" flags 2000°/s)
+TOE_CLEAR = 0.01                    # m: the lowest a swinging toe goes over the grass
+GAP = 0.0                           # m: while moving, the left ankle stays at least this far left of the right one (along the hips)
+HEEL_SHAPE = (-0.65, -0.76)         # the heel from the ankle: along the foot, along the sole's up (tools/pose_limits.directions_from_h36m)
+NAMES = ("none", "landing", "stance", "pushOff", "swing")
+FEET = [I[s + j] for s in "lr" for j in ("Heel", "Toe")]
+
+
+def _mid(measure, band):
+    lo, hi = gait_nature.RANGES[measure][band]
+    return 0.5 * (lo + hi) * DEG
+
+
+def _unit(v):
+    with np.errstate(invalid="ignore", divide="ignore"):
+        return v / np.linalg.norm(v, axis=-1, keepdims=True)
+
+
+def _dot(a, b):
+    return (a * b).sum(axis=-1, keepdims=True)
+
+
+def phases(joints, positions, fps):
+    """{side: phase names (T,)} and the speed band per frame (T,; None below walking pace) of one player: joints (T, 20, 3) relative to the
+    ground point, positions (T, 2); NaN where absent."""
+    present = ~np.isnan(positions[:, 0]) & ~np.isnan(joints[:, 0, 0])
+    world = joints.copy()
+    world[:, :, :2] += positions[:, None, :]
+    pace, stand = gm.stances(world, positions, present, fps, I)
+    bands = np.array([gm.band4_of(p) if np.isfinite(p) and p >= gm.MOVING else None for p in pace], dtype=object)
+    moving = present & np.array([b is not None for b in bands])
+    out = {}
+    for side in "lr":
+        ph = np.full(len(positions), "none", dtype=object)
+        ph[moving & ~stand[side]] = "swing"
+        for a, b in segments(stand[side] & moving, 1):
+            n = b - a
+            land, push = max(1, int(round(LANDING * n))), max(1, int(round(PUSH * n)))
+            ph[a:b] = "stance"
+            ph[max(a, b - push):b] = "pushOff"
+            ph[a:a + land] = "landing"
+        ph[~present] = "none"
+        out[side] = ph
+    return out, bands
+
+
+def _frames(joints):
+    up = _unit(joints[:, I["neck"]] - joints[:, I["pelvis"]])
+    hips = joints[:, I["lHip"]] - joints[:, I["rHip"]]
+    left = _unit(hips - _dot(hips, up) * up)
+    return up, left, np.cross(left, up)
+
+
+def heading(joints, side):
+    """Direction (T, 3, horizontal) the foot points: the knee's bending plane, the trunk's forward where the knee is nearly straight,
+    turned out by FOOT_OUT."""
+    up, left, fwd = _frames(joints)
+    sign = 1.0 if side == "l" else -1.0
+    t = _unit(joints[:, I[side + "Knee"]] - joints[:, I[side + "Hip"]])
+    sk = _unit(joints[:, I[side + "Ankle"]] - joints[:, I[side + "Knee"]])
+    front = t - _dot(t, sk) * sk
+    bend = np.arccos(np.clip(_dot(t, sk), -1, 1))
+    w = np.clip((bend - 10 * DEG) / (20 * DEG), 0, 1)
+    flat = lambda v: _unit(v * np.array([1.0, 1.0, 0.0]))  # noqa: E731
+    h = _unit(w * flat(_unit(front)) + (1 - w) * flat(fwd))
+    h = np.where(np.isfinite(h), h, flat(fwd))
+    away = flat(sign * left)
+    return _unit(np.cos(FOOT_OUT) * h + np.sin(FOOT_OUT) * away)
+
+
+def _foot(f, n_up, lengths, side):
+    """Heel offset from the ankle and toe offset from the heel for foot direction f and sole's up n_up (n, 3)."""
+    heel = _unit(HEEL_SHAPE[0] * f + HEEL_SHAPE[1] * n_up) * lengths[side + "Heel"]
+    return heel, f * lengths[side + "Toe"]
+
+
+def _pitched(h, pitch):
+    z = np.array([0.0, 0.0, 1.0])
+    pitch = np.asarray(pitch, float)[:, None]
+    return np.cos(pitch) * h + np.sin(pitch) * z, -np.sin(pitch) * h + np.cos(pitch) * z
+
+
+def _smooth(v, frames):
+    """Unit vectors (T, 3) averaged over ±frames within each run of finite rows."""
+    out = v.copy()
+    for a, b in segments(np.isfinite(v[:, 0]), 1):
+        c = np.cumsum(np.vstack([np.zeros((1, 3)), v[a:b]]), axis=0)
+        k = np.arange(b - a)
+        lo, hi = np.maximum(k - frames, 0), np.minimum(k + frames + 1, b - a)
+        out[a:b] = _unit(c[hi] - c[lo])
+    return out
+
+
+def _place_contact(out, side, h, pitch, pivot, lengths):
+    """Stance-side feet: the foot pitched about its pivot ("heel" or "toe" per frame) at the flat foot's contact; the leg follows."""
+    A = out[:, I[side + "Ankle"]]
+    heel0, toe0 = _foot(h, np.broadcast_to([0.0, 0.0, 1.0], h.shape), lengths, side)
+    f, n_up = _pitched(h, pitch)
+    heel, toe = _foot(f, n_up, lengths, side)
+    point_heel = A + heel0
+    point_toe = point_heel + toe0
+    target = np.where(pivot[:, None] == "toe", point_toe - toe - heel, point_heel - heel)
+    knee, ankle = foot_planting.reach_leg(out, side, target, lengths)
+    out[:, I[side + "Knee"]], out[:, I[side + "Ankle"]] = knee, ankle
+    out[:, I[side + "Heel"]] = ankle + heel
+    out[:, I[side + "Toe"]] = ankle + heel + toe
+    return f
+
+
+def apply(joints, positions, ph, bands, lengths, trust=None, skip=None, seen=None, fps=25):
+    """Joints (T, 20, 3) with heel and toe (and, where the foot turns about heel or toe, knee and ankle) set by the step phase. Frames
+    with a trusted body-model reading (trust) or feet read from the video (seen, tools/foot_fit.py) keep their feet."""
+    out = np.array(joints, float, copy=True)
+    T = len(out)
+    present = ~np.isnan(out[:, 0, 0])
+    keep = np.zeros(T) if trust is None else np.clip((np.nan_to_num(np.asarray(trust, float)) - FOOT_TRUST) / (1 - FOOT_TRUST), 0, 1)
+    if seen is not None:
+        keep = np.maximum(keep, np.asarray(seen, float))
+    keep = _ease(keep, present, BLEND)
+    skip = np.zeros(T, bool) if skip is None else np.asarray(skip, bool)
+    uncross(out, ph, bands, lengths, present & ~skip)
+    for side in "lr":
+        p = ph[side]
+        act = present & ~skip
+        h = _smooth(np.where(act[:, None], heading(out, side), np.nan), SMOOTH)
+        pitch = np.zeros(T)
+        pivot = np.full(T, "toe", dtype=object)
+        for name in ("landing", "pushOff"):
+            for a, b in segments((p == name) & act, 1):
+                band = bands[a] or "walk"
+                k = (np.arange(b - a) + 1) / (b - a)
+                if name == "landing":
+                    pitch[a:b] = _mid("landing", band) * (1 - k + 1 / (b - a))
+                    pivot[a:b] = "heel"
+                else:
+                    pitch[a:b] = -_mid("pushOff", band) * k
+        contact = act & np.isin(p, ("landing", "stance", "pushOff", "none"))
+        old = out.copy()
+        if contact.any():
+            idx = np.flatnonzero(contact)
+            sub = out[idx]
+            for _ in range(3):   # the heel rises where a flat foot would need more dorsiflexion than the range
+                s = _unit(sub[:, I[side + "Knee"]] - sub[:, I[side + "Ankle"]])
+                f, _ = _pitched(h[idx], pitch[idx])
+                over = np.arcsin(np.clip(_dot(f, s)[:, 0], -1, 1)) - DORSI_KEEP
+                lift = (over > 0) & (p[idx] != "landing")
+                pitch[idx] = np.where(lift, pitch[idx] - over, pitch[idx])
+                sub = out[idx].copy()
+                _place_contact(sub, side, h[idx], pitch[idx], pivot[idx], lengths)
+            out[idx] = sub
+        swing = act & (p == "swing")
+        for a, b in segments(swing, 1):
+            _swing(out, side, a, b, h, lengths)
+        w = keep[:, None]
+        for j in ("Knee", "Ankle", "Heel", "Toe"):
+            k = I[side + j]
+            out[:, k] = np.where(act[:, None], w * old[:, k] + (1 - w) * out[:, k], old[:, k])
+        # the foot turns at most TURN per second: switches of phase or of the reading do not jump; a read foot keeps its reading
+        a_, h_, t_ = (I[side + j] for j in ("Ankle", "Heel", "Toe"))
+        own = act & (keep < 1)
+        heel = _limit_turn(_unit(out[:, h_] - out[:, a_]), own, TURN / fps)
+        toe = _limit_turn(_unit(out[:, t_] - out[:, h_]), own, TURN / fps)
+        out[own, h_] = out[own, a_] + heel[own] * lengths[side + "Heel"]
+        out[own, t_] = out[own, h_] + toe[own] * lengths[side + "Toe"]
+    return out
+
+
+def _limit_turn(v, free, step):
+    """Unit vectors (T, 3) whose frames `free` turn at most `step` (radians) against their neighbours: a forward and a backward pass."""
+    out = v.copy()
+    for order in (range(1, len(v)), range(len(v) - 2, -1, -1)):
+        for t in order:
+            prev = t - 1 if order.step == 1 else t + 1
+            if not free[t] or not np.isfinite(out[prev]).all() or not np.isfinite(out[t]).all():
+                continue
+            c = float(np.clip(out[t] @ out[prev], -1, 1))
+            if np.arccos(c) > step:
+                perp = out[t] - c * out[prev]
+                n = np.linalg.norm(perp)
+                if n > 1e-9:
+                    out[t] = np.cos(step) * out[prev] + np.sin(step) * perp / n
+    return out
+
+
+def _ease(w, present, frames):
+    """Weights (T,) averaged over ±frames within each run of present frames, never below their own value where it is 1 (a read foot
+    stays read; the switch to and from it takes 2 × frames + 1 frames)."""
+    out = np.array(w, float, copy=True)
+    for a, b in segments(present, 1):
+        c = np.concatenate([[0.0], np.cumsum(w[a:b])])
+        k = np.arange(b - a)
+        lo, hi = np.maximum(k - frames, 0), np.minimum(k + frames + 1, b - a)
+        out[a:b] = np.where(w[a:b] >= 1, 1.0, (c[hi] - c[lo]) / (hi - lo))
+    return out
+
+
+def uncross(out, ph, bands, lengths, act):
+    """Moves the ankles of a moving player apart where the left one lies right of the right one (in place); the knees follow."""
+    _, left, _ = _frames(out)
+    left = np.nan_to_num(_unit(left * np.array([1.0, 1.0, 0.0])))
+    moving = act & np.array([b is not None for b in bands])
+    gap = _dot(out[:, I["lAnkle"]] - out[:, I["rAnkle"]], left)[:, 0]
+    need = np.where(moving & np.isfinite(gap), np.maximum(GAP - gap, 0.0), 0.0)
+    if not need.any():
+        return
+    air = {s: ph[s] == "swing" for s in "lr"}
+    share = {"l": np.where(air["l"] == air["r"], 0.5, air["l"].astype(float)), "r": None}
+    share["r"] = 1.0 - share["l"]
+    for side, sign in (("l", 1.0), ("r", -1.0)):
+        shift = need * share[side]
+        for a, b in segments(act, 1):
+            c = np.concatenate([[0.0], np.cumsum(shift[a:b])])
+            k = np.arange(b - a)
+            lo, hi = np.maximum(k - SMOOTH, 0), np.minimum(k + SMOOTH + 1, b - a)
+            shift[a:b] = np.maximum(shift[a:b], (c[hi] - c[lo]) / (hi - lo))
+        idx = np.flatnonzero(shift > 0)
+        if not len(idx):
+            continue
+        sub = out[idx]
+        ankle = sub[:, I[side + "Ankle"]].copy()
+        knee, new = foot_planting.reach_leg(sub, side, ankle + sign * shift[idx, None] * left[idx], lengths)
+        moved = new - ankle
+        out[idx, I[side + "Knee"]], out[idx, I[side + "Ankle"]] = knee, new
+        for j in ("Heel", "Toe"):
+            out[idx, I[side + j]] += moved
+
+
+def _ankle_angle(out, side, f):
+    s = _unit(out[:, I[side + "Knee"]] - out[:, I[side + "Ankle"]])
+    return np.arcsin(np.clip(_dot(f, s)[:, 0], -1, 1))
+
+
+def _swing(out, side, a, b, h, lengths):
+    """The ankle eases from the angle before the swing to RELAX and on to the angle after it; the toe stays above the grass."""
+    T = len(out)
+    def angle_at(t):
+        if t < 0 or t >= T or not np.isfinite(out[t, 0, 0]):
+            return RELAX
+        f = _unit(out[t:t + 1, I[side + "Toe"]] - out[t:t + 1, I[side + "Heel"]])
+        return float(_ankle_angle(out[t:t + 1], side, f)[0])
+    a0, a1 = angle_at(a - 1), angle_at(b)
+    u = (np.arange(b - a) + 1) / (b - a + 1)
+    ease = lambda x: x * x * (3 - 2 * x)  # noqa: E731
+    target = np.where(u < 0.4, a0 + (RELAX - a0) * ease(np.clip(u / 0.4, 0, 1)),
+                      RELAX + (a1 - RELAX) * ease(np.clip((u - 0.4) / 0.6, 0, 1)))
+    seg = out[a:b]
+    s = _unit(seg[:, I[side + "Knee"]] - seg[:, I[side + "Ankle"]])
+    front = _unit(h[a:b] - _dot(h[a:b], s) * s)
+    ankle = seg[:, I[side + "Ankle"]]
+    for _ in range(3):
+        f = np.sin(target)[:, None] * s + np.cos(target)[:, None] * front
+        n_up = _unit(s - _dot(s, f) * f)
+        heel, toe = _foot(f, n_up, lengths, side)
+        low = np.minimum((ankle + heel)[:, 2], (ankle + heel + toe)[:, 2]) - TOE_CLEAR
+        target = np.where(low < 0, target - low / lengths[side + "Toe"], target)   # toe up until it clears the grass
+    seg[:, I[side + "Heel"]] = ankle + heel
+    seg[:, I[side + "Toe"]] = ankle + heel + toe
+    out[a:b] = seg
+
+
+def place(joints, positions, lengths, fps, trust=None, skip=None, seen=None):
+    """phases and apply in one: the build's last foot pass (tools/scene_poses.py)."""
+    ph, bands = phases(joints, positions, fps)
+    return apply(joints, positions, ph, bands, lengths, trust, skip, seen, fps)

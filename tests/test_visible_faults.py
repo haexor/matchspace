@@ -69,6 +69,22 @@ class ArmInShirtTest(unittest.TestCase):
         self.assertTrue(label[2, 0].startswith("foreArm.r/") or label[2, 0].startswith("hand.r/"))
         self.assertGreater(cm[2, 0], 1.0)
 
+    def test_the_dressed_model_measures_the_shirt_as_the_rule_does(self):
+        p = standing(1)
+        p[:, I["rElbow"]], p[:, I["rWrist"]] = (-0.2, 0.0, 1.1), (0.0, -0.07, 1.08)
+        dressed = body_model.dressed(MODEL, vf.COVER, vf.ARM_PARTS)
+        bare, worn = (body_model.place(m, p, 1.0) for m in (MODEL, dressed))
+        names = bare.names
+        pairs = body_model.forbidden(MODEL)
+        rule = vf.arm_depths(MODEL, p, 1.0)
+        for (a, b), x, y in zip(pairs, body_model.depths(bare, pairs)[0], body_model.depths(worn, pairs)[0]):
+            key = f"{names[a]}/{names[b]}" if names[a] in vf.ARM_PARTS else f"{names[b]}/{names[a]}"
+            if key in rule:
+                self.assertAlmostEqual(y, rule[key][0], places=9)
+            elif np.isfinite(x):
+                self.assertAlmostEqual(y, x, places=9, msg=key)   # upper arms, legs, head: bare as before
+        self.assertNotIn("cover", MODEL)
+
     def test_players_without_a_body_model_stay_unchecked(self):
         found, cm, _ = vf.arm_in_shirt({"teams": {}}, [{"id": "a", "team": "own"}], forearm_on_belly(2)[:, None], np.ones((2, 1), bool),
                                        {"default": "x", "built": {"x": {"file": "a.glb"}}})

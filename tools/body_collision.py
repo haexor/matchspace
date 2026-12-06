@@ -32,6 +32,7 @@ import collision_solver  # noqa: E402
 import gait_measure  # noqa: E402
 import self_collision  # noqa: E402
 import track_file  # noqa: E402
+import visible_faults  # noqa: E402
 from synth_poses import I, NAMES, PARENT  # noqa: E402
 
 THREADS = ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS")   # one thread per process: the processes share the cores
@@ -51,8 +52,10 @@ def print_measure(report):
 
 
 def _correct_one(task):
+    """The correction keeps forearms and hands out of the shirt and shorts (feature 027 FR-017, body_model.dressed); the measure
+    (tools/self_collision.py) stays on the bare body."""
     model, joints, pos, fps, weights = task
-    return collision_solver.correct(model, joints, pos, fps, weights=weights)
+    return collision_solver.correct(body_model.dressed(model, visible_faults.COVER, visible_faults.ARM_PARTS), joints, pos, fps, weights=weights)
 
 
 def _run(tasks, jobs):
