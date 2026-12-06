@@ -13,10 +13,12 @@ feature adds the following.
   (more than the table's tolerance), their share, and the players.
 - Under it, for every joint and direction with violations: the count, the median and largest excess, and the worst player-frames (as
   many as `--listing`).
-- A rule `Crouch`: the moving player-frames with both knees bent beyond the band's crouch limit ([R5](../research.md)), their share and
-  the players. It counts as broken above 5 % of moving player-frames (SC-004).
-- A rule `Gait range`: per band and measure, the share of steps outside the published range. It counts as broken where a measure with at
-  least 4 steps has more than 10 % of its steps outside (SC-003), or the arm swing is opposite in fewer than 90 % of strides (SC-005).
+- A rule `Crouch`: the moving player-frames with both knees bent beyond the band's crouch limit ([R5](../research.md)), their share of
+  moving player-frames and the players. It counts as broken above 5 % of moving player-frames (SC-004).
+- A rule `Gait range`: per band and measure, the share of steps outside the published range. An adjustable measure counts as broken
+  where at least 4 steps are measured and more than 10 % are outside (SC-003). Step rate and length are reported but do not count as
+  failures because FR-009 preserves their video-derived timing and placement. Arm swing counts as broken when it is opposite in fewer
+  than 90 % of eligible strides (SC-005); US3 adds the eligibility rule for strides where the arms perform another action.
 - The line `at least one rule violated` includes the new rules.
 - Exit status unchanged.
 
@@ -28,8 +30,9 @@ feature adds the following.
 
 After the 023 gait and contact sections:
 - **Joint range**: per joint and direction, the share of player-frames beyond the range and the largest excess.
-- **Natural gait**: per speed band (walk, jog, run, sprint), one line per measure ([data-model.md](../data-model.md)): the median, the
-  published range, and the share of steps inside it. Bands with fewer than 4 steps print `n/a`.
+- **Natural gait**: `report.json` records each player's measures per speed band (walk, jog, run, sprint), with the median, published
+  range, and share of steps inside ([data-model.md](../data-model.md)). The text report shows scene-pooled band summaries. Bands with
+  fewer than 4 steps print `n/a`.
 - **Verdicts**: SC-001, SC-003, SC-004 and SC-005, each `ok` or `miss` with the value.
 
 With `--previous`, every number is printed as `before → after`. `report.json` gets the `nature` section. The output is deterministic.
@@ -39,12 +42,13 @@ With `--previous`, every number is printed as `before → after`. `report.json` 
 No new arguments. The pose step prints, next to its counters:
 
 ```text
-Joint range: P player-frames beyond (S %), largest X° (joint.direction); feet from the step phase in F % of frames
+Joint range: P player-frames beyond (S %), largest X° (joint.direction); crouched in C % of moving frames
 ```
 
-It writes the same counts into `meta.motion.nature`. Like the gait counters, this is information: it does not fail the run.
+`build_line` and `build_counts` currently produce joint-range and crouch values; unavailable crouch prints `-`. These counts are
+informational and stored in `meta.motion.nature`. The foot-phase percentage is planned for US2 (T032), not available in this revision.
 
 ## `tools/body_collision.py` (behaviour)
 
-No new arguments. Its limit step applies the whole table, through `pose_limits.limit_directions`. The `limitsHit` count in `bodyCollision`
-now includes the new joints.
+No new arguments. In this revision its limit step still uses the existing hard-coded limits through `pose_limits.limit_directions`, and
+`bodyCollision.limitsHit` counts only violations of those limits. Applying the whole joint-range table is deferred to US2.

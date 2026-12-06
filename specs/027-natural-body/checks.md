@@ -26,8 +26,10 @@ folder). The demo scene carries the 018 motion plus the 026 correction. Its body
 `motion.023-steps/` when the scene was set back; they were copied back, so that `tools/motion_report.py` runs there. The readings come
 from the same video and body model.
 
-"Beyond a range": player-frames with any joint more than 3° beyond its range. "Gait measures": the measures with at least 4 steps in a
-band that have at least 90 % of their steps inside the published range (SC-003; the arm swing is SC-005). "Rules before 027": how many of
+"Beyond a range": player-frames with any joint more than the table tolerance (3°) beyond its range. "Gait measures": the measured
+measures with at least 4 steps in a band that have at least 90 % of their steps inside the published range; this baseline tally includes
+step rate and length for reference, while SC-003 excludes them because their timing and placement come from the video. Arm swing is
+judged separately by SC-005. "Rules before 027": how many of
 the 14 older rules of the motion check report anything.
 
 | Scene | Player-frames | Beyond a range | Largest | Most frequent | Crouched (moving) | Gait measures with 90 % inside | Arms opposite | Rules before 027 broken |

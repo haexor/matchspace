@@ -38,8 +38,9 @@ Ankle angle beyond what a human ankle allows: toes pulled up more than 30° towa
 | scenes 722, 705, nah2-ki, 4928-luft (not built with 023 US2) | 14–18 % | 25–31 % | 15–17° |
 | scenes nah-foto, nah-ki-018 | 2 % | 4 % | 20–21° |
 
-Under the 023 US2 motion, in 29 % of the frames in which a player moves, both knees are bent more than 30°. The motion check reports
-0 rules broken on all of these.
+Under the 023 US2 motion, in 29 % of the frames in which a player moves, both knees are bent more than 30°. The 14 older motion rules
+report three violations on that motion (bone spin, balance, and body part in body part); the new joint-range and crouch rules make the
+folded feet and crouch measurable directly.
 
 The demo scene was showing the motion of 023 US2, which was never merged; its toes were folded onto the shins and its knees were bent all
 the time. On 2026-12-06 the demo scene was set back to the 018 motion, with the overlap correction of 026 run again; the 023 US2 motion is
@@ -209,15 +210,17 @@ every frame.
   - share of time crouched.
 - **FR-005**: The measurement of FR-003 and FR-004 MUST be part of the scene build output and of the motion report, before and after a
   change. It MUST be repeatable: the same input gives the same numbers.
-- **FR-006**: The motion check MUST get rules for the joints and gait measures of FR-001 and FR-004. Any pose outside the range MUST count
-  as a broken rule.
+- **FR-006**: The motion check MUST get rules for the joints and gait measures of FR-001 and FR-004. A joint pose MUST count as a broken
+  rule when its measured excess is greater than the range table's `tolerance` (3° in this revision); smaller excesses are within the
+  measurement tolerance. Gait rules use the thresholds in SC-003–SC-005.
 - **FR-007**: When a scene is built, every joint of every player MUST stay within the range of FR-001. A pose beyond it MUST be brought to
   the nearest pose inside, smoothly over time: no jump from one frame to the next, as in feature 026.
 - **FR-008**: Where the video shows a body detail clearly, the built pose MUST follow it within the range. Where it does not (small feet
   and hands, hidden parts), the detail MUST get a natural position that fits the gait phase and the rest of the body. It MUST NOT be a
   fixed position that ignores the leg.
-- **FR-009**: When players walk and run, the built motion MUST reach the gait ranges of FR-004 for their speed. The timing and placement
-  of steps the video shows clearly MUST stay.
+- **FR-009**: When players walk and run, the built motion MUST reach the gait ranges of FR-004 for their speed wherever a measure can
+  be adjusted without changing timing or placement clearly shown in the video. Step rate and length are derived from that timing and
+  placement, so they MUST be reported and MUST NOT be changed to fit a range; they are excluded from SC-003's pass/fail count.
 - **FR-010**: All information MUST come from the video plus general knowledge of human motion: published ranges and gait norms. There
   is no motion capture of real people and no bought animation. External tracking data may at most be a second opinion.
 - **FR-011**: Standing feet MUST stay planted. Bone lengths, the ground, the 026 overlap correction and the existing limits MUST keep
@@ -248,9 +251,11 @@ every frame.
 
 - **SC-001**: In every rebuilt real scene, at most 0.5 % of player-frames have a joint outside its range, and no joint is more than 5°
   beyond. Today up to 20 % of feet have toes folded more than 30° towards the shin.
-- **SC-002**: The motion check sees what the owner saw. On the 023 US2 motion kept aside, it reports the folded feet and the crouch; today
-  it reports 0 rules broken.
-- **SC-003**: For walking and running players, at least 90 % of steps lie within the human range of each gait measure for their speed.
+- **SC-002**: The motion check sees what the owner saw. On the 023 US2 motion kept aside, it reports the folded feet and the crouch;
+  the 14 older rules report nothing on the 018 motion and three rules on the 023 US2 motion.
+- **SC-003**: For walking and running players, at least 90 % of steps lie within the human range of each adjustable gait measure for
+  their speed. Step rate and length remain measured and reported, but are excluded from this threshold because FR-009 preserves step
+  timing and placement.
 - **SC-004**: Moving players are crouched (both knees bent beyond the human range for their speed) in at most 5 % of their frames.
 - **SC-005**: The arms swing against the legs in at least 90 % of the strides where the arms are not doing something else (for example
   holding off an opponent or reaching for the ball).

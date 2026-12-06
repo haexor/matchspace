@@ -86,12 +86,13 @@ def player_nature(world, pos, fps, I, angles=None):
     bands = np.array([gm.band4_of(p) if np.isfinite(p) else None for p in pace], dtype=object)
     up, left, fwd, _, _ = joint_angles.frames(world)
     heel, toe = {s: world[:, I[s + "Heel"]] for s in "lr"}, {s: world[:, I[s + "Toe"]] for s in "lr"}
-    pitch = {s: np.degrees(np.arcsin(np.clip((toe[s] - heel[s])[:, 2] / np.linalg.norm(toe[s] - heel[s], axis=1), -1, 1))) for s in "lr"}
+    with np.errstate(invalid="ignore", divide="ignore"):
+        pitch = {s: np.degrees(np.arcsin(np.clip((toe[s] - heel[s])[:, 2] / np.linalg.norm(toe[s] - heel[s], axis=1), -1, 1))) for s in "lr"}
     plantar = {s: ang[f"ankle.plantarflexion.{s}"] - ang[f"ankle.dorsiflexion.{s}"] for s in "lr"}
     knee = {s: ang[f"knee.flexion.{s}"] for s in "lr"}
     leg = np.nanmedian(np.linalg.norm(world[:, I["lKnee"]] - world[:, I["lHip"]], axis=1)
                        + np.linalg.norm(world[:, I["lAnkle"]] - world[:, I["lKnee"]], axis=1)) if present.any() else np.nan
-    height = leg / LEG_SHARE
+    height = leg / LEG_SHARE if np.isfinite(leg) and leg > 0 else np.nan
     heading = np.gradient(np.where(present[:, None], pos, np.nan), axis=0) if len(pos) > 1 else np.zeros_like(pos)
     trunk = world[:, I["neck"]] - world[:, I["pelvis"]]
     with np.errstate(invalid="ignore", divide="ignore"):
@@ -115,7 +116,8 @@ def player_nature(world, pos, fps, I, angles=None):
                 "pushOff": _window(plantar[side], end0 - 2, end0 + min(max(2, (end0 - t0) // 2), max(1, ((t2 or len(pos)) - end0) // 2))),
                 "swingKnee": _window(knee[side], end0, t2) if t2 is not None and present[end0:t2].all() else np.nan,
                 "trunkLean": float(np.nanmedian(lean[t0:t1])) if np.isfinite(lean[t0:t1]).any() else np.nan,
-                "stepLength": float(np.linalg.norm(world[t1, I[side1 + "Ankle"], :2] - world[t0, I[side + "Ankle"], :2]) / height),
+                "stepLength": (float(np.linalg.norm(world[t1, I[side1 + "Ankle"], :2] - world[t0, I[side + "Ankle"], :2]) / height)
+                               if np.isfinite(height) and height > 0 else np.nan),
                 "stepRate": 60.0 * fps / (t1 - t0)}
         phase, size = _arm_phase(world, fwd, I, t0, t2) if t2 is not None and present[t0:t2].all() else (np.nan, np.nan)
         step["armSwing"], step["armSize"] = phase, size
@@ -145,10 +147,10 @@ def bands_summary(steps, crouch_frames, moving_frames) -> dict:
                 entry[m] = None
                 continue
             entry[m] = {"n": int(len(values)), "median": _r(np.median(values), 2), "range": list(RANGES[m][band]),
-                        "inside": _r(np.mean([inside(m, band, v) for v in values]))}
+                        "inside": float(np.mean([inside(m, band, v) for v in values]))}
         frames = int(moving_frames.get(band, 0))
         entry["crouch"] = {"frames": int(crouch_frames.get(band, 0)), "moving": frames,
-                           "share": _r(crouch_frames.get(band, 0) / frames) if frames else None}
+                           "share": crouch_frames.get(band, 0) / frames if frames else None}
         out[band] = entry
     return out
 
@@ -158,6 +160,7 @@ def scene_nature(world, ground, present, fps, I):
 
     Returns {"players": {p: player_nature}, "bands": bands_summary over all players, "crouch": overall share of moving frames}."""
     players = {}
+    player_bands = {}
     crouch_frames, moving_frames = {b: 0 for b in BANDS}, {b: 0 for b in BANDS}
     steps = []
     for p in range(world.shape[1]):
@@ -169,18 +172,24 @@ def scene_nature(world, ground, present, fps, I):
         if not res["steps"] and not any(m.any() for m in res["moving"].values()):
             continue
         players[p] = res
+        player_moving = {b: int(m.sum()) for b, m in res["moving"].items()}
+        player_crouch = {b: int((res["crouch"] & m).sum()) for b, m in res["moving"].items()}
+        player_bands[p] = bands_summary(res["steps"], player_crouch, player_moving)
         steps += [{**s, "player": p} for s in res["steps"]]
         for band, m in res["moving"].items():
             moving_frames[band] += int(m.sum())
             crouch_frames[band] += int((res["crouch"] & m).sum())
     total = sum(moving_frames.values())
-    return {"players": players, "steps": steps, "bands": bands_summary(steps, crouch_frames, moving_frames),
-            "crouch": _r(sum(crouch_frames.values()) / total) if total else None, "movingFrames": total}
+    return {"players": players, "playerBands": player_bands, "steps": steps,
+            "bands": bands_summary(steps, crouch_frames, moving_frames),
+            "crouch": sum(crouch_frames.values()) / total if total else None, "movingFrames": total}
 
 
 def failing(bands) -> list:
     """(band, measure) whose share inside is below SC-003 / SC-005's 90 %."""
-    return [(band, m) for band, entry in bands.items() for m in MEASURES if entry[m] is not None and entry[m]["inside"] < 0.9]
+    fixed_by_video = {"stepRate", "stepLength"}
+    return [(band, m) for band, entry in bands.items() for m in MEASURES
+            if m not in fixed_by_video and entry[m] is not None and entry[m]["inside"] < 0.9]
 
 
 def rules(nature, shape):

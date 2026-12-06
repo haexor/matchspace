@@ -24,11 +24,15 @@ def write_scene(folder, players):
     tracks = np.full((T, len(players), 3), -32768, np.int16)
     raw = np.full((T, len(players), 20, 3), MISSING, np.int16)
     for k, (world, pos) in enumerate(players):
-        tracks[:, k, :2] = np.round(pos / scale)
+        track_positions = np.round(pos / scale)
+        track_positions[~np.isfinite(track_positions)] = -32768
+        tracks[:, k, :2] = track_positions
         tracks[:, k, 2] = 0
         grounded = world.copy()
         grounded[:, :, :2] -= pos[:, None, :]
-        raw[:, k] = np.round(grounded / POSE_SCALE)
+        pose_values = np.round(grounded / POSE_SCALE)
+        pose_values[~np.isfinite(pose_values)] = MISSING
+        raw[:, k] = pose_values
     tracks.astype("<i2").tofile(folder / "tracks.bin")
     raw.astype("<i2").tofile(folder / "poses" / "000.bin")
     meta = {"fps": FPS, "frames": T, "entities": entities, "tracks": {"file": "tracks.bin", "scale": scale, "missing": -32768},
@@ -63,7 +67,9 @@ class NatureRulesTest(unittest.TestCase):
         self.assertIn("ankle.dorsiflexion.l", text)
         self.assertTrue(result["found"]["Crouch"][:, 1].any())
         self.assertFalse(result["found"]["Crouch"][:, 0].any())
+        self.assertEqual(result["denominators"]["Crouch"], result["nature"]["movingFrames"])
         self.assertTrue(result["found"]["Gait range"][:, 1].any())
+        self.assertIn("steps outside", text)
         line = next(x for x in text.splitlines() if "at least one rule violated" in x)
         self.assertNotIn(" 0 player frames", line)
 

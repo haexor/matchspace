@@ -46,6 +46,17 @@ class JointAnglesTest(unittest.TestCase):
         for key in ("hip.internalRotation.l", "ankle.footTurnOut.r", "shoulder.externalRotation.l"):
             self.assertTrue(np.isnan(got[key]), key)
 
+    def test_horizontal_adduction_is_undefined_for_an_overhead_arm(self):
+        j = np.array(FIXTURE["poses"][0]["joints"], dtype=float)
+        shoulder = NAMES.index("lShoulder")
+        elbow = NAMES.index("lElbow")
+        wrist = NAMES.index("lWrist")
+        direction = np.array([0.01, -0.1, 0.995])
+        direction /= np.linalg.norm(direction)
+        j[elbow] = j[shoulder] + 0.28 * direction
+        j[wrist] = j[elbow] + 0.25 * direction
+        self.assertTrue(np.isnan(joint_angles.angles(j)["shoulder.horizontalAdduction.l"]))
+
     def test_missing_joints_give_no_angle_and_no_error(self):
         j = np.array([FIXTURE["poses"][1]["joints"]] * 3, float)
         j[1] = np.nan

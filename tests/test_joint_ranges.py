@@ -60,6 +60,12 @@ class ViolationsTest(unittest.TestCase):
         s = joint_ranges.summary(over, self.table)
         self.assertEqual(s["ankle.dorsiflexion.l"]["count"], 1)
 
+    def test_listing_returns_multiple_worst_frames_for_one_player(self):
+        over = {"neck.rotation": np.array([[10.0], [20.0], [30.0]])}
+        lines = joint_ranges.listing(over, self.table, ["p1"], 0, 25, np.ones((3, 1), bool), count=3)
+        self.assertEqual(lines[0].count("p1"), 3)
+        self.assertIn("0.1s (30°)", lines[0])
+
 
 if __name__ == "__main__":
     unittest.main()

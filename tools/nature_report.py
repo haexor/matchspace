@@ -38,7 +38,7 @@ def joint_section(ids, grounded, present, fps, table):
         if bad[f, p]:
             worst.append({"player": ids[p], "frame": int(f), "time": round(f / fps, 2), "key": str(labels[f, p]),
                           "excess": round(float(largest[f, p]), 1)})
-    return {"frames": int(bad.sum()), "share": _r(bad.sum() / max(total, 1)), "largest": _r(float(largest[bad].max()) if bad.any() else 0.0, 1),
+    return {"frames": int(bad.sum()), "share": float(bad.sum() / max(total, 1)), "largest": float(largest[bad].max()) if bad.any() else 0.0,
             "keys": joint_ranges.summary(over, table, present), "worst": worst}
 
 
@@ -47,13 +47,14 @@ def section(folder) -> dict:
     ids, world, grounded, ground, I, fps = gait_report.load_world(Path(folder))
     table = joint_ranges.load()
     if not ids:
-        return {"nature": {"version": table["version"], "jointRange": None, "gait": None, "crouch": None, "verdicts": []}}
+        return {"nature": {"version": table["version"], "jointRange": None, "gait": None, "players": {}, "crouch": None, "verdicts": []}}
     present = ~np.isnan(ground[..., 0]) & ~np.isnan(grounded[:, :, 0, 0])
     nature = gn.scene_nature(world, ground, present, fps, I)
     arm = [s["armSwing"] for s in nature["steps"] if np.isfinite(s["armSwing"])]
     out = {"version": table["version"], "jointRange": joint_section(ids, grounded, present, fps, table), "gait": nature["bands"],
+           "players": {ids[p]: bands for p, bands in nature["playerBands"].items()},
            "crouch": nature["crouch"], "movingFrames": nature["movingFrames"],
-           "armSwing": {"strides": len(arm), "opposite": _r(np.mean([gn.inside("armSwing", "walk", a) for a in arm])) if arm else None}}
+           "armSwing": {"strides": len(arm), "opposite": float(np.mean([gn.inside("armSwing", "walk", a) for a in arm])) if arm else None}}
     out["verdicts"] = [list(v) for v in verdicts(out)]
     return {"nature": out}
 
@@ -63,10 +64,12 @@ def verdicts(nature):
     out = []
     j = nature["jointRange"]
     out.append(("SC-001", j["share"] <= SC001_SHARE and j["largest"] <= SC001_LARGEST,
-                f"{j['share']:.2%} of player-frames beyond a range (at most {SC001_SHARE:.1%}), largest {j['largest']}° (at most {SC001_LARGEST:g}°)"))
-    misses = [f"{m} {band} {e[m]['inside']}" for band, e in nature["gait"].items() for m in gn.MEASURES
-              if m != "armSwing" and e[m] is not None and e[m]["inside"] < SC003_INSIDE]
-    judged = sum(1 for e in nature["gait"].values() for m in gn.MEASURES if m != "armSwing" and e[m] is not None)
+                f"{j['share']:.2%} of player-frames beyond a range (at most {SC001_SHARE:.1%}), largest {j['largest']:.1f}° (at most {SC001_LARGEST:g}°)"))
+    fixed_by_video = {"stepRate", "stepLength"}
+    judged_measures = [m for m in gn.MEASURES if m != "armSwing" and m not in fixed_by_video]
+    misses = [f"{m} {band} {e[m]['inside']}" for band, e in nature["gait"].items() for m in judged_measures
+              if e[m] is not None and e[m]["inside"] < SC003_INSIDE]
+    judged = sum(1 for e in nature["gait"].values() for m in judged_measures if e[m] is not None)
     out.append(("SC-003", judged > 0 and not misses, f"{judged - len(misses)} of {judged} measures with 90 % of steps inside"
                 + (f"; below: {', '.join(misses)}" if misses else "")))
     c = nature["crouch"]
@@ -85,6 +88,15 @@ def _ba(before, now, unit=""):
     return f"{_f(before, unit)} -> {_f(now, unit)}" if before is not None else _f(now, unit)
 
 
+def _ba_share(before, now):
+    return f"{before:.2%} -> {now:.2%}" if before is not None else f"{now:.2%}"
+
+
+def _ba_fixed(before, now, digits=1, unit=""):
+    fmt = f"{{:.{digits}f}}{unit}"
+    return f"{fmt.format(before)} -> {fmt.format(now)}" if before is not None else fmt.format(now)
+
+
 def _cell(entry):
     return "n/a" if entry is None else f"{entry['median']:g} [{entry['range'][0]:g}..{entry['range'][1]:g}] {entry['inside']:.0%}"
 
@@ -98,20 +110,25 @@ def lines(rep, count=10):
     pj = p.get("jointRange") or {}
     j = n["jointRange"]
     out = [f"joint range (table v{n['version']}): {_ba(pj.get('frames'), j['frames'])} player-frames beyond a range "
-           f"({_ba(pj.get('share'), j['share'])}), largest {_ba(pj.get('largest'), j['largest'], '°')}"]
+           f"({_ba_share(pj.get('share'), j['share'])}), largest {_ba_fixed(pj.get('largest'), j['largest'], unit='°')}"]
     keys = sorted(set(j["keys"]) | set(pj.get("keys", {})), key=lambda k: -j["keys"].get(k, {"count": 0})["count"])
     for key in keys:
         now, before = j["keys"].get(key), pj.get("keys", {}).get(key)
+        share = lambda value: "-" if value is None else f"{value:.2%}"
+        now_share = now["share"] if now else 0.0
+        before_share = before["share"] if before else None
         out.append(f"  {key:34s} {_ba(before and before['count'], now and now['count'] or 0):>12} frames, "
+                   f"share {share(before_share) + ' -> ' if before else ''}{share(now_share)}, "
                    f"largest {_ba(before and before['largest'], now and now['largest'], '°')}")
     for w in j["worst"][:count]:
         out.append(f"    {w['player']:16} {w['time']:7.2f} s (frame {w['frame']:4})  {w['key']:30s} {w['excess']:5.1f}°")
     out.append("natural gait per band: median [published range] share of steps inside")
     pg = p.get("gait") or {}
     for band, entry in n["gait"].items():
-        if not entry["steps"] and not entry["crouch"]["moving"]:
-            continue
         before = pg.get(band)
+        if (not entry["steps"] and not entry["crouch"]["moving"]
+                and not (before and (before["steps"] or before["crouch"]["moving"]))):
+            continue
         out.append(f"  {band:6} {_ba(before and before['steps'], entry['steps'])} steps, crouch "
                    f"{_ba(before and before['crouch']['share'], entry['crouch']['share'])}")
         for m in gn.MEASURES:
