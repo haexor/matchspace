@@ -23,7 +23,8 @@ Every range gives its published source. The angles are read from the 20 joints o
 Python and once in TypeScript. A shared fixture keeps the two equal.
 
 **Measurement** (R4, R5):
-- **Joint range**: a new rule "Joint range" in the scene's motion check, with violations per joint, direction and player.
+- **Joint range**: new rules "Joint range", "Crouch" and "Gait range" in the scene's motion check, with violations per joint, direction and
+  player.
 - **Gait naturalness**: new measures in the motion report, next to the gait numbers of 023, per speed band and with the published range
   beside each: stance knee, foot landing and push-off, swing knee, arm swing against the legs, trunk lean, step length and rate, crouch.
 - **Baseline**: all real scenes, plus the 023 US2 motion that was set aside.
@@ -145,7 +146,7 @@ tests/
 ├── test_joint_ranges.py      # violations; projection: inside stays, outside lands on the border, continuous
 ├── test_gait_nature.py       # synthetic walks and runs: in range, crouched, toes folded, arms in step with the legs
 ├── test_foot_pose.py         # phases from stance; landing, flat, push-off, swing; ground and planting kept
-├── test_check_motion.py      # the new rule (extended)
+├── test_check_motion_nature.py  # the new rules
 └── fixtures/joint-angles.json  # shared with the viewer: joints, expected angles, expected violations
 ```
 
