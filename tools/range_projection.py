@@ -32,7 +32,7 @@ from synth_poses import I  # noqa: E402
 DEG = np.pi / 180
 HEAD_CONE = 58 * DEG   # the head's whole tilt from the spine (nod and sideways bend together); check_motion's "Neck" flags 60°
 TURN_FADE = 10.0       # degrees of elbow bend below joint_angles.BENT over which the upper arm's turn limit fades in
-STRAIGHTEN = 0.5       # share of the unreachable turn arc's half from where the elbow straightens, fully at the arc's middle
+STRAIGHTEN = 0.25      # share of the unreachable turn arc's half from where the elbow straightens, fully at the arc's middle
 
 
 def _dot(a, b):
