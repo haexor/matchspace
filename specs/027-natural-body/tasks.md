@@ -228,7 +228,9 @@ SC-010 hold; the clips show no folded feet.
 - [X] T038 [US2] Clips for the owner (quickstart §4) under `data/work/natural-body/us2/`: the worst and most typical cases from the report
   (folded feet before, crouched walking, a kick, a turn), four angles, a quarter speed, the previous motion as a ghost. Done with the US1
   cases on one angle (the compare page has no camera choice, T024a); listed in `checks.md`.
-- [ ] T039 [US2] Commit, push and open the US2 PR (numbers only); the owner judges the clips before US3.
+- [X] T039 [US2] Commit, push and open the US2 PR (numbers only); the owner judges the clips before US3. PR #78, merged 06.12.; the owner
+  found clip 02 fine and clip 11 (705 opponent-42) a zombie (`checks.md`), which US3 takes as its test case. The demo scene was rebuilt
+  from the merged motion (FR-015).
 
 **Checkpoint**: all real scenes within the ranges; the owner has seen the clips.
 
@@ -242,7 +244,7 @@ candidates and are amended by T024.
 **Independent test**: the motion report on the rebuilt scenes shows SC-003, SC-004 and SC-005 as `ok`; the clips of walking and running
 players look human to the owner.
 
-- [ ] T040 [P] [US3] Write `tests/test_gait_shape.py` for the chosen method: a crouched synthetic walk with low trust is lifted into the
+- [X] T040 [P] [US3] Write `tests/test_gait_shape.py` for the chosen method: a crouched synthetic walk with low trust is lifted into the
   band's stance range; a trusted reading is not changed; arms in step with the legs at low trust swing opposite afterwards; the timing and
   place of the steps stay (touch-downs within one frame, feet within 1 mm).
 - [ ] T040a [P] [US3] Add eligibility tests so SC-005 excludes strides where the arms perform another action (for example reaching for
@@ -255,7 +257,12 @@ players look human to the owner.
   stay as the video shows them and are reported but not included in SC-003 (FR-009). Gliding (FR-017, SC-011) is part of this task:
   the standing feet hold their place, with the 023 US2 lesson that a planted foot must stay within the joint ranges. T040a–T040b cover action eligibility and foot alignment
   and per-player reporting. Measure the gait again after US2 first: the feet change the touch-downs. At most 500 lines.
-- [ ] T042 [US3] Wire `gait_shape` into `tools/scene_poses.py` before the final `limit_directions` pass, so the ranges still hold.
+  Done without gliding: stance and swing knee, arm swing, trunk lean and head, weighted by `1 - detail` (T041a); gliding is open.
+- [X] T041a [US3] From the owner's verdict on US2 clip 11: the detail a frame shows comes from the body height in the image and the
+  share of detected keypoints of the 2D fit as well as from the body model's quality (at 60 px knees, arms and head are not readable);
+  the swing knee and the head (in line with the trunk while moving) are shaped as well; clip 11 is the test case of the US3 clips.
+- [X] T042 [US3] Wire `gait_shape` into `tools/scene_poses.py` before the final `limit_directions` pass, so the ranges still hold.
+  The ball in the hand (`carry_ball`) keeps the hands without the shaping: shaped arms put a hand into the ball's viewing ray in 705.
 - [ ] T043 [US3] Run all tests; rebuild all real scenes (as T036–T037); record SC-003, SC-004, SC-005 and again SC-001, SC-006, SC-007,
   SC-010 in `checks.md`.
 - [ ] T044 [US3] Clips under `data/work/natural-body/us3/` of walking, running, turning and kicking players (FR-014).

@@ -260,6 +260,8 @@ def report(result, total: int, out_dir: Path) -> None:
     print("Interventions of the hard joint limits after the fit (frames, sum over players and body sides):", dict(result.stats))
     print(f"Falling, lying and getting up rendered from templates: {result.grounded} player frames")
     print(f"Foot placement (heel, toe) set from the image: {result.feet_from_video} foot frames")
+    if result.shaped.get("frames"):
+        print(f"Gait shaped where the image shows no limbs: {result.shaped}")
     if result.body_frames:
         print(f"Pose from the body model (tools/veo_body.py): {result.body_frames} player frames; path corrected to the hip in the image: on average "
               f"{result.position_shift / max(result.position_players, 1):.2f} m; occluded, bridged between the neighbouring frames: {result.body_bridged} player frames")

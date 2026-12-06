@@ -1,0 +1,236 @@
+"""Walking and running shaped into the published human ranges where the video does not show the detail (feature 027 US3, research R8).
+
+The video gives the path, the speed and the timing of the legs; at a body height of a few dozen pixels it does not give how far a knee
+bends, how the arms swing or where the head points. There the pose falls back to what a person does at that speed (research R5, the
+ranges of tools/gait_nature.py). Per moving frame, with the weight `1 - detail` (how well the frame shows the limbs, `detail()`):
+
+- stance knee: the knee of a leg in stance is brought into the band's stance range;
+- swing knee: a leg in swing bends at least to the band's swing range, rising and falling with the swing;
+- arms: the upper arm swings opposite to the thigh of its side, the elbow bends by the band;
+- trunk lean: brought into the band's lean range along the travel;
+- head: in line with the trunk, a little forward.
+
+The step phase comes from the thigh: moving forward against the trunk it swings, moving back it stands. Timing, path and the place of the
+feet stay as they are (the planting of tools/foot_planting.py runs afterwards). Frames on the ground, near the ball (kick, control) and
+below walking pace are left alone. Tests: tests/test_gait_shape.py.
+"""
+import sys
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).parent))
+import foot_planting  # noqa: E402
+import gait_measure as gm  # noqa: E402
+import gait_nature as gn  # noqa: E402
+from scene_util import convolve_same, segments  # noqa: E402
+from synth_poses import I  # noqa: E402
+
+DEG = np.pi / 180
+BLIND_PX, FULL_PX = 80.0, 160.0   # body height in the image: below BLIND_PX the limbs are not readable, from FULL_PX they are
+TRUST_FULL = 0.3        # quality of a body-model reading (tools/motion_smoothing.quality) from which it counts as fully read
+ACTION_BALL = 1.5       # m: this near the ball the limbs may do something else than walking (kick, control, shielding)
+EASE = 7                # frames over which the weight fades in and out
+MIN_SWING, MAX_SWING = 0.12, 0.8   # s: a forward swing of the thigh shorter or longer than this is no step
+# Elbow bend by band, degrees (walking about 20-30, running 70-110: Hinrichs 1990; Pontzer et al. 2009)
+ELBOW = {"walk": 25.0, "jog": 75.0, "run": 90.0, "sprint": 95.0}
+# Shoulder swing per thigh swing (walking about ±15-20° against ±20-25° of the thigh, running more: Collins et al. 2009, Hinrichs 1990)
+ARM_GAIN = {"walk": 0.7, "jog": 0.9, "run": 1.0, "sprint": 1.1}
+ARM_OUT = 8.0           # degrees the upper arm stands out from the trunk while swinging
+HEAD_FORWARD = 8.0      # degrees the head leans forward of the trunk while moving
+UPPER = ("neck", "head", "nose", "lShoulder", "rShoulder", "lElbow", "rElbow", "lWrist", "rWrist")
+
+
+def _unit(v):
+    with np.errstate(invalid="ignore", divide="ignore"):
+        return v / np.linalg.norm(v, axis=-1, keepdims=True)
+
+
+def _dot(a, b):
+    return (a * b).sum(axis=-1, keepdims=True)
+
+
+def _turn(v, axis, angle):
+    c, s = np.cos(angle), np.sin(angle)
+    return v * c + np.cross(axis, v) * s + axis * _dot(axis, v) * (1 - c)
+
+
+def _blend(a, b, w):
+    """Unit directions between a and b (n, 3) by the weight w (n, 1); NaN rows of b keep a."""
+    out = _unit((1 - w) * a + w * np.where(np.isfinite(b), b, a))
+    return np.where(np.isfinite(out), out, a)
+
+
+def detail(total, height_px=None, observed=None, trust=None):
+    """How well each frame (total,) shows the limbs, 0..1: from the body height in the image times the share of detected keypoints
+    (the 2D fit), or from the quality of a body-model reading, whichever is higher. Without either: 0."""
+    out = np.zeros(total)
+    if height_px is not None:
+        size = np.clip((np.nan_to_num(height_px) - BLIND_PX) / (FULL_PX - BLIND_PX), 0, 1)
+        out = np.maximum(out, size * (np.nan_to_num(observed) if observed is not None else 1.0))
+    if trust is not None:
+        out = np.maximum(out, np.clip(np.nan_to_num(trust) / TRUST_FULL, 0, 1))
+    return out
+
+
+def frames(d):
+    """Trunk up, left and forward (T, 3) from bone directions (T, 20, 3)."""
+    up = d[:, I["neck"]]
+    left = _unit(d[:, I["lHip"]] - d[:, I["rHip"]])
+    left = _unit(left - _dot(left, up) * up)
+    return up, left, np.cross(left, up)
+
+
+def thigh_swing(d, up, fwd, side):
+    """Signed thigh angle against the trunk (T,) radians, + forward."""
+    t = d[:, I[side + "Knee"]]
+    return np.arctan2(_dot(t, fwd)[:, 0], -_dot(t, up)[:, 0])
+
+
+def bend(a, b):
+    """Angle (T,) radians between two directions (T, 3)."""
+    return np.arccos(np.clip(_dot(_unit(a), _unit(b))[:, 0], -1, 1))
+
+
+def swings(theta, fps):
+    """Frames (a, b) in which the thigh swings forward: one swing phase each."""
+    rate = np.gradient(convolve_same(np.nan_to_num(theta), np.ones(3) / 3))
+    out = []
+    for a, b in segments(rate > 0, 1):
+        if MIN_SWING * fps <= b - a <= MAX_SWING * fps:
+            out.append((a, b))
+    return out
+
+
+def weight(det, pace, skip, ball_near):
+    """Weight (T,) of the shaping: 1 - detail where moving at walking pace or faster, not on the ground, not at the ball; eased."""
+    w = (1 - det) * (np.nan_to_num(pace) >= gm.MOVING) * ~skip * ~ball_near
+    return np.minimum(w, convolve_same(w, np.ones(EASE) / EASE))
+
+
+def _bands(pace):
+    return np.array([gm.band4_of(p) if np.isfinite(p) and p >= gm.MOVING else None for p in pace], dtype=object)
+
+
+def _per_band(bands, table, default=np.nan):
+    return np.array([table[b] if b is not None else default for b in bands], float)
+
+
+def _range(bands, measure, end):
+    return _per_band(bands, {b: gn.RANGES[measure][b][end] for b in gn.BANDS})
+
+
+def _knee_axis(d, side, back):
+    """Flexion axis (T, 3) of the knee, turned so that turning the shank about it by a positive angle bends the knee (shank goes back),
+    and the signed bend (T,) radians: negative where the knee is overstretched."""
+    thigh, shank = d[:, I[side + "Knee"]], d[:, I[side + "Ankle"]]
+    flex = _unit(np.cross(thigh, back))
+    axis = _unit(np.cross(thigh, shank))
+    old = bend(thigh, shank)
+    straight = (old < 3 * DEG)[:, None] | ~np.isfinite(axis)
+    sign = np.where(_dot(axis, flex) < 0, -1.0, 1.0)
+    axis = np.where(straight, flex, axis * sign)
+    return axis, old * np.where(straight[:, 0], 1.0, sign[:, 0])
+
+
+def knee_flexion(d, side, back):
+    """Signed knee bend (T,) radians: positive bent, negative overstretched."""
+    return _knee_axis(d, side, back)[1]
+
+
+def _set_knee(d, side, new, back):
+    """Shank (and foot) turned about the knee so that the knee bends by `new` (T,) radians (signed, see knee_flexion)."""
+    axis, old = _knee_axis(d, side, back)
+    change = (np.nan_to_num(new) - np.nan_to_num(old))[:, None]
+    change = np.where(np.isfinite(new)[:, None], change, 0.0)
+    for name in ("Ankle", "Heel", "Toe"):
+        v = d[:, I[side + name]]
+        d[:, I[side + name]] = np.where(np.abs(change) > 1e-9, _unit(_turn(v, np.nan_to_num(axis), change)), v)
+
+
+def _lean(d, pos, w, bands, fps):
+    """Upper body turned about the hips so that the lean along the travel is in the band's range, by the weight."""
+    smooth = np.column_stack([convolve_same(np.nan_to_num(pos[:, k]), np.ones(5) / 5) for k in range(2)])
+    travel = np.gradient(smooth, axis=0)
+    travel = np.column_stack([travel, np.zeros(len(pos))])
+    travel = _unit(travel)
+    up = d[:, I["neck"]]
+    lean = np.arctan2(_dot(up, travel)[:, 0], up[:, 2])
+    lo, hi = _range(bands, "trunkLean", 0) * DEG, _range(bands, "trunkLean", 1) * DEG
+    target = np.clip(lean, lo, hi)
+    change = (w * np.nan_to_num(target - lean))[:, None]
+    axis = _unit(np.cross(np.array([0.0, 0.0, 1.0]), travel))
+    ok = np.isfinite(axis).all(axis=1, keepdims=True) & (np.abs(change) > 1e-9)
+    for name in UPPER:
+        v = d[:, I[name]]
+        d[:, I[name]] = np.where(ok, _unit(_turn(v, np.nan_to_num(axis), change)), v)
+    return int((np.abs(change[:, 0]) > 1 * DEG).sum())
+
+
+def shape(d, pos, fps, det, skip=None, ball=None):
+    """Bone directions (T, 20, 3) of one player with walking and running shaped where `det` (T,) is low; pos (T, 2) ground positions,
+    skip (T,) frames to leave (on the ground), ball (T, 2) ball positions or None. Returns (directions, counts)."""
+    d = np.array(d, float)
+    T = len(d)
+    present = np.isfinite(pos[:, 0]) & np.isfinite(d[:, I["neck"], 0])
+    skip = np.zeros(T, bool) if skip is None else np.asarray(skip, bool)
+    pace = np.full(T, np.nan)
+    for a, b in segments(present, 8):
+        pace[a:b] = foot_planting.body_pace(pos[a:b], fps)
+    near = np.zeros(T, bool)
+    if ball is not None:
+        with np.errstate(invalid="ignore"):
+            near = np.linalg.norm(ball - pos, axis=1) < ACTION_BALL
+    w = weight(det, pace, skip | ~present, near)
+    counts = {"frames": int((w > 0.05).sum()), "lean": 0, "stance": 0, "swing": 0, "arms": 0, "head": 0}
+    if not counts["frames"]:
+        return d, counts
+    bands = _bands(pace)
+    counts["lean"] = _lean(d, pos, w, bands, fps)
+    up, left, fwd = frames(d)
+    for side in "lr":
+        theta = thigh_swing(d, up, fwd, side)
+        knee = knee_flexion(d, side, -fwd)
+        target = knee.copy()
+        in_swing = np.zeros(T, bool)
+        peak = (_range(bands, "swingKnee", 0) + _range(bands, "swingKnee", 1)) / 2 * DEG
+        lo, hi = _range(bands, "stanceKnee", 0) * DEG, _range(bands, "stanceKnee", 1) * DEG
+        floor = np.nan_to_num(lo)       # a running leg leaves and meets the ground with the knee already bent
+        for a, b in swings(theta, fps):
+            u = (np.arange(a, b) - a + 0.5) / (b - a)
+            profile = floor[a:b] + (np.nan_to_num(peak[a:b]) - floor[a:b]) * np.sin(np.pi * u)
+            target[a:b] = np.maximum(knee[a:b], profile)
+            in_swing[a:b] = True
+        stance = ~in_swing & present
+        target[stance] = np.clip(knee[stance], np.nan_to_num(lo[stance]), np.where(np.isfinite(hi[stance]), hi[stance], np.pi))
+        new = knee + w * (target - knee)
+        moved = np.abs(new - knee) > 1 * DEG
+        counts["stance"] += int((moved & stance).sum())
+        counts["swing"] += int((moved & in_swing).sum())
+        _set_knee(d, side, new, -fwd)
+        # Arm: opposite to the thigh of its side, about the thigh's mean over a second
+        sign = 1.0 if side == "l" else -1.0
+        mean = convolve_same(np.nan_to_num(theta), np.ones(int(fps)) / int(fps))
+        alpha = -_per_band(bands, ARM_GAIN, 0.0) * np.nan_to_num(theta - mean)
+        upper = _turn(-up, -left, alpha[:, None])
+        upper = _unit(_turn(upper, fwd, sign * ARM_OUT * DEG * np.ones((T, 1))))   # outwards: fwd x down = left
+        elbow = _per_band(bands, ELBOW, 0.0) * DEG
+        fore = _unit(_turn(upper, -left, elbow[:, None]))
+        wa = w[:, None]
+        for name, target_dir in ((side + "Elbow", upper), (side + "Wrist", fore)):
+            d[:, I[name]] = np.where(wa > 0, _blend(d[:, I[name]], target_dir, wa), d[:, I[name]])
+        counts["arms"] += int((w > 0.05).sum())
+    head = d[:, I["head"]]
+    target = _unit(up + np.tan(HEAD_FORWARD * DEG) * fwd)
+    new = np.where(w[:, None] > 0, _blend(head, target, w[:, None]), head)
+    change = bend(head, new)
+    # Nose: keeps the side the face looks to, its pitch is that of an upright body in tools/pose_limits.py (gaze a little below level)
+    nose = d[:, I["nose"]]
+    flat = np.array([1.0, 1.0, 0.0])
+    face = _unit(nose * flat)
+    face = np.where(np.isfinite(face), face, _unit(fwd * flat))
+    gaze = _unit(face * 0.95 - np.array([0.0, 0.0, 0.3]))
+    d[:, I["nose"]] = np.where(w[:, None] > 0, _blend(nose, gaze, w[:, None]), nose)
+    d[:, I["head"]] = new
+    counts["head"] = int((change > 1 * DEG).sum())
+    return d, counts

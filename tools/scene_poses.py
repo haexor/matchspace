@@ -21,6 +21,7 @@ import body_pose  # noqa: E402
 import foot_fit  # noqa: E402
 import foot_planting  # noqa: E402
 import foot_pose  # noqa: E402
+import gait_shape  # noqa: E402
 import motion_raw  # noqa: E402
 import motion_signals  # noqa: E402
 import motion_smoothing  # noqa: E402
@@ -36,6 +37,7 @@ from scene_positions import DEFAULT_HEIGHT, OUT_FPS, smooth_track  # noqa: E402
 from scene_util import resample_keypoints, segments  # noqa: E402
 from synth_poses import CHUNK_FRAMES, JOINTS, MISSING, NAMES, POSE_SCALE  # noqa: E402
 
+WRISTS = [NAMES.index("lWrist"), NAMES.index("rWrist")]
 SEEN_SHARE = 0.6      # share of detected joints from which a frame counts as "read from the video"
 
 
@@ -57,6 +59,7 @@ class PoseResult:
     slip_before: float = 0.0
     slip_after: float = 0.0
     slip_frames: int = 0
+    shaped: dict = field(default_factory=dict)   # frames per part shaped by tools/gait_shape.py (027 US3)
     feet_from_video: int = 0   # foot frames whose placement was set from the image
     body_frames: int = 0       # player frames whose pose comes from the body model (tools/veo_body.py)
     position_shift: float = 0.0   # sum of the mean shift of the path by the hip of the body model (m), over players
@@ -120,6 +123,7 @@ def fit_poses(run, observed, smooth, joints, floor, game) -> PoseResult:
             e["build"] = {p: round(builds[e["id"]][p], 3) for p in body_build.PARTS}
             lengths = body_build.apply(lengths, builds[e["id"]])
         down, low, seen, h36 = np.zeros(total, bool), np.zeros(total, bool), np.zeros(total), None
+        height_px = None   # body height in the image (pixels), from the fit's camera mapping
         foot_out = lens_feet = None   # foot points from the image at the pace of the output (tools/veo_feet.py), if available
         if key in smooth:
             low, down = smooth[key]["low"][nearest], smooth[key]["floor"][nearest]
@@ -141,6 +145,7 @@ def fit_poses(run, observed, smooth, joints, floor, game) -> PoseResult:
                 pos[a:b] = track_limits.physical(smooth_track(pos[a:b], cam_pos, sideways=False), OUT_FPS)
             xy[:, entity] = pos
             h36, seen = fitted["h36m"], fitted["observed"]
+            height_px = np.linalg.norm(A[:, :, 2], axis=1) * body.get(key, median_height)
             result.errors.append(fitted["error"])
             result.backward_frames += int((backwards & present).sum())
         else:
@@ -191,6 +196,12 @@ def fit_poses(run, observed, smooth, joints, floor, game) -> PoseResult:
         for a, b in segments(present, 6):
             pos[a:b] = track_limits.physical(pos[a:b], OUT_FPS)
         xy[:, entity] = pos
+        # Walking and running where the image does not show the limbs: knees, arms, lean and head from the band's ranges (027 US3)
+        unshaped = d
+        d, shaped = gait_shape.shape(d, pos, OUT_FPS, gait_shape.detail(total, height_px, seen, trust), down, ball_xy)
+        hands_shaped = pose_limits.build(unshaped, lengths)[:, WRISTS] - pose_limits.build(d, lengths)[:, WRISTS]
+        for k, v in shaped.items():
+            result.shaped[k] = result.shaped.get(k, 0) + v
         joint_pos, before, after, count = foot_planting.plant_feet(pose_limits.build(d, lengths), pos, OUT_FPS, lengths, skip=down)
         # Pinning the feet can overstretch the hip: apply the limits one last time (the foot then yields)
         joint_pos = pose_limits.build(pose_limits.limit_directions(pose_limits.directions_of(joint_pos), allowed, pose_limits.caps_only(freedom)), lengths)
@@ -209,7 +220,8 @@ def fit_poses(run, observed, smooth, joints, floor, game) -> PoseResult:
         joint_pos = pose_limits.build(pose_limits.limit_directions(d_limited, allowed, pose_limits.caps_only(freedom)), lengths)
         for side in "lr":
             result.toes.append(joint_pos[:, NAMES.index(side + "Toe"), :2] + pos)
-        wrists = np.stack([joint_pos[:, NAMES.index(side + "Wrist")] for side in "lr"], axis=1)
+        # The ball in the hand (tools/ball_carry.py) is decided by the hands the image shows, not by the shaped arm swing
+        wrists = joint_pos[:, WRISTS] + hands_shaped
         wrists[:, :, :2] += pos[:, None, :]
         wrists[~present] = np.nan
         result.hands[e["id"]] = wrists
