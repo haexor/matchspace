@@ -93,6 +93,44 @@ What this shows:
 
 Measuring a scene takes 1.6–7.9 s (motion check and report section together).
 
+### Faults the owner saw in the clips (T025b)
+
+Looking at the clips on 2026-12-06, the owner saw three faults that no rule caught:
+- the legs passing through each other under the 023 US2 motion;
+- under the 018 motion, a forearm vanishing in the belly (own-5 at 3.1 s);
+- players that seem to float.
+
+The three new rules (FR-017, `tools/visible_faults.py`) give these shares of player-frames:
+
+| Scene | Legs crossed | Arm in shirt | Gliding |
+|---|---|---|---|
+| nah-ki | 0.6% | 17.8% | 78.3% |
+| nah-ki, 023 US2 motion | 9.2% | 15.6% | 78.2% |
+| nah-foto | 0.9% | 18.6% | 77.7% |
+| nah-eigen | 0.9% | 18.6% | 77.7% |
+| nah2-ki | 3.4% | 7.8% | 47.4% |
+| nah2-foto | 3.3% | 7.4% | 47.9% |
+| wurf-ki | 0.8% | 16.2% | 68.0% |
+| wurf-foto | 0.8% | 16.2% | 64.7% |
+| wurf-eigen | 0.9% | 15.2% | 68.0% |
+| 705 | 4.3% | 5.7% | 74.4% |
+| 705-eigen | 3.6% | 5.8% | 71.5% |
+| 722 | 3.9% | 5.2% | 68.0% |
+| 722-eigen | 3.8% | 5.3% | 66.5% |
+| 4928-eigen | 4.0% | 7.5% | 60.2% |
+| 4928-koerper | 4.1% | 8.4% | 60.2% |
+| 4928-luft | 4.1% | 7.7% | 60.2% |
+
+What the rules find:
+- **Legs crossed** separates the two demo motions: 0.6 % under 018 and 9.2 % under 023 US2.
+- **Arm in shirt** finds own-5 at 3.0–3.3 s, the frames the owner saw, and opponent-1007 at 0.4 s, whose forearms go into the shirt at the
+  sides; both were checked in the viewer. The 026 rule measures against the bare body with 1 cm tolerance, and the arms there touch the
+  body by 0.4 cm. The shirt lies 2.3 cm over the skin, so the arms disappear in it. Most findings are forearm against waist (726 of 888
+  on the demo), 1.5–2.8 cm deep.
+- **Gliding** is the largest fault. The standing feet slip 0.3–0.7 m/s against the 023 target of 0.05 m/s, and walkers' feet stand far
+  less often than the 60 % people do (own-5: 25 %). The feet slide over the grass instead of carrying the body; this is the floating the
+  owner sees. US2 (feet by step phase) and US3 (standing feet hold their place) address it.
+
 ### Owner clips (T024a)
 
 Thirteen clips of the compare page (current motion solid, the previous motion as a ghost, slow motion at 0.25×, one 3D view with the

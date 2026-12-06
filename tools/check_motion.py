@@ -26,6 +26,9 @@ Counted are frames per player in which a rule is violated:
                    than 5 % of its moving frames (tools/gait_nature.py)
     Gait range     steps outside the published range of a gait measure, counted for a measure and band with more than 10 % of its
                    steps outside (tools/gait_nature.py)
+    Legs crossed   moving, with the left ankle more than 5 cm right of the right ankle (tools/visible_faults.py)
+    Arm in shirt   a forearm or hand more than 1 cm inside the shirt or shorts over the trunk (body model plus garment)
+    Gliding        a foot stands more than 10 percentage points less or more of the time than people do at that pace
 
 Usage:
     .venv/bin/python tools/check_motion.py MATCH_DIR [START_S END_S] [--listing N] [--presets PRESETS.json]
@@ -49,11 +52,12 @@ import self_collision  # noqa: E402
 import scene_util  # noqa: E402
 from scene_util import unit  # noqa: E402
 import track_file  # noqa: E402
+import visible_faults  # noqa: E402
 
 DEG = np.pi / 180
 MAX_SPEED, MAX_ACCEL, MAX_STEP = 9.0, 9.0, 0.5
 RULES = ("Speed", "Acceleration", "Jump", "Bone length", "Ground", "Knee", "Hip", "Neck", "Trunk twist", "Body turn", "Bone spin", "Floating", "Balance", "Body part in body part",
-         "Joint range", "Crouch", "Gait range")
+         "Joint range", "Crouch", "Gait range", *visible_faults.RULES)
 MASS = (("pelvis", "neck", 0.50), ("head", "head", 0.08), ("lShoulder", "lElbow", 0.027), ("rShoulder", "rElbow", 0.027), ("lElbow", "lWrist", 0.022),
         ("rElbow", "rWrist", 0.022), ("lHip", "lKnee", 0.10), ("rHip", "rKnee", 0.10), ("lKnee", "lAnkle", 0.047), ("rKnee", "rAnkle", 0.047),
         ("lAnkle", "lToe", 0.014), ("rAnkle", "rToe", 0.014))     # body parts: from, to, share of the mass
@@ -271,6 +275,11 @@ def check(folder, start=None, end=None, presets=None):
             notes.append("Body part in body part not checked: no presets listing with body models (tools/template_build.py)")
         nature_rules(found, values, labels, extra, j, n, xy, here, fps)
         denominators["Crouch"] = extra["nature"]["movingFrames"]
+        for rule, (bad, value, label) in visible_faults.rules(meta, [entities[i] for i in players], j, xy, here, fps, n, presets,
+                                                               fit_joints).items():
+            found[rule], values[rule] = bad, value
+            if label is not None:
+                labels[rule] = label
         values.update({"Bone length": dev, "Ground": low, "Knee": knee / DEG, "Hip": hip / DEG, "Neck": neck / DEG, "Trunk twist": twist / DEG,
                        "Body turn": turn / DEG, "Bone spin": spin / DEG, "Floating": feet, "Balance": np.nan_to_num(lean)})
     # transitions at the start and end of presence do not count

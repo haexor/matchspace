@@ -195,8 +195,9 @@ its own browser (`playwright install chromium`) and the graphics of the machine.
   bone lengths, joint limits, turn rate, floating, balance, body part in body part) and names the worst spots with
   player and second. Feature 027 adds three rules: "Joint range" (any joint beyond the human range of the shared table
   `web/app/lib/scene/joint-ranges.json`, listed per joint, direction and side), "Crouch" and "Gait range" (walking and
-  running against published gait norms per speed band, `tools/gait_nature.py`). The motion report prints the same as
-  "joint range" and "natural gait" sections. `veo_scene.py` calls it at the end. Current state: scenes 0.5 % and 0.9 % of the player frames
+  running against published gait norms per speed band, `tools/gait_nature.py`), and, for what the eye sees on the clothed
+  figure, "Legs crossed", "Arm in shirt" and "Gliding" (`tools/visible_faults.py`). The motion report prints the same as
+  "joint range", "natural gait" and "visible faults" sections. `veo_scene.py` calls it at the end. Current state: scenes 0.5 % and 0.9 % of the player frames
   with at least one violation (almost only balance at the start of the scene), whole match 1.2 %.
 - Pose (`pose_fit.py`): A camera measures where the joints are in the image, not the depth. For each player,
   the movement is therefore searched that lies on the detected joint points in the camera image (ViTPose,

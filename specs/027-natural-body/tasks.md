@@ -157,7 +157,12 @@ scenes and on the 023 US2 motion set aside.
   the ghost. The compare page has one 3D view next to the original video and no camera choice, so T024a remains open until it can export
   multiple angles; add a camera parameter before recording the remaining angles in US2.
 - [X] T025 [US1] Commit, push and open the US1 PR (numbers only, no images of minors); the owner judges before US2. PR #76.
-- [ ] T025a [US1] Have the owner review the US1 numbers and clips and accept the measurement story before starting US2.
+- [X] T025a [US1] Have the owner review the US1 numbers and clips and accept the measurement story before starting US2. Accepted on
+  2026-12-06 after looking at the clips; the owner saw three faults no rule caught (T025b).
+- [X] T025b [US1] Measure what the owner saw in the clips (FR-017, SC-011): `tools/visible_faults.py` with the rules "Legs crossed",
+  "Arm in shirt" (forearm and hand against the trunk plus its garment) and "Gliding" (slip of standing feet, share of time a foot
+  stands); in `tools/check_motion.py`, the motion report ("visible faults") and the build line; tests in
+  `tests/test_visible_faults.py`; baseline in `checks.md`.
 
 **Checkpoint**: the measurement shows what the owner saw; the US3 method is fixed.
 
@@ -203,6 +208,10 @@ SC-010 hold; the clips show no folded feet.
 - [ ] T034 [US2] Wire the order of research R7 in `tools/scene_poses.py`: the limits; foot planting; `limit_directions` with the table;
   `foot_fit`; then `foot_pose`; smooth the change of the projection over ±3 frames where it acts and check again. Keep the 026 correction
   at the end of the build.
+- [ ] T034a [US2] Keep forearms and hands out of the shirt and shorts (FR-017): the 026 body collision (`tools/collision_solver.py`,
+  `tools/body_collision.py`) pushes forearm and hand apart from the trunk by the garment's distance (`visible_faults.COVER`), not only
+  from the bare body; and the foot pose of T032 keeps the ankles from crossing while moving. Measure "Arm in shirt" and "Legs crossed"
+  before and after.
 - [ ] T035 [US2] Run all tests; all pass.
 
 ### Rebuild and evidence
@@ -239,7 +248,8 @@ players look human to the owner.
 - [ ] T041 [US3] Create `tools/gait_shape.py` with the method of T024 (research R8 after the baseline: all three candidates, in this
   order: stance knee and crouch from the band's range where 018 trust is low; arm swing phase from the legs' phase where the arms are not
   read; trunk lean by speed through `max_lean`, after checking whether the limits or the readings cause the spread). Step rate and length
-  stay as the video shows them and are reported but not included in SC-003 (FR-009). T040a–T040b cover action eligibility and foot alignment
+  stay as the video shows them and are reported but not included in SC-003 (FR-009). Gliding (FR-017, SC-011) is part of this task:
+  the standing feet hold their place, with the 023 US2 lesson that a planted foot must stay within the joint ranges. T040a–T040b cover action eligibility and foot alignment
   and per-player reporting. Measure the gait again after US2 first: the feet change the touch-downs. At most 500 lines.
 - [ ] T042 [US3] Wire `gait_shape` into `tools/scene_poses.py` before the final `limit_directions` pass, so the ranges still hold.
 - [ ] T043 [US3] Run all tests; rebuild all real scenes (as T036–T037); record SC-003, SC-004, SC-005 and again SC-001, SC-006, SC-007,

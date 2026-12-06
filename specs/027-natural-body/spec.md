@@ -54,6 +54,9 @@ kept aside locally.
   natural motion when players walk and run.
 - Q: The demo scene showed the unmerged 023 US2 motion. Should it go back? → A: Yes, back to the 018 motion, with the 026 correction run
   again (done on 2026-12-06).
+- Q: In the US1 clips the owner saw legs passing through each other, a forearm vanishing in the belly and players that seem to float.
+  None of the rules caught them. Should they be measured? → A: Yes (2026-12-06): "Legs crossed", "Arm in shirt" (against the trunk with
+  its garment, not the bare body) and "Gliding" (standing feet slip, share of time a foot stands) join the motion check (FR-017, SC-011).
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -233,6 +236,9 @@ every frame.
 - **FR-015**: All real scenes MUST be rebuilt with the new pose chain once the owner accepts a story. The demo scene MUST show only merged
   motion.
 - **FR-016**: Texts in the viewer, if any are added, MUST be available in German and English.
+- **FR-017**: The measurement MUST also show what the eye sees on the clothed figure: legs crossing while moving, a forearm or hand inside
+  the shirt or shorts (the body plus its garment), and feet gliding over the grass instead of standing (slip of standing feet, share of
+  time a foot stands per speed band). The built motion MUST bring them within SC-011.
 
 ### Key Entities
 
@@ -265,6 +271,9 @@ every frame.
 - **SC-008**: The viewer figure's hands, head and feet stay within the range in 100 % of frames of the figure check.
 - **SC-009**: The owner judges the clips of each story as natural, with no zombie-like walking, before the next story starts.
 - **SC-010**: Building a scene takes at most 1 minute longer than today.
+- **SC-011**: In every rebuilt real scene, legs cross in at most 0.5 % of player-frames, a forearm or hand is inside the garment in at
+  most 1 %, and the standing feet of every moving player slip at most 0.05 m/s (median, the 023 target). Today: 0.6–9 %, 5–19 % and
+  feet gliding in 47–78 % of player-frames.
 
 ## Assumptions
 
