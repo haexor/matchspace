@@ -12,7 +12,9 @@ level and forward in the world whatever the shank did, which folded the toes ont
     heel lifted the ankle and bent the knee: more crouching on the demo scene) and the build grounds the heel;
   - stance and none: flat on the ground;
   - pushOff: the heel rises towards the band's push-off angle at lift-off, and at once wherever a flat foot would need more
-    dorsiflexion than the range allows; the foot turns about the toe, the leg follows (tools/foot_planting.reach_leg);
+    dorsiflexion than the range allows; with the other foot down the foot turns about the toe and the leg follows
+    (tools/foot_planting.reach_leg); with the other foot in the air it turns about the ankle and the body rises with it (turning about
+    the toe there bent the knee: a quarter more crouching on the demo scene);
   - swing: the ankle eases from its push-off angle to RELAX and on to the next landing; the toe stays above the grass.
   Legs do not cross while moving: where the left ankle lies right of the right one (tools/visible_faults.py "Legs crossed"), the leg in
   the air steps out (both half where both are in the air or both stand), smoothed over ±SMOOTH frames; the knee follows.
@@ -31,6 +33,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 import foot_planting  # noqa: E402
 import gait_measure as gm  # noqa: E402
 import gait_nature  # noqa: E402
+import pose_limits  # noqa: E402
 from scene_util import segments  # noqa: E402
 from synth_poses import I  # noqa: E402
 
@@ -136,8 +139,9 @@ def _smooth(v, frames):
 
 
 def _place_contact(out, side, h, pitch, pivot, lengths):
-    """Stance-side feet: the foot pitched about its pivot per frame: "toe" (push-off: the toe stays where the flat foot's toe is, the
-    leg follows) or "ankle" (landing: the leg stays straight as it lands, the toes go up and the build grounds the heel)."""
+    """Stance-side feet: the foot pitched about its pivot per frame: "toe" (the toe stays where the flat foot's toe is, the leg follows)
+    or "ankle" (the leg stays as it is; the build grounds the lowest point: the heel at landing, the toe at a push-off in single
+    support)."""
     A = out[:, I[side + "Ankle"]]
     heel0, toe0 = _foot(h, np.broadcast_to([0.0, 0.0, 1.0], h.shape), lengths, side)
     f, n_up = _pitched(h, pitch)
@@ -172,7 +176,10 @@ def apply(joints, positions, ph, bands, lengths, trust=None, skip=None, seen=Non
         act = present & ~skip
         h = _smooth(np.where(act[:, None], heading(out, side), np.nan), SMOOTH)
         pitch = np.zeros(T)
-        pivot = np.full(T, "toe", dtype=object)
+        other = ph["r" if side == "l" else "l"]
+        # the heel rises about the toe while the other foot is down (the leg follows, the knee bends); with the other foot in the air
+        # the foot turns about the ankle and the build grounds the toe, so the body rises with the push-off instead of crouching
+        pivot = np.where(other == "swing", "ankle", "toe").astype(object)
         for name in ("landing", "pushOff"):
             for a, b in segments((p == name) & act, 1):
                 band = bands[a] or "walk"
@@ -210,6 +217,10 @@ def apply(joints, positions, ph, bands, lengths, trust=None, skip=None, seen=Non
         toe = _limit_turn(_unit(out[:, t_] - out[:, h_]), own, TURN / fps)
         out[own, h_] = out[own, a_] + heel[own] * lengths[side + "Heel"]
         out[own, t_] = out[own, h_] + toe[own] * lengths[side + "Toe"]
+    # grounded as pose_limits.build does: the lowest point (its half thickness) on the grass; a heel down at landing or a toe down at
+    # a push-off in the air lifts the body
+    changed = present & ~skip & (np.abs(np.nan_to_num(out - np.asarray(joints, float))) > 1e-9).any(axis=(1, 2))
+    out[changed, :, 2] -= (out[changed, :, 2] - pose_limits.CLEARANCE).min(axis=1)[:, None]
     return out
 
 
