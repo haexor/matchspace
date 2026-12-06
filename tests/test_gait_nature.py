@@ -73,6 +73,27 @@ class GaitNatureTest(unittest.TestCase):
         self.assertTrue(all(s["armAction"] and np.isnan(s["armSwing"]) for s in early))
         self.assertTrue(any(np.isfinite(s["armSwing"]) for s in late))
 
+    def turned_feet(self, degrees):
+        """The walker with each foot turned about its heel on the ground, + out (the walk goes along +x, the left foot is at +y)."""
+        world, pos = walker()
+        world = world.copy()
+        for side, sign in (("l", 1), ("r", -1)):
+            a = np.radians(sign * degrees)
+            v = world[:, I[side + "Toe"], :2] - world[:, I[side + "Heel"], :2]
+            world[:, I[side + "Toe"], :2] = world[:, I[side + "Heel"], :2] + np.column_stack(
+                [v[:, 0] * np.cos(a) - v[:, 1] * np.sin(a), v[:, 0] * np.sin(a) + v[:, 1] * np.cos(a)])
+        return world, pos
+
+    def test_the_foot_along_the_leg_is_inside_and_a_turned_in_foot_is_not(self):
+        _, s = summary(*walker())
+        self.assertLess(abs(s["walk"]["footAlign"]["median"]), 3)
+        _, s = summary(*self.turned_feet(12))
+        self.assertAlmostEqual(s["walk"]["footAlign"]["median"], 12, delta=3)
+        self.assertEqual(s["walk"]["footAlign"]["inside"], 1.0)
+        _, s = summary(*self.turned_feet(-30))
+        self.assertAlmostEqual(s["walk"]["footAlign"]["median"], -30, delta=3)
+        self.assertEqual(s["walk"]["footAlign"]["inside"], 0.0)
+
     def test_a_band_with_few_steps_is_not_judged(self):
         _, s = summary(*walker(seconds=1.6))
         self.assertLess(s["walk"]["steps"], gn.MIN_STEPS)

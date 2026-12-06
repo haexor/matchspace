@@ -251,8 +251,10 @@ players look human to the owner.
   the ball), even when their measured arm phase is finite.
   `gait_nature.arm_action`: the ball within 1.5 m or a hand above its shoulder (`armAction` per step); `gait_shape` leaves raised arms
   as read.
-- [ ] T040b [P] [US3] Add a per-step foot-alignment measure to the leg's bending plane; report its published range and share of steps
+- [X] T040b [P] [US3] Add a per-step foot-alignment measure to the leg's bending plane; report its published range and share of steps
   inside for each speed band, as required by FR-004.
+  `gait_nature.foot_align` (`footAlign`): at mid-stance against the knee's hinge (the hip line below 10° bend), range −10…25° from
+  the table's foot turn at a straight knee (R2). 705/demo after the shaping: 69–91 % of steps inside, median 2–6° out.
 - [ ] T041 [US3] Create `tools/gait_shape.py` with the method of T024 (research R8 after the baseline: all three candidates, in this
   order: stance knee and crouch from the band's range where 018 trust is low; arm swing phase from the legs' phase where the arms are not
   read; trunk lean by speed through `max_lean`, after checking whether the limits or the readings cause the spread). Step rate and length
