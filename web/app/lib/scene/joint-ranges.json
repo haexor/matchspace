@@ -1,0 +1,379 @@
+{
+  "version": 1,
+  "tolerance": 3,
+  "note": "Degrees. max: the athletic limit the build keeps; typical: the usual active range (reported only). Values and their basis: specs/027-natural-body/research.md R2. Angles: R3.",
+  "joints": [
+    {
+      "joint": "ankle",
+      "direction": "dorsiflexion",
+      "max": 30,
+      "typical": 17,
+      "scope": "scene",
+      "source": "cdc"
+    },
+    {
+      "joint": "ankle",
+      "direction": "plantarflexion",
+      "max": 65,
+      "typical": 55,
+      "scope": "scene",
+      "source": "cdc"
+    },
+    {
+      "joint": "ankle",
+      "direction": "inversion",
+      "max": 40,
+      "typical": 30,
+      "scope": "scene",
+      "source": "aaos"
+    },
+    {
+      "joint": "ankle",
+      "direction": "eversion",
+      "max": 25,
+      "typical": 15,
+      "scope": "scene",
+      "source": "aaos"
+    },
+    {
+      "joint": "ankle",
+      "direction": "footTurnOut",
+      "max": null,
+      "typical": 15,
+      "scope": "scene",
+      "source": "mossberg1983",
+      "by": {
+        "angle": "knee.flexion",
+        "points": [
+          [
+            0,
+            25
+          ],
+          [
+            90,
+            45
+          ]
+        ]
+      }
+    },
+    {
+      "joint": "ankle",
+      "direction": "footTurnIn",
+      "max": null,
+      "typical": 5,
+      "scope": "scene",
+      "source": "jospt1989",
+      "by": {
+        "angle": "knee.flexion",
+        "points": [
+          [
+            0,
+            10
+          ],
+          [
+            90,
+            25
+          ]
+        ]
+      }
+    },
+    {
+      "joint": "knee",
+      "direction": "flexion",
+      "max": 155,
+      "typical": 140,
+      "scope": "scene",
+      "source": "cdc"
+    },
+    {
+      "joint": "knee",
+      "direction": "extension",
+      "max": 5,
+      "typical": 2,
+      "scope": "scene",
+      "source": "cdc"
+    },
+    {
+      "joint": "hip",
+      "direction": "flexion",
+      "max": null,
+      "typical": 120,
+      "scope": "scene",
+      "source": "cdc",
+      "by": {
+        "angle": "knee.flexion",
+        "points": [
+          [
+            0,
+            120
+          ],
+          [
+            90,
+            150
+          ]
+        ]
+      }
+    },
+    {
+      "joint": "hip",
+      "direction": "extension",
+      "max": 35,
+      "typical": 20,
+      "scope": "scene",
+      "source": "cdc"
+    },
+    {
+      "joint": "hip",
+      "direction": "abduction",
+      "max": 65,
+      "typical": 45,
+      "scope": "scene",
+      "source": "football2017"
+    },
+    {
+      "joint": "hip",
+      "direction": "adduction",
+      "max": 30,
+      "typical": 20,
+      "scope": "scene",
+      "source": "aaos"
+    },
+    {
+      "joint": "hip",
+      "direction": "internalRotation",
+      "max": 50,
+      "typical": 35,
+      "scope": "scene",
+      "source": "football2017"
+    },
+    {
+      "joint": "hip",
+      "direction": "externalRotation",
+      "max": 55,
+      "typical": 40,
+      "scope": "scene",
+      "source": "football2017"
+    },
+    {
+      "joint": "spine",
+      "direction": "rotation",
+      "max": 45,
+      "typical": 30,
+      "scope": "scene",
+      "source": "borkowski2016"
+    },
+    {
+      "joint": "spine",
+      "direction": "lateralBend",
+      "max": 25,
+      "typical": 15,
+      "scope": "scene",
+      "source": "pearcy1984"
+    },
+    {
+      "joint": "shoulder",
+      "direction": "flexion",
+      "max": 185,
+      "typical": 170,
+      "scope": "scene",
+      "source": "cdc"
+    },
+    {
+      "joint": "shoulder",
+      "direction": "extension",
+      "max": 75,
+      "typical": 60,
+      "scope": "scene",
+      "source": "boone1979"
+    },
+    {
+      "joint": "shoulder",
+      "direction": "abduction",
+      "max": 190,
+      "typical": 175,
+      "scope": "scene",
+      "source": "boone1979"
+    },
+    {
+      "joint": "shoulder",
+      "direction": "horizontalAdduction",
+      "max": 140,
+      "typical": 120,
+      "scope": "scene",
+      "source": "aaos"
+    },
+    {
+      "joint": "shoulder",
+      "direction": "internalRotation",
+      "max": 85,
+      "typical": 70,
+      "scope": "scene",
+      "source": "boone1979"
+    },
+    {
+      "joint": "shoulder",
+      "direction": "externalRotation",
+      "max": 110,
+      "typical": 90,
+      "scope": "scene",
+      "source": "boone1979"
+    },
+    {
+      "joint": "elbow",
+      "direction": "flexion",
+      "max": 155,
+      "typical": 148,
+      "scope": "scene",
+      "source": "cdc"
+    },
+    {
+      "joint": "elbow",
+      "direction": "extension",
+      "max": 12,
+      "typical": 5,
+      "scope": "viewer",
+      "source": "cdc"
+    },
+    {
+      "joint": "forearm",
+      "direction": "pronation",
+      "max": 90,
+      "typical": 80,
+      "scope": "viewer",
+      "source": "cdc"
+    },
+    {
+      "joint": "forearm",
+      "direction": "supination",
+      "max": 95,
+      "typical": 88,
+      "scope": "viewer",
+      "source": "cdc"
+    },
+    {
+      "joint": "wrist",
+      "direction": "flexion",
+      "max": 85,
+      "typical": 75,
+      "scope": "viewer",
+      "source": "boone1979"
+    },
+    {
+      "joint": "wrist",
+      "direction": "extension",
+      "max": 85,
+      "typical": 75,
+      "scope": "viewer",
+      "source": "boone1979"
+    },
+    {
+      "joint": "wrist",
+      "direction": "radialDeviation",
+      "max": 25,
+      "typical": 20,
+      "scope": "viewer",
+      "source": "boone1979"
+    },
+    {
+      "joint": "wrist",
+      "direction": "ulnarDeviation",
+      "max": 40,
+      "typical": 35,
+      "scope": "viewer",
+      "source": "boone1979"
+    },
+    {
+      "joint": "neck",
+      "direction": "flexion",
+      "max": 65,
+      "typical": 50,
+      "scope": "scene",
+      "source": "aaos"
+    },
+    {
+      "joint": "neck",
+      "direction": "extension",
+      "max": 85,
+      "typical": 60,
+      "scope": "scene",
+      "source": "aaos"
+    },
+    {
+      "joint": "neck",
+      "direction": "lateralBend",
+      "max": 50,
+      "typical": 40,
+      "scope": "scene",
+      "source": "aaos"
+    },
+    {
+      "joint": "neck",
+      "direction": "rotation",
+      "max": 85,
+      "typical": 70,
+      "scope": "scene",
+      "source": "youdas1992"
+    }
+  ],
+  "sources": {
+    "cdc": {
+      "authors": "Centers for Disease Control and Prevention; Soucie JM et al.",
+      "year": 2011,
+      "title": "Normal Joint Range of Motion Study (tables by age and sex); Range of motion measurements: reference values and a database for comparison studies. Haemophilia 17:500-507",
+      "doi": "10.1111/j.1365-2516.2010.02399.x",
+      "url": "https://archive.cdc.gov/www_cdc_gov/ncbddd/jointrom/index.html"
+    },
+    "fukuchi2017": {
+      "authors": "Fukuchi RK, Fukuchi CA, Duarte M",
+      "year": 2017,
+      "title": "A public dataset of running biomechanics and the effects of running speed on lower extremity kinematics and kinetics. PeerJ 5:e3298",
+      "doi": "10.7717/peerj.3298"
+    },
+    "aaos": {
+      "authors": "Greene WB, Heckman JD (AAOS)",
+      "year": 1994,
+      "title": "The Clinical Measurement of Joint Motion"
+    },
+    "mossberg1983": {
+      "authors": "Mossberg KA, Smith LK",
+      "year": 1983,
+      "title": "Axial rotation of the knee in women. JOSPT 4:236",
+      "doi": "10.2519/jospt.1983.4.4.236"
+    },
+    "jospt1989": {
+      "authors": "unknown",
+      "year": 1989,
+      "title": "Rotational motion of the knee: a comparison of normal and pronating subjects. JOSPT",
+      "doi": "10.2519/jospt.1989.10.9.366"
+    },
+    "football2017": {
+      "authors": "unknown",
+      "year": 2017,
+      "title": "Hip strength and range of motion: normal values from a professional football league. J Sci Med Sport",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/28185809/"
+    },
+    "pearcy1984": {
+      "authors": "Pearcy M, Portek I, Shepherd J; Pearcy MJ, Tibrewal SB",
+      "year": 1984,
+      "title": "Three-dimensional x-ray analysis of normal movement in the lumbar spine. Spine 9:294-297; Axial rotation and lateral bending in the normal lumbar spine. Spine 9:582-587",
+      "doi": "10.1097/00007632-198409000-00008"
+    },
+    "borkowski2016": {
+      "authors": "Borkowski SL et al.",
+      "year": 2016,
+      "title": "Challenging the conventional standard for thoracic spine range of motion: a systematic review. JBJS Rev",
+      "doi": "10.2106/jbjs.rvw.o.00048"
+    },
+    "boone1979": {
+      "authors": "Boone DC, Azen SP",
+      "year": 1979,
+      "title": "Normal range of motion of joints in male subjects. J Bone Joint Surg Am 61:756-759",
+      "doi": "10.2106/00004623-197961050-00017"
+    },
+    "youdas1992": {
+      "authors": "Youdas JW et al.",
+      "year": 1992,
+      "title": "Normal range of motion of the cervical spine: an initial goniometric study. Phys Ther 72:770-780"
+    }
+  }
+}

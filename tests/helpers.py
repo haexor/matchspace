@@ -22,3 +22,18 @@ def standing(frames=3):
     for name, xyz in pts.items():
         p[:, I[name]] = xyz
     return p
+
+
+FIXTURE_PATH = Path(__file__).resolve().parent / "fixtures" / "joint-angles.json"
+
+
+def fixture():
+    """The shared joint-angle fixture (feature 027): poses built from known angles, read by Python and the viewer."""
+    import json
+    return json.loads(FIXTURE_PATH.read_text())
+
+
+def fixture_angles(index):
+    """Angles (tools/joint_angles.py) of one fixture pose."""
+    import joint_angles
+    return joint_angles.angles(np.array(fixture()["poses"][index]["joints"], float))

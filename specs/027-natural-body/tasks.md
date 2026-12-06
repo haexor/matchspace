@@ -28,18 +28,18 @@ fill-in.
 
 **Purpose**: The record file and the worktree's local links.
 
-- [ ] T001 Create `specs/027-natural-body/checks.md`. It holds numbers only (no images, no names of minors), one section each for:
+- [X] T001 Create `specs/027-natural-body/checks.md`. It holds numbers only (no images, no names of minors), one section each for:
   - the graphify outcome (copy of the research R1 table);
   - the run arguments of the real scenes (US2);
   - the baseline (US1);
   - the joint ranges (US2);
   - the gait (US3);
   - the viewer (US4).
-- [ ] T002 Check the worktree's local links, all git-ignored and none committed:
+- [X] T002 Check the worktree's local links, all git-ignored and none committed:
   - `.venv`, `web/data`, `web/models`, `data/raw` and `data/work`, pointing to the main checkout;
   - run `pnpm -C web install` inside `nix develop` if `web/node_modules` is missing.
   Check with `git status` that nothing new is tracked.
-- [ ] T003 Run graphify on the pieces of research R1, before writing new functions. Confirm that nothing in the graph already measures
+- [X] T003 Run graphify on the pieces of research R1, before writing new functions. Confirm that nothing in the graph already measures
   joint angles, ankle ranges or gait against norms; record the outcome in `specs/027-natural-body/checks.md`. If something is found,
   extend it and amend the tasks below.
 
@@ -49,7 +49,7 @@ fill-in.
 
 **Purpose**: The table, the angles and the shared fixture. All stories need them.
 
-- [ ] T004 [P] Create `web/app/lib/scene/joint-ranges.json` from research R2, in the shape of [contract joint-ranges](contracts/joint-ranges.md):
+- [X] T004 [P] Create `web/app/lib/scene/joint-ranges.json` from research R2, in the shape of [contract joint-ranges](contracts/joint-ranges.md):
   - `version` 1 and `tolerance` 3;
   - one entry per row of the R2 table, with `max`, `typical`, `source`, `scope` (`viewer` for `forearm` and `wrist`, else `scene`);
   - `by` for `ankle.footTurnOut` (`[[0, 25], [90, 45]]`), `ankle.footTurnIn` (`[[0, 10], [90, 25]]`) and `hip.flexion`
@@ -57,9 +57,9 @@ fill-in.
   - the `sources` of the research list, each with authors, year, title and DOI or URL.
   Data-model rules, verbatim: "every entry has a source; `max ≥ typical ≥ 0`; a direction appears once per joint; left and right use the
   same entries, mirrored by the formulas."
-- [ ] T005 [P] Write `tests/test_joint_ranges_table.py`: it loads `web/app/lib/scene/joint-ranges.json` and checks the data-model rules of
+- [X] T005 [P] Write `tests/test_joint_ranges_table.py`: it loads `web/app/lib/scene/joint-ranges.json` and checks the data-model rules of
   T004, that every `source` key exists in `sources`, and that `by` points rise in their first value.
-- [ ] T006 [P] Create `tests/fixtures/joint-angles.json`: a few hand-built poses of the 20-joint skeleton (x forward, y left, z up), each
+- [X] T006 [P] Create `tests/fixtures/joint-angles.json`: a few hand-built poses of the 20-joint skeleton (x forward, y left, z up), each
   with the angles that can be worked out by hand:
   - standing straight: every angle 0 except the foot's resting turn;
   - knee bent 90° with the foot at 90° to the shank → ankle dorsiflexion 0;
@@ -71,14 +71,14 @@ fill-in.
   - the head turned 87° → excess 2°, within the tolerance: no violation;
   - knee straight → `hip.internalRotation`, `ankle.footTurnOut` and `ankle.footTurnIn` undefined (null).
   Each pose lists its expected angles (per `joint.direction` and side) and its expected violations.
-- [ ] T007 Write `tests/test_joint_angles.py` before T008: the angles of every fixture pose within 0.1°; undefined angles are `None`
+- [X] T007 Write `tests/test_joint_angles.py` before T008: the angles of every fixture pose within 0.1°; undefined angles are `None`
   (knee bent < 20° for the hip's and the foot's turn, elbow bent < 20° for the shoulder's turn); mirrored left and right poses give equal
   angles; missing joints (NaN) give no angle and no error.
-- [ ] T008 Create `tools/joint_angles.py` (research R3): `angles(joints)` for an array (T, 20, 3) returns per `joint.direction` and side
+- [X] T008 Create `tools/joint_angles.py` (research R3): `angles(joints)` for an array (T, 20, 3) returns per `joint.direction` and side
   an array (T,) in degrees, NaN where undefined. Frames as R3: trunk (up = pelvis → neck, left = hip line square to up) and chest
   (shoulder line square to the trunk's up). Use the joint indices of `tools/pose_limits.py` (`I`). At most 500 lines.
-- [ ] T009 [P] Write `web/app/lib/scene/joint-angles.test.ts` before T010: the same fixture, within 0.1°, the same undefined angles.
-- [ ] T010 [P] Create `web/app/lib/scene/joint-angles.ts`: the formulas of T008 in TypeScript, on `Float32Array` joints of one player
+- [X] T009 [P] Write `web/app/lib/scene/joint-angles.test.ts` before T010: the same fixture, within 0.1°, the same undefined angles.
+- [X] T010 [P] Create `web/app/lib/scene/joint-angles.ts`: the formulas of T008 in TypeScript, on `Float32Array` joints of one player
   and frame, without allocations in the loop.
 
 **Checkpoint**: Python and TypeScript read the fixture's angles within 0.1°.
@@ -131,7 +131,7 @@ today it reports 0 rules broken (SC-002).
   `check_motion.py` only calls them and prints. It has 299 lines and must stay under 500.
 - [ ] T019 [US1] Add the sections "Joint range" and "Natural gait" with verdicts SC-001, SC-003, SC-004 and SC-005 to
   `tools/motion_report.py`, with `before → after` under `--previous`, and the `nature` section in `report.json` (data-model "Naturalness
-  report"). If the file would pass 500 lines, put the formatting into `tools/motion_report_nature.py`.
+  report"). The section lives in `tools/nature_report.py`, a sibling of `tools/gait_report.py`, so `motion_report.py` only calls it.
 - [ ] T020 [US1] Print the build line of the contract in `tools/scene_poses.py` (`Joint range: P player-frames beyond (S %), largest X°
   (joint.direction)`) and write the counts into `meta.motion.nature`. Information only: the run does not fail.
 - [ ] T021 [US1] Run the tests of T005, T007, T009, T011–T014 and the full `python -m unittest discover -s tests` and `vitest run`; all
