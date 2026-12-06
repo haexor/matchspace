@@ -67,7 +67,9 @@ Expected:
   --query "player=PLAYER&from=S&to=S&speed=0.25"
 ```
 
-Four camera angles, slow motion, with the previous motion as a ghost. The tasks pick the worst and the most typical cases from the report:
+The compare page currently exports one camera angle per clip, with slow motion and the previous motion as a ghost. T024a remains open
+until the page can choose camera angles; add that parameter before recording four angles for the owner. The tasks pick the worst and the
+most typical cases from the report:
 - folded feet;
 - crouched walking;
 - arms in step with the legs;
