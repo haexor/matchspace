@@ -127,10 +127,16 @@ Alternatives considered:
 
 ## R4: Motion check rule
 
-**Decision**: one rule, "Joint range", in `check_motion.py`, in the existing line format, with a listing per joint and direction (contract
-[naturalness-report.md](contracts/naturalness-report.md)).
+**Decision**: three rules in `check_motion.py`, in the existing line format (contract
+[naturalness-report.md](contracts/naturalness-report.md)):
+- "Joint range", with a listing per joint and direction;
+- "Crouch", from the band's crouch limit (R5);
+- "Gait range", from the gait measures (R5).
+
+The logic lives in `joint_ranges.py` and `gait_nature.py`; `check_motion.py` (299 lines) only calls them.
 
 Rationale: the rules are what the owner and the PRs already read, and today they report 0 broken on scenes the owner calls unnatural.
+FR-006 asks for rules for both the joints and the gait.
 
 Alternatives considered: one rule per joint. That would give fifteen new lines; the listing under one rule shows the same detail.
 
@@ -264,8 +270,7 @@ is not yet worth it.
 
 **Point for the owner**: FR-010 says "no motion capture of real people". The running patterns come from motion capture. They have been in
 the project since before 018 and set no player's individual movement. They only fill gaps with a generic human cycle, scaled to speed and
-the player's steps. The owner decides whether they stay, or whether US3 replaces them with cycles built from the R5 norms. The plan
-assumes they stay.
+the player's steps. The owner decided on 2026-12-06 that they stay.
 
 ## R11: Rebuild and clips
 

@@ -3,7 +3,7 @@
 The 018 and 023 contracts stay valid (`specs/018-natural-motion/contracts/cli.md`, `specs/023-gait-and-contact/contracts/cli.md`). This
 feature adds the following.
 
-## `tools/check_motion.py`: rule "Joint range"
+## `tools/check_motion.py`: rules "Joint range", "Crouch" and "Gait range"
 
 ```text
 .venv/bin/python tools/check_motion.py SCENE [START_S END_S] [--listing N] [--presets PRESETS.json]
@@ -13,7 +13,11 @@ feature adds the following.
   (more than the table's tolerance), their share, and the players.
 - Under it, for every joint and direction with violations: the count, the median and largest excess, and the worst player-frames (as
   many as `--listing`).
-- The line `at least one rule violated` includes the new rule.
+- A rule `Crouch`: the moving player-frames with both knees bent beyond the band's crouch limit ([R5](../research.md)), their share and
+  the players. It counts as broken above 5 % of moving player-frames (SC-004).
+- A rule `Gait range`: per band and measure, the share of steps outside the published range. It counts as broken where a measure with at
+  least 4 steps has more than 10 % of its steps outside (SC-003), or the arm swing is opposite in fewer than 90 % of strides (SC-005).
+- The line `at least one rule violated` includes the new rules.
 - Exit status unchanged.
 
 ## `tools/motion_report.py`: section "Natural gait"

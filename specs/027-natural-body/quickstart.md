@@ -7,7 +7,7 @@ Python tools in the devShell: `nix develop` and `.venv/bin/python`. The viewer's
 
 ```bash
 nix develop --command bash -c '.venv/bin/python -m unittest discover -s tests -p "test_joint_*.py" && \
-  .venv/bin/python -m unittest tests.test_gait_nature tests.test_foot_pose tests.test_check_motion'
+  .venv/bin/python -m unittest tests.test_gait_nature tests.test_foot_pose tests.test_check_motion_nature'
 nix develop --command bash -c 'cd web && npx vitest run app/lib/scene/joint-angles.test.ts app/lib/scene/joint-range-check.test.ts'
 ```
 
