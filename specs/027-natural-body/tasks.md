@@ -183,21 +183,21 @@ SC-010 hold; the clips show no folded feet.
 
 ### Tests for User Story 2
 
-- [ ] T027 [P] [US2] Extend `tests/test_joint_ranges.py` (projection part): `project(directions, table)` leaves a pose inside the ranges
+- [X] T027 [P] [US2] `tests/test_range_projection.py` (the projection lives in its own module, T030): `project(directions, table)` leaves a pose inside the ranges
   unchanged (to 1e-9); a pose outside lands on the border (its angle equals `max` within 0.1°); the projection is continuous (a small
   change in → a small change out); bone lengths stay; NaN rows stay.
 - [ ] T028 [P] [US2] Write `tests/test_foot_pose.py`: phases from a synthetic walk (`landing` the first 15 % of a stance, `pushOff` at the
   latest the last 25 %, `swing`, `none` for a still player); the foot in `landing` toes up by the band's angle; flat in `stance`; in
   `pushOff` the heel rises when dorsiflexion would pass its `max`, so the ankle never passes it; relaxed in `swing`; standing feet stay
   planted (toe and heel within 1 mm of their place); the foot is never below the ground.
-- [ ] T029 [P] [US2] Write `tests/test_pose_limits_ranges.py`: `limit_directions` keeps every fixture pose within the table (through
+- [X] T029 [P] [US2] Write `tests/test_pose_limits_ranges.py`: `limit_directions` keeps every fixture pose within the table (through
   `joint_ranges.project`); its old cases still hold where the table agrees; the foot no longer turns as a rigid copy of the shank.
 
 ### Implementation for User Story 2
 
-- [ ] T030 [US2] Add `project(directions, table)` to `tools/joint_ranges.py` (research R7): per joint, move the child bone onto the
+- [X] T030 [US2] Add `project(directions, table)` in `tools/range_projection.py` (research R7; its own module, so joint_ranges stays the table and the rule): per joint, move the child bone onto the
   border of each violated range, in the order hip, knee, ankle, spine, shoulder, elbow, neck; keep bone lengths.
-- [ ] T031 [US2] Make `pose_limits.limit_directions` use `joint_ranges.project` in place of its hard-coded leg, arm, shoulder-line and head
+- [X] T031 [US2] Make `pose_limits.limit_directions` use `joint_ranges.project` in place of its hard-coded leg, arm, shoulder-line and head
   limits, keeping its signature (the 026 `collision_solver` calls it). `pose_limits.py` has 464 lines; the new code goes into
   `joint_ranges.py`, so the file shrinks.
 - [ ] T032 [US2] Create `tools/foot_pose.py` (research R6): `phases(joints, positions, fps)` per leg and frame from
