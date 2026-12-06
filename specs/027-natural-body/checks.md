@@ -251,6 +251,30 @@ feet along the walking direction; the standing foot flat, the swinging foot hang
 rises with the toes on the ground; forearms beside the trunk, none in the shirt; no crossing. The gait still looks stiff, legs mostly
 near straight, and in stills the slide does not show, but it is in the numbers above.
 
+Players without poses after a rebuild: in wurf-ki (opponent-1011, 13 frames; opponent-1012, 105 frames) and nah2-ki (own-1011, 29
+frames; own-1012, 82 frames) the rebuild from the recorded run gives these short tracks no pose at all, with main as well; the viewer
+then shows them without a figure. Before rebuilt scenes replace the current ones this has to be found and fixed (like the 4928-luft
+run, it is a gap of the recorded run arguments, not of US2).
+
+### Owner clips (T038)
+
+The cases of the US1 clips again, now on the US2 candidates with the previous motion of each scene as the ghost (for the demo: the
+current demo), quarter speed, one angle (the page has no camera choice yet), local under `data/work/natural-body/us2/`. Clip 07 of
+US1 (nah2-ki own-1012) cannot be shown: the player has no pose after the rebuild (above). 4928-luft is not rebuilt.
+
+| Clip | Scene | Player, seconds | US1 finding | Own look at US2 |
+|---|---|---|---|---|
+| 02 | demo | own-5, 2.8–5.2 | toes up 57° beyond | feet along the walk, no folded toes; gait stiff |
+| 03 | demo | opponent-7, 0–2.4 | toes up 18–19° in 73–88 frames | starts crouched on both knees (as the ghost), then a running stride with the rear foot on its toes |
+| 04 | demo | own-6, 1.3–3.7 | a typical running step | push-off over the toes, swing foot toes down, arms swing |
+| 05 | demo | opponent-15, 0–1.6 | toes up 21–26° | feet flat or on the toes, one arm raised beside the head while turning |
+| 06 | demo | opponent-1011, 5.7–8.1 | upper arm turned in 28° | walking, arms hang and swing a little; legs near straight |
+| 08 | nah2-ki | opponent-66, 9.2–11.6 | foot turned in 18°, toes up 13° | feet along the run; ghost shows the turned foot in the first frames |
+| 09 | nah2-ki | own-1009, 0.7–3.4 | forearm pointing back (88–95°) | arms beside the trunk, at times held out from the body; head tilted up |
+| 10 | 705 | own-12, 9.3–11.8 | foot turned in 137°, toes up 46–53° | feet along the run; very low crouched run, near kneeling, in both motions; the ghost stands a little apart |
+| 11 | 705 | opponent-42, 13.9–16.3 | upper arm turned in 49° | arms beside the trunk (ghost: hand behind the back); head tilted up |
+| 12 | 722 | opponent-11, 21.6–24.3 | foot turned in 76–143° | bent far forward with the hands at the shins, feet close together along the body |
+
 ## Gait (US3)
 
 ## Viewer (US4)

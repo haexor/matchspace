@@ -225,8 +225,9 @@ SC-010 hold; the clips show no folded feet.
 - [X] T037 [US2] Rebuild every other real scene of T026 the same way; record the same numbers per scene. The previous motion stays in
   `motion.previous/` (FR-013). Done for wurf-ki, 705, 722 and nah2-ki; 4928-luft cannot be rebuilt (its run gives other entities, also
   with main), open in `checks.md`.
-- [ ] T038 [US2] Clips for the owner (quickstart §4) under `data/work/natural-body/us2/`: the worst and most typical cases from the report
-  (folded feet before, crouched walking, a kick, a turn), four angles, a quarter speed, the previous motion as a ghost.
+- [X] T038 [US2] Clips for the owner (quickstart §4) under `data/work/natural-body/us2/`: the worst and most typical cases from the report
+  (folded feet before, crouched walking, a kick, a turn), four angles, a quarter speed, the previous motion as a ghost. Done with the US1
+  cases on one angle (the compare page has no camera choice, T024a); listed in `checks.md`.
 - [ ] T039 [US2] Commit, push and open the US2 PR (numbers only); the owner judges the clips before US3.
 
 **Checkpoint**: all real scenes within the ranges; the owner has seen the clips.
