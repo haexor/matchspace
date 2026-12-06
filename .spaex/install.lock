@@ -5,14 +5,14 @@
     ".envrc": "sha256:55e58863c9df0092aa5042028528d39b699b89bbe9462e78924ec5a7fd71e942",
     "flake.nix": "sha256:4f6bbf5e92a61f29c015c225b51673d1092dcee24807e63ce1e87b00fa7fc1bc"
   },
-  "generation_id": "g_20261125T112657Z_e3b0",
+  "generation_id": "g_20261206T230032Z_e3b0",
   "molecules": [
     {
       "id": "com.github.haexmas.atoms.ast-grep",
       "paths": [
         ".spaex/constitution.md"
       ],
-      "revision": "cc1d09b8cbee90e50daa0bc2d33b50ffa7931f64",
+      "revision": "e7aa6a754c5775fa24392186914b3d3a4533160f",
       "source": "https://github.com/haexmas/atoms"
     },
     {
@@ -20,7 +20,7 @@
       "paths": [
         ".spaex/constitution.md"
       ],
-      "revision": "cc1d09b8cbee90e50daa0bc2d33b50ffa7931f64",
+      "revision": "e7aa6a754c5775fa24392186914b3d3a4533160f",
       "source": "https://github.com/haexmas/atoms"
     },
     {
@@ -28,7 +28,7 @@
       "paths": [
         ".spaex/constitution.md"
       ],
-      "revision": "cc1d09b8cbee90e50daa0bc2d33b50ffa7931f64",
+      "revision": "e7aa6a754c5775fa24392186914b3d3a4533160f",
       "source": "https://github.com/haexmas/atoms"
     },
     {
@@ -36,7 +36,7 @@
       "paths": [
         ".spaex/constitution.md"
       ],
-      "revision": "cc1d09b8cbee90e50daa0bc2d33b50ffa7931f64",
+      "revision": "e7aa6a754c5775fa24392186914b3d3a4533160f",
       "source": "https://github.com/haexmas/atoms"
     },
     {
@@ -44,7 +44,7 @@
       "paths": [
         ".spaex/constitution.md"
       ],
-      "revision": "cc1d09b8cbee90e50daa0bc2d33b50ffa7931f64",
+      "revision": "e7aa6a754c5775fa24392186914b3d3a4533160f",
       "source": "https://github.com/haexmas/atoms"
     },
     {
@@ -52,7 +52,15 @@
       "paths": [
         ".spaex/constitution.md"
       ],
-      "revision": "cc1d09b8cbee90e50daa0bc2d33b50ffa7931f64",
+      "revision": "e7aa6a754c5775fa24392186914b3d3a4533160f",
+      "source": "https://github.com/haexmas/atoms"
+    },
+    {
+      "id": "com.github.haexmas.atoms.git-workflow",
+      "paths": [
+        ".spaex/constitution.md"
+      ],
+      "revision": "e7aa6a754c5775fa24392186914b3d3a4533160f",
       "source": "https://github.com/haexmas/atoms"
     },
     {
@@ -61,7 +69,7 @@
       "paths": [
         ".spaex/constitution.md"
       ],
-      "revision": "cc1d09b8cbee90e50daa0bc2d33b50ffa7931f64",
+      "revision": "e7aa6a754c5775fa24392186914b3d3a4533160f",
       "source": "https://github.com/haexmas/atoms"
     },
     {
@@ -72,7 +80,15 @@
         ".spaex/constitution.md",
         ".spaex/generated/nix-packages.json"
       ],
-      "revision": "cc1d09b8cbee90e50daa0bc2d33b50ffa7931f64",
+      "revision": "e7aa6a754c5775fa24392186914b3d3a4533160f",
+      "source": "https://github.com/haexmas/atoms"
+    },
+    {
+      "id": "com.github.haexmas.atoms.harness-governance",
+      "paths": [
+        ".spaex/constitution.md"
+      ],
+      "revision": "e7aa6a754c5775fa24392186914b3d3a4533160f",
       "source": "https://github.com/haexmas/atoms"
     },
     {
@@ -82,7 +98,7 @@
         ".envrc",
         "flake.nix"
       ],
-      "revision": "cc1d09b8cbee90e50daa0bc2d33b50ffa7931f64",
+      "revision": "e7aa6a754c5775fa24392186914b3d3a4533160f",
       "source": "https://github.com/haexmas/atoms"
     },
     {
@@ -90,7 +106,7 @@
       "paths": [
         ".spaex/generated/nix-packages.json"
       ],
-      "revision": "cc1d09b8cbee90e50daa0bc2d33b50ffa7931f64",
+      "revision": "e7aa6a754c5775fa24392186914b3d3a4533160f",
       "source": "https://github.com/haexmas/atoms"
     },
     {
@@ -98,7 +114,7 @@
       "paths": [
         ".spaex/generated/nix-packages.json"
       ],
-      "revision": "cc1d09b8cbee90e50daa0bc2d33b50ffa7931f64",
+      "revision": "e7aa6a754c5775fa24392186914b3d3a4533160f",
       "source": "https://github.com/haexmas/atoms"
     },
     {
@@ -106,7 +122,7 @@
       "paths": [
         ".spaex/generated/nix-packages.json"
       ],
-      "revision": "cc1d09b8cbee90e50daa0bc2d33b50ffa7931f64",
+      "revision": "e7aa6a754c5775fa24392186914b3d3a4533160f",
       "source": "https://github.com/haexmas/atoms"
     },
     {
@@ -114,7 +130,15 @@
       "paths": [
         ".spaex/constitution.md"
       ],
-      "revision": "cc1d09b8cbee90e50daa0bc2d33b50ffa7931f64",
+      "revision": "e7aa6a754c5775fa24392186914b3d3a4533160f",
+      "source": "https://github.com/haexmas/atoms"
+    },
+    {
+      "id": "com.github.haexmas.atoms.repo-safety",
+      "paths": [
+        ".spaex/constitution.md"
+      ],
+      "revision": "e7aa6a754c5775fa24392186914b3d3a4533160f",
       "source": "https://github.com/haexmas/atoms"
     },
     {
@@ -122,61 +146,23 @@
       "paths": [
         ".spaex/constitution.md"
       ],
-      "revision": "cc1d09b8cbee90e50daa0bc2d33b50ffa7931f64",
+      "revision": "e7aa6a754c5775fa24392186914b3d3a4533160f",
       "source": "https://github.com/haexmas/atoms"
     },
     {
       "id": "com.github.haexmas.atoms.speckit",
       "paths": [],
-      "revision": "cc1d09b8cbee90e50daa0bc2d33b50ffa7931f64",
+      "revision": "e7aa6a754c5775fa24392186914b3d3a4533160f",
       "source": "https://github.com/haexmas/atoms",
       "speckit": {
-        "cli_version": "not-run",
-        "declaration_fingerprint": "sha256:f6456fcd469f3b9b6f5aa745304a017834b5f90241dd96775e9a165cc7138551",
+        "cli_version": "1.0.11",
+        "declaration_fingerprint": "sha256:e1eeb8cfe568bfb4ca93178c8e4768eae86aae9f562caf2480657c36ca5847de",
         "outcomes": {
-          "agy": "skipped",
-          "alquimia": "skipped",
-          "amp": "skipped",
-          "auggie": "skipped",
-          "bob": "skipped",
-          "claude": "skipped",
-          "cline": "skipped",
-          "codebuddy": "skipped",
-          "codex": "skipped",
-          "command-code": "skipped",
-          "copilot": "skipped",
-          "cursor-agent": "skipped",
-          "devin": "skipped",
-          "docker-agent": "skipped",
-          "droid": "skipped",
-          "dsh": "skipped",
-          "firebender": "skipped",
-          "forge": "skipped",
-          "gemini": "skipped",
-          "generic": "skipped",
-          "goose": "skipped",
-          "grok": "skipped",
-          "hermes": "skipped",
-          "junie": "skipped",
-          "kilocode": "skipped",
-          "kimi": "skipped",
-          "kiro-cli": "skipped",
-          "lingma": "skipped",
-          "muse": "skipped",
-          "omp": "skipped",
-          "opencode": "skipped",
-          "pi": "skipped",
-          "qodercli": "skipped",
-          "qwen": "skipped",
-          "rovodev": "skipped",
-          "shai": "skipped",
-          "tabnine": "skipped",
-          "trae": "skipped",
-          "vibe": "skipped",
-          "zcode": "skipped",
-          "zed": "skipped"
+          "claude": "installed"
         },
-        "selected": []
+        "selected": [
+          "claude"
+        ]
       }
     }
   ],
