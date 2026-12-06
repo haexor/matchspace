@@ -141,6 +141,8 @@ def update(scene, build, version=None, reason="pose chain changed") -> float:
         if "filled" in new_meta:
             meta["filled"] = new_meta["filled"]
         meta["motion"] = {"version": version, "previous": f"{PREVIOUS}/"}
+        if "nature" in new_meta.get("motion", {}):   # joint range and crouch counts of the build (feature 027)
+            meta["motion"]["nature"] = new_meta["motion"]["nature"]
         if "bodyCollision" in new_meta:
             meta["bodyCollision"] = new_meta["bodyCollision"]
         else:

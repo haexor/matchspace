@@ -88,3 +88,14 @@ class GaitTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Bands4Test(unittest.TestCase):
+    """The four bands of the published gait norms (feature 027, T014); the three 023 bands stay as they are."""
+
+    def test_four_bands(self):
+        self.assertEqual([gm.band4_of(v) for v in (0.5, 1.0, 1.9, 2.0, 3.4, 3.5, 5.4, 5.5, 9.0)],
+                         [None, "walk", "walk", "jog", "jog", "run", "run", "sprint", "sprint"])
+
+    def test_the_023_bands_are_unchanged(self):
+        self.assertEqual([gm.band_of(v) for v in (1.5, 3.9, 4.0)], ["walk", "jog", "sprint"])

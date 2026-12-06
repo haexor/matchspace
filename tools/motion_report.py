@@ -11,12 +11,16 @@ Gait and contact (023, tools/gait_report.py): per moving player the planted shar
 phase, the cadence agreement and the jitter of path and joints; per pair of players the contact events with their video time; verdicts
 against SC-002 to SC-006 of specs/023-gait-and-contact.
 
+Joint range and natural gait (027, tools/nature_report.py): player-frames beyond the human joint ranges per joint and direction, the gait
+measures per speed band against published norms, verdicts against SC-001, SC-003, SC-004 and SC-005 of specs/027-natural-body.
+
 Usage:
     .venv/bin/python tools/motion_report.py SCENE [--previous] [--json] [--candidates N] [--contacts N]
 
 Writes SCENE/motion/report.json (deterministic: the same scene gives the same bytes). --previous also measures the previous motion
 (motion.previous/ of tools/motion_update.py) and prints before -> after. Contracts: specs/018-natural-motion/contracts/cli.md,
-specs/023-gait-and-contact/contracts/cli.md. Tests: tests/test_motion_report.py, tests/test_motion_report_gait.py.
+specs/023-gait-and-contact/contracts/cli.md, specs/027-natural-body/contracts/naturalness-report.md. Tests: tests/test_motion_report.py,
+tests/test_motion_report_gait.py, tests/test_nature_report.py.
 """
 import argparse
 import json
@@ -31,6 +35,7 @@ import check_motion  # noqa: E402
 import gait_report  # noqa: E402
 import motion_raw  # noqa: E402
 import motion_signals as ms  # noqa: E402
+import nature_report  # noqa: E402
 import pose_limits  # noqa: E402
 
 MIN_READ = 0.4                      # share of a player's frames with a reading from which he counts as measured
@@ -137,10 +142,11 @@ def report(scene, previous=False, count=10) -> dict:
     out["candidates"] = out["candidates"][:count]
     start = float(raw["start"])
     out.update(gait_report.section(scene, start))
+    out.update(nature_report.section(scene))
     if previous and (scene / "motion.previous" / "meta.json").exists():
         before = measure(scene / "motion.previous", raw)
         out["previous"] = {"players": before["players"], "scene_mean": before["scene_mean"],
-                           **gait_report.section(scene / "motion.previous", start)}
+                           **gait_report.section(scene / "motion.previous", start), **nature_report.section(scene / "motion.previous")}
     return out
 
 
@@ -177,6 +183,7 @@ def table(rep: dict, contacts=10) -> str:
     for c in rep["candidates"]:
         lines.append(f"  {c['player']:16} video {c['videoTime']:8.2f} s (frame {c['frame']:4})  {c['part']:13} {c['size']:5.1f} {c['unit']}")
     lines += gait_report.lines(rep, contacts)
+    lines += nature_report.lines(rep, contacts)
     return "\n".join(lines)
 
 

@@ -4,7 +4,8 @@
 Keys are "joint.direction.side" ("ankle.dorsiflexion.l") or "joint.direction" for spine and neck. Every direction is the positive part of
 its signed angle: a knee bent 30° gives knee.flexion 30 and knee.extension 0. An angle that is undefined in a frame is NaN there:
 
-- the hip's turn and the foot's turn need the knee bent at least BENT degrees;
+- the hip's turn and the foot's turn need the knee bent at least BENT degrees; the foot's turn also needs the foot across the shank
+  (FOOT_ACROSS), not folded along it;
 - the shoulder's turn needs the elbow bent at least BENT degrees;
 - the shoulder's sagittal, frontal and horizontal angles each need the arm to lie near their plane (ARM_PLANE);
 - missing joints (NaN) give NaN.
@@ -27,6 +28,7 @@ from synth_poses import I  # noqa: E402
 
 BENT = 20.0         # degrees: below this a bending plane is too uncertain for a turn
 ARM_PLANE = 0.7     # |component| of the upper arm out of a plane above which that plane's angle is not read
+FOOT_ACROSS = 0.5   # the foot's part square to the shank below which its turn is not read (a foot folded along the shin)
 DEG = 180 / np.pi
 
 
@@ -118,7 +120,8 @@ def _leg(j, side, up, left, fwd, out):
     front = _unit(t - _dot(t, sk)[..., None] * sk)
     nk = _unit(np.cross(t, sk))                         # points to the body's left for a knee bending normally
     fp = _flat(f, s)
-    turn = np.where(bent, sign * np.arctan2(_dot(fp, nk), _dot(fp, front)) * DEG, np.nan)
+    across = np.linalg.norm(fp, axis=-1) >= FOOT_ACROSS
+    turn = np.where(bent & across, sign * np.arctan2(_dot(fp, nk), _dot(fp, front)) * DEG, np.nan)
     out[f"ankle.footTurnOut.{side}"] = _pos(turn)
     out[f"ankle.footTurnIn.{side}"] = _pos(-turn)
 

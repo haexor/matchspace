@@ -66,10 +66,12 @@ def violations(over, table) -> dict:
         return {key: np.nan_to_num(v, nan=-np.inf) > table["tolerance"] for key, v in over.items()}
 
 
-def rule(joints, table=None):
-    """Rule "Joint range" on joints (T, P, 20, 3): (bad (T, P), largest excess (T, P), label of the worst key (T, P), excess per key)."""
+def rule(joints, table=None, angles=None):
+    """Rule "Joint range" on joints (T, P, 20, 3): (bad (T, P), largest excess (T, P), label of the worst key (T, P), excess per key).
+
+    angles: those of tools/joint_angles.py for the same joints, if already computed."""
     table = table or load()
-    over = excess(joint_angles.angles(joints), table)
+    over = excess(joint_angles.angles(joints) if angles is None else angles, table)
     names = sorted(over)
     stack = np.stack([np.nan_to_num(over[k], nan=-np.inf) for k in names])
     worst = stack.argmax(axis=0)
