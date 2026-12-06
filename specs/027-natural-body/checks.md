@@ -275,6 +275,17 @@ US1 (nah2-ki own-1012) cannot be shown: the player has no pose after the rebuild
 | 11 | 705 | opponent-42, 13.9–16.3 | upper arm turned in 49° | arms beside the trunk (ghost: hand behind the back); head tilted up |
 | 12 | 722 | opponent-11, 21.6–24.3 | foot turned in 76–143° | bent far forward with the hands at the shins, feet close together along the body |
 
+Owner verdict (06.12.): clip 02 is fine, clip 11 (705 opponent-42) "is a zombie". Measured in its first second (13.9–14.9 s, the
+previous motion the same): the player moves at 2.0–2.5 m/s (jogging) while the body faces 55–75° away from the travel, the head is
+tilted back 20–35° against the trunk with the ball on the ground 16 m away, the knees bend only 12–45° (a jogging swing knee bends
+about 70–90°), and the upper arms stand up to 73° out from the body. From 15.3 s the same player faces the travel, leans 13–18°
+forward, the head is level and the swing knee reaches 60–76°: that looks natural. All signs are within the joint ranges; they are the
+gait (US3).
+
+How often (moving player-frames at 1.5 m/s or more, US2 candidates): head back more than 20° against the trunk 0.0–3.0 %; stiff legs
+(no knee bent more than 45° within 0.3 s either side) 2.8–5.7 %; upper arm more than 60° from hanging 3.6–27.5 % (most in the older
+scenes 705, 722, nah2-ki); head back and stiff legs together 0.0–0.6 %, most in 705 opponent-42 and nah2-ki own-1009.
+
 ## Gait (US3)
 
 ## Viewer (US4)
