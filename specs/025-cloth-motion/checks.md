@@ -105,7 +105,7 @@ SC-005 is met (standard below 33 ms, high below 50 ms): the cloth adds about 1 m
 The worker took 40 ms per step that day (3.4 ms per player and step; the day before 22 ms and 1.9 ms), with the CPU on the balanced
 power profile and the powersave governor; main's frame time was slower by the same factor. At 40 ms per step the worker manages about
 25 of the 30 steps per second: the steps it cannot take are dropped (at most MAX_STEPS per job), so the cloth then moves a little less than
-the scene. A limit that follows the worker's measured cost would keep it at 30 Hz; not built.
+the scene. The limit now follows the measured cost (below).
 
 Where the cost was (page's thread, 20 players, before US3, per frame while playing): Jolt 38 ms (1.4 steps per frame), guard 10 ms,
 normals 6 ms (computed for every image), smoothing 4 ms, skinning 3 ms. Changes:
@@ -127,8 +127,21 @@ The worker leaves the same state as the page's thread (difference below 1 µm ov
 in the worker's answers up to 3.6 cm. The change of a normal exceeds a half turn at 289 of 587,065 point-answers (0.05 %, free points
 where the fabric folds); the computation is the one of US2.
 
-T031 remains open: the visual notes above do not record the owner's SC-006 verdict. T036 remains open: the measured 40 ms worker step
-exceeds the 33 ms frame interval at 30 Hz, so the one-frame latency requirement has not been met.
+T031 remains open: the visual notes above do not record the owner's SC-006 verdict.
+
+Limit by cost (T036, `cloth-budget.ts`): the worker measures its cost per player and step (smoothed), and the driver simulates only as many
+players as fit into 25 ms per step (three quarters of the 33 ms between two steps; 8 ms per step on the page's thread without a worker).
+It drops at once to what fits, rises one player at a time while the cost with one more stays below 85 % of the budget, and holds each
+change for 1 s. The limit in force is on the page as `<html data-cloth-players>`, the steps dropped as `data-cloth-dropped` (%).
+NVIDIA RTX A2000, balanced power profile and powersave governor, 2026-12-06, the same scene:
+
+| Viewer | Frame time standard | Frame time high | Worker step | Players with cloth | Steps dropped |
+|---|---|---|---|---|---|
+| main (limit 12) | 15.5 / 14.9 ms | 16.8 / 16.6 ms | 40 ms | 12 | about 1 in 6 |
+| limit by cost | 15.3 / 14.7 ms | 16.4 / 16.2 ms | 20–22 ms | 5–6 | 0 % |
+
+The worker step now stays below the 33 ms between two steps, so the answer comes one frame later as planned. On this profile only the
+5–6 players largest on screen move with cloth; with the CPU as on 2026-12-05 (1.9 ms per player and step) all 12 fit.
 
 Report with cloth on (`--cloth-report`, every player): verdict as in US2 (fail on SC-001 and SC-004). The poses have been corrected by
 feature 026 since, so the counts differ a little from US2: shorts through the shirt 6 frames off, 2 on (deepest 5.1 mm); points beyond the

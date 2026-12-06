@@ -9,6 +9,7 @@ import { ClothCore, hasCloth, stateFloats, stateViews } from './cloth-core'
 import type { GarmentState } from './cloth-core'
 import type { ClothUniforms } from './cloth-material'
 import { PointTexture } from './cloth-material'
+import { PAGE_STEP_MS, smoothed } from './cloth-budget'
 import { RATE, advance, clothClock } from './cloth-time'
 import { ClothWorld } from './cloth-world'
 import type { ClothMesh } from './cloth-world'
@@ -39,6 +40,9 @@ export interface ClothScenes {
   readonly on: boolean
   /** Brings the cloth to the scene time (s) once every pose of the frame is set; returns the time it took on this thread (ms). */
   advance: (time: number, playing?: boolean) => number
+  /** The cost measured, smoothed: ms per simulated player and step (null before the first step); and the ms a step may take. */
+  stepCost: () => number | null
+  readonly stepBudget: number
   dispose: () => void
 }
 
@@ -246,6 +250,8 @@ export class ClothScene implements ClothScenes {
   private readonly players = new Map<ClothPlayer, ClothCore>()
   private readonly clock = clothClock()
   private enabled = true
+  private cost: number | null = null
+  readonly stepBudget = PAGE_STEP_MS
 
   private constructor(private readonly world: ClothWorld) {}
 
@@ -294,9 +300,14 @@ export class ClothScene implements ClothScenes {
       for (const [core, placed] of moving) core.collect(placed)
     }
     if (steps === 0) for (const [core] of moving) core.collect(true)
+    else if (moving.length) this.cost = smoothed(this.cost, (performance.now() - began) / (steps * moving.length))
     const alpha = this.clock.carry * RATE // the part of a step since the last one
     for (const p of this.players.keys()) p.read(alpha)
     return performance.now() - began
+  }
+
+  stepCost(): number | null {
+    return this.cost
   }
 
   /** Cloth bodies in the world. */

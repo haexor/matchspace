@@ -6,6 +6,7 @@ import { BLEND_SECONDS } from './cloth-lod'
 
 /** A stand-in for the engine: players that record their switch and blend level. */
 function fakeScene() {
+  const cost = { ms: null as number | null }
   const made: Array<{ on: boolean, level: number, resets: number }> = []
   const scene = {
     add: () => {
@@ -16,9 +17,11 @@ function fakeScene() {
     remove: () => {},
     setEnabled: () => {},
     advance: () => 0,
+    stepCost: () => cost.ms,
+    stepBudget: 25,
     dispose: () => {},
   }
-  return { scene: scene as unknown as ClothScenes, made }
+  return { scene: scene as unknown as ClothScenes, made, cost }
 }
 
 /** A figure root whose hips stand at z (the camera looks down -z from z = 10). */
@@ -77,6 +80,20 @@ describe('the cloth driver under a limit', () => {
     expect(made[0]!.on).toBe(false)
     expect(made[0]!.level).toBe(0)
     expect(made[1]!.on).toBe(true)
+  })
+
+  it('simulates fewer players when the measured cost does not fit them', async () => {
+    const { scene, made, cost } = fakeScene()
+    let clock = 0
+    const driver = createClothDriver({ on: true, onFailed: () => {}, create: async () => scene, limit: 3, now: () => clock })
+    await flush()
+    for (let k = 0; k < 3; k++) driver.figure(k, figure(5 - 5 * k), true)
+    for (let k = 0; k < 10; k++) { clock += 0.05; driver.advance(0, true, camera) }
+    expect(made.map((p) => p.on)).toEqual([true, true, true])
+    cost.ms = 10                                                       // two players fit into 25 ms per step
+    for (let k = 0; k < 10; k++) { clock += 0.05; driver.advance(0, true, camera) }
+    expect(made.map((p) => p.on)).toEqual([true, true, false])         // the farthest blended out
+    expect(made[2]!.level).toBe(0)
   })
 
   it('simulates every shown player without a limit, a hidden one not', async () => {

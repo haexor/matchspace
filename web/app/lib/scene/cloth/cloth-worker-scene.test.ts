@@ -75,6 +75,9 @@ describe('the cloth in a worker', () => {
     worker.advance(7 / RATE)
     expect(jobs()).toHaveLength(2)
     expect(jobs()[1]!.steps).toBe(MAX_STEPS)
+    expect(worker.stepCost()).toBeNull()                                 // the first job only placed the cloth
+    for (let k = 0; k < 20; k++) await later()
+    expect(worker.stepCost()).toBeGreaterThan(0)                         // ms per player and step of the second
     worker.dispose()
   })
 

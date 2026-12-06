@@ -178,7 +178,9 @@ blending out is simulated until its level reaches 0. The report (`--cloth-report
 through the compare page, which shows one figure, so no limit applies there.
 
 The steps run in a worker (R5, T036): at 12 players one step costs about 22 ms (1.5 ms per player in Jolt alone, 20 iterations on about
-1000 points per player), more than a frame at 60 Hz can carry on the page's thread.
+1000 points per player), more than a frame at 60 Hz can carry on the page's thread. The 12 players are the most: the driver simulates
+only as many as the measured cost per player fits into 25 ms per step in the worker (8 ms on the page's thread), so a slower CPU (a power
+profile, a phone) gets fewer players with cloth instead of fewer steps (`cloth-budget.ts`).
 
 ## R8 Measurement
 
