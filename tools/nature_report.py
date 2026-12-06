@@ -5,6 +5,7 @@ specs/027-natural-body/contracts/naturalness-report.md).
 speed band (tools/gait_nature.py). `verdicts(nature)` checks SC-001, SC-003, SC-004 and SC-005 of specs/027-natural-body. `lines(rep)`
 prints both, with before -> after when the report has a previous motion. Tests: tests/test_nature_report.py.
 """
+import json
 import sys
 from pathlib import Path
 
@@ -15,6 +16,7 @@ import gait_nature as gn  # noqa: E402
 import gait_report  # noqa: E402
 import joint_angles  # noqa: E402
 import joint_ranges  # noqa: E402
+import track_file  # noqa: E402
 import visible_faults  # noqa: E402
 
 WORST = 10              # worst player-frames kept in the report
@@ -43,6 +45,13 @@ def joint_section(ids, grounded, present, fps, table):
             "keys": joint_ranges.summary(over, table, present), "worst": worst}
 
 
+def ball_path(folder):
+    """Ball positions (T, 2) of the scene in `folder`, or None without a ball."""
+    meta = json.loads((Path(folder) / "meta.json").read_text())
+    balls = [i for i, e in enumerate(meta["entities"]) if e["kind"] == "ball"]
+    return track_file.read_tracks(Path(folder), meta)[:, balls[0], :2].astype(float) if balls else None
+
+
 def section(folder) -> dict:
     """{"nature": {...}} of the motion in `folder`."""
     ids, world, grounded, ground, I, fps = gait_report.load_world(Path(folder))
@@ -50,7 +59,7 @@ def section(folder) -> dict:
     if not ids:
         return {"nature": {"version": table["version"], "jointRange": None, "gait": None, "players": {}, "crouch": None, "verdicts": []}}
     present = ~np.isnan(ground[..., 0]) & ~np.isnan(grounded[:, :, 0, 0])
-    nature = gn.scene_nature(world, ground, present, fps, I)
+    nature = gn.scene_nature(world, ground, present, fps, I, ball=ball_path(folder))
     arm = [s["armSwing"] for s in nature["steps"] if np.isfinite(s["armSwing"])]
     out = {"version": table["version"], "jointRange": joint_section(ids, grounded, present, fps, table), "gait": nature["bands"],
            "players": {ids[p]: bands for p, bands in nature["playerBands"].items()},

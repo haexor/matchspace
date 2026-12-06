@@ -52,6 +52,27 @@ class GaitNatureTest(unittest.TestCase):
         _, s = summary(*walker(arms=0))
         self.assertEqual(s["walk"]["armSwing"]["inside"], 0.0)
 
+    def test_strides_with_the_ball_at_the_feet_leave_the_arm_swing_out(self):
+        world, pos = walker(arms=-1)
+        res = gn.player_nature(world, pos, FPS, I, ball=pos + [0.5, 0.0])
+        arms = [s for s in res["steps"] if s["armAction"]]
+        self.assertTrue(arms)
+        self.assertTrue(all(np.isnan(s["armSwing"]) for s in arms))
+        far = gn.player_nature(world, pos, FPS, I, ball=pos + [10.0, 0.0])
+        self.assertFalse(any(s["armAction"] for s in far["steps"]))
+
+    def test_a_raised_hand_leaves_its_strides_out_and_keeps_the_others(self):
+        world, pos = walker()
+        world = world.copy()
+        T = len(world)
+        world[: T // 2, I["rWrist"], 2] = world[: T // 2, I["rShoulder"], 2] + 0.2
+        res = gn.player_nature(world, pos, FPS, I)
+        early = [s for s in res["steps"] if s["frames"][1] < T // 2 - FPS]
+        late = [s for s in res["steps"] if s["frames"][0] > T // 2]
+        self.assertTrue(early and late)
+        self.assertTrue(all(s["armAction"] and np.isnan(s["armSwing"]) for s in early))
+        self.assertTrue(any(np.isfinite(s["armSwing"]) for s in late))
+
     def test_a_band_with_few_steps_is_not_judged(self):
         _, s = summary(*walker(seconds=1.6))
         self.assertLess(s["walk"]["steps"], gn.MIN_STEPS)
