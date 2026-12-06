@@ -239,6 +239,23 @@ the video:
 2. **Arm swing phase** from the legs' phase, for frames without trusted arm readings.
 3. **Trunk lean** by speed: it already exists as `max_lean`; only its values are checked against R5.
 
+**After the US1 baseline (2026-12-06, [checks.md](checks.md))**: the feet fail most:
+- landing on the heel while walking, in 8 % of steps;
+- push-off over the toe, in 0–14 %;
+- the foot turned in against the knee and the toes pulled up too far, together the largest share of joint violations.
+
+US2's foot from the step phase (R6) addresses all of these; US3 does not touch the feet. The gait measures left for US3, in order:
+
+1. **Crouch and stance knee**: crouched in 5–12 % of moving frames (SC-004: at most 5 %); the stance knee in range in 54–77 % of steps.
+   Candidate 1 is chosen.
+2. **Arm swing**: opposite in 71–87 % of strides (SC-005: 90 %). Candidate 2 is chosen.
+3. **Trunk lean**: in range in about half the steps. Candidate 3 is chosen; first check whether the spread comes from the lean limits
+   (`max_lean`) or from the readings.
+
+Step rate and length (in range in 39–65 %) come from the path and the touch-downs the video shows. FR-009 keeps them, so US3 does not
+change them. The tasks first check how much of their spread is the touch-down detection. The numbers are measured again after US2,
+because the feet change the touch-downs.
+
 The 023 US2 work (`motion.023-steps/`) is not reused as it is. It made the feet and the crouch worse (spec). Its touch-down detection
 remains in the merged 023 US1 measure.
 
