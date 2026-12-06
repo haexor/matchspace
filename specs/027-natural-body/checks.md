@@ -93,6 +93,33 @@ What this shows:
 
 Measuring a scene takes 1.6–7.9 s (motion check and report section together).
 
+### Owner clips (T024a)
+
+Thirteen clips of the compare page (current motion solid, the previous motion as a ghost, slow motion at 0.25×, one 3D view with the
+original video below; the page has no camera choice yet), local under `data/work/natural-body/us1/` (they show minors). The cases come from the measurement: per scene, the worst frame
+and the most typical frame (the player with the most frames beyond the range, at the median excess) of each frequent finding.
+
+| Clip | Scene and motion | Player, seconds | What the measurement says |
+|---|---|---|---|
+| 01 | demo, 023 US2 (ghost: 018) | own-5, 2.8–5.2 | toes pulled up 57° beyond the range (right foot, the worst of the motion) |
+| 02 | demo, 023 US2 (ghost: 018) | opponent-7, 0–2.4 | toes up 18–19° beyond in 73–88 frames per foot; arms in step with the legs |
+| 03 | demo, 023 US2 (ghost: 018) | own-6, 1.3–3.7 | a typical running step |
+| 04 | demo, 018 (current) | opponent-15, 0–1.6 | toes up 21–26° beyond, the worst of the current motion |
+| 05 | demo, 018 (current) | opponent-1011, 5.7–8.1 | upper arm turned in 28° beyond |
+| 06 | nah2-ki | own-1012, 8.7–11.0 | foot turned in 78° beyond against the knee, in the first frame the player appears |
+| 07 | nah2-ki | opponent-66, 9.2–11.6 | foot turned in 18° and toes up 13° beyond (typical: 94 and 134 frames) |
+| 08 | nah2-ki | own-1009, 0.7–3.4 | upper arm turned in 88–95° beyond (forearm pointing back) |
+| 09 | 705 | own-12, 9.3–11.8 | foot turned in 137° and toes up 46–53° beyond |
+| 10 | 705 | opponent-42, 13.9–16.3 | upper arm turned in 49° beyond (typical: 63 frames) |
+| 11 | 722 | opponent-11, 21.6–24.3 | foot turned in 76–143° beyond |
+| 12 | 4928-luft | own-1009, 31.0–33.4 | crouched for 32 frames while moving, the longest run |
+| 13 | 4928-luft | own-1005, 2.5–4.9 | upper arm turned in 63° beyond (typical: 172 frames) |
+
+The upper arm's inward turn (open point before US2): in nah2-ki and 705, 0.6–1.8 % of the readable arm frames show a turn of more than
+150° (the forearm points backwards with the elbow bent), which no arm can do; a further 6–19 % turn in more than the typical 70° (the
+range ends at 85°), mostly with the forearm across the body. Clips 05, 08, 10 and 13 show both kinds; the owner's verdict decides whether the second kind stays
+a violation or the range is wrong for arms in front of the body.
+
 ## Joint ranges (US2)
 
 ## Gait (US3)
