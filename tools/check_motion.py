@@ -278,6 +278,8 @@ def check(folder, start=None, end=None, presets=None):
         for rule, (bad, value, label) in visible_faults.rules(meta, [entities[i] for i in players], j, xy, here, fps, n, presets,
                                                                fit_joints).items():
             found[rule], values[rule] = bad, value
+            if rule == "Arm in shirt":
+                denominators[rule] = int((here & np.isfinite(value)).sum())
             if label is not None:
                 labels[rule] = label
         values.update({"Bone length": dev, "Ground": low, "Knee": knee / DEG, "Hip": hip / DEG, "Neck": neck / DEG, "Trunk twist": twist / DEG,
@@ -304,7 +306,8 @@ def report(result, listing=6):
         bad = found[rule]
         any_bad |= bad
         denominator = result.get("denominators", {}).get(rule, total)
-        line = f"  {rule:22s} {int(bad.sum()):7d} player frames ({bad.sum() / max(denominator, 1):6.2%}), {int(bad.any(axis=0).sum()):2d} players"
+        share = "n/a" if denominator == 0 else f"{bad.sum() / denominator:6.2%}"
+        line = f"  {rule:22s} {int(bad.sum()):7d} player frames ({share:>6}), {int(bad.any(axis=0).sum()):2d} players"
         if bad.any() and listing:
             v = np.where(bad, np.nan_to_num(values[rule]), -np.inf)
             worst = []

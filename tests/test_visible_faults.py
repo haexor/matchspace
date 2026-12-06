@@ -112,6 +112,22 @@ class GlidingTest(unittest.TestCase):
         self.assertGreater(gap.max(), 10.0)
         self.assertTrue(label[found][0].startswith("slip "))
 
+    def test_short_tracks_are_still_checked_for_slip(self):
+        grounded, pos = jog(seconds=1.5, speed=3.2, slide=1.0)
+        found, _, label = vf.gliding(grounded[:, None], pos[:, None], np.ones((len(pos), 1), bool), FPS, I)
+        self.assertTrue(found.any())
+        self.assertTrue(any(x.startswith("slip ") for x in label[:, 0]))
+
+
+class CoverageTest(unittest.TestCase):
+    def test_unmeasured_garment_frames_are_excluded_and_empty_coverage_is_unavailable(self):
+        present = np.ones((3, 1), bool)
+        found = {"Arm in shirt": np.array([[False], [True], [False]])}
+        values = {"Arm in shirt": np.array([[np.nan], [2.0], [np.nan]])}
+        self.assertEqual(vf.counts({"present": present, "found": found, "values": values}), {"Arm in shirt": 1.0})
+        values["Arm in shirt"][:] = np.nan
+        self.assertEqual(vf.counts({"present": present, "found": found, "values": values}), {"Arm in shirt": None})
+
 
 if __name__ == "__main__":
     unittest.main()

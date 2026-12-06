@@ -22,9 +22,9 @@ T026. The scenes are rebuilt with `tools/motion_update.py SCENE -- <arguments>`.
 `data/raw/veo/2026-11-01/scenes`; the last argument (`OUT`) is replaced by the tool.
 
 Only the demo scene and 722 have recorded arguments (018 and 023 checks). The build logs hold no command lines, so the others are
-reconstructed from the inputs in `$W` and the scene's `meta.source`. `motion_update.py` refuses a rebuild whose entities, order or frame
-count differ from the scene, so a wrong reconstruction cannot overwrite a scene; the column "status" records the outcome of the first
-rebuild.
+reconstructed from the inputs in `$W` and the scene's `meta.source`. `motion_update.py` refuses a rebuild when the entity IDs, entity
+order, or frame count differ from the scene (the metadata checked by `motion_update.check_match()`); matching metadata does not establish
+that the reconstructed motion is correct. The column "status" records the outcome of the first rebuild.
 
 The `-ki`, `-foto` and `-eigen` variants of one run share its motion and differ only in looks, so each is rebuilt with the same arguments.
 

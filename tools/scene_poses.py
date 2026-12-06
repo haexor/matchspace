@@ -194,11 +194,12 @@ def fit_poses(run, observed, smooth, joints, floor, game) -> PoseResult:
         joint_pos, before, after, count = foot_planting.plant_feet(pose_limits.build(d, lengths), pos, OUT_FPS, lengths, skip=down)
         # Pinning the feet can overstretch the hip: apply the limits one last time (the foot then yields)
         joint_pos = pose_limits.build(pose_limits.limit_directions(pose_limits.directions_of(joint_pos), allowed, pose_limits.caps_only(freedom)), lengths)
-        seen_feet = np.zeros(total, bool)
+        seen_feet = {side: np.zeros(total, bool) for side in "lr"}
         if foot_out is not None and not sam.any():   # heel and toe from the image instead of from the running direction
-            unfitted = joint_pos[:, foot_pose.FEET]
-            joint_pos, fed = foot_fit.apply(joint_pos, pos, foot_out, lens_feet, cam, NAMES, veo_camera.rays)
-            seen_feet = (np.abs(np.nan_to_num(joint_pos[:, foot_pose.FEET] - unfitted)) > 1e-6).any(axis=(1, 2))
+            joint_pos, fed, observed_feet = foot_fit.apply(joint_pos, pos, foot_out, lens_feet, cam, NAMES, veo_camera.rays,
+                                                           return_seen=True)
+            for side in "lr":
+                seen_feet[side] = observed_feet[:, "lr".index(side)]
             result.feet_from_video += fed
         # The foot from the step phase where neither the body model nor the image read it, then the ranges once more; their change is
         # smoothed over ±3 frames (feature 027, research R6 and R7)

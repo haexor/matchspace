@@ -111,8 +111,9 @@ def _leg(x, side, up, left, fwd, ent):
     bend2 = np.where(forward, np.minimum(bend, _limit(ent, "knee", "extension")), np.minimum(bend, _limit(ent, "knee", "flexion")))
     rot = sign * twist                                                   # + internal
     rot2 = np.clip(rot, -_limit(ent, "hip", "externalRotation"), _limit(ent, "hip", "internalRotation"))
-    turnable = (bend >= joint_angles.BENT * DEG) & ~forward
-    twist2 = np.where(turnable, sign * rot2, twist)
+    turn_read = np.clip((bend / DEG - joint_angles.BENT + TURN_FADE) / TURN_FADE, 0, 1)
+    turn_read = np.where(forward, 0.0, turn_read)
+    twist2 = twist + turn_read * (sign * rot2 - twist)
     moved = (np.abs(bend2 - bend) > 1e-12) | (np.abs(twist2 - twist) > 1e-12)
     sk2 = np.cos(bend2) * t + np.sin(bend2) * (np.cos(twist2) * n + np.sin(twist2) * a)
     sk2 = np.where(moved, sk2, sk)
@@ -120,10 +121,11 @@ def _leg(x, side, up, left, fwd, ent):
         x[:, j] = _to(x[:, j], sk, sk2)
     x[:, an] = sk = sk2
     _, twist, _, _ = _knee(t, sk, left)
-    _foot(x, side, sign, t, sk, (bend2 >= joint_angles.BENT * DEG) & (np.abs(twist) <= np.pi / 2), ent)
+    _foot(x, side, sign, t, sk, up, left, fwd,
+          (bend2 >= joint_angles.BENT * DEG) & (np.abs(twist) <= np.pi / 2), ent)
 
 
-def _foot(x, side, sign, t, sk, turnable, ent):
+def _foot(x, side, sign, t, sk, up, left, fwd, turnable, ent):
     he, to = I[side + "Heel"], I[side + "Toe"]
     s = -sk
     f = x[:, to]
@@ -131,8 +133,18 @@ def _foot(x, side, sign, t, sk, turnable, ent):
     dorsi = np.arcsin(np.clip(_dot(f, s), -1, 1))
     dorsi2 = np.clip(dorsi, -_limit(ent, "ankle", "plantarflexion"), _limit(ent, "ankle", "dorsiflexion"))
     across = _flat(f, s)
-    front = _unit(_flat(t, sk))
-    across = np.where(np.linalg.norm(across, axis=-1, keepdims=True) > 1e-9, _unit(across), front)
+    across_size = np.linalg.norm(across, axis=-1, keepdims=True)
+    front_raw = _flat(t, sk)
+    front_size = np.linalg.norm(front_raw, axis=-1, keepdims=True)
+    # A straight leg has no knee plane. Use the first trunk axis not parallel to the shank;
+    # at least one of up/left/forward is perpendicular enough to make a finite direction.
+    for axis in (up, left, fwd):
+        candidate = _flat(axis, sk)
+        use = (front_size <= 1e-9) & (np.linalg.norm(candidate, axis=-1, keepdims=True) > 1e-9)
+        front_raw = np.where(use, candidate, front_raw)
+        front_size = np.linalg.norm(front_raw, axis=-1, keepdims=True)
+    front = _unit(front_raw)
+    across = np.where(across_size > 1e-9, _unit(across), front)
     f2 = np.where(np.abs(dorsi2 - dorsi) > 1e-12, np.sin(dorsi2) * s + np.cos(dorsi2) * across, f)
     x[:, he] = _to(x[:, he], f, f2)
     x[:, to] = f = f2
@@ -206,8 +218,12 @@ def _arm(x, side, up, c_left, c_fwd, ent):
     w = x[:, wr]
     bend = np.arccos(np.clip(_dot(u, w), -1, 1))
     bend2 = np.minimum(bend, _limit(ent, "elbow", "flexion"))
-    ref = _unit(_flat(_to(c_fwd, -up, u), u))
     wp = _flat(w, u)
+    ref_raw = _flat(joint_angles._rotate_rest(-up, u, c_fwd), u)
+    ref_size = np.linalg.norm(ref_raw, axis=-1, keepdims=True)
+    wp_size = np.linalg.norm(wp, axis=-1, keepdims=True)
+    ref_raw = np.where((ref_size <= 1e-9) & (wp_size > 1e-9), wp, ref_raw)
+    ref = _unit(ref_raw)
     rot = -sign * np.arctan2(_dot(np.cross(ref, wp), u), _dot(ref, wp))     # + external
     # a turn the shoulder cannot reach goes to the nearer border along the circle; deep in that arc (a forearm read as bent backwards)
     # the elbow straightens, fully at the arc's middle, so the two borders meet and the forearm never flips from one to the other
@@ -218,7 +234,7 @@ def _arm(x, side, up, c_left, c_fwd, ent):
     back = np.where(beyond < half, -depth, depth)
     read = np.clip((bend / DEG - joint_angles.BENT + TURN_FADE) / TURN_FADE, 0, 1)     # the turn is read from BENT on
     rot2 = rot + read * back
-    bend2 = bend2 * (1 - read * np.clip((depth - STRAIGHTEN * half) / ((1 - STRAIGHTEN) * half), 0, 1))
+    bend2 = bend2 * (1 - read * np.clip((depth - STRAIGHTEN * half) / np.maximum((1 - STRAIGHTEN) * half, 1e-12), 0, 1))
     moved = (np.abs(bend2 - bend) > 1e-12) | (np.abs(rot2 - rot) > 1e-12)
     w2 = np.cos(bend2) * u + np.sin(bend2) * _turn(ref, u, -sign * rot2)
     x[:, wr] = np.where(moved, w2, w)

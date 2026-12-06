@@ -167,11 +167,20 @@ def apply(joints, positions, ph, bands, lengths, trust=None, skip=None, seen=Non
     present = ~np.isnan(out[:, 0, 0])
     keep = np.zeros(T) if trust is None else np.clip((np.nan_to_num(np.asarray(trust, float)) - FOOT_TRUST) / (1 - FOOT_TRUST), 0, 1)
     if seen is not None:
-        keep = np.maximum(keep, np.asarray(seen, float))
+        seen_by_side = seen if isinstance(seen, dict) else {side: seen for side in "lr"}
+    else:
+        seen_by_side = {}
     keep = _ease(keep, present, BLEND)
-    skip = np.zeros(T, bool) if skip is None else np.asarray(skip, bool)
-    uncross(out, ph, bands, lengths, present & ~skip)
+    keep_by_side = {}
     for side in "lr":
+        keep_by_side[side] = keep.copy()
+        if side in seen_by_side:
+            keep_by_side[side] = _ease(np.maximum(keep_by_side[side], np.asarray(seen_by_side[side], float)), present, BLEND)
+    skip = np.zeros(T, bool) if skip is None else np.asarray(skip, bool)
+    original = out.copy()
+    uncross(out, ph, bands, lengths, present & ~skip, keep_by_side)
+    for side in "lr":
+        keep_side = keep_by_side[side]
         p = ph[side]
         act = present & ~skip
         h = _smooth(np.where(act[:, None], heading(out, side), np.nan), SMOOTH)
@@ -190,7 +199,16 @@ def apply(joints, positions, ph, bands, lengths, trust=None, skip=None, seen=Non
                 else:
                     pitch[a:b] = -_mid("pushOff", band) * k
         contact = act & np.isin(p, ("landing", "stance", "pushOff", "none"))
-        old = out.copy()
+        # A stationary, already planted foot needs no phase correction. In particular,
+        # do not rotate a sound reading to the synthetic resting heading on every frame.
+        f = _unit(out[:, I[side + "Toe"]] - out[:, I[side + "Heel"]])
+        s = _unit(out[:, I[side + "Knee"]] - out[:, I[side + "Ankle"]])
+        dorsi = np.arcsin(np.clip(_dot(f, s)[:, 0], -1, 1))
+        desired = heading(out, side)
+        heading_ok = np.sum(_unit(f[:, :2]) * _unit(desired[:, :2]), axis=1) >= np.cos(2 * DEG)
+        planted = (p == "none") & (np.abs(dorsi) <= DORSI_KEEP) & (np.abs(f[:, 2]) <= np.sin(DEG)) & heading_ok
+        contact &= ~planted
+        old = original
         if contact.any():
             idx = np.flatnonzero(contact)
             sub = out[idx]
@@ -206,20 +224,21 @@ def apply(joints, positions, ph, bands, lengths, trust=None, skip=None, seen=Non
         swing = act & (p == "swing")
         for a, b in segments(swing, 1):
             _swing(out, side, a, b, h, lengths)
-        w = keep[:, None]
+        w = keep_side[:, None]
         for j in ("Knee", "Ankle", "Heel", "Toe"):
             k = I[side + j]
             out[:, k] = np.where(act[:, None], w * old[:, k] + (1 - w) * out[:, k], old[:, k])
         # the foot turns at most TURN per second: switches of phase or of the reading do not jump; a read foot keeps its reading
         a_, h_, t_ = (I[side + j] for j in ("Ankle", "Heel", "Toe"))
-        own = act & (keep < 1)
+        own = act & (keep_side < 1)
         heel = _limit_turn(_unit(out[:, h_] - out[:, a_]), own, TURN / fps)
         toe = _limit_turn(_unit(out[:, t_] - out[:, h_]), own, TURN / fps)
         out[own, h_] = out[own, a_] + heel[own] * lengths[side + "Heel"]
         out[own, t_] = out[own, h_] + toe[own] * lengths[side + "Toe"]
     # grounded as pose_limits.build does: the lowest point (its half thickness) on the grass; a heel down at landing or a toe down at
     # a push-off in the air lifts the body
-    changed = present & ~skip & (np.abs(np.nan_to_num(out - np.asarray(joints, float))) > 1e-9).any(axis=(1, 2))
+    read_foot = np.maximum(keep_by_side["l"], keep_by_side["r"]) >= 1
+    changed = present & ~skip & ~read_foot & (np.abs(np.nan_to_num(out - np.asarray(joints, float))) > 1e-9).any(axis=(1, 2))
     out[changed, :, 2] -= (out[changed, :, 2] - pose_limits.CLEARANCE).min(axis=1)[:, None]
     return out
 
@@ -253,7 +272,7 @@ def _ease(w, present, frames):
     return out
 
 
-def uncross(out, ph, bands, lengths, act):
+def uncross(out, ph, bands, lengths, act, keep=None):
     """Moves the ankles of a moving player apart where the left one lies right of the right one (in place); the knees follow."""
     _, left, _ = _frames(out)
     left = np.nan_to_num(_unit(left * np.array([1.0, 1.0, 0.0])))
@@ -265,8 +284,15 @@ def uncross(out, ph, bands, lengths, act):
     air = {s: ph[s] == "swing" for s in "lr"}
     share = {"l": np.where(air["l"] == air["r"], 0.5, air["l"].astype(float)), "r": None}
     share["r"] = 1.0 - share["l"]
+    if keep is not None:
+        free = {s: keep[s] < 1 for s in "lr"}
+        only_left, only_right = free["l"] & ~free["r"], free["r"] & ~free["l"]
+        share["l"] = np.where(only_left, 1.0, np.where(only_right, 0.0, share["l"]))
+        share["r"] = 1.0 - share["l"]
     for side, sign in (("l", 1.0), ("r", -1.0)):
         shift = need * share[side]
+        if keep is not None:
+            shift = np.where(keep[side] < 1, shift, 0.0)
         for a, b in segments(act, 1):
             c = np.concatenate([[0.0], np.cumsum(shift[a:b])])
             k = np.arange(b - a)

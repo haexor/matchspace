@@ -138,7 +138,8 @@ def lines(rep, count=10):
     if n.get("faults"):
         pf = p.get("faults") or {}
         out.append("visible faults (share of player-frames): " + ", ".join(
-            f"{rule.lower()} {(f'{pf[rule]:.1%} -> ') if rule in pf else ''}{share:.1%}" for rule, share in n["faults"].items()))
+            f"{rule.lower()} {(f'{pf[rule]:.1%} -> ') if rule in pf and pf[rule] is not None else ''}"
+            f"{'n/a' if share is None else f'{share:.1%}'}" for rule, share in n["faults"].items()))
     for name, ok, text in n["verdicts"]:
         out.append(f"natural body {name}: {'ok  ' if ok else 'miss'} {text}")
     return out
@@ -164,4 +165,5 @@ def build_line(counts) -> str:
     worst = f" ({counts['key']})" if counts["key"] else ""
     return (f"Joint range: {counts['frames']} player-frames beyond ({counts['share']:.2%}), largest {counts['largest']}°{worst}; "
             f"crouched in {crouch} of moving frames"
-            + "".join(f"; {rule.lower()} {share:.1%}" for rule, share in (counts.get("faults") or {}).items()))
+            + "".join(f"; {rule.lower()} {'n/a' if share is None else f'{share:.1%}'}"
+                     for rule, share in (counts.get("faults") or {}).items()))

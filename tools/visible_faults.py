@@ -96,7 +96,7 @@ def gliding(world, xy, here, fps, I):
     found, value = np.zeros((T, P), bool), np.zeros((T, P))
     label = np.full((T, P), "", dtype=object)
     for p in range(P):
-        if here[:, p].sum() < 2 * fps:
+        if not here[:, p].any():
             continue
         pos = np.where(here[:, p, None], xy[:, p], np.nan)
         grounded = np.where(here[:, p, None, None], world[:, p], np.nan)
@@ -140,8 +140,16 @@ def rules(meta, players, joints, xy, here, fps, I, presets, fit_joints=None):
 def counts(result) -> dict:
     """Shares of the three faults over the present player-frames of a tools/check_motion.check result (information for the report)."""
     here = result["present"]
-    total = max(int(here.sum()), 1)
-    return {rule: round(float((result["found"][rule] & here).sum() / total), 4) for rule in RULES if rule in result["found"]}
+    shares = {}
+    for rule in RULES:
+        if rule not in result["found"]:
+            continue
+        measured = here
+        if rule == "Arm in shirt":
+            measured = here & np.isfinite(result["values"][rule])
+        denominator = int(measured.sum())
+        shares[rule] = round(float((result["found"][rule] & measured).sum() / denominator), 4) if denominator else None
+    return shares
 
 
 def scene_shares(folder, ids, grounded, ground, present, fps, I) -> dict:
@@ -157,5 +165,11 @@ def scene_shares(folder, ids, grounded, ground, present, fps, I) -> dict:
         presets, fit_joints = None, None
     joints = np.where(present[..., None, None], grounded, 0.0)
     found = rules(meta, [by_id[i] for i in ids], joints, np.where(present[..., None], ground, 0.0), present, fps, I, presets, fit_joints)
-    total = max(int(present.sum()), 1)
-    return {rule: round(float((bad & present).sum() / total), 4) for rule, (bad, _, _) in found.items()}
+    shares = {}
+    for rule, (bad, value, _) in found.items():
+        measured = present
+        if rule == "Arm in shirt":
+            measured = present & np.isfinite(value)
+        denominator = int(measured.sum())
+        shares[rule] = round(float((bad & measured).sum() / denominator), 4) if denominator else None
+    return shares

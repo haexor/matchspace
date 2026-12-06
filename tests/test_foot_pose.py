@@ -145,6 +145,37 @@ class ApplyTest(unittest.TestCase):
         out = foot_pose.apply(self.joints, self.pos, self.ph, self.bands, LENGTHS, trust=trust)
         np.testing.assert_allclose(out, self.joints, atol=1e-9)
 
+    def test_trusted_reading_is_kept_when_the_ankles_cross(self):
+        joints, pos = walk()
+        joints[:, I["lAnkle"], 1] = joints[:, I["rAnkle"], 1] - 0.3
+        ph, bands = foot_pose.phases(joints, pos, FPS)
+        trust = np.ones(len(joints))
+        seen = {side: np.ones(len(joints), bool) for side in "lr"}
+        out = foot_pose.apply(joints, pos, ph, bands, LENGTHS, trust=trust, seen=seen)
+        np.testing.assert_allclose(out, joints, atol=1e-9)
+
+    def test_a_seen_foot_stays_put_while_the_unseen_foot_uncrosses(self):
+        joints, pos = walk()
+        _, left, _ = foot_pose._frames(joints)
+        joints[:, I["lAnkle"]] = joints[:, I["rAnkle"]] - left * 0.3
+        ph, bands = foot_pose.phases(joints, pos, FPS)
+        seen = {"l": np.ones(len(joints), bool), "r": np.zeros(len(joints), bool)}
+        out = foot_pose.apply(joints, pos, ph, bands, LENGTHS, seen=seen)
+        np.testing.assert_allclose(out[:, [I["lAnkle"], I["lHeel"], I["lToe"]]],
+                                   joints[:, [I["lAnkle"], I["lHeel"], I["lToe"]]], atol=1e-9)
+        _, left, _ = foot_pose._frames(out)
+        before = np.sum((joints[:, I["lAnkle"]] - joints[:, I["rAnkle"]]) * left, axis=1)
+        after = np.sum((out[:, I["lAnkle"]] - out[:, I["rAnkle"]]) * left, axis=1)
+        self.assertTrue(np.any(after > before + 1e-8))
+
+    def test_phase_compatible_planted_feet_are_not_displaced(self):
+        joints, pos = standing()
+        ph, bands = foot_pose.phases(joints, pos, FPS)
+        for side in "lr":
+            joints[:, I[side + "Toe"]] = joints[:, I[side + "Heel"]] + foot_pose.heading(joints, side) * LENGTHS[side + "Toe"]
+        out = foot_pose.apply(joints, pos, ph, bands, LENGTHS)
+        np.testing.assert_allclose(out, joints, atol=1e-9)
+
     def test_lying_players_keep_their_feet(self):
         skip = np.ones(len(self.joints), bool)
         out = foot_pose.apply(self.joints, self.pos, self.ph, self.bands, LENGTHS, skip=skip)

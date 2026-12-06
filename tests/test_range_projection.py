@@ -58,6 +58,40 @@ class ProjectTest(unittest.TestCase):
         np.testing.assert_allclose(lengths, 1.0, atol=1e-9)
         self.assertTrue(np.isnan(out[-1]).all())
 
+    def test_a_straight_leg_with_a_folded_foot_projects_to_finite_directions(self):
+        d = directions(helpers.standing(1)[0])
+        up = d[0, rp.I["neck"]]
+        for side in "lr":
+            d[0, rp.I[side + "Knee"]] = -up
+            d[0, rp.I[side + "Ankle"]] = up
+            d[0, rp.I[side + "Heel"]] = -up
+            d[0, rp.I[side + "Toe"]] = -up
+        out = rp.project(d, TABLE)
+        self.assertTrue(np.isfinite(out).all())
+        np.testing.assert_allclose(np.linalg.norm(out[0, 1:], axis=-1), 1.0, atol=1e-9)
+
+    def test_an_overhead_arm_uses_the_measurement_antiparallel_reference(self):
+        d = directions(helpers.standing(1)[0])
+        up = d[0, rp.I["neck"]]
+        left = rp._unit(rp._flat(d[0, rp.I["lShoulder"]] - d[0, rp.I["rShoulder"]], up))
+        fwd = np.cross(left, up)
+        d[0, rp.I["lElbow"]] = up
+        d[0, rp.I["lWrist"]] = np.cos(80 * rp.DEG) * up + np.sin(80 * rp.DEG) * fwd
+        self.assertTrue(np.allclose(joint_angles._rotate_rest(-up, up, fwd), -fwd))
+        joints = pose_limits.build(d, {k: 0.3 for k in rp.I if k != "pelvis"})
+        angles = joint_angles.angles(joints)
+        self.assertAlmostEqual(float(angles["shoulder.internalRotation.l"][0]), 180.0, delta=0.1)
+
+    def test_an_undefined_shoulder_turn_does_not_move_an_in_range_forearm(self):
+        d = directions(helpers.standing(1)[0])
+        up = d[:, rp.I["neck"]]
+        c_left = rp._unit(rp._flat(d[:, rp.I["lShoulder"]] - d[:, rp.I["rShoulder"]], up))
+        c_fwd = np.cross(c_left, up)
+        d[:, rp.I["lElbow"]] = c_fwd
+        d[:, rp.I["lWrist"]] = np.cos(80 * rp.DEG) * c_fwd + np.sin(80 * rp.DEG) * c_left
+        out = rp.project(d, TABLE)
+        np.testing.assert_allclose(out[:, rp.I["lWrist"]], d[:, rp.I["lWrist"]], atol=1e-9)
+
     def test_folded_toes_are_lifted_off_the_shin(self):
         pose = next(p for p in self.poses if "toes folded" in p["name"])
         d = rp.project(directions(pose["joints"]), TABLE)
