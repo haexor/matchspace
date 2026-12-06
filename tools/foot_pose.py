@@ -8,7 +8,8 @@ level and forward in the world whatever the shank did, which folded the toes ont
   off the ground is in `swing`; a player below walking pace stands (`none`).
 - `apply(joints, positions, phases, bands, lengths, ...)`: heel and toe by phase:
   - landing: toes up by the band's landing angle (the middle of the published range, tools/gait_nature.RANGES), flattening to the
-    ground by the end of the phase; the foot turns about the heel;
+    ground by the end of the phase; the foot turns about the ankle, so the landing leg stays as straight as it was (turning about the
+    heel lifted the ankle and bent the knee: more crouching on the demo scene) and the build grounds the heel;
   - stance and none: flat on the ground;
   - pushOff: the heel rises towards the band's push-off angle at lift-off, and at once wherever a flat foot would need more
     dorsiflexion than the range allows; the foot turns about the toe, the leg follows (tools/foot_planting.reach_leg);
@@ -135,16 +136,20 @@ def _smooth(v, frames):
 
 
 def _place_contact(out, side, h, pitch, pivot, lengths):
-    """Stance-side feet: the foot pitched about its pivot ("heel" or "toe" per frame) at the flat foot's contact; the leg follows."""
+    """Stance-side feet: the foot pitched about its pivot per frame: "toe" (push-off: the toe stays where the flat foot's toe is, the
+    leg follows) or "ankle" (landing: the leg stays straight as it lands, the toes go up and the build grounds the heel)."""
     A = out[:, I[side + "Ankle"]]
     heel0, toe0 = _foot(h, np.broadcast_to([0.0, 0.0, 1.0], h.shape), lengths, side)
     f, n_up = _pitched(h, pitch)
     heel, toe = _foot(f, n_up, lengths, side)
     point_heel = A + heel0
     point_toe = point_heel + toe0
-    target = np.where(pivot[:, None] == "toe", point_toe - toe - heel, point_heel - heel)
-    knee, ankle = foot_planting.reach_leg(out, side, target, lengths)
-    out[:, I[side + "Knee"]], out[:, I[side + "Ankle"]] = knee, ankle
+    target = np.where(pivot[:, None] == "toe", point_toe - toe - heel, A)
+    move = np.linalg.norm(target - A, axis=1) > 1e-4      # only where the foot turns about heel or toe: elsewhere the leg stays as it is
+    if move.any():
+        knee, ankle = foot_planting.reach_leg(out[move], side, target[move], lengths)
+        out[move, I[side + "Knee"]], out[move, I[side + "Ankle"]] = knee, ankle
+    ankle = out[:, I[side + "Ankle"]]
     out[:, I[side + "Heel"]] = ankle + heel
     out[:, I[side + "Toe"]] = ankle + heel + toe
     return f
@@ -174,7 +179,7 @@ def apply(joints, positions, ph, bands, lengths, trust=None, skip=None, seen=Non
                 k = (np.arange(b - a) + 1) / (b - a)
                 if name == "landing":
                     pitch[a:b] = _mid("landing", band) * (1 - k + 1 / (b - a))
-                    pivot[a:b] = "heel"
+                    pivot[a:b] = "ankle"
                 else:
                     pitch[a:b] = -_mid("pushOff", band) * k
         contact = act & np.isin(p, ("landing", "stance", "pushOff", "none"))
