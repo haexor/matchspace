@@ -19,14 +19,15 @@ Expected:
 ## 2. Baseline (US1)
 
 ```bash
-for s in veo-szene-nah-ki veo-szene-nah-foto veo-szene-722 veo-szene-705 veo-szene-nah2-ki veo-szene-4928-luft veo-szene-wurf-ki; do
+for s in veo-szene-nah-ki veo-szene-nah-ki/motion.023-steps veo-szene-nah-foto veo-szene-722 veo-szene-705 veo-szene-nah2-ki \
+         veo-szene-4928-luft veo-szene-wurf-ki; do
   .venv/bin/python tools/check_motion.py web/data/$s --listing 3 | sed -n '/Joint range/,$p'
-  .venv/bin/python tools/motion_report.py $s | sed -n '/Joint range/,$p'
 done
+.venv/bin/python tools/motion_report.py web/data/veo-szene-nah-ki | sed -n '/^joint range/,$p'
 ```
 
-The 023 US2 motion set aside (`web/data/veo-szene-nah-ki/motion.023-steps/`) is measured on a copy of the scene with that motion. The
-tasks name the steps.
+The 023 US2 motion set aside (`web/data/veo-szene-nah-ki/motion.023-steps/`) is a complete motion folder; the motion check reads it in
+place. The motion report needs the scene's body-model readings (`motion/raw.npz`).
 
 Expected (SC-002):
 - the 023 US2 motion shows the folded feet (about 20 % of feet) and more crouching than the current motion;

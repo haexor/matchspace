@@ -192,8 +192,11 @@ its own browser (`playwright install chromium`) and the graphics of the machine.
   smoothed just enough that nobody runs faster than 8.7 m/s or accelerates with more than 8 m/s². In the match of 2026-11-01,
   Veo's path previously reached up to 166 m/s.
 - `check_motion.py MATCH_DIR` counts frames with impossible movements (speed, acceleration, jumps,
-  bone lengths, joint limits, turn rate, floating, balance, arm in trunk) and names the worst spots with
-  player and second. `veo_scene.py` calls it at the end. Current state: scenes 0.5 % and 0.9 % of the player frames
+  bone lengths, joint limits, turn rate, floating, balance, body part in body part) and names the worst spots with
+  player and second. Feature 027 adds three rules: "Joint range" (any joint beyond the human range of the shared table
+  `web/app/lib/scene/joint-ranges.json`, listed per joint, direction and side), "Crouch" and "Gait range" (walking and
+  running against published gait norms per speed band, `tools/gait_nature.py`). The motion report prints the same as
+  "joint range" and "natural gait" sections. `veo_scene.py` calls it at the end. Current state: scenes 0.5 % and 0.9 % of the player frames
   with at least one violation (almost only balance at the start of the scene), whole match 1.2 %.
 - Pose (`pose_fit.py`): A camera measures where the joints are in the image, not the depth. For each player,
   the movement is therefore searched that lies on the detected joint points in the camera image (ViTPose,
