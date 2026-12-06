@@ -127,6 +127,9 @@ The worker leaves the same state as the page's thread (difference below 1 µm ov
 in the worker's answers up to 3.6 cm. The change of a normal exceeds a half turn at 289 of 587,065 point-answers (0.05 %, free points
 where the fabric folds); the computation is the one of US2.
 
+T031 remains open: the visual notes above do not record the owner's SC-006 verdict. T036 remains open: the measured 40 ms worker step
+exceeds the 33 ms frame interval at 30 Hz, so the one-frame latency requirement has not been met.
+
 Report with cloth on (`--cloth-report`, every player): verdict as in US2 (fail on SC-001 and SC-004). The poses have been corrected by
 feature 026 since, so the counts differ a little from US2: shorts through the shirt 6 frames off, 2 on (deepest 5.1 mm); points beyond the
 maximum distance 38 472, stretch over the limit 464 612.

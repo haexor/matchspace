@@ -209,7 +209,7 @@ the baseline.
   SC-001–SC-004 and SC-007.
 - [x] T030 [US2] Tune `_MAXDIST`, the back stop and the iterations within the research R4 ranges, if the report misses SC-003. Rebuild,
   rerun, and record each round in `checks.md`.
-- [x] T031 [US2] Write side-by-side clips (cloth off and on) of 3–4 players with stops, turns and kicks under `data/work/`, via
+- [ ] T031 [US2] Write side-by-side clips (cloth off and on) of 3–4 players with stops, turns and kicks under `data/work/`, via
   `--page compare --clip`. The owner judges them (SC-006); record the verdict in `checks.md`.
 - [x] T032 [US2] Open the PR for US2 with the numbers only, and rebuild the presets on main after merging.
 
@@ -237,7 +237,7 @@ player from the report.
   standard; all at high when offline rendering), and blend the others to bound. Wire it into the scene loop.
 - [x] T035 [US3] Measure the frame time with `--frame-time --headed --prime --windows 3` at standard and high with `cloth=1`, and with
   `cloth=0`. Record in `checks.md`.
-- [x] T036 [US3] Only if the cloth step time exceeds 8 ms per frame or SC-005 fails: move `cloth-world` into a Web Worker
+- [ ] T036 [US3] Only if the cloth step time exceeds 8 ms per frame or SC-005 fails: move `cloth-world` into a Web Worker
   (`web/app/lib/scene/cloth/cloth-worker.ts`). Bone matrices go in and cloth points come out as transferable buffers, with one frame of
   latency. Remeasure.
 - [x] T037 [US3] Record the cost per simulated player and an estimate for phones (×4 slower CPU) in `checks.md`. Open the PR for US3.
