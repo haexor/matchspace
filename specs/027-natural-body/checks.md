@@ -182,6 +182,43 @@ a violation or the range is wrong for arms in front of the body.
 
 ## Joint ranges (US2)
 
+Measured on 2026-12-06 on the demo scene only, as a candidate copy (`web/data/veo-szene-nah-ki-us2`, motion and meta copied, the
+rest linked; the demo itself is unchanged). To tell the change of US2 from the drift of the pipeline since the demo was built (its motion
+is afb008f), a control copy was rebuilt with the code of `main` (bbca8ff) from the same arguments (`web/data/veo-szene-nah-ki-main`).
+
+| Measure | Demo (afb008f) | Control (main) | US2 |
+|---|---|---|---|
+| Joint range: player-frames beyond the table | 8.8 % | 9.4 % | 0.4 % |
+| Joint range: largest excess | 32° | 86° | 16° |
+| Legs crossed | 0.6 % | 0.6 % | 0.1 % |
+| Arm in shirt | 17.8 % | 24.6 % | 0.0 % |
+| Gliding (player-frames) | 78.3 % | 78.2 % | 78.2 % |
+| Crouch (player-frames) | 300 | 299 | 373 |
+| Gait range (player-frames) | 3088 | 3108 | 3506 |
+| Older 14 rules broken | none | none | Balance 1 frame (0.30, at the limit), Body part in body part 1 frame (1.0 cm, at the tolerance) |
+| Standing feet slip, ankle (023 measure) | – | 0.15 m/s | 0.88 m/s |
+| Slip of the touching foot point (heel or toe below 2 cm, moving): median, share above 0.3 m/s | 1.12 m/s, 80 % | 1.12 m/s, 79 % | 1.13 m/s, 76 % |
+
+Reading:
+- The table holds: what is left beyond it (20 player-frames) comes from the 026 correction at the end of the build, which works with
+  differences and can push a pose back out (a foot turned in by 16° for 4 frames of opponent-1008, a knee overstretched by 5° for 6
+  frames of opponent-1002).
+- Arms no longer disappear in the shirt: the 026 correction keeps forearms and hands the garment's distance from the trunk
+  (`body_model.dressed`).
+- Gliding is unchanged: the foot point on the grass slides about 1.1 m/s in all three motions. The 023 measure watches the ankle, which
+  barely moved in the old motion while heel and toe turned under it; now the foot turns about heel and toe, the ankle moves with it and
+  the measure rises sixfold without the visible slide changing. The slide itself is US3.
+- Crouching rose by a quarter: the push-off lifts the heel about the toe, the ankle rises by up to 10 cm, and the hip, whose height
+  comes from the video, does not rise with it, so the knee bends (isolated on the control motion: 654 → 770 frames with both knees
+  beyond 30°, of them about 80 from the push-off; turning the landing foot about the heel instead of the ankle gave 794). A hip that
+  rises with the push-off belongs to the gait (US3).
+- Bone spin, neck: the first build broke them (a foot turning 85° in one frame where the reading switched; a head tilted 62°); the foot
+  now turns at most 1000°/s and the switch to a read foot is spread over ±3 frames; the head's whole tilt stays below 58°.
+
+Own look at the clip (own-5, 2.8–5.2 s, `data/work/natural-body/us2/01-demo-own-5.mp4`): no folded toes, feet along the running
+direction, the rear heel rises a little at push-off; forearms beside or slightly in front of the trunk, none in the shirt; no crossing;
+the gait still looks stiff (legs often nearly straight), and the slide does not show in stills but is in the numbers above.
+
 ## Gait (US3)
 
 ## Viewer (US4)
