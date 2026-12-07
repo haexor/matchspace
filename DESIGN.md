@@ -72,9 +72,9 @@ The font and weights are haex-ui's; MatchSpace adds none.
 | `ShadcnPopover` | a small panel from a button (camera look) | – | – | `@haex-space/ui` |
 | `ShadcnSonnerToaster` | the one toast outlet of the app | – | mounted once in `web/app/app.vue` | `@haex-space/ui` |
 | `TransportBar` | play, pause, seek, speed, frame step under a scene | – | keyboard: see section 6 | `web/app/components/viewer/TransportBar.vue` |
-| `SceneInfo` | title, loading text and source line over a scene | – | shows the loading state of the stage | `web/app/components/viewer/SceneInfo.vue` |
+| `SceneInfo` | title, loading text, source line and open-anyway action over the viewer scene | – | shows the loading state of the stage | `web/app/components/viewer/SceneInfo.vue` |
 | `QualityHint` | a standing hint when the page draws too slowly for its quality level | – | `role="status"`; not a toast | `web/app/components/QualityHint.vue` |
-| open-anyway hint | offering to open a scene whose data were refused as too large | – | the reason comes as a toast | [OPEN: does not exist yet as a component; to be added to `web/app/components/viewer/` and used by every stage page] |
+| open-anyway action | offering to open a scene whose data were refused as too large | – | the reason comes as a toast | [OPEN: currently embedded in `SceneInfo` for the viewer and duplicated on compare, player, squad and play; extract it as one shared component under `web/app/components/viewer/` and use it on every stage page] |
 
 Raw `<button>`, `<input>`, `<select>` and `<textarea>` MUST NOT appear outside the shared
 components, because the components above exist. `ShadcnButton` is used only inside haex-ui:
