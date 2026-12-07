@@ -1,16 +1,26 @@
 {
   "content_hashes": {
+    ".code-checks/check.py": "sha256:b8bc551ee14be2172e0fae203778da9e01835009234e6c6d78689db282f4889a",
     ".devshell/packages.nix": "sha256:4edbaf5b777827477780f629da1314f9151c4917e62e5cc453ec5dc4020cbf85",
     ".devshell/rust-toolchain.toml": "sha256:0550015b8dafb87595eef1c6c8ab7f90fc87305bf02e7c9e3e61a6a56132a073",
     ".envrc": "sha256:55e58863c9df0092aa5042028528d39b699b89bbe9462e78924ec5a7fd71e942",
     "flake.nix": "sha256:4f6bbf5e92a61f29c015c225b51673d1092dcee24807e63ce1e87b00fa7fc1bc"
   },
-  "generation_id": "g_20261206T234349Z_e3b0",
+  "generation_id": "g_20261207T071903Z_e3b0",
   "molecules": [
     {
       "id": "com.github.haexmas.atoms.ast-grep",
       "paths": [
         ".spaex/constitution.md"
+      ],
+      "revision": "2b006b978315362b84326777b45158c2b71f1e83",
+      "source": "https://github.com/haexmas/atoms"
+    },
+    {
+      "hook_status": "ok",
+      "id": "com.github.haexmas.atoms.code-checks",
+      "paths": [
+        ".code-checks/check.py"
       ],
       "revision": "2b006b978315362b84326777b45158c2b71f1e83",
       "source": "https://github.com/haexmas/atoms"
@@ -122,6 +132,13 @@
       "paths": [
         ".spaex/generated/nix-packages.json"
       ],
+      "revision": "2b006b978315362b84326777b45158c2b71f1e83",
+      "source": "https://github.com/haexmas/atoms"
+    },
+    {
+      "hook_status": "ok",
+      "id": "com.github.haexmas.atoms.plan-reuse",
+      "paths": [],
       "revision": "2b006b978315362b84326777b45158c2b71f1e83",
       "source": "https://github.com/haexmas/atoms"
     },
