@@ -273,7 +273,7 @@ players look human to the owner.
 - [X] T043 [US3] Run all tests; rebuild all real scenes (as T036–T037); record SC-003, SC-004, SC-005 and again SC-001, SC-006, SC-007,
   SC-010 in `checks.md`.
 - [X] T044 [US3] Clips under `data/work/natural-body/us3/` of walking, running, turning and kicking players (FR-014).
-- [ ] T045 [US3] Commit, push and open the US3 PR (numbers only); the owner judges before US4.
+- [X] T045 [US3] Commit, push and open the US3 PR (numbers only); the owner judges before US4. PR #83.
 
 **Checkpoint**: the gait measures in range; the owner no longer sees zombie-like walking (SC-009).
 
