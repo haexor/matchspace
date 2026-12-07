@@ -7,6 +7,7 @@ import { playerOptions } from '~/lib/player/roster'
 import type { PlayerOption } from '~/lib/player/roster'
 import type { LookSource } from '~/lib/player/status'
 import type { PlayerEntity } from '~/lib/scene/meta'
+import { addStudioLights, studioFloor } from '~/lib/scene/studio'
 import type { Avatar } from '~/lib/scene/template'
 import type { FrameCallback, Stage, StageStatus } from '~/composables/useThreeStage'
 
@@ -53,15 +54,9 @@ function placeCamera(camera: THREE.PerspectiveCamera, controls: OrbitControls, s
 }
 
 async function build({ renderer, scene, camera, onDispose }: Stage): Promise<FrameCallback> {
-  scene.background = new THREE.Color('#161c22')
-  scene.add(new THREE.HemisphereLight('#dfe9f5', '#27402a', 1.4))
-  const sun = new THREE.DirectionalLight('#fff3dd', 2.2)
+  const sun = addStudioLights(scene)
   sun.position.set(2.5, 4, 3)
-  sun.castShadow = true
-  scene.add(sun)
-  const floor = new THREE.Mesh(new THREE.CircleGeometry(1.4, 64), new THREE.MeshStandardMaterial({ color: '#2d5a34', roughness: 1 }))
-  floor.rotation.x = -Math.PI / 2
-  floor.receiveShadow = true
+  const floor = studioFloor(new THREE.CircleGeometry(1.4, 64))
   scene.add(floor)
   camera.position.set(0, 1.25, 3.6)
   const controls = new OrbitControls(camera, renderer.domElement)
