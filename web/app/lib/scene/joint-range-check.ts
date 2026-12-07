@@ -84,6 +84,10 @@ export interface JointRangeWorst {
   frame: number
 }
 
+interface JointRangeMaximum extends JointRangeWorst {
+  rawExcess: number
+}
+
 export interface JointRangeReport {
   tolerance: number
   /** Frames measured, and of them with any angle beyond its limit by more than the tolerance. */
@@ -97,7 +101,7 @@ export interface JointRangeReport {
 /** Collects the rule over the frames of one figure. */
 export function jointRangeCollector() {
   let frames = 0, violating = 0
-  const worst = new Map<string, JointRangeWorst>()
+  const worst = new Map<string, JointRangeMaximum>()
   return {
     /** The excesses of one frame (excessOf of both scopes). */
     add(frame: number, excess: Record<string, number>): void {
@@ -108,13 +112,15 @@ export function jointRangeCollector() {
         over = true
         const [joint, direction, side] = key.split('.') as [string, string, 'l' | 'r' | undefined]
         const known = worst.get(key)
-        if (!known || e > known.excess) worst.set(key, { joint, direction, side: side ?? null, excess: Math.round(e * 10) / 10, frame })
+        if (!known || e > known.rawExcess) worst.set(key, { joint, direction, side: side ?? null, rawExcess: e, excess: Math.round(e * 10) / 10, frame })
       }
       if (over) violating++
     },
     report(): JointRangeReport {
       return { tolerance: RANGE_TOLERANCE, frames, violating, share: frames ? violating / frames : 0,
-        worst: [...worst.values()].sort((a, b) => b.excess - a.excess).slice(0, 5) }
+        worst: [...worst.values()].sort((a, b) => b.rawExcess - a.rawExcess).slice(0, 5).map((entry) => ({
+          joint: entry.joint, direction: entry.direction, side: entry.side, excess: entry.excess, frame: entry.frame,
+        })) }
     },
   }
 }

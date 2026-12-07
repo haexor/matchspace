@@ -22,6 +22,8 @@ const ARM_BONE = /^(lowerarm|hand|thumb|index|middle|ring|pinky)(?:_\d+)?_([lr])
 export interface Profile {
   /** Lowest slice's bottom (m, rest y). */
   floor: number
+  /** Exact upper boundary (m, rest y); the final slice can extend beyond it. */
+  top: number
   /** Per slice: middle (x, z), the trunk bone (index into TRUNK_BONES) that moves most of its points, and per bin the outer radius (NaN: empty). */
   middle: Float64Array
   bone: Int8Array
@@ -57,13 +59,14 @@ export function trunkProfile(points: ArrayLike<number>, bones: ArrayLike<number>
     const k = s * BINS + binOf(dx, dz), r = Math.hypot(dx, dz)
     if (!(radius[k]! >= r)) radius[k] = r
   }
-  return { floor, middle, bone, radius }
+  return { floor, top, middle, bone, radius }
 }
 
 const binOf = (dx: number, dz: number) => Math.min(BINS - 1, Math.floor(((Math.atan2(dz, dx) / (2 * Math.PI)) + 0.5) * BINS))
 
 /** How deep a rest-pose point lies inside the profile (m, > 0 inside), when the slice it falls into is moved by `bone`; null when not. */
 export function depthIn(profile: Profile, x: number, y: number, z: number, bone: number): number | null {
+  if (y < profile.floor || y >= profile.top) return null
   const s = Math.floor((y - profile.floor) / SLICE)
   if (s < 0 || s >= profile.bone.length || profile.bone[s] !== bone) return null
   const dx = x - profile.middle[2 * s]!, dz = z - profile.middle[2 * s + 1]!

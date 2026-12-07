@@ -310,7 +310,7 @@ noise.
 - [X] T050 [US4] Create `web/app/lib/scene/joint-range-check.ts` and add the rule `jointRange` to `web/app/lib/scene/figure-check.ts`
   (384 lines; the rule's logic stays in the new file).
 - [X] T051 [US4] Let `tools/viewer_shot.py --penetration` write `jointRange` into its JSON and print its line, as for the other rules.
-- [X] T052 [US4] Run the tests and lint (`vitest run`, `eslint`, `vue-tsc` in `nix develop`); measure SC-008 on the rebuilt scenes and the
+- [ ] T052 [US4] Run the tests and lint (`vitest run`, `eslint`, `vue-tsc` in `nix develop`); measure SC-008 on the rebuilt scenes and the
   frame time before and after (`--frame-time --headed --prime`, outside the devShell); record both in `checks.md`.
 - [X] T053 [US4] Clips of hands and heads under `data/work/natural-body/us4/`; commit, push and open the US4 PR (numbers only).
 
