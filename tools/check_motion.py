@@ -29,6 +29,8 @@ Counted are frames per player in which a rule is violated:
     Legs crossed   moving, with the left ankle more than 5 cm right of the right ankle (tools/visible_faults.py)
     Arm in shirt   a forearm or hand more than 1 cm inside the shirt or shorts over the trunk (body model plus garment)
     Gliding        a foot stands more than 10 percentage points less or more of the time than people do at that pace
+    Leg sideways   moving, a thigh more than 20° out to the side or in, or a bent knee bending in a plane turned more than 30° from the
+                   trunk's forward plane (seen from above the legs swing sideways)
 
 Usage:
     .venv/bin/python tools/check_motion.py MATCH_DIR [START_S END_S] [--listing N] [--presets PRESETS.json]

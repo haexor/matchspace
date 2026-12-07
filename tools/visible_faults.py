@@ -10,6 +10,9 @@
   more than 10 percentage points less or more of the time than the general gait figure (EXPECTED_PLANTED: walking 60 %, jogging 38 %,
   sprinting 27 %). The player's moving frames (slip) or the frames in that band count. Value: the slip in cm/s or the gap in percentage
   points, whichever is larger.
+- Leg sideways: seen from above the legs swing sideways instead of forward (the owner on the US3 clips): while moving, a thigh stands
+  more than SPREAD out to the side or in across the body, or a knee bent more than BENT bends in a plane turned more than PLANE from the
+  trunk's forward plane. Value: the larger excess in degrees (thigh angle or plane turn).
 
 `rules(...)` returns {rule: (found (T, P) bool, value (T, P), label (T, P) or None)} for tools/check_motion.py; `counts(...)` the shares
 for the motion report. Tests: tests/test_visible_faults.py.
@@ -26,8 +29,11 @@ import joint_angles  # noqa: E402
 import json  # noqa: E402
 import self_collision  # noqa: E402
 
-RULES = ("Legs crossed", "Arm in shirt", "Gliding")
+RULES = ("Legs crossed", "Arm in shirt", "Gliding", "Leg sideways")
 CROSS = 0.05                     # m: ankles crossed by more than this
+SPREAD = 20.0                    # degrees a moving thigh stands out to the side or in across (running and walking: within about ±10°)
+PLANE = 30.0                     # degrees a bent knee's plane turns away from the trunk's forward plane
+BENT = 25.0                      # degrees of knee bend from which the plane is defined
 SLIP = 0.05                      # m/s: median slip of standing feet (specs/023-gait-and-contact SC-003)
 # The garment over each trunk part at template scale (m): its distance from the skin plus its thickness (tools/template_garments.py PAD and
 # THICKNESS; tests/test_visible_faults.py reads them from there). The shirt covers chest and waist, the shorts the pelvis.
@@ -45,6 +51,35 @@ def legs_crossed(joints, moving):
     with np.errstate(invalid="ignore"):
         cross = np.where(np.isfinite(gap), -gap, 0.0)
         return moving & (cross > CROSS), np.maximum(cross, 0.0) * 100
+
+
+def leg_sideways(joints, moving):
+    """Legs swinging sideways: joints (T, P, 20, 3) or (T, 20, 3), moving bool of the same leading shape. Returns (found, degrees,
+    label)."""
+    from synth_poses import I
+    up, left, fwd, _, _ = joint_angles.frames(joints)
+    worst = np.zeros(moving.shape)
+    label = np.full(moving.shape, "", dtype=object)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        for side, sign in (("l", 1.0), ("r", -1.0)):
+            hip, knee, ankle = (joints[..., I[side + n], :] for n in ("Hip", "Knee", "Ankle"))
+            t = knee - hip
+            t = t / np.linalg.norm(t, axis=-1, keepdims=True)
+            sk = ankle - knee
+            sk = sk / np.linalg.norm(sk, axis=-1, keepdims=True)
+            spread = np.degrees(np.arcsin(np.clip(np.abs((t * left).sum(-1)), 0, 1)))
+            spread = np.nan_to_num(spread)
+            hinge = np.cross(t, sk)
+            hinge = hinge / np.linalg.norm(hinge, axis=-1, keepdims=True)
+            bent = np.degrees(np.arccos(np.clip((t * sk).sum(-1), -1, 1)))
+            turn = np.where(np.nan_to_num(bent) > BENT, np.degrees(np.arcsin(np.clip(np.abs((hinge * fwd).sum(-1)), 0, 1))), 0.0)
+            turn = np.nan_to_num(turn)
+            for value, limit, what in ((spread, SPREAD, "thigh out"), (turn, PLANE, "knee plane")):
+                excess = value - limit
+                take = moving & (excess > 0) & (excess > worst)
+                worst = np.where(take, excess, worst)
+                label = np.where(take, f"{side} {what}", label)
+    return moving & (worst > 0), worst, label
 
 
 def arm_depths(model, joints, k):
@@ -126,7 +161,7 @@ def gliding(world, xy, here, fps, I):
 
 
 def rules(meta, players, joints, xy, here, fps, I, presets, fit_joints=None):
-    """{rule: (found, value, label)} of the three faults; joints grounded (T, P, 20, 3), xy ground positions (T, P, 2)."""
+    """{rule: (found, value, label)} of the faults; joints grounded (T, P, 20, 3), xy ground positions (T, P, 2)."""
     with np.errstate(invalid="ignore"):
         step = np.linalg.norm(np.gradient(np.where(here[..., None], xy, np.nan), axis=0), axis=2) * fps
     moving = here & (np.nan_to_num(step) >= gm.MOVING)
@@ -134,11 +169,12 @@ def rules(meta, players, joints, xy, here, fps, I, presets, fit_joints=None):
     if presets:
         out["Arm in shirt"] = arm_in_shirt(meta, players, joints, here, presets, fit_joints)
     out["Gliding"] = gliding(joints, xy, here, fps, I)
+    out["Leg sideways"] = leg_sideways(np.where(here[..., None, None], joints, np.nan), moving)
     return out
 
 
 def counts(result) -> dict:
-    """Shares of the three faults over the present player-frames of a tools/check_motion.check result (information for the report)."""
+    """Shares of the faults over the present player-frames of a tools/check_motion.check result (information for the report)."""
     here = result["present"]
     shares = {}
     for rule in RULES:
@@ -153,7 +189,7 @@ def counts(result) -> dict:
 
 
 def scene_shares(folder, ids, grounded, ground, present, fps, I) -> dict:
-    """Shares of the three faults over the present player-frames of the motion in `folder` (the motion report's section)."""
+    """Shares of the faults over the present player-frames of the motion in `folder` (the motion report's section)."""
     meta = json.loads((Path(folder) / "meta.json").read_text())
     by_id = {e["id"]: e for e in meta["entities"]}
     try:
