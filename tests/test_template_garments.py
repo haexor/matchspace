@@ -12,6 +12,7 @@ for name in ("bpy", "bmesh", "mathutils"):      # template_garments runs inside 
         if name == "mathutils":
             sys.modules[name].Matrix = sys.modules[name].Vector = object
 import template_garments as tg
+import template_profile
 
 
 def box(half_x, half_y, top, step=0.02):
@@ -58,7 +59,7 @@ class ShortsProfileTest(unittest.TestCase):
         row = int(np.argmin(np.abs(zs - 0.75)))
         angles = np.linspace(0.0, 2 * np.pi, radius.shape[1], endpoint=False)
         reach = (centres[row, 0] + radius[row] * np.cos(angles)).max()
-        self.assertGreaterEqual(reach, half + tg.PAD["shorts"] - tg.PROFILE_SLACK - 1e-3)
+        self.assertGreaterEqual(reach, half + tg.PAD["shorts"] - template_profile.PROFILE_SLACK - 1e-3)
 
 
 class ElbowPadTest(unittest.TestCase):
