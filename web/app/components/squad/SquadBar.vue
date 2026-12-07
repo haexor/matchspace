@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import StageBar from '~/components/layout/StageBar.vue'
+import ThemeSwitch from '~/components/ThemeSwitch.vue'
 import type { Figure } from '~/lib/query'
 
 /** The controls of the squad page: scene, turntables, back view, body model and face layer. The scene is applied on Enter. */
@@ -49,5 +50,6 @@ function applyScene() {
     </ShadcnLabel>
     <UiButton size="sm" variant="outline" @click="emit('origins')">{{ t('squad.origins.button') }}</UiButton>
     <span v-if="count !== null" class="ml-auto text-xs text-muted-foreground">{{ t('squad.count', { count }, count) }}</span>
+    <ThemeSwitch :class="{ 'ml-auto': count === null }" />
   </StageBar>
 </template>

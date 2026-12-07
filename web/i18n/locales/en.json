@@ -1,4 +1,7 @@
 {
+  "theme": {
+    "dark": "Dark"
+  },
   "common": {
     "loading": "Loading …",
     "figure": "Figure",

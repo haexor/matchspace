@@ -5,7 +5,8 @@ import type { Track } from '~/lib/scene/track'
 import type { useSceneAssets } from '~/composables/useSceneAssets'
 
 /** Title, standing state and help text over the scene: the loading text while the scene loads, then the source, rate,
- *  pitch size and where the body poses come from. A refused scene shows the "open anyway" button (the reason is a toast). */
+ *  pitch size and where the body poses come from. A refused scene shows the "open anyway" button (the reason is a toast).
+ *  The text stands straight on the scene, which is dark in both themes, so it takes the dark tokens (class `dark`). */
 const props = defineProps<{
   track: Track | null
   status: StageStatus
@@ -37,7 +38,7 @@ const info = computed(() => {
 </script>
 
 <template>
-  <div class="pointer-events-none absolute inset-x-3 top-2.5 flex items-start justify-between gap-4 [text-shadow:0_1px_3px_#000]">
+  <div class="dark pointer-events-none absolute inset-x-3 top-2.5 flex text-foreground items-start justify-between gap-4 [text-shadow:0_1px_3px_#000]">
     <div>
       <b class="text-base tracking-[0.04em]">{{ t('viewer.brand') }}</b>
       <p class="opacity-85">

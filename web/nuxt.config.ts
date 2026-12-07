@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url'
 import tailwindcss from '@tailwindcss/vite'
+import { THEME_HEAD_SCRIPT } from './app/lib/theme'
 
 const local = (path: string) => fileURLToPath(new URL(path, import.meta.url))
 
@@ -12,7 +13,8 @@ export default defineNuxtConfig({
   devServer: { host: '127.0.0.1', port: 8765 }, // the documented viewer links keep working (IPv4: localhost may resolve to ::1)
   css: ['~/assets/css/main.css'],
   build: { transpile: ['reka-ui'] },
-  app: { head: { htmlAttrs: { class: 'dark' } } },
+  // the theme class on <html> comes from the stored choice before the first paint (light or dark, DESIGN.md section 1)
+  app: { head: { script: [{ innerHTML: THEME_HEAD_SCRIPT }] } },
   experimental: { appManifest: false }, // no /_nuxt/builds/* requests
   // the scene data (gigabytes) and models are served next to the app, never scanned or copied into the build
   ignore: ['data/**', 'models/**'],

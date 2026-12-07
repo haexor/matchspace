@@ -2,6 +2,7 @@
 import OpenAnyway from '~/components/viewer/OpenAnyway.vue'
 import StageLayout from '~/components/layout/StageLayout.vue'
 import StageBar from '~/components/layout/StageBar.vue'
+import ThemeSwitch from '~/components/ThemeSwitch.vue'
 import { parsePlayQuery } from '~/lib/query'
 import { pickPlayer } from '~/lib/player/roster'
 import type { PlayerOption } from '~/lib/player/roster'
@@ -75,6 +76,7 @@ function release() {
       </NuxtLink>
       <OpenAnyway :assets="assets" />
       <span class="ml-auto text-xs text-muted-foreground">{{ status }}</span>
+      <ThemeSwitch />
     </StageBar>
   </StageLayout>
 </template>
