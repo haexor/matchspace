@@ -71,6 +71,16 @@ class PoseResult:
 GAP_SECONDS = 1.5   # s: gaps of the body-model pose (occluded player) up to this length are bridged between the neighbouring frames
 
 
+def relative_to_stored(joint_pos, pos, scale):
+    """Joints (T, 20, 3) relative to the ground position as tracks.bin stores it (rounded to `scale` m, tools/scene_output.py): the
+    rounding goes into the joints, so a joint keeps its computed place on the pitch instead of shaking by up to half a unit from frame
+    to frame (a standing foot seemed to slide by about 0.13 m/s at 1 cm, 027 US3)."""
+    stored = np.round(pos / scale) * scale
+    out = joint_pos.copy()
+    out[:, :, :2] += (pos - stored)[:, None, :]
+    return out
+
+
 def load_body(run):
     """Result of the body model (DETECTIONS.json.body.npz from tools/veo_body.py) or None."""
     path = Path(str(run.det_path) + ".body.npz")
@@ -228,6 +238,7 @@ def fit_poses(run, observed, smooth, joints, floor, game) -> PoseResult:
         result.slip_before += before
         result.slip_after += after
         result.slip_frames += count
+        joint_pos = relative_to_stored(joint_pos, pos, game.tscale)
         values = np.where(np.isnan(joint_pos), MISSING, np.clip(np.round(np.nan_to_num(joint_pos) / POSE_SCALE), -32767, 32767)).astype(np.int64)
         for of in np.flatnonzero(present):
             o = (of * len(slots) + slot) * J * 3
