@@ -75,7 +75,7 @@ class NatureRulesTest(unittest.TestCase):
 
     def test_the_new_rules_follow_body_part_in_body_part(self):
         rules = list(check_motion.RULES)
-        self.assertEqual(rules[rules.index("Body part in body part") + 1:], ["Joint range", "Crouch", "Gait range", "Legs crossed", "Arm in shirt", "Gliding"])
+        self.assertEqual(rules[rules.index("Body part in body part") + 1:], ["Joint range", "Crouch", "Gait range", "Legs crossed", "Arm in shirt", "Gliding", "Leg sideways"])
 
 
 if __name__ == "__main__":
