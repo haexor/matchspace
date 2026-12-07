@@ -6,7 +6,9 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js'
 import type { Layer } from '~/lib/query'
 import { fabricMaterial, skinMaterial, withKnitUv } from './fabric'
 import { addThickness, withSkinLight } from './skin-light'
-import { bootMaterial, collarBand, garmentUv, withCollarBand } from './garments.js'
+import { collarBand, withCollarBand } from './collar.js'
+import { garmentUv } from './garment-uv.js'
+import { bootMaterial } from './garments.js'
 import { tuckUnder } from './garment-tuck'
 import { attachCloth, isClothNode } from './cloth/cloth-figure'
 import { CREASE_BONES, CREASE_JOINTS, creaseAttribute, jointBends, withCreases } from './creases'
@@ -280,7 +282,7 @@ async function loadPreset(name: string, url: string, physical: boolean, { useShe
 
   // physical (fx=1): knitted fabric with stitch relief and sheen (fabric.ts); otherwise plain cloth
   const cloth = (colour: THREE.ColorRepresentation) => (physical ? fabricMaterial({ color: colour }) : new THREE.MeshStandardMaterial({ color: colour, roughness: 0.85, metalness: 0 }))
-  // Where the kit sheet lies on the garments (garments.js): the sleeve from the shoulder joint over half the upper arm, as tools/template_garments.py cuts it;
+  // Where the kit sheet lies on the garments (garment-uv.js): the sleeve from the shoulder joint over half the upper arm, as tools/template_garments.py cuts it;
   // the long sleeve (Garment_shirtLong) down to 4 mm before the wrist joint, where the build ends it
   type SleeveBox = { from: THREE.Vector3, dir: THREE.Vector3, length: number }
   const sleeve: Record<string, SleeveBox> = {}, sleeveLong: Record<string, SleeveBox> = {}
@@ -305,7 +307,7 @@ async function loadPreset(name: string, url: string, physical: boolean, { useShe
     if (!g) {
       g = source.index ? source.toNonIndexed() : source.clone()
       const ctx = sheetCtxOf[name] ?? sheetCtx
-      // the shirt's collar: the rib of the sheet as a band along the neck opening (garments.js collarBand), the torso mapping below it
+      // the shirt's collar: the rib of the sheet as a band along the neck opening (collar.js collarBand), the torso mapping below it
       const band = SHEET[name] === 'shirt' ? collarBand(g, kit, ctx) : null
       g.setAttribute('uv', new THREE.BufferAttribute(garmentUv(SHEET[name]!, g, kit, { ...ctx, collar: band }), 2))
       if (band) {

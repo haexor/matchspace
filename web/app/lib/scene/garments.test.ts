@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
-import { collarBand, columnTop, garmentUv, neckOpening, profileAt, sheetSides, sheetTop } from './garments.js'
+import { collarBand, neckOpening } from './collar.js'
+import { columnTop, garmentUv, profileAt, sheetSides, sheetTop } from './garment-uv.js'
 
 /** Non-indexed triangles from corner lists [x, y, z][] with normals all pointing along `normal`. */
 function geometry(triangles: number[][][], normal: number[]) {
