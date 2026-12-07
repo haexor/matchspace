@@ -106,18 +106,20 @@ def _frames(joints):
 
 
 def heading(joints, side):
-    """Direction (T, 3, horizontal) the foot points: the knee's bending plane, the trunk's forward where the knee is nearly straight,
-    turned out by FOOT_OUT."""
+    """Direction (T, 3, horizontal) the foot points: across the knee's hinge axis, which stays level however far the knee bends (the
+    thigh's part normal to the shank turns vertical, then backwards, once a running shank lies level behind the thigh), the trunk's
+    forward where the knee is nearly straight or bent the wrong way, turned out by FOOT_OUT."""
     up, left, fwd = _frames(joints)
     sign = 1.0 if side == "l" else -1.0
     t = _unit(joints[:, I[side + "Knee"]] - joints[:, I[side + "Hip"]])
     sk = _unit(joints[:, I[side + "Ankle"]] - joints[:, I[side + "Knee"]])
-    front = t - _dot(t, sk) * sk
     bend = np.arccos(np.clip(_dot(t, sk), -1, 1))
-    w = np.clip((bend - 10 * DEG) / (20 * DEG), 0, 1)
     flat = lambda v: _unit(v * np.array([1.0, 1.0, 0.0]))  # noqa: E731
-    h = _unit(w * flat(_unit(front)) + (1 - w) * flat(fwd))
-    h = np.where(np.isfinite(h), h, flat(fwd))
+    ahead = flat(fwd)
+    across = flat(np.cross(np.cross(t, sk), np.array([0.0, 0.0, 1.0])))
+    w = np.clip((bend - 10 * DEG) / (20 * DEG), 0, 1) * (_dot(across, ahead) > 0)
+    h = _unit(np.nan_to_num(w * across) + (1 - w) * ahead)
+    h = np.where(np.isfinite(h), h, ahead)
     away = flat(sign * left)
     return _unit(np.cos(FOOT_OUT) * h + np.sin(FOOT_OUT) * away)
 
@@ -398,7 +400,13 @@ def _swing(out, side, a, b, h, lengths, clear=0.0, down=None):
     def put(target):
         seg = out[a:b]
         s = _unit(seg[:, I[side + "Knee"]] - seg[:, I[side + "Ankle"]])
-        front = _unit(h[a:b] - _dot(h[a:b], s) * s)
+        # square to the shank, across the heading's level side axis: h's part normal to the shank vanished, and its direction spun, once
+        # a running shank lay level along the heading
+        side_axis = _unit(np.cross(np.array([0.0, 0.0, 1.0]), h[a:b]))
+        front = np.cross(side_axis, s)
+        fallback = np.cross(np.array([0.0, 0.0, 1.0]), s)
+        fallback = np.where((np.linalg.norm(fallback, axis=1) < 1e-8)[:, None], np.cross(np.array([1.0, 0.0, 0.0]), s), fallback)
+        front = _unit(np.where((np.linalg.norm(front, axis=1) < 1e-8)[:, None], fallback, front))
         ankle = seg[:, I[side + "Ankle"]]
         for _ in range(3):
             f = np.sin(target)[:, None] * s + np.cos(target)[:, None] * front

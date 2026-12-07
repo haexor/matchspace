@@ -274,6 +274,13 @@ players look human to the owner.
   SC-010 in `checks.md`.
 - [X] T044 [US3] Clips under `data/work/natural-body/us3/` of walking, running, turning and kicking players (FR-014).
 - [X] T045 [US3] Commit, push and open the US3 PR (numbers only); the owner judges before US4. PR #83.
+- [X] T045a [US3] From the owner's look at PR #83 (the legs move unnaturally seen from above; the arms still dip into the trunk; the
+  video of clip 11 is too poor to judge its upper body): measure the legs from above with the rule `Leg sideways`
+  (`tools/visible_faults.py`: a moving thigh more than 20° out, a bent knee's hinge more than 30° off the trunk's forward plane); a
+  moving thigh stays within 10° of the hips' forward plane and the knee bends in it (`gait_shape.leg_plane`); a jogging or faster body
+  faces within 20° of its path (`gait_shape.face_travel`); the foot points across the knee's hinge axis and a swinging foot stands
+  square to the shank (`foot_pose`); a re-solved knee keeps the sideways turn read from the pose only where the pose shows one
+  (`foot_planting.reach_leg`). Rebuild all real scenes and record the numbers in `checks.md` ("Seen from above").
 
 **Checkpoint**: the gait measures in range; the owner no longer sees zombie-like walking (SC-009).
 

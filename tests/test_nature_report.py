@@ -105,7 +105,7 @@ class NatureReportTest(unittest.TestCase):
         self.assertEqual(counts["key"], "ankle.dorsiflexion.l")
         self.assertGreater(counts["frames"], 0)
         self.assertRegex(nature_report.build_line(counts), r"^Joint range: \d+ player-frames beyond \(\d+\.\d\d%\), largest [\d.]+° "
-                                                           r"\(ankle\.dorsiflexion\.l\); crouched in [\d.]+% of moving frames; legs crossed [\d.]+%; arm in shirt [\d.]+%; gliding [\d.]+%$")
+                                                           r"\(ankle\.dorsiflexion\.l\); crouched in [\d.]+% of moving frames; legs crossed [\d.]+%; arm in shirt [\d.]+%; gliding [\d.]+%; leg sideways [\d.]+%$")
 
 
 if __name__ == "__main__":
