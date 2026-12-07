@@ -3,6 +3,9 @@
 import * as THREE from 'three'
 import { clearArm, skullFromPoints } from './head-clearance'
 import type { Skull } from './head-clearance'
+import { FOREARM_SHARE, handRoll } from './hand-pose'
+import { trunkClearer } from './trunk-clearance'
+import type { TrunkShape } from './trunk-clearance'
 
 // name in the program -> bone of the model
 export const BONE = { Hips: 'pelvis', Spine: 'spine_01', Spine1: 'spine_02', Spine2: 'spine_03', Neck: 'neck_01', Head: 'Head',
@@ -38,6 +41,8 @@ export interface AttachOptions {
   skull?: Skull | null
   /** Scale of the head bone for a player k times the size of the model. */
   headScale?: (k: number) => number
+  /** From trunkShape of the template, or null: forearms and hands are not kept out of the drawn trunk. */
+  trunk?: TrunkShape | null
 }
 
 export interface PoseDriver {
@@ -54,6 +59,8 @@ const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3
 const REST_DROOP = 18 * Math.PI / 180   // how far the data's shoulder joints hang below the base of the neck at rest (tools/pose_limits.py)
 const LIFT = [-12 * Math.PI / 180, 25 * Math.PI / 180] as const   // clavicle lowered / raised at most (as the data's range)
 const Y = new THREE.Vector3(0, 1, 0), lifted = new THREE.Quaternion()
+const PALM = new THREE.Vector3(0, -1, 0)   // the template's palms face down in its T-pose
+const u1 = new THREE.Vector3(), u2 = new THREE.Vector3(), u3 = new THREE.Vector3(), u4 = new THREE.Vector3(), rolled = new THREE.Quaternion()
 
 /** Lift of the clavicle (radians, positive = shoulder raised) from the data's shoulder joint below the neck, against the chest's up. */
 export function clavicleLift(neck: THREE.Vector3, shoulder: THREE.Vector3, chestUp: THREE.Vector3): number {
@@ -82,6 +89,19 @@ function swing(parentDelta: THREE.Quaternion, restDir: THREE.Vector3, target: TH
   v1.copy(restDir).applyQuaternion(parentDelta)
   return out.setFromUnitVectors(v1, target).multiply(parentDelta)
 }
+
+/** No overstretched elbow (joint-ranges.json elbow.extension): of the forearm's direction `fore`, the part bending it behind the line of
+ *  the upper arm `upper` (against the upper arm's front, the model's forward axis turned by `arm`) is dropped. A nearly straight arm's
+ *  bend is too small for twist() to turn the upper arm to it, so the data's slight bend the other way would show. */
+export function straightElbow(arm: THREE.Quaternion, upper: THREE.Vector3, fore: THREE.Vector3): void {
+  e1.copy(FORWARD).applyQuaternion(arm)
+  e1.addScaledVector(upper, -e1.dot(upper))
+  if (e1.lengthSq() < 1e-12) return
+  e1.normalize()
+  const back = fore.dot(e1)
+  if (back < 0) fore.addScaledVector(e1, -back).normalize()
+}
+const e1 = new THREE.Vector3()
 
 /** Rotates delta about axis until the model axis ref points in the direction bend (bend plane of knee or elbow). */
 function twist(delta: THREE.Quaternion, axis: THREE.Vector3, ref: THREE.Vector3, joint: THREE.Vector3, a: THREE.Vector3, b: THREE.Vector3): void {
@@ -170,7 +190,7 @@ export function poseDriver(template: THREE.Object3D): PoseDriver {
 
   return {
     rest, restDir, shoulderY, shoulderHalf,
-    attach(model, root, { skull = null, headScale = () => 1 } = {}) {
+    attach(model, root, { skull = null, headScale = () => 1, trunk = null } = {}) {
       const bones: Record<string, THREE.Object3D> = {}
       for (const name of DRIVEN) bones[name] = model.getObjectByName(BONE[name])!
       const delta: Record<string, THREE.Quaternion> = Object.fromEntries(DRIVEN.map((n) => [n, new THREE.Quaternion()]))
@@ -205,10 +225,22 @@ export function poseDriver(template: THREE.Object3D): PoseDriver {
       }
 
       const at = (P: readonly THREE.Vector3[], J: JointIndex, name: string) => P[J[name]!]!
+      const hipLine = new THREE.Vector3()
+
+      /** Hand and forearm turned about the forearm to the relaxed hand of hand-pose.ts (after the forearm's swing; the hand copies it). */
+      function turnHand(side: string, shoulder: THREE.Vector3, elbow: THREE.Vector3, wrist: THREE.Vector3) {
+        u1.subVectors(elbow, shoulder).normalize()
+        u2.subVectors(wrist, elbow).normalize()
+        u3.copy(PALM).applyQuaternion(delta[side + 'ForeArm']!)
+        const roll = handRoll(side === 'Left' ? 1 : -1, u1, u2, hipLine, u3)
+        delta[side + 'Hand']!.copy(delta[side + 'ForeArm']!).premultiply(rolled.setFromAxisAngle(u2, roll))
+        delta[side + 'ForeArm']!.premultiply(rolled.setFromAxisAngle(u4.copy(u2), roll * FOREARM_SHARE))
+      }
 
       /** P: joint positions (THREE.Vector3, world coordinates), J: name -> index. */
       function setPose(P: readonly THREE.Vector3[], J: JointIndex) {
         if (!fitted) fit(P, J)
+        hipLine.subVectors(at(P, J, 'lHip'), at(P, J, 'rHip'))
         up.subVectors(at(P, J, 'neck'), at(P, J, 'pelvis'))
         frame(left.subVectors(at(P, J, 'lHip'), at(P, J, 'rHip')), up, 'left', hipsQ)
         // chest along the shoulder line: a dropped or raised shoulder tilts the chest against the pelvis, the spine bends between them
@@ -242,8 +274,9 @@ export function poseDriver(template: THREE.Object3D): PoseDriver {
           swing(delta[side + 'Shoulder']!, restDir[side + 'Arm']!, target, delta[side + 'Arm']!)
           twist(delta[side + 'Arm']!, v4.copy(target), BACK, elbow, shoulder, wrist)
           target.subVectors(wrist, elbow).normalize()
+          straightElbow(delta[side + 'Arm']!, v4.subVectors(elbow, shoulder).normalize(), target)
           swing(delta[side + 'Arm']!, restDir[side + 'ForeArm']!, target, delta[side + 'ForeArm']!)
-          delta[side + 'Hand']!.copy(delta[side + 'ForeArm']!)
+          turnHand(side, shoulder, elbow, v3.copy(elbow).addScaledVector(target, wrist.distanceTo(elbow)))
         }
         for (const name of DRIVEN) {
           world[name]!.multiplyQuaternions(delta[name]!, R(name).q)
@@ -254,7 +287,24 @@ export function poseDriver(template: THREE.Object3D): PoseDriver {
         origin.addVectors(at(P, J, 'lHip'), at(P, J, 'rHip')).multiplyScalar(0.5)
         origin.sub(v1.copy(hipDrop).multiplyScalar(k).applyQuaternion(delta.Hips!))
         bones.Hips!.position.copy(origin).divideScalar(k).applyMatrix4(hipsParentInverse)
+        if (clearer) {
+          root.updateWorldMatrix(true, true)
+          clearer.clear(turnArm)
+        }
         if (skull) clearHead(skull)
+      }
+
+      // Forearms and hands out of the trunk as shirt and shorts draw it (trunk-clearance.ts): the arm turns about the shoulder.
+      const body = model.getObjectByName('Body') as THREE.SkinnedMesh | undefined
+      const clearer = trunk && body?.isSkinnedMesh ? trunkClearer(trunk, body, root) : null
+      function turnArm(side: 'Left' | 'Right', axis: THREE.Vector3, angle: number) {
+        lifted.setFromAxisAngle(axis, angle)
+        for (const name of [side + 'Arm', side + 'ForeArm', side + 'Hand'] as DrivenBone[]) {
+          delta[name]!.premultiply(lifted)
+          world[name]!.multiplyQuaternions(delta[name]!, R(name).q)
+          bones[name]!.quaternion.copy(world[PARENT[name]!]!).invert().multiply(world[name]!)
+        }
+        root.updateWorldMatrix(true, true)
       }
 
       // Arms out of the head as drawn (the pose data only knows the middle of the ears): positions in the space of the data (root without its own
@@ -274,8 +324,9 @@ export function poseDriver(template: THREE.Object3D): PoseDriver {
           swing(delta[side + 'Shoulder']!, restDir[side + 'Arm']!, target, delta[side + 'Arm']!)
           twist(delta[side + 'Arm']!, v4.copy(target), BACK, fixed.elbow, arm.shoulder, fixed.wrist)
           target.subVectors(fixed.wrist, fixed.elbow).normalize()
+          straightElbow(delta[side + 'Arm']!, v4.subVectors(fixed.elbow, arm.shoulder).normalize(), target)
           swing(delta[side + 'Arm']!, restDir[side + 'ForeArm']!, target, delta[side + 'ForeArm']!)
-          delta[side + 'Hand']!.copy(delta[side + 'ForeArm']!)
+          turnHand(side, arm.shoulder, fixed.elbow, v3.copy(fixed.elbow).addScaledVector(target, fixed.wrist.distanceTo(fixed.elbow)))
           for (const name of [side + 'Arm', side + 'ForeArm', side + 'Hand'] as DrivenBone[]) {
             world[name]!.multiplyQuaternions(delta[name]!, R(name).q)
             bones[name]!.quaternion.copy(world[PARENT[name]!]!).invert().multiply(world[name]!)

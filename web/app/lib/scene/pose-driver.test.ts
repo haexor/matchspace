@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { clavicleLift, frame } from './pose-driver';
+import { clavicleLift, frame, straightElbow } from './pose-driver';
 
 const X = new THREE.Vector3(1, 0, 0);
 
@@ -35,5 +35,23 @@ describe('clavicleLift', () => {
   it('stays within the human range', () => {
     expect(clavicleLift(neck, at(-40), up)).toBeCloseTo(25 * Math.PI / 180, 6);
     expect(clavicleLift(neck, at(60), up)).toBeCloseTo(-12 * Math.PI / 180, 6);
+  });
+});
+
+describe('straightElbow', () => {
+  const up = new THREE.Vector3(0, -1, 0), none = new THREE.Quaternion();   // upper arm hanging, its front the model's forward (z)
+
+  it('keeps a forward bend', () => {
+    const fore = new THREE.Vector3(0, -1, 1).normalize();
+    straightElbow(none, up, fore);
+    expect(fore.z).toBeCloseTo(Math.SQRT1_2, 6);
+  });
+
+  it('straightens a bend behind the upper arm and keeps the sideways part', () => {
+    const fore = new THREE.Vector3(0.1, -1, -0.3).normalize();
+    straightElbow(none, up, fore);
+    expect(fore.z).toBeCloseTo(0, 6);
+    expect(fore.x).toBeGreaterThan(0.09);
+    expect(fore.length()).toBeCloseTo(1, 6);
   });
 });

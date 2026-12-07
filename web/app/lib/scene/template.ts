@@ -16,6 +16,7 @@ import { FACE_SHIFT_GLSL, faceShift, setStandardFace, stageFaceTextures } from '
 import type { FaceTextures } from './face'
 import { disposeFigure } from './figure-dispose'
 import { curlFingers, measureSkull, poseDriver } from './pose-driver'
+import { trunkShape } from './trunk-clearance'
 import type { SetPose } from './pose-driver'
 import { numberTexture } from './props.js'
 import { presetFor, scenePresets } from './presets'
@@ -272,6 +273,8 @@ async function loadPreset(name: string, url: string, physical: boolean, { useShe
   if (meshes.Eyes) eyeMaterial(meshes.Eyes.material)
   if (physical) addCreases(meshes) // bend-driven creases of the garments (creases.ts), on the shared geometries once per preset
   const driver = poseDriver(template)
+  // the trunk as shirt and shorts draw it, to keep forearms and hands out of it (027 US4)
+  const trunk = trunkShape(body, [body, ...['Garment_shirt', 'Garment_shirtLong', 'Garment_shorts'].flatMap((n) => (meshes[n] ? [meshes[n]] : []))])
   curlFingers(template)
   const skull = skullFor(bodyModel, () => measureSkull(template, body, Object.values(meshes).filter((m) => m.name.startsWith('Hair_'))))
   const skinMean = meanColour(body.material.map)
@@ -436,7 +439,7 @@ async function loadPreset(name: string, url: string, physical: boolean, { useShe
       const figure = attachCloth(root, worn, clothNodes)
       if (figure) root.userData.cloth = figure
     }
-    const { setPose: drive } = driver.attach(model, root, { skull })
+    const { setPose: drive } = driver.attach(model, root, { skull, trunk })
     const bends: Array<{ value: Float32Array }> = []
     if (physical) {
       model.traverse((o) => {
