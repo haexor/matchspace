@@ -288,4 +288,109 @@ scenes 705, 722, nah2-ki); head back and stiff legs together 0.0–0.6 %, most i
 
 ## Gait (US3)
 
+Measured on 2026-12-07 with the code of 676b1dc on candidate copies (`web/data/veo-szene-<scene>-us3`, made from the US2 candidates and
+rebuilt with `tools/motion_update.py` from the run arguments above), against the US2 candidates (b008a45). Shares are of player-frames;
+crouch counts moving player-frames with both knees beyond the band's limit (walking 30°, faster 55°).
+
+Contact slip is new (`gait_measure.contactSlip`, SC-011): the median speed of a standing foot's lowest point (heel or toe) from one
+standing frame to the next while the body moves faster than 1 m/s. It replaces the measures used so far, which counted a swinging toe
+near the grass and the speed at which a foot arrives as gliding.
+
+| Scene | Contact slip (m/s) | Joint range beyond | Largest excess | Crouch | Legs crossed | Arm in shirt | SC-003 measures at 90 % | Arms against legs | Step length fits pace |
+|---|---|---|---|---|---|---|---|---|---|
+| nah-ki (demo) | 0.49 → 0.051 | 0.20 % → 0.70 % | 16° → 22° | 7.7 % → 7.5 % | 0.1 % → 0.4 % | 0.0 % → 0.0 % | 0 → 1 of 21 | 71 % → 73 % | 54 % → 49 % |
+| wurf-ki | 0.50 → 0.035 | 0.18 % → 0.54 % | 33° → 27° | 7.2 % → 6.5 % | 0.0 % → 0.0 % | 0.0 % → 0.0 % | 2 → 3 of 21 | 67 % → 77 % | 58 % → 55 % |
+| 705 | 0.23 → 0.00 | 0.27 % → 0.55 % | 35° → 49° | 5.8 % → 5.6 % | 0.2 % → 0.2 % | 0.1 % → 0.0 % | 1 → 7 of 28 | 82 % → 90 % | 69 % → 57 % |
+| 722 | 0.22 → 0.00 | 0.63 % → 0.72 % | 51° → 68° | 6.0 % → 5.4 % | 0.3 % → 0.3 % | 0.2 % → 0.1 % | 5 → 9 of 28 | 86 % → 89 % | 67 % → 60 % |
+| nah2-ki | 0.27 → 0.035 | 0.81 % → 1.29 % | 30° → 37° | 12.7 % → 11.1 % | 0.1 % → 0.3 % | 0.4 % → 0.2 % | 3 → 8 of 28 | 85 % → 92 % | 66 % → 55 % |
+
+Older rules (player-frames, US2 → US3; Speed, Acceleration, Jump and Body turn are the same in both):
+
+| Scene | Knee | Hip | Bone spin | Balance | Body part in body part |
+|---|---|---|---|---|---|
+| nah-ki | 0 → 0 | 0 → 0 | 0 → 0 | 1 → 7 | 1 → 0 |
+| wurf-ki | 0 → 0 | 0 → 0 | 1 → 3 | 38 → 37 | 1 → 2 |
+| 705 | 0 → 0 | 3 → 4 | 7 → 21 | 26 → 62 | 25 → 15 |
+| 722 | 4 → 3 | 6 → 10 | 2 → 13 | 69 → 88 | 36 → 21 |
+| nah2-ki | 0 → 0 | 0 → 0 | 6 → 8 | 39 → 66 | 43 → 52 |
+
+Gait measures on 705 (share of steps inside the published range, US2 → US3, median in brackets): swing knee walking 50 % → 53 %, jogging
+43 % → 80 %, running 75 % → 95 %; arms against the legs walking 83 % → 89 %, running 82 % → 95 %; trunk lean jogging 53 % → 69 %,
+running 51 % → 74 %; landing angle running 87 % → 97 %; push-off angle stays near 0° in all bands (3–24 % inside, 3–21 % under US2); landing angle walking 81 % → 76 %;
+foot along the leg walking 81 % → 67 %.
+
+Build time with `motion_update` (US2 → US3, seconds): nah-ki 274 → 276, wurf-ki 277 → 284, 705 277 → 283, 722 206 → 222, nah2-ki
+139 → 137 (SC-010 holds).
+
+Fidelity against the video (SC-006, `fidelity_report.py`, US2 → US3, mean over the measured players): nah-ki position 0.514 →
+0.508 m (−1.2 %), overlap (IoU) 0.468 → 0.470, colour difference ΔE 17.04 → 17.01; nah-ki holds on all three. 722 position 0.743 →
+0.777 m (+4.6 %), IoU 0.513 → 0.498 (−2.8 %), ΔE 15.43 → 15.57 (+0.9 %): position and IoU are worse than the 2 % of SC-006, both
+inside the report's own noise tolerance (position 0.048 m, IoU 0.020). The position moves almost only along the camera's viewing ray
+(along 0.730 → 0.764 m, across 0.088 → 0.086 m), single players by up to ±0.4 m in both directions: the report reads depth from the
+lowest point of the silhouette, and the changed feet and legs move that point. SC-006 holds on nah-ki and is not met strictly on 722.
+The other three scenes were not measured (20–28 minutes per scene).
+
+How the gliding was found (705, per stage and stance position):
+- The ankle of a standing foot held still in mid-stance, but the foot turned about the ankle at landing and push-off, so heel and toe
+  slid; the foot now rolls about the heel at landing and about the toe at push-off, the pivot fixed over the phase, the leg following as
+  far as it reaches.
+- tracks.bin stores the ground position to 1 cm, the joints were stored relative to the unrounded position: every joint shook by up to
+  5 mm from frame to frame, a standing foot seemed to slide about 0.13 m/s. The joints are now stored relative to the rounded position.
+- A stance carried on the toes (ankle low, foot going back against the body) was not counted as a stance, so those feet were not held.
+- Two side effects were found by building variants (705: A = gait shaping only, B = A with held feet, C = everything): raising the
+  swinging foot over the other foot in a running flight bent both knees (crouch 4.9 % → 18 %), and holding a standing foot's heading
+  over the whole contact turned feet in by up to 86° when the body turned on it. A swinging foot is now raised only over a foot that
+  is down, and a held heading stays within 15° of the leg's.
+
+Reading:
+- SC-011: standing feet no longer slide; the median is at or below 0.05 m/s in every scene (nah-ki 0.051, at the target). Legs cross in
+  at most 0.4 % and arms are in the shirt in at most 0.2 % of player-frames.
+- SC-001 is not met: 0.5–1.3 % of player-frames beyond a range, 22–68° deep, nearly all `ankle.footTurnIn` (the foot turned in
+  against the knee's bending plane). The plane is poorly defined while the knee is nearly straight; the gait shaping alone (variant A)
+  already had such feet 32° deep. A held heading closer to the leg's than 15° lets the foot follow a knee plane the video reads
+  unsteadily (8° still turned it). Open.
+- SC-004 is not met: crouch 5.4–11.1 % against at most 5 %, about as under US2 (5.8–12.7 %); walking players crouch more than running
+  ones. Open.
+- SC-003 is not met: 1–9 measures of 21–28 reach 90 % (US2 0–5). Push-off stays near 0° in every band: the heel does not rise at
+  toe-off as far as the published range (10–25°); the foot rolls only as far as the leg reaches. Open.
+- SC-005: the arms swing against the legs in 73–92 % of strides (US2 67–86 %); 90 % on 705 and nah2-ki.
+- SC-006 holds on nah-ki (all three measures equal or better) and is not met strictly on 722 (position +4.6 %, IoU −2.8 %, inside
+  the report's noise tolerance, along the viewing ray).
+- Step length fits the pace less often (49–60 % against 54–69 %): the footprints are now held over the whole contact, so the measure
+  sees the held places. FR-009 keeps step timing and placement as the video shows; this is reported, not part of SC-003.
+- Balance rose: it counts a foot as standing only while its ankle is below 13 cm, and a foot rolling over its toes lifts the ankle
+  higher (as noted under US2).
+- Bone spin rose (705: 7 → 21, 722: 2 → 13 frames): mostly the left shin, which turns in one frame from pointing forward at the end of
+  a swing to bent back at landing (705: 9 frames, 722: 6), and the right forearm on 705 (2 → 7). The left shin's turn is already there
+  with the gait shaping alone (variant A: 6 frames), only on the left side; open.
+- SC-007 (026 overlap): better on 705 (25 → 15), 722 (36 → 21) and nah-ki (1 → 0), worse on wurf-ki (1 → 2) and nah2-ki (43 → 52).
+
+### Owner clips (T044)
+
+Under `data/work/natural-body/us3/` (local, they show minors), comparison page at quarter speed, ghost = US2 motion, the same players and
+ranges as the US2 clips:
+
+| Clip | Scene | Player | Range (s) | What it shows |
+|---|---|---|---|---|
+| 02-demo-own-5 | nah-ki | own-5 | 2.8–5.2 | walking, trotting |
+| 03-demo-opponent-7 | nah-ki | opponent-7 | 0–2.4 | running |
+| 04-demo-own-6 | nah-ki | own-6 | 1.3–3.7 | running |
+| 05-demo-opponent-15 | nah-ki | opponent-15 | 0–1.6 | turning and sprinting off |
+| 06-demo-opponent-1011 | nah-ki | opponent-1011 | 5.7–8.1 | arm swing |
+| 08-nah2-opponent-66 | nah2-ki | opponent-66 | 9.2–11.6 | foot turned in under US1 |
+| 09-nah2-own-1009 | nah2-ki | own-1009 | 0.7–3.4 | arm turn under US1 |
+| 10-705-own-12 | 705 | own-12 | 9.3–11.8 | foot turned in under US1 |
+| 11-705-opponent-42 | 705 | opponent-42 | 13.9–16.3 | the test case: "ein Zombie" under US2 |
+| 12-722-opponent-11 | 722 | opponent-11 | 21.6–24.3 | standing bent over, hands on the knees |
+
+Own look (legs and feet cropped, 3 frames per second of the clip):
+- Clip 11: the legs jog now. The swinging leg folds up behind and comes through with the knee bent, the standing foot lands flat on
+  the grass and pushes off over the ball of the foot; the ghost (US2) runs on nearly straight legs. The trunk leans a little forward
+  (the ghost leans back), the head is lowered a little. Elbows are bent about 90° and swing against the legs, but both forearms are
+  often in front of the belly with the hands open and the palms up; the hand is US4 (`hand-pose.ts`, palm towards the thigh).
+- Clip 02: knees bend in the swing, the standing feet are flat or on the ball and point along the walk, the arms swing little.
+- Clip 05: the turn and the sprint off with the trunk far forward and the rear leg long behind, close to a lunge.
+- Clip 12: no gait; the feet stand side by side, the knees close together.
+- No folded toes and no legs through each other in these clips; the slide does not show in stills, it is in the numbers above.
+
 ## Viewer (US4)

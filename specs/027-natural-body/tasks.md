@@ -270,9 +270,9 @@ players look human to the owner.
   the swing knee and the head (in line with the trunk while moving) are shaped as well; clip 11 is the test case of the US3 clips.
 - [X] T042 [US3] Wire `gait_shape` into `tools/scene_poses.py` before the final `limit_directions` pass, so the ranges still hold.
   The ball in the hand (`carry_ball`) keeps the hands without the shaping: shaped arms put a hand into the ball's viewing ray in 705.
-- [ ] T043 [US3] Run all tests; rebuild all real scenes (as T036–T037); record SC-003, SC-004, SC-005 and again SC-001, SC-006, SC-007,
+- [X] T043 [US3] Run all tests; rebuild all real scenes (as T036–T037); record SC-003, SC-004, SC-005 and again SC-001, SC-006, SC-007,
   SC-010 in `checks.md`.
-- [ ] T044 [US3] Clips under `data/work/natural-body/us3/` of walking, running, turning and kicking players (FR-014).
+- [X] T044 [US3] Clips under `data/work/natural-body/us3/` of walking, running, turning and kicking players (FR-014).
 - [ ] T045 [US3] Commit, push and open the US3 PR (numbers only); the owner judges before US4.
 
 **Checkpoint**: the gait measures in range; the owner no longer sees zombie-like walking (SC-009).
