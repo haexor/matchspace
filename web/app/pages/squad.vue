@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { watchDebounced } from '@vueuse/core'
 import type { LocationQueryRaw, RouteLocationRaw } from 'vue-router'
+import OpenAnyway from '~/components/viewer/OpenAnyway.vue'
 import { parseSquadQuery } from '~/lib/query'
 import type { SquadTeam } from '~/lib/squad/layout'
 import type { Track } from '~/lib/scene/track'
@@ -104,8 +105,6 @@ function openPlayer(id: string) {
     <div v-if="stageStatus === 'ready' && count === 0" class="absolute inset-0 flex items-center justify-center text-muted-foreground">
       {{ t('squad.empty') }}
     </div>
-    <div v-if="assets.canOpenAnyway.value" class="absolute inset-0 flex items-center justify-center">
-      <UiButton variant="outline" @click="assets.openAnyway()">{{ t('scene.openAnyway') }}</UiButton>
-    </div>
+    <OpenAnyway :assets="assets" overlay />
   </main>
 </template>

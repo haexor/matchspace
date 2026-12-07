@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import OpenAnyway from '~/components/viewer/OpenAnyway.vue'
 import { parsePlayQuery } from '~/lib/query'
 import { pickPlayer } from '~/lib/player/roster'
 import type { PlayerOption } from '~/lib/player/roster'
@@ -70,9 +71,7 @@ function release() {
       >
         {{ t('play.tpose.link') }}
       </NuxtLink>
-      <UiButton v-if="assets.canOpenAnyway.value" size="sm" variant="outline" @click="assets.openAnyway()">
-        {{ t('scene.openAnyway') }}
-      </UiButton>
+      <OpenAnyway :assets="assets" />
       <span class="ml-auto text-xs text-muted-foreground">{{ status }}</span>
     </header>
   </main>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { watchDebounced } from '@vueuse/core'
 import type { LocationQueryRaw } from 'vue-router'
+import OpenAnyway from '~/components/viewer/OpenAnyway.vue'
 import { parsePlayerQuery } from '~/lib/query'
 import { pickPlayer, startFrame } from '~/lib/player/roster'
 import type { PlayerOption } from '~/lib/player/roster'
@@ -101,8 +102,6 @@ watchDebounced([player, frame, tpose, turn, () => options.layer, () => options.k
       :status="status"
       :figure="options.figure"
     />
-    <div v-if="assets.canOpenAnyway.value" class="absolute inset-0 flex items-center justify-center">
-      <UiButton variant="outline" @click="assets.openAnyway()">{{ t('scene.openAnyway') }}</UiButton>
-    </div>
+    <OpenAnyway :assets="assets" overlay />
   </main>
 </template>
