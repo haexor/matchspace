@@ -16,7 +16,16 @@ export default defineNuxtConfig({
   experimental: { appManifest: false }, // no /_nuxt/builds/* requests
   // the scene data (gigabytes) and models are served next to the app, never scanned or copied into the build
   ignore: ['data/**', 'models/**'],
-  nitro: { prerender: { routes: ['/', '/player', '/play', '/squad', '/compare', '/review', '/fidelity'] } },
+  nitro: {
+    prerender: { routes: ['/player', '/play', '/squad', '/compare', '/review', '/fidelity'] },
+    hooks: {
+      // With ssr: false Nuxt prerenders both '/' and its SPA shell '/index.html'; both write .output/public/index.html at the same
+      // time, and the shorter text then ends in the rest of the longer one (a second, partial page after </html>). Only the shell.
+      'prerender:routes'(routes) {
+        routes.delete('/')
+      },
+    },
+  },
   vite: {
     plugins: [tailwindcss()],
     server: { watch: { ignored: ['**/web/data/**', '**/web/models/**'] } },
