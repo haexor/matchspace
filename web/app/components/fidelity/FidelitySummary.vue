@@ -22,7 +22,7 @@ const rows = computed(() => ORDER.filter((k) => props.report.summary.measures[k]
   }
 }))
 
-const KIND_CLASS: Record<ChangeKind, string> = { better: 'text-emerald-600', worse: 'font-semibold text-destructive', same: 'text-muted-foreground', none: 'text-muted-foreground' }
+const KIND_CLASS: Record<ChangeKind, string> = { better: 'text-success', worse: 'font-semibold text-destructive', same: 'text-muted-foreground', none: 'text-muted-foreground' }
 const drop = computed(() => props.report.comparison?.largestDrop ?? null)
 const pitch = computed(() => props.report.summary.pitch)
 const origins = computed(() => props.report.summary.origins)

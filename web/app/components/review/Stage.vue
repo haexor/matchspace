@@ -124,7 +124,7 @@ defineExpose({
       </div>
     </div>
     <div class="relative mb-3 mt-1.5 h-2 rounded bg-border" aria-hidden="true">
-      <div class="absolute -top-[3px] h-3.5 w-0.5 bg-amber-500" :style="{ left: `${timeline.mark}%` }" />
+      <div class="absolute -top-[3px] h-3.5 w-0.5 bg-warning" :style="{ left: `${timeline.mark}%` }" />
       <div class="absolute top-0 h-2 w-0.5 bg-foreground" :style="{ left: `${timeline.head}%` }" />
     </div>
     <video ref="video" :src="VIDEO_URL" class="hidden" preload="auto" muted playsinline @ended="start" />

@@ -91,21 +91,21 @@ function openPlayer(id: string) {
     >
       <div v-for="team in teams" :key="team.team" role="group" :aria-label="team.name" class="flex flex-wrap items-center gap-1">
         <span class="mr-1 text-xs text-muted-foreground" aria-hidden="true">{{ team.name }}</span>
-        <ShadcnButton v-for="f in team.figures" :key="f.id" as-child size="sm" variant="outline" class="h-7 min-w-7 px-2">
+        <UiButton v-for="f in team.figures" :key="f.id" as-child size="sm" variant="outline" class="h-7 min-w-7 px-2">
           <NuxtLink
             :to="playerRoute(f.id)"
             :aria-label="f.girth ? t('squad.list.openGirth', { name: f.name, girth: t(`squad.girth.${f.girth}`) }) : t('squad.list.open', { name: f.name })"
           >
             {{ f.label }}<span v-if="f.girth" class="ml-1 text-[10px] text-muted-foreground">{{ t(`squad.girth.${f.girth}`) }}</span>
           </NuxtLink>
-        </ShadcnButton>
+        </UiButton>
       </div>
     </nav>
     <div v-if="stageStatus === 'ready' && count === 0" class="absolute inset-0 flex items-center justify-center text-muted-foreground">
       {{ t('squad.empty') }}
     </div>
     <div v-if="assets.canOpenAnyway.value" class="absolute inset-0 flex items-center justify-center">
-      <ShadcnButton variant="outline" @click="assets.openAnyway()">{{ t('scene.openAnyway') }}</ShadcnButton>
+      <UiButton variant="outline" @click="assets.openAnyway()">{{ t('scene.openAnyway') }}</UiButton>
     </div>
   </main>
 </template>

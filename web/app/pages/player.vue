@@ -102,7 +102,7 @@ watchDebounced([player, frame, tpose, turn, () => options.layer, () => options.k
       :figure="options.figure"
     />
     <div v-if="assets.canOpenAnyway.value" class="absolute inset-0 flex items-center justify-center">
-      <ShadcnButton variant="outline" @click="assets.openAnyway()">{{ t('scene.openAnyway') }}</ShadcnButton>
+      <UiButton variant="outline" @click="assets.openAnyway()">{{ t('scene.openAnyway') }}</UiButton>
     </div>
   </main>
 </template>

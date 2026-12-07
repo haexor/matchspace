@@ -13,7 +13,7 @@ const props = defineProps<{
 }>()
 
 const { t } = useI18n({ useScope: 'global' })
-/** The bar turns amber below a quarter. */
+/** The bar takes the warning colour below a quarter. */
 const low = computed(() => props.stamina < 25)
 </script>
 
@@ -24,7 +24,7 @@ const low = computed(() => props.stamina < 25)
     <UiProgress
       :value="stamina"
       :label="t('play.hud.stamina')"
-      :class="['h-1.5', low ? '[&_[data-slot=progress-indicator]]:bg-amber-500' : '[&_[data-slot=progress-indicator]]:bg-green-500']"
+      :class="['h-1.5', low ? '[&_[data-slot=progress-indicator]]:bg-warning' : '[&_[data-slot=progress-indicator]]:bg-success']"
     />
     <dl class="mt-1 grid grid-cols-[1fr_auto] gap-x-3 text-muted-foreground">
       <template v-for="key in ATTRIBUTES" :key="key">

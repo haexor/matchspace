@@ -31,7 +31,7 @@ const scene = computed(() => {
   const origins = sceneOrigins(looks.value)
   return SCENE_ATTRIBUTES.map((a) => ({ attribute: a, ...origins[a] }))
 })
-const badge: Record<Origin, string> = { 'measured': 'bg-emerald-600/20 text-emerald-300', 'image-ai': 'bg-amber-500/20 text-amber-300', 'default': 'bg-muted text-muted-foreground' }
+const badge: Record<Origin, string> = { 'measured': 'bg-success/20 text-success', 'image-ai': 'bg-warning/20 text-warning', 'default': 'bg-muted text-muted-foreground' }
 </script>
 
 <template>
