@@ -19,17 +19,33 @@ const HINGE_FROM = 10, HINGE_FULL = 30
 export const FOREARM_SHARE = 0.5
 
 const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3()
+const up = new THREE.Vector3(0, 1, 0)
+const reference = new THREE.Vector3()
 
 /** Palm normal of the neutral forearm (palm to the body's middle), square to the forearm: from the elbow's hinge, or the trunk's left. */
 export function neutralPalm(sign: number, upper: THREE.Vector3, fore: THREE.Vector3, left: THREE.Vector3, out: THREE.Vector3): THREE.Vector3 {
   const bend = upper.angleTo(fore) / DEG
   const w = Math.min(1, Math.max(0, (bend - HINGE_FROM) / (HINGE_FULL - HINGE_FROM)))
   a.crossVectors(upper, fore)
-  if (a.lengthSq() > 1e-12) a.normalize().multiplyScalar(sign * w * w * (3 - 2 * w))
+  if (a.lengthSq() > 1e-12) a.normalize().multiplyScalar(sign)
   else a.set(0, 0, 0)
   b.copy(left).multiplyScalar(-sign).addScaledVector(fore, sign * left.dot(fore))
-  if (b.lengthSq() > 1e-12) b.normalize()
-  out.copy(a).addScaledVector(b, 1 - w * w * (3 - 2 * w))
+  const trunkLength = b.length()
+  if (trunkLength > 1e-12) b.multiplyScalar(1 / trunkLength)
+  reference.copy(up).addScaledVector(fore, -up.dot(fore))
+  if (reference.lengthSq() < 1e-12) reference.set(1, 0, 0).addScaledVector(fore, -fore.x)
+  reference.normalize()
+  const trunkWeight = Math.min(1, trunkLength / 0.25)
+  b.multiplyScalar(trunkWeight).addScaledVector(reference, 1 - trunkWeight).normalize()
+  const hingeWeight = w * w * (3 - 2 * w)
+  if (a.lengthSq() > 1e-12) {
+    const dot = THREE.MathUtils.clamp(a.dot(b), -1, 1)
+    let turn = Math.atan2(fore.dot(c.crossVectors(a, b)), dot)
+    if (dot < -0.999 && Math.abs(turn) < 1e-6) turn = sign * Math.PI
+    out.copy(a).applyAxisAngle(fore, turn * (1 - hingeWeight))
+  } else {
+    out.copy(b)
+  }
   out.addScaledVector(fore, -out.dot(fore))
   return out.lengthSq() > 1e-12 ? out.normalize() : out.copy(b)
 }

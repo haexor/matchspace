@@ -68,7 +68,7 @@ export function trunkShape(body: Skinned, trunk: readonly Skinned[]): TrunkShape
       }
       if (!distances.length) continue
       distances.sort((x, y) => x - y)
-      stations[s].push({ from, to, share, radius: distances[Math.floor(0.6 * (distances.length - 1))]! })
+      stations[s].push({ from, to, share, radius: distances[distances.length - 1]! })
     }
   }
   return { profile, stations }
@@ -89,7 +89,7 @@ export function trunkClearer(shape: TrunkShape, body: Skinned, root: THREE.Objec
   const at = (name: string, out: THREE.Vector3) => root.worldToLocal(bone(name).getWorldPosition(out))
 
   function find(s: 'l' | 'r'): Deepest | null {
-    deepest.depth = GAP
+    deepest.depth = -GAP
     let found = false
     for (const st of shape.stations[s]) {
       at(st.from, p).lerp(at(st.to, q), st.share)

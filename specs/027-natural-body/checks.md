@@ -478,8 +478,8 @@ trunk), or when one joint is more than 3° beyond the table (joint range).
 
 - Cause of the arms in the trunk: the 026 body model's trunk is a capsule fitted to the skin; the shirt is wider. The scene data keeps
   the arms out of the capsule, the drawn forearm still lies in the shirt. The pose driver now turns the whole arm about the shoulder
-  until the stations of forearm and hand (with the arm's own thickness) are 2 mm outside the drawn trunk (`trunk-clearance.ts`), and drops
-  a forearm bend behind the upper arm's line (`straightElbow`).
+  toward a 2 mm gap between forearm and hand surfaces and the drawn trunk (`trunk-clearance.ts`), with at most five turns per arm and frame
+  and 0.8 rad total; it also drops a forearm bend behind the upper arm's line (`straightElbow`).
 - What stays: mostly hands, 2–5 cm deep, at the hip or the belly. The largest case is nah2-ki own-1003 (75 % of its frames), standing
   with the hands on the hips: a real touch, the drawn fingers press into the shorts.
 - A first run put frame 0 among the deepest frames of 12 of the 20 figures on nah-ki (opponent-7: 9.8 cm, not inside before). The
@@ -498,7 +498,7 @@ trunk), or when one joint is more than 3° beyond the table (joint range).
   within the spread of two runs of the same build (up to 0.9 ms); the clearance costs at most about 0.6 ms on nah-ki. These runs used
   the US4 build before the `bindMatrixInverse` fix (one more matrix inverse per figure and frame). After the fix, three runs each at
   load average 3.5–4.6 (5 of 12 runs ended without a reading): 722 10.9 ms (main) against 10.8 / 10.8 ms; nah-ki 11.8 / 11.8 /
-  12.4 ms against 11.3 ms. The fix costs no measurable time.
+  12.4 ms against 11.3 ms. These post-fix runs are too noisy to establish a reliable comparison.
 - Tests: `vitest run` 551 passed, `vue-tsc` and `eslint` clean, Python 1704 passed, code checks pass.
 
 ### Owner clips (T053)
