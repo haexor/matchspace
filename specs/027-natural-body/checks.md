@@ -428,8 +428,7 @@ Reading:
   IoU 0.513 → 0.498 → 0.493 (−3.9 %), ΔE 15.43 → 15.57 → 15.11: not met. The shift is along the viewing ray (along 0.730 → 0.790 m,
   across 0.088 → 0.102 m) and one-sided: 15 of the 47 measured players are more than 0.1 m farther away, 2 nearer. The bodies are not
   lifted (722 jogging: pelvis median 0.739 → 0.737 m): the report reads depth from the silhouette's lowest pixel, and the feet now
-  sit differently in the silhouette than in the video. Open: whether the report should read depth from the tracked ground point, or
-  the feet should follow the video where it shows them (722: about 100 px body height).
+  sit differently in the silhouette than in the video. The owner accepted 722 as it is (2026-12-07, "722 ist ok soweit").
 - Not changed: bone spin (705: 21, mostly the left shin at landing, see above) and crouch (SC-004). SC-001 is still not met: 0.10–0.84 %
   of player-frames beyond a range; on nah-ki 26 frames of an overstretched right knee (mostly one player, up to 7°) and 14 of a foot
   turned in (up to 14°).
