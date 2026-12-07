@@ -6,6 +6,7 @@ fit. Where the prior currently shows no gait (standing, creeping), the figure ta
 over the grass with held feet or overstretching the leg.
 
   contacts:   frames in which a foot is standing (ankle low and slower than the body);
+  stance:     contacts plus the stance the gait shows (027 US3): moving, the foot low and going back against the body;
   body_pace:  speed of the body, from which it follows whether the prior shows a gait;
   step_plan:  steps where no gait is visible;
   plant_feet: joints of a figure with held feet, including the slip measure before and after.
@@ -31,6 +32,10 @@ STEP_REACH = 0.22                       # m: the body may move this far from a s
 STEP_TAKES = 0.35                       # s: duration of such a step
 STEP_LIFT = 0.08                        # m: the foot lifts this high in doing so
 MIN_CONTACT = 3                         # frames
+STANCE_HIGH = 0.17                      # m: in a gait a standing ankle stays below this (on the toes about 11-15 cm)
+STANCE_LEVEL = 0.04                     # m: ... and at most this far above the other ankle
+STANCE_BACK = 0.25                      # share of the pace: a standing foot goes back against the body at least this fast (prior: 0.35-0.45)
+REACH = 0.995                           # share of the leg length a held foot may ask for
 FADE = 5                                # frames over which a correction fades out before and after touching down
 
 
@@ -56,6 +61,47 @@ def contacts(ankle, body, fps):
     for a, b in segments(~out, 1):  # close short dropouts of one or two frames in the middle of a stand
         if 0 < a and b < len(out) and b - a <= 2 and keep[a:b].all():
             out[a:b] = True
+    return out
+
+
+def stance(world, body, fps, side):
+    """Frames in which one foot stands (027 US3): contacts, plus in a gait the frames in which the ankle is low (below STANCE_HIGH and not
+    clearly above the other one) and goes back against the body. A gait stance foot rolls over heel and toes and the prior moves it at
+    about 0.6 of the body speed, so contacts alone misses most stances; standing still, contacts alone decides.
+
+    world: (n, 20, 3) in the pitch, body: (n, 2) ground position."""
+    ankle, other = world[:, I[side + "Ankle"]], world[:, I[("r" if side == "l" else "l") + "Ankle"]]
+    out = contacts(ankle, body, fps)
+    n = len(body)
+    if n < 3:
+        return out
+    pace = _speed(body, fps, 3)
+    travel = np.zeros((n, 2))
+    travel[1:-1] = body[2:] - body[:-2]
+    travel[0], travel[-1] = travel[1], travel[-2]
+    travel = unit(np.column_stack([travel, np.zeros(n)]))[:, :2]
+    foot = np.gradient(ankle[:, :2], axis=0) * fps
+    back = ((foot - travel * pace[:, None]) * travel).sum(axis=1) < -STANCE_BACK * pace
+    low = (ankle[:, 2] < STANCE_HIGH) & (ankle[:, 2] <= other[:, 2] + STANCE_LEVEL)
+    gait = (pace >= STILL_PACE) & low & back
+    for a, b in segments(gait, 1):
+        if b - a < MIN_CONTACT:
+            gait[a:b] = False
+    return out | gait
+
+
+def reachable(world, side, target, lengths):
+    """target (n, 3) moved up, not across, where the leg cannot reach it: a held foot keeps its place on the grass and the ankle rises as
+    the foot rolls over heel or toes (the build then sets the lowest point on the grass). Too far ahead or behind even so, it comes nearer."""
+    hip = world[:, I[side + "Hip"]]
+    leg = REACH * (lengths[side + "Knee"] + lengths[side + "Ankle"])
+    across = target[:, :2] - hip[:, :2]
+    flat = np.linalg.norm(across, axis=1, keepdims=True)
+    far = 0.8 * leg
+    across = np.where(flat > far, across * far / np.maximum(flat, 1e-9), across)
+    out = target.copy()
+    out[:, :2] = hip[:, :2] + across
+    out[:, 2] = np.maximum(target[:, 2], hip[:, 2] - np.sqrt(np.maximum(leg ** 2 - (across ** 2).sum(axis=1), 0)))
     return out
 
 
@@ -169,7 +215,7 @@ def plant_feet(joints, positions, fps, lengths, skip=None):
         offsets, lift, stands = {}, {}, {}
         for side in "lr":
             ankle = I[side + "Ankle"]
-            stand = contacts(world[:, ankle], positions[a:b], fps)
+            stand = stance(world, positions[a:b], fps, side)
             if skip is not None:
                 stand &= ~skip[a:b]
             intervals = []
@@ -206,7 +252,7 @@ def plant_feet(joints, positions, fps, lengths, skip=None):
             target = world[:, ankle].copy()
             target[:, :2] += offsets[side]
             target[:, 2] += lift[side]
-            new_knee, new_ankle = reach_leg(world, side, target, lengths)
+            new_knee, new_ankle = reach_leg(world, side, reachable(world, side, target, lengths), lengths)
             moved = new_ankle - world[:, ankle]
 
             stand = stands[side]

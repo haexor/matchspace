@@ -3,9 +3,13 @@
 Per moving player, from `poses/` and `tracks.bin` (joints grounded: z is the height above the grass, x and y relative to the ground
 position):
 
-- plantedShare: share of the frames in a pace band in which each foot stands (the pipeline's own rule, foot_planting.contacts). A jogging
+- plantedShare: share of the frames in a pace band in which each foot stands (the pipeline's own rule, foot_planting.stance). A jogging
   person has each foot down about 35-40 % of the time, a walking one about 60 %.
 - slip: median speed over the grass of a standing ankle while the body moves faster than 1 m/s (m/s).
+- contactSlip: median speed over the grass of a standing foot's lowest point (heel or toe) from one frame to the next, both frames
+  standing, while it is within CONTACT of the grass and the body moves faster than 1 m/s (m/s): a foot that rolls over heel and toe
+  stands still at its contact point, one that turns about the ankle slides it (027 US3, SC-011). A swinging toe near the grass just
+  after push-off and before landing, and the foot's speed as it arrives, are no gliding and do not count.
 - steps: from one foot's touch-down to the next touch-down of either foot. Per step: the pace band, the bounce (peak to peak of the pelvis
   above the lowest foot point) and the phase of its extreme within the touching foot's stance (runners' lowest point, walkers' highest;
   0.5 = mid-stance).
@@ -33,6 +37,7 @@ RUN_PACE = 3.0          # m/s: from here a step counts as running for the bounce
 MOVING = 1.0            # m/s: below this nothing is measured as gait
 MIN_STEPS = 4           # a band with fewer steps gives null
 AGREE = 0.15            # cadence: share of the pace a step may be off
+CONTACT = 0.03          # m: a heel or toe this close to the grass touches it (contactSlip)
 MIDDLE = (1 / 3, 2 / 3)  # the middle third of the stance
 JITTER_JOINTS = {"knee": ("lKnee", "rKnee"), "ankle": ("lAnkle", "rAnkle"), "elbow": ("lElbow", "rElbow"), "hand": ("lWrist", "rWrist")}
 
@@ -60,7 +65,7 @@ def stances(world, pos, present, fps, I):
     for a, b in segments(present, 8):
         pace[a:b] = foot_planting.body_pace(pos[a:b], fps)
         for side in "lr":
-            stand[side][a:b] = foot_planting.contacts(world[a:b, I[side + "Ankle"]], pos[a:b], fps)
+            stand[side][a:b] = foot_planting.stance(world[a:b], pos[a:b], fps, side)
     return pace, stand
 
 
@@ -126,6 +131,17 @@ def player_gait(joints, pos, fps, I):
             speed[a:b] = foot_planting._speed(ankle[a:b], fps)
         slips.append(speed[stand[side] & moving])
     slip = np.concatenate(slips)
+    touches = []
+    for side in "lr":
+        feet = world[:, [I[side + "Heel"], I[side + "Toe"]]]
+        lowest = np.argmin(np.nan_to_num(feet[:-1, :, 2], nan=np.inf), axis=1)
+        rows = np.arange(len(pos) - 1)
+        # the lowest point's own way to the next frame, both frames standing: a foot arriving at swing speed is no gliding, and a
+        # flat foot's lowest point may switch between heel and toe
+        way = np.linalg.norm(feet[1:, :, :2] - feet[:-1, :, :2], axis=2)[rows, lowest] * fps
+        held = stand[side][:-1] & stand[side][1:] & present[:-1] & present[1:] & moving[:-1]
+        touches.append(way[held & (feet[:-1][rows, lowest, 2] <= CONTACT)])
+    touch = np.concatenate(touches)
     phase = {}
     for kind, is_running in (("walk", False), ("run", True)):
         phases = [s["phase"] for s in steps if s["running"] == is_running]
@@ -140,6 +156,7 @@ def player_gait(joints, pos, fps, I):
         "moving": bool(moving.any()),
         "plantedShare": planted,
         "slip": _r(np.median(slip)) if slip.size else None,
+        "contactSlip": _r(np.median(touch)) if touch.size else None,
         "bounce": {**bounce, "phase": phase, "inRange": in_range},
         "cadence": {"within15": _r(np.mean([s["agrees"] for s in steps])) if steps else None},
         "jitter": {"path": _r(_jitter(np.where(present[:, None], pos, np.nan)), 2),
@@ -157,6 +174,7 @@ def scene_gait(players: dict) -> dict:
         "plantedShare": {name: {side: med(lambda p, n=name, s=side: p["plantedShare"][n][s]) for side in "lr"}
                          for name, _, _ in BANDS},
         "slip": med(lambda p: p["slip"]),
+        "contactSlip": med(lambda p: p["contactSlip"]),
         "bounce": {**{key: med(lambda p, k=key: p["bounce"][k]) for key in ("walk", "jog", "sprint")},
                    "phase": {kind: med(lambda p, k=kind: p["bounce"]["phase"][k]) for kind in ("walk", "run")},
                    "inRange": {band: med(lambda p, k=band: p["bounce"]["inRange"][k]) for band, _, _ in BANDS}},
