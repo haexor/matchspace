@@ -44,7 +44,10 @@ class BenchServerTest(unittest.TestCase):
 
     def test_stars_that_are_no_json_or_too_big_are_refused(self):
         self.assertEqual(self.code_of("/stars", b"not json"), 400)
-        self.assertEqual(self.code_of("/stars", b"[" + b"1," * bench_server.MAX_STARS_BYTES + b"1]"), 413)
+        # the server refuses by the declared length without reading the body; sending a real body that large raced with that refusal
+        # (the client was still writing when the server closed: broken pipe instead of 413)
+        too_big = {"Content-Length": str(bench_server.MAX_STARS_BYTES + 1)}
+        self.assertEqual(self.code_of("/stars", b"[]", too_big), 413)
         self.assertFalse((self.folder / "stars.json").exists())
 
 
