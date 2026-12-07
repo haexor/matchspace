@@ -400,7 +400,9 @@ def _swing(out, side, a, b, h, lengths, clear=0.0, down=None):
     def put(target):
         seg = out[a:b]
         s = _unit(seg[:, I[side + "Knee"]] - seg[:, I[side + "Ankle"]])
-        front = _unit(h[a:b] - _dot(h[a:b], s) * s)
+        # square to the shank, across the heading's level side axis: h's part normal to the shank vanished, and its direction spun, once
+        # a running shank lay level along the heading
+        front = _unit(np.cross(_unit(np.cross(np.array([0.0, 0.0, 1.0]), h[a:b])), s))
         ankle = seg[:, I[side + "Ankle"]]
         for _ in range(3):
             f = np.sin(target)[:, None] * s + np.cos(target)[:, None] * front
