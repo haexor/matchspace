@@ -93,10 +93,6 @@ class LegPlaneTest(unittest.TestCase):
             np.testing.assert_allclose(after, before, atol=1e-6)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 def facing_off(d, pos):
     """Degrees (T,) between where the hips face and where the ground position goes."""
     _, _, fwd = gs.frames(d)
@@ -138,3 +134,7 @@ class FaceTravelTest(unittest.TestCase):
         d, pos = yawed(2.6, 60.0)
         out, counts = gs.shape(d, pos, FPS, np.ones(len(d)))
         np.testing.assert_allclose(out, d, atol=1e-12)
+
+
+if __name__ == "__main__":
+    unittest.main()

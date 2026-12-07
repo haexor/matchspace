@@ -72,7 +72,8 @@ def leg_sideways(joints, moving):
             hinge = np.cross(t, sk)
             hinge = hinge / np.linalg.norm(hinge, axis=-1, keepdims=True)
             bent = np.degrees(np.arccos(np.clip((t * sk).sum(-1), -1, 1)))
-            turn = np.where(np.nan_to_num(bent) > BENT, np.degrees(np.arcsin(np.clip(np.abs((hinge * fwd).sum(-1)), 0, 1))), 0.0)
+            plane_alignment = np.clip(np.abs((hinge * left).sum(-1)), 0, 1)
+            turn = np.where(np.nan_to_num(bent) > BENT, np.degrees(np.arccos(plane_alignment)), 0.0)
             turn = np.nan_to_num(turn)
             for value, limit, what in ((spread, SPREAD, "thigh out"), (turn, PLANE, "knee plane")):
                 excess = value - limit

@@ -174,6 +174,7 @@ def leg_plane(d, side, left, fwd, w):
     sign = 1.0 if side == "l" else -1.0
     thigh, shank = d[:, I[side + "Knee"]], d[:, I[side + "Ankle"]]
     flexion = knee_flexion(d, side, -fwd)
+    old_hinge, _ = _knee_axis(d, side, -fwd)
     out = sign * _dot(thigh, left)
     lim = np.sin(LEG_OUT * DEG)
     rest = _unit(thigh - _dot(thigh, left) * left)
@@ -181,11 +182,14 @@ def leg_plane(d, side, left, fwd, w):
     t_new = _unit(sign * capped * left + np.sqrt(1 - capped ** 2) * rest)
     t_new = np.where(np.isfinite(t_new), t_new, thigh)
     hinge = _unit(np.cross(t_new, -fwd))
-    s_new = _unit(_turn(t_new, np.nan_to_num(hinge), np.nan_to_num(flexion)[:, None]))
-    s_new = np.where(np.isfinite(s_new) & np.isfinite(flexion)[:, None], s_new, shank)
+    s_target = _unit(_turn(t_new, np.nan_to_num(hinge), np.nan_to_num(flexion)[:, None]))
+    s_target = np.where(np.isfinite(s_target) & np.isfinite(flexion)[:, None], s_target, shank)
     wa = np.asarray(w, float)[:, None]
     thigh_out = np.where(wa > 0, _blend(thigh, t_new, wa), thigh)
-    shank_out = np.where(wa > 0, _blend(shank, s_new, wa), shank)
+    target_hinge = _unit(np.cross(t_new, s_target))
+    hinge_out = _blend(old_hinge, target_hinge, wa)
+    shank_out = _unit(_turn(thigh_out, np.nan_to_num(hinge_out), np.nan_to_num(flexion)[:, None]))
+    shank_out = np.where((wa > 0) & np.isfinite(flexion)[:, None], shank_out, shank)
     for name in ("Heel", "Toe"):
         d[:, I[side + name]] = _turn_onto(d[:, I[side + name]], shank, shank_out)
     changed = (bend(thigh, thigh_out) > DEG) | (bend(shank, shank_out) > DEG)
@@ -194,10 +198,19 @@ def leg_plane(d, side, left, fwd, w):
 
 
 def _travel(pos):
-    """Horizontal unit direction (T, 3) the ground position moves in, over 5 frames."""
-    smooth = np.column_stack([convolve_same(np.nan_to_num(pos[:, k]), np.ones(5) / 5) for k in range(2)])
-    travel = np.gradient(smooth, axis=0)
-    return _unit(np.column_stack([travel, np.zeros(len(pos))]))
+    """Horizontal unit direction (T, 3) the ground position moves in, over 5 frames, within valid position runs only."""
+    travel = np.full((len(pos), 3), np.nan)
+    valid = np.isfinite(pos).all(axis=1)
+    kernel = np.ones(5) / 5
+    for a, b in segments(valid, 1):
+        if b - a < 2:
+            continue
+        run = pos[a:b]
+        padded = np.pad(run, ((2, 2), (0, 0)), mode="edge")
+        smooth = np.column_stack([convolve_same(padded[:, k], kernel)[2:-2] for k in range(2)])
+        direction = np.gradient(smooth, axis=0)
+        travel[a:b] = _unit(np.column_stack([direction, np.zeros(b - a)]))
+    return travel
 
 
 def face_travel(d, pos, w, bands):
@@ -210,8 +223,9 @@ def face_travel(d, pos, w, bands):
     off = np.arctan2(flat[:, 0] * travel[:, 1] - flat[:, 1] * travel[:, 0], _dot(flat, travel)[:, 0])
     lim = FACE_OFF * DEG
     fast = np.isin(bands.astype(str), FACE_BANDS)
-    excess = np.where(fast & np.isfinite(off), off - np.clip(off, -lim, lim), 0.0)
-    excess = convolve_same(excess, np.ones(5) / 5)
+    excess = np.where(np.isfinite(off), off - np.clip(off, -lim, lim), 0.0)
+    excess = np.unwrap(excess)
+    excess = np.where(fast, convolve_same(excess, np.ones(5) / 5), 0.0)
     change = (np.asarray(w, float) * excess)[:, None]
     z = np.tile([0.0, 0.0, 1.0], (T, 1))
     turn = np.abs(change) > 1e-9

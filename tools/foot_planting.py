@@ -190,8 +190,9 @@ def reach_leg(world, side, target, lengths):
     across = unit(across - dot(across, dn) * dn)
     front = -np.cross(across, dn)
     pole = world[:, knee] - world[:, hip]
+    original_pole = pole - dot(pole, fallback) * fallback
+    off = np.linalg.norm(original_pole, axis=1, keepdims=True)
     pole = pole - dot(pole, dn) * dn
-    off = np.linalg.norm(pole, axis=1, keepdims=True)
     turn = np.where(off > POLE_NOISE, np.arctan2(dot(pole, across), dot(pole, front)), 0.0)
     turn = np.clip(turn, -45 * DEG, 45 * DEG) * np.clip((off - POLE_NOISE) / (POLE_SURE - POLE_NOISE), 0, 1)
     pole = np.cos(turn) * front + np.sin(turn) * across
