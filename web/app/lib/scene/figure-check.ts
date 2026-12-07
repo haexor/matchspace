@@ -22,13 +22,19 @@
 // - The same measure runs for the shorts under the shirt (`shortsInShirt`): the shorts' vertices the shirt covers at rest must stay inside
 //   it when posed (owner, 2026-12-03: in some poses the shorts poked through the shirt). It has its own verdict and does not change SC-004.
 //
-// Not measured: body parts that no garment covers (a hand or forearm passing into the shirt at the hip is body against body or garment
-// against an uncovered limb), and other garments poking through each other (a sock through the boot).
+// - Forearm and hand in the trunk as drawn (`armInTrunk`, 027 US4, arm-trunk.ts), and poses outside the joint range table (`jointRange`,
+//   joint-range-check.ts): own verdicts, they do not change SC-004.
+//
+// Not measured: other garments poking through each other (a sock through the boot).
 import * as THREE from 'three'
 import type { AvatarFactory, Looks } from '~/composables/useSceneAssets'
 import type { Track } from './track'
 import { runFrames } from './figure-frames'
 import { selfCollisionMeter } from './self-collision'
+import { armTrunkMeter } from './arm-trunk'
+import type { ArmTrunkReport } from './arm-trunk'
+import { jointRangeMeter } from './joint-range-check'
+import type { JointRangeReport } from './joint-range-check'
 import type { SelfCollisionReport } from './self-collision'
 import type { ClothView, ShownReader } from './cloth/cloth-report-run'
 import { TARGET, TOLERANCE, buildGrid, centroids, combine, corner, incomplete, inPart, measureAlongNormal, restCover, summarise, trianglesNear, verdict } from './penetration'
@@ -72,6 +78,10 @@ export interface FigureReport extends FigureSummary {
   shortsInShirt: LayerReport | null
   /** Body parts through each other (026, contract self-collision); null when the figure's preset has no body model. */
   selfCollision: SelfCollisionReport | null
+  /** Forearm and hand in the trunk as drawn (027 US4, arm-trunk.ts). */
+  armInTrunk: ArmTrunkReport
+  /** Poses outside the joint range table (027 US4, joint-range-check.ts). */
+  jointRange: JointRangeReport
 }
 
 export interface FigureCheckResult {
@@ -204,6 +214,8 @@ interface Subject {
   shorts: Layer | null
   /** Body parts through each other (026); null when the preset has no body model. */
   self: ReturnType<typeof selfCollisionMeter> | null
+  arms: ReturnType<typeof armTrunkMeter>
+  range: ReturnType<typeof jointRangeMeter>
 }
 
 const SHIRTS = ['Garment_shirt', 'Garment_shirtLong']
@@ -226,7 +238,8 @@ function prepare(entity: number, id: string, team: string, slot: number, avatar:
   const model = preset ? bodyModel?.(preset) ?? null : null
   return { id, team, slot, entity, root: avatar.root, setPose: avatar.setPose, dispose: avatar.dispose, preset,
     body: prepareLayer(body, worn, false, read), shorts: shorts && shirt ? prepareLayer(shorts, [shirt], true, read) : null,
-    self: model ? selfCollisionMeter(model) : null }
+    self: model ? selfCollisionMeter(model) : null, arms: armTrunkMeter(body, [body, ...[shirt, shorts].filter((m): m is Skinned => Boolean(m))]),
+    range: jointRangeMeter(avatar.root) }
 }
 
 /** `tube`: the inner mesh is a garment around the body (only its outer wall is checked, outerWall). */
@@ -336,6 +349,7 @@ export async function figureCheck(track: Track, looks: Looks, factory: AvatarFac
     // as the match scene: position on the ground, then the pose relative to it; a player without either is not drawn posed
     const measureSubject = (s: Subject, f: number) => {
       s.body.records.push(measureLayer(s.body, f))
+      s.arms.measure(f)
       if (s.shorts) s.shorts.records.push(measureLayer(s.shorts, f))
     }
     const posed: number[] = []
@@ -343,7 +357,10 @@ export async function figureCheck(track: Track, looks: Looks, factory: AvatarFac
     const run = await runFrames(track, subjects, view ? 1 : step, joints, ground, (k, f) => {
       const s = subjects[k]!
       s.root.updateMatrixWorld(true)
-      if (f % step === 0) s.self?.measure(joints, track.jointIndex) // the joints it was just posed with (body parts, 026)
+      if (f % step === 0) {    // the joints it was just posed with (body parts, 026; joint ranges, 027)
+        s.self?.measure(joints, track.jointIndex)
+        s.range.measure(f, joints, track.jointIndex)
+      }
       if (view) posed.push(k); else measureSubject(s, f)
     },
     () => new Promise((resolve) => setTimeout(resolve)), // let the page breathe between frames
@@ -372,7 +389,8 @@ export async function figureCheck(track: Track, looks: Looks, factory: AvatarFac
         covered: Object.fromEntries(s.body.garments.map((g) => [g.mesh.name, g.cover.vertices.length])), ...summary,
         fitFrame, noPose, unloaded, incomplete: incomplete({ frames: summary.frames, unloaded, fitUncertain }),
         shortsInShirt: s.shorts ? { covered: s.shorts.vertices.length, throughAtRest: s.shorts.garments[0]!.cover.through, ...summarise(s.shorts.records) } : null,
-        selfCollision: s.self?.report() ?? null }
+        selfCollision: s.self?.report() ?? null, armInTrunk: s.arms.report(),
+        jointRange: s.range.report() }
     })
     const result = verdict(figures)
     const layered = figures.filter((f) => f.shortsInShirt).map((f) => ({ share: f.shortsInShirt!.share, incomplete: f.incomplete }))
