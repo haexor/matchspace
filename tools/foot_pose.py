@@ -51,8 +51,9 @@ HOLD_TURN = 15 * DEG                # a standing foot's heading stays at most th
                                     # foot follow a knee whose plane the video reads unsteadily; 8° still turned 8° in 4 frames)
 TOE_CLEAR = 0.01                    # m: the lowest a swinging toe goes over the grass
 # m: the swinging foot's lowest point at mid-swing at least this high over the standing foot's ground (027 US3: feet skimmed the grass at
-# swing speed); the knee bends for it. Walking toe clearance is low (1-2 cm at mid-swing, more after toe-off), runners fold the leg up.
-SWING_CLEAR = {"walk": 0.04, "jog": 0.10, "run": 0.15, "sprint": 0.20}
+# swing speed); the knee bends for it. Walking toe clearance is low (1-2 cm at mid-swing, more after toe-off: 4 cm bent the walking
+# swing knee past its 50-70° range), runners fold the leg up.
+SWING_CLEAR = {"walk": 0.02, "jog": 0.10, "run": 0.15, "sprint": 0.20}
 GAP = 0.0                           # m: while moving, the left ankle stays at least this far left of the right one (along the hips)
 HEEL_SHAPE = (-0.65, -0.76)         # the heel from the ankle: along the foot, along the sole's up (tools/pose_limits.directions_from_h36m)
 NAMES = ("none", "landing", "stance", "pushOff", "swing")
