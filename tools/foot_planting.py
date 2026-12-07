@@ -37,6 +37,8 @@ STANCE_LEVEL = 0.04                     # m: ... and at most this far above the 
 STANCE_BACK = 0.25                      # share of the pace: a standing foot goes back against the body at least this fast (prior: 0.35-0.45)
 REACH = 0.995                           # share of the leg length a held foot may ask for
 FADE = 5                                # frames over which a correction fades out before and after touching down
+POLE_NOISE = 0.01                       # m: a knee this near the line hip-ankle shows no sideways turn (nah-ki: >30° in 37 % of such legs)
+POLE_SURE = 0.06                        # m: from this far off the line (knee bent about 15°) its turn counts fully (>30° in 2-4 %)
 
 
 def _speed(xy, fps, span=1):
@@ -169,7 +171,8 @@ def reach_leg(world, side, target, lengths):
     """Two-bone solve of one leg towards `target` (n, 3): new knee and ankle (n, 3) each, in the frame of `world` (n, 20, 3).
 
     The thigh and shin keep their lengths; a target out of reach gets the nearest reachable point on the line from the hip. The knee lies in
-    front of the line hip-ankle (it bends only backwards), turned to the side as the pose's knee was, at most 45°."""
+    front of the line hip-ankle (it bends only backwards), turned to the side as the pose's knee was, at most 45°, as far as the pose's knee
+    shows a turn: within POLE_NOISE of the line hip-ankle the turn read is noise, from POLE_SURE on it counts fully."""
     hip, knee, ankle = I[side + "Hip"], I[side + "Knee"], I[side + "Ankle"]
     l1, l2 = lengths[side + "Knee"], lengths[side + "Ankle"]
     d = target - world[:, hip]
@@ -188,8 +191,9 @@ def reach_leg(world, side, target, lengths):
     front = -np.cross(across, dn)
     pole = world[:, knee] - world[:, hip]
     pole = pole - dot(pole, dn) * dn
-    turn = np.where(np.linalg.norm(pole, axis=1, keepdims=True) > 0.01, np.arctan2(dot(pole, across), dot(pole, front)), 0.0)
-    turn = np.clip(turn, -45 * DEG, 45 * DEG)
+    off = np.linalg.norm(pole, axis=1, keepdims=True)
+    turn = np.where(off > POLE_NOISE, np.arctan2(dot(pole, across), dot(pole, front)), 0.0)
+    turn = np.clip(turn, -45 * DEG, 45 * DEG) * np.clip((off - POLE_NOISE) / (POLE_SURE - POLE_NOISE), 0, 1)
     pole = np.cos(turn) * front + np.sin(turn) * across
     return world[:, hip] + dn * along + pole * side_len, world[:, hip] + dn * reach
 
