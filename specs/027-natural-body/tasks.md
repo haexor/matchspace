@@ -293,19 +293,26 @@ players look human to the owner.
 **Independent test**: `viewer_shot.py --penetration` on a rebuilt scene gives `jointRange.share` 0; the frame time is unchanged within the
 noise.
 
-- [ ] T046 [P] [US4] Write `web/app/lib/scene/hand-pose.test.ts`: a relaxed arm gives the palm towards the thigh with a straight wrist;
+- [X] T046 [P] [US4] Write `web/app/lib/scene/hand-pose.test.ts`: a relaxed arm gives the palm towards the thigh with a straight wrist;
   every forearm turn and wrist angle stays within the table's `forearm` and `wrist` entries; the elbow's bend and the arm's swing change the
   turn smoothly.
-- [ ] T047 [P] [US4] Write `web/app/lib/scene/joint-range-check.test.ts`: violations of a posed figure from `joint-angles.ts` and the
+- [X] T047 [P] [US4] Write `web/app/lib/scene/joint-range-check.test.ts`: violations of a posed figure from `joint-angles.ts` and the
   forearm and wrist bones; the result shape `{ frames, share, worst: [{ joint, direction, side, excess, frame }] }`.
-- [ ] T048 [US4] Create `web/app/lib/scene/hand-pose.ts` ([contract viewer](contracts/viewer.md)).
-- [ ] T049 [US4] Use `hand-pose.ts` in `web/app/lib/scene/pose-driver.ts` for template figures in place of copying the forearm's turn.
-- [ ] T050 [US4] Create `web/app/lib/scene/joint-range-check.ts` and add the rule `jointRange` to `web/app/lib/scene/figure-check.ts`
+- [X] T047a [US4] Owner 2026-12-07 on the US3 clips: "die Arme verschwinden noch etwas im Oberkörper". The figure check measures
+  body parts in each other only on the body model's capsules, not on the drawn mesh. Add `web/app/lib/scene/arm-trunk.ts` (test
+  `arm-trunk.test.ts`): forearm and hand vertices of the drawn figure inside the rest-pose profile of shirt, shorts and trunk skin, per
+  figure `armInTrunk: { frames, inside, share, worst }` in `figure-check.ts`; `tools/viewer_shot.py --penetration` prints it
+  (`tools/viewer_body_lines.py`). Keep forearms and hands out of the drawn trunk in the pose driver (`trunk-clearance.ts`, test
+  `trunk-clearance.test.ts`: the arm turns about the shoulder) and drop a forearm bend behind the upper arm's line (`straightElbow`).
+  Measure before and after on the US3 scenes; record in `checks.md`.
+- [X] T048 [US4] Create `web/app/lib/scene/hand-pose.ts` ([contract viewer](contracts/viewer.md)).
+- [X] T049 [US4] Use `hand-pose.ts` in `web/app/lib/scene/pose-driver.ts` for template figures in place of copying the forearm's turn.
+- [X] T050 [US4] Create `web/app/lib/scene/joint-range-check.ts` and add the rule `jointRange` to `web/app/lib/scene/figure-check.ts`
   (384 lines; the rule's logic stays in the new file).
-- [ ] T051 [US4] Let `tools/viewer_shot.py --penetration` write `jointRange` into its JSON and print its line, as for the other rules.
-- [ ] T052 [US4] Run the tests and lint (`vitest run`, `eslint`, `vue-tsc` in `nix develop`); measure SC-008 on the rebuilt scenes and the
+- [X] T051 [US4] Let `tools/viewer_shot.py --penetration` write `jointRange` into its JSON and print its line, as for the other rules.
+- [X] T052 [US4] Run the tests and lint (`vitest run`, `eslint`, `vue-tsc` in `nix develop`); measure SC-008 on the rebuilt scenes and the
   frame time before and after (`--frame-time --headed --prime`, outside the devShell); record both in `checks.md`.
-- [ ] T053 [US4] Clips of hands and heads under `data/work/natural-body/us4/`; commit, push and open the US4 PR (numbers only).
+- [X] T053 [US4] Clips of hands and heads under `data/work/natural-body/us4/`; commit, push and open the US4 PR (numbers only).
 
 **Checkpoint**: viewer and build agree on the ranges.
 

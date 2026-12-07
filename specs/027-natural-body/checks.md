@@ -462,3 +462,70 @@ Own look (legs and feet cropped, 3 frames per second of the clip):
 - No folded toes and no legs through each other in these clips; the slide does not show in stills, it is in the numbers above.
 
 ## Viewer (US4)
+
+Measured on the five US3 scenes with the figure check (`tools/viewer_shot.py --penetration --step 2`), the same scene data in both
+columns: "before" is main with only the two new measures added (`arm-trunk.ts`, `joint-range-check.ts`), "after" is US4. A figure-frame
+counts when a forearm or hand vertex lies more than 5 mm inside the rest-pose profile of shirt, shorts and trunk skin (arm in the
+trunk), or when one joint is more than 3° beyond the table (joint range).
+
+| Scene | Figure frames | Arm in the trunk before → after | Deepest before → after | Joint range before → after |
+|---|---|---|---|---|
+| 705 | 6573 | 68.3 % → 2.0 % | 10.1 → 5.2 cm | 0.2 % → 0.2 % |
+| 722 | 6260 | 69.6 % → 3.0 % | 15.6 → 4.3 cm | 0.5 % → 0.4 % |
+| nah-ki | 2500 | 54.5 % → 5.9 % | 11.5 → 4.3 cm | 0.8 % → 0.8 % |
+| nah2-ki | 3150 | 54.5 % → 10.0 % | 13.6 → 4.3 cm | 0.9 % → 0.6 % |
+| wurf-ki | 2499 | 52.1 % → 4.8 % | 8.6 → 5.5 cm | 0.1 % → 0.1 % |
+
+- Cause of the arms in the trunk: the 026 body model's trunk is a capsule fitted to the skin; the shirt is wider. The scene data keeps
+  the arms out of the capsule, the drawn forearm still lies in the shirt. The pose driver now turns the whole arm about the shoulder
+  until the stations of forearm and hand (with the arm's own thickness) are 2 mm outside the drawn trunk (`trunk-clearance.ts`), and drops
+  a forearm bend behind the upper arm's line (`straightElbow`).
+- What stays: mostly hands, 2–5 cm deep, at the hip or the belly. The largest case is nah2-ki own-1003 (75 % of its frames), standing
+  with the hands on the hips: a real touch, the drawn fingers press into the shorts.
+- A first run put frame 0 among the deepest frames of 12 of the 20 figures on nah-ki (opponent-7: 9.8 cm, not inside before). The
+  clearance read the body's `bindMatrixInverse`, which three refreshes in `updateMatrixWorld` but not in `updateWorldMatrix` (what the
+  pose driver calls): it measured the trunk where the figure was last drawn, on frame 0 where it stood before it was placed. `restMaps`
+  now takes it as the renderer will. With the fix (the table above) frame 0 is among the deepest of 3 figures and no deeper than others;
+  without it the shares were 2.2, 3.0, 6.2, 10.3 and 5.4 %.
+- SC-008 (the viewer figure's own angles within range): before, the figure's forearm turn went beyond the table on four scenes (up to
+  85° supination on nah2-ki, 59° pronation on 722) and the elbow bent behind the upper arm by up to 4°; after, none of the figure's own
+  angles (elbow extension, forearm turn, wrist) is among the five largest violations of any figure. The remaining violations come from
+  the scene data and are the same before and after: feet turned in (up to 34° on nah2-ki), a foot turned out (69° on 722, one frame),
+  an overstretched knee (up to 16°) and hip rotation (one frame on 722); that is SC-001, still open from US2 and US3. The share 0 of
+  SC-008 is therefore not met by the figure check as a whole.
+- Frame time (`--frame-time --headed --prime --no-vsync --windows 5`, outside the devShell, NVIDIA RTX A2000 Laptop, two runs each,
+  main against US4): 722 11.0 / 11.8 ms against 10.9 / 11.2 ms; nah-ki 11.5 / 12.4 ms against 11.9 / 13.2 ms. The difference lies
+  within the spread of two runs of the same build (up to 0.9 ms); the clearance costs at most about 0.6 ms on nah-ki. These runs used
+  the US4 build before the `bindMatrixInverse` fix (one more matrix inverse per figure and frame). A second set after the fix ran
+  while another project's build and tests loaded the machine (load average 10–40) and is not usable: main alone gave 10.9 to 14.8 ms.
+- Tests: `vitest run` 551 passed, `vue-tsc` and `eslint` clean, Python 1704 passed, code checks pass.
+
+### Owner clips (T053)
+
+Under `data/work/natural-body/us4/` (local, they show minors). `clips/`: the comparison page at quarter speed without the ghost, the
+main build on the left, US4 on the right (`clips/parts/` holds both halves). `stills/`: the match viewer's follow camera at the frame
+where an arm was deepest in the trunk before, main on the left, US4 on the right.
+
+| Clip | Scene | Player | Range (s) | What it shows |
+|---|---|---|---|---|
+| 01-705-opponent-42 | 705 | opponent-42 | 13.9–16.3 | jogging, the "Zombie" test case of US2 (forearm 84 % of frames in the trunk before) |
+| 02-demo-opponent-1011 | nah-ki | opponent-1011 | 5.7–8.1 | walking, arm swing |
+| 03-nah2-own-1009 | nah2-ki | own-1009 | 0.7–3.4 | walking, arm turn |
+| 04-nah2-own-1003 | nah2-ki | own-1003 | 0.6–3.0 | standing with the hands on the hips (what stays in the measure) |
+| 05-722-opponent-11 | 722 | opponent-11 | 21.6–24.3 | standing bent over, hands on the knees |
+
+Stills: 705 opponent-15 frame 438 and opponent-42 frame 540, 722 opponent-1 frame 442, nah-ki opponent-1008 frame 98, nah2-ki
+opponent-1009 frame 104 and opponent-66 frame 136, wurf-ki own-1006 frame 172.
+
+Own look:
+- The stills show the change best. On main the near forearm of 705 opponent-15 and opponent-42 and the right hand of 722 opponent-1
+  go into the shirt, the near arm of nah2-ki opponent-66 is not seen at all, the forearm of nah2-ki opponent-1009 runs across into the
+  chest; on US4 each arm lies outside the shirt and the hand is seen. In the black kit of nah-ki opponent-1008 and from behind (wurf-ki
+  own-1006) no difference shows.
+- The comparison page looks from the side, where an arm in the trunk hardly shows: in clips 01 and 02 the two sides look nearly alike.
+  In clip 03 the far hand of main is open with the palm forwards and up; on US4 it faces the thigh, and the near arm keeps a little gap
+  to the shirt.
+- Clip 04: the hands rest on the hips with bent fingers on both sides; no hand goes visibly into the shirt.
+- Clip 05: on main both hands hold the knees; on US4 one hand at times hangs beside the knee. The relaxed palm (to the body's middle)
+  replaces the forearm's turn that main copied, which here happened to put the palm on the knee: the data has no hand points, and a
+  hand that holds or leans on something has no pose of its own yet.
