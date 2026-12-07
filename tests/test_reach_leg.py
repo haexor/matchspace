@@ -45,5 +45,30 @@ class ReachLegTest(unittest.TestCase):
         self.assertTrue(np.isfinite(knee).all() and np.isfinite(ankle).all())
 
 
+def turned_knee(off, turn):
+    """standing() with the left knee `off` (m) beside the hip-ankle line, turned `turn`° from straight ahead towards the left."""
+    w = standing()
+    a = np.radians(turn)
+    w[0, I["lKnee"]] = (off * np.cos(a), 0.1 + off * np.sin(a), 0.48)
+    return w
+
+
+def knee_turn(knee):
+    """Degrees the solved knee lies to the left of straight ahead, seen along the hip-ankle line of standing()'s left leg."""
+    return float(np.degrees(np.arctan2(knee[0, 1] - 0.1, knee[0, 0])))
+
+
+class ReachLegTurnTest(unittest.TestCase):
+    """027 US3: the knee keeps its sideways turn only where the pose shows it; a nearly straight knee's turn is noise."""
+
+    def test_a_nearly_straight_knee_bends_straight_ahead(self):
+        knee, _ = fp.reach_leg(turned_knee(0.015, 60.0), "l", np.array([[0.0, 0.1, 0.25]]), LENGTHS)
+        self.assertLess(abs(knee_turn(knee)), 5.0)
+
+    def test_a_clearly_bent_knee_keeps_its_turn(self):
+        knee, _ = fp.reach_leg(turned_knee(0.12, 30.0), "l", np.array([[0.0, 0.1, 0.25]]), LENGTHS)
+        self.assertAlmostEqual(knee_turn(knee), 30.0, delta=1.0)
+
+
 if __name__ == "__main__":
     unittest.main()
