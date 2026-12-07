@@ -365,6 +365,75 @@ Reading:
   with the gait shaping alone (variant A: 6 frames), only on the left side; open.
 - SC-007 (026 overlap): better on 705 (25 → 15), 722 (36 → 21) and nah-ki (1 → 0), worse on wurf-ki (1 → 2) and nah2-ki (43 → 52).
 
+### Seen from above (T045a)
+
+The owner, looking at PR #83: the legs move unnaturally seen from above. The shaping above set only how far a knee bends; the plane it
+bends in, the thigh's sideways angle and the foot's direction still came from keypoints read at 60–200 px body height. Found and
+changed (code a458abd; 705 and nah-ki were built from the same code before its commit):
+
+- A moving thigh stays within 10° of the hips' forward plane and the knee bends in that plane (step width 0.05–0.15 m), weighted by
+  the missing detail like the other shaping (`gait_shape.leg_plane`).
+- A jogging or faster body faces within 20° of its path (`gait_shape.face_travel`). Walking stays as read: walking sideways or
+  backwards to watch the ball is normal.
+- The foot pointed along the thigh's part normal to the shank. With a running shank level behind the thigh that part turns vertical,
+  and beyond about 120° of knee bend it points backwards: on 705 the swinging foot turned faster than 500°/s in 42–45 % of frames with
+  the knee bent beyond 90°. It now points across the knee's hinge axis (1.6 % on the same frames).
+- The swinging foot was set square to the shank along the heading's part normal to the shank, which vanishes for the same reason;
+  it now stands square to the shank across the heading's level side axis.
+- Re-solving a leg (rolling a standing foot) took the knee's sideways turn from the pose as soon as the knee stood 1 cm off the line
+  hip–ankle. For a nearly straight knee that turn is noise (nah-ki: more than 30° in 37 % of legs 1–3 cm off the line, 2–4 % from
+  6 cm on); it now fades in between 1 and 6 cm.
+
+New rule `Leg sideways` (`tools/visible_faults.py`, nature report): a moving thigh more than 20° out from the hips, or a bent knee
+(over 25°) whose hinge turns more than 30° off the trunk's forward plane. Shares of moving player-frames, US2 → US3:
+
+| Scene | Leg sideways | Jogging, facing > 45° off the path | Swinging foot > 45° against the hips (left / right) | Swinging foot turning > 500°/s (left / right) |
+|---|---|---|---|---|
+| nah-ki (demo) | 5.6 % → 7.3 % | 8.6 % → 8.4 % | 4.3 / 10.4 % → 0.6 / 0.0 % | 2.7 / 5.0 % → 1.9 / 1.8 % |
+| wurf-ki | 7.8 % → 5.9 % | 4.1 % → 3.1 % | 9.2 / 12.8 % → 0.0 / 0.3 % | 7.1 / 3.9 % → 2.5 / 1.8 % |
+| 705 | 13.5 % → 4.3 % | 9.3 % → 4.8 % | 16.3 / 11.3 % → 0.2 / 0.2 % | 9.7 / 8.6 % → 3.0 / 2.1 % |
+| 722 | 15.7 % → 5.5 % | 2.6 % → 1.5 % | 15.0 / 11.4 % → 0.4 / 0.6 % | 8.6 / 10.6 % → 2.1 / 1.5 % |
+| nah2-ki | 20.0 % → 8.6 % | 5.0 % → 5.3 % | 21.5 / 28.1 % → 0.2 / 0.2 % | 15.6 / 20.8 % → 3.6 / 2.8 % |
+
+The measures above against the US3 state of 676b1dc (US2 → 676b1dc → a458abd):
+
+| Scene | Contact slip (m/s) | Joint range beyond | Largest excess | Crouch | Legs crossed | SC-003 measures at 90 % | Arms against legs |
+|---|---|---|---|---|---|---|---|
+| nah-ki (demo) | 0.49 → 0.051 → 0.019 | 0.20 → 0.70 → 0.84 % | 16° → 22° → 14° | 7.7 → 7.5 → 7.7 % | 0.1 → 0.4 → 0.4 % | 0 → 1 → 3 of 21 | 71 → 73 → 75 % |
+| wurf-ki | 0.50 → 0.035 → 0.00 | 0.18 → 0.54 → 0.10 % | 33° → 27° → 24° | 7.2 → 6.5 → 6.4 % | 0.0 → 0.0 → 0.0 % | 2 → 3 → 4 of 21 | 67 → 77 → 78 % |
+| 705 | 0.23 → 0.00 → 0.00 | 0.27 → 0.55 → 0.19 % | 35° → 49° → 20° | 5.8 → 5.6 → 5.3 % | 0.2 → 0.2 → 0.2 % | 1 → 7 → 10 of 28 | 82 → 90 → 89 % |
+| 722 | 0.22 → 0.00 → 0.00 | 0.63 → 0.72 → 0.43 % | 51° → 68° → 69° | 6.0 → 5.4 → 5.0 % | 0.3 → 0.3 → 0.4 % | 5 → 9 → 10 of 28 | 86 → 89 → 88 % |
+| nah2-ki | 0.27 → 0.035 → 0.00 | 0.81 → 1.29 → 0.68 % | 30° → 37° → 34° | 12.7 → 11.1 → 11.3 % | 0.1 → 0.3 → 0.2 % | 3 → 8 → 7 of 28 | 85 → 92 → 89 % |
+
+Older rules (player-frames, US2 → 676b1dc → a458abd):
+
+| Scene | Knee | Hip | Bone spin | Balance | Body part in body part |
+|---|---|---|---|---|---|
+| nah-ki | 0 → 0 → 0 | 0 → 0 → 0 | 0 → 0 → 0 | 1 → 7 → 8 | 1 → 0 → 1 |
+| wurf-ki | 0 → 0 → 0 | 0 → 0 → 0 | 1 → 3 → 3 | 38 → 37 → 28 | 1 → 2 → 2 |
+| 705 | 0 → 0 → 0 | 3 → 4 → 0 | 7 → 21 → 21 | 26 → 62 → 26 | 25 → 15 → 4 |
+| 722 | 4 → 3 → 3 | 6 → 10 → 9 | 2 → 13 → 15 | 69 → 88 → 87 | 36 → 21 → 15 |
+| nah2-ki | 0 → 0 → 0 | 0 → 0 → 0 | 6 → 8 → 7 | 39 → 66 → 59 | 43 → 52 → 27 |
+
+Reading:
+- Legs stand sideways about a third as often as under US2 on 705, 722 and nah2-ki (the scenes with small players). On nah-ki, where
+  the players are large and the shaping weight is low, it rose from 5.6 % to 7.3 %: mostly the right thigh standing out (1.5 → 2.7 %),
+  where a held standing foot keeps its place while the body moves on. Open.
+- The swinging foot no longer turns crosswise: more than 45° against the hips in at most 0.6 % of swinging frames (US2 4–28 %).
+- Running bodies face their path more often on 705, 722 and wurf-ki; nah-ki and nah2-ki hardly change (high detail, so low weight).
+- SC-007 (026 overlap) is now better than US2 on 705 (25 → 4), 722 (36 → 15) and nah2-ki (43 → 27), equal on nah-ki (1 → 1) and one
+  frame worse on wurf-ki (1 → 2). Balance is back at the US2 level on 705 and wurf-ki.
+- SC-006 (fidelity, US2 → 676b1dc → a458abd): nah-ki position 0.514 → 0.508 → 0.506 m, IoU 0.468 → 0.470 → 0.471, ΔE 17.04 →
+  17.01 → 16.87: holds. 722 position 0.743 → 0.777 → 0.809 m (+8.8 % against US2, beyond the report's noise tolerance of 0.048 m),
+  IoU 0.513 → 0.498 → 0.493 (−3.9 %), ΔE 15.43 → 15.57 → 15.11: not met. The shift is along the viewing ray (along 0.730 → 0.790 m,
+  across 0.088 → 0.102 m) and one-sided: 15 of the 47 measured players are more than 0.1 m farther away, 2 nearer. The bodies are not
+  lifted (722 jogging: pelvis median 0.739 → 0.737 m): the report reads depth from the silhouette's lowest pixel, and the feet now
+  sit differently in the silhouette than in the video. Open: whether the report should read depth from the tracked ground point, or
+  the feet should follow the video where it shows them (722: about 100 px body height).
+- Not changed: bone spin (705: 21, mostly the left shin at landing, see above) and crouch (SC-004). SC-001 is still not met: 0.10–0.84 %
+  of player-frames beyond a range; on nah-ki 26 frames of an overstretched right knee (mostly one player, up to 7°) and 14 of a foot
+  turned in (up to 14°).
+
 ### Owner clips (T044)
 
 Under `data/work/natural-body/us3/` (local, they show minors), comparison page at quarter speed, ghost = US2 motion, the same players and
