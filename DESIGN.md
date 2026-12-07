@@ -128,7 +128,7 @@ Document layout, breakpoints and what changes at each. Mobile use and embedding 
 
 | Place | What it may do differently | Why |
 | ----- | -------------------------- | --- |
-| 3D scene colours (sky, grass, light) in the stage components | literal colours instead of tokens | they belong to the scene, not to the interface. They MUST live in one shared module under `web/app/lib/scene/`; today they are copied into `player/PlayerStage.vue`, `squad/SquadStage.vue` and `compare/CompareStage.vue` |
+| 3D scene colours (sky, grass, light) | literal colours instead of tokens | they belong to the scene, not to the interface. They MUST live in `web/app/lib/scene/`, never in a component: the pitch scene's in `web/app/lib/scene/lighting.ts`, the studio's (player, squad, compare) in `web/app/lib/scene/studio.ts` |
 | video areas (`viewer/ReferenceVideo.vue`, `review/Stage.vue`, `viewer/SceneInfo.vue`) | black background | letterboxing around a video, in both themes |
 
 ## 9. Checks

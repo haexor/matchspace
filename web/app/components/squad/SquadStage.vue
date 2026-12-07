@@ -6,6 +6,7 @@ import { numberSprite } from '~/lib/scene/props'
 import { squadExtent, squadLayout, squadTeams } from '~/lib/squad/layout'
 import type { SquadFigure, SquadTeam } from '~/lib/squad/layout'
 import type { PlayerEntity } from '~/lib/scene/meta'
+import { addStudioLights, studioFloor } from '~/lib/scene/studio'
 import type { Track } from '~/lib/scene/track'
 import type { Avatar } from '~/lib/scene/template'
 import type { Side } from '~/lib/query'
@@ -39,11 +40,8 @@ const ELEVATION = THREE.MathUtils.degToRad(24) // camera angle above the floor
 const CLICK_SLOP = 5 // pixels the pointer may move between down and up and still count as a click (not an orbit drag)
 
 async function build({ renderer, scene, camera, onDispose }: Stage): Promise<FrameCallback> {
-  scene.background = new THREE.Color('#161c22')
-  scene.add(new THREE.HemisphereLight('#dfe9f5', '#27402a', 1.4))
-  const sun = new THREE.DirectionalLight('#fff3dd', 2.2)
-  sun.castShadow = true
-  scene.add(sun, sun.target)
+  const sun = addStudioLights(scene)
+  scene.add(sun.target)
   const controls = new OrbitControls(camera, renderer.domElement)
   controls.enableDamping = true
 
@@ -53,10 +51,8 @@ async function build({ renderer, scene, camera, onDispose }: Stage): Promise<Fra
   emit('loaded', squadTeams(rows, track), track)
 
   const { halfWidth, depth } = squadExtent(rows)
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(2 * halfWidth + 2, depth + 3), new THREE.MeshStandardMaterial({ color: '#2d5a34', roughness: 1 }))
-  floor.rotation.x = -Math.PI / 2
+  const floor = studioFloor(new THREE.PlaneGeometry(2 * halfWidth + 2, depth + 3))
   floor.position.z = -depth / 2
-  floor.receiveShadow = true
   scene.add(floor)
   sun.position.set(halfWidth * 0.4, 8, 6)
   sun.target.position.set(0, 0, -depth / 2)

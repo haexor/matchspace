@@ -7,6 +7,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { playerOptions } from '~/lib/player/roster'
 import type { PlayerOption } from '~/lib/player/roster'
 import { makeGhost } from '~/lib/scene/ghost'
+import { STUDIO, addStudioLights, studioFloor } from '~/lib/scene/studio'
 import { previousMotion } from '~/lib/scene/meta'
 import type { PlayerEntity, PreviousMotion } from '~/lib/scene/meta'
 import { loadTrack } from '~/lib/scene/track'
@@ -46,17 +47,11 @@ const { status, slow } = useThreeStage(host, build, { camera: { fov: 32, near: 0
 watch(status, (s) => emit('status', s), { immediate: true })
 
 async function build({ renderer, scene, camera, onDispose }: Stage): Promise<FrameCallback> {
-  scene.background = new THREE.Color('#161c22')
-  scene.add(new THREE.HemisphereLight('#dfe9f5', '#27402a', 1.4))
-  const sun = new THREE.DirectionalLight('#fff3dd', 2.2)
+  const sun = addStudioLights(scene)
   sun.position.set(2.5, 4, 3)
-  sun.castShadow = true
-  scene.add(sun)
-  const floor = new THREE.Mesh(new THREE.CircleGeometry(3, 64), new THREE.MeshStandardMaterial({ color: '#2d5a34', roughness: 1 }))
-  floor.rotation.x = -Math.PI / 2
-  floor.receiveShadow = true
+  const floor = studioFloor(new THREE.CircleGeometry(3, 64))
   scene.add(floor)
-  const grid = new THREE.PolarGridHelper(3, 8, 6, 64, '#4f7a55', '#3c6443')
+  const grid = new THREE.PolarGridHelper(3, 8, 6, 64, ...STUDIO.grid)
   grid.position.y = 0.002
   scene.add(grid)
   camera.position.set(0, 1.3, 4.2)
