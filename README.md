@@ -415,7 +415,9 @@ python tools/face_video.py $S $C $V $D                # skin, head shape and hai
 python tools/provenance.py $S --derive                # origins for a scene built before; --summary prints the shares
 ```
 
-Each tool has `--dry-run` (or prints before it writes) and its tests under `tests/` (`.venv/bin/python -m unittest discover -s tests`).
+Each tool has `--dry-run` (or prints before it writes) and its tests under `tests/` (`.venv/bin/python -m unittest discover -s tests -t .`; without `-t .` the tests under
+`tests/live` cannot import the `live` package). CI (`.github/workflows/ci.yml`) runs them with the packages of `requirements-test.txt`
+and a CPU build of torch, next to the code checks and `pnpm lint|typecheck|test`.
 Image-AI pictures (kit sheets, views, faces) are not recoloured: these tools only read them. Details: `specs/019-photoreal-recreation/`.
 
 ## Data format `matchspace-track` (version 1)

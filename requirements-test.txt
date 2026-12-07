@@ -1,0 +1,9 @@
+# What the test suite needs (python -m unittest discover -s tests -t .), pinned to the versions of the
+# development venv. torch comes separately from the CPU index (see .github/workflows/ci.yml); the full
+# pipeline needs more (see README).
+msgpack==1.2.4
+numpy==2.5.5
+onnxruntime==1.32.0
+opencv-python-headless==5.1.0.95
+pillow==13.0.0
+scipy==1.18.1
