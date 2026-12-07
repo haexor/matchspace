@@ -496,8 +496,9 @@ trunk), or when one joint is more than 3° beyond the table (joint range).
 - Frame time (`--frame-time --headed --prime --no-vsync --windows 5`, outside the devShell, NVIDIA RTX A2000 Laptop, two runs each,
   main against US4): 722 11.0 / 11.8 ms against 10.9 / 11.2 ms; nah-ki 11.5 / 12.4 ms against 11.9 / 13.2 ms. The difference lies
   within the spread of two runs of the same build (up to 0.9 ms); the clearance costs at most about 0.6 ms on nah-ki. These runs used
-  the US4 build before the `bindMatrixInverse` fix (one more matrix inverse per figure and frame). A second set after the fix ran
-  while another project's build and tests loaded the machine (load average 10–40) and is not usable: main alone gave 10.9 to 14.8 ms.
+  the US4 build before the `bindMatrixInverse` fix (one more matrix inverse per figure and frame). After the fix, three runs each at
+  load average 3.5–4.6 (5 of 12 runs ended without a reading): 722 10.9 ms (main) against 10.8 / 10.8 ms; nah-ki 11.8 / 11.8 /
+  12.4 ms against 11.3 ms. The fix costs no measurable time.
 - Tests: `vitest run` 551 passed, `vue-tsc` and `eslint` clean, Python 1704 passed, code checks pass.
 
 ### Owner clips (T053)
