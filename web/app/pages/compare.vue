@@ -2,6 +2,7 @@
 import { useWindowSize, watchDebounced } from '@vueuse/core'
 import type { LocationQueryRaw } from 'vue-router'
 import CompareStage from '~/components/compare/CompareStage.vue'
+import OpenAnyway from '~/components/viewer/OpenAnyway.vue'
 import ReferenceVideo from '~/components/viewer/ReferenceVideo.vue'
 import { COMPARE_SPEEDS, compareFrames, parseCompareQuery } from '~/lib/query'
 import type { CompareSpeed } from '~/lib/query'
@@ -137,8 +138,6 @@ watchDebounced([player, speed, ghost], writeQuery, { debounce: 150 })
       <span class="text-muted-foreground">{{ t('compare.range', range) }} · {{ t('compare.time', { time }) }}</span>
       <span class="ml-auto text-xs text-muted-foreground">{{ previousNote }}</span>
     </header>
-    <div v-if="assets.canOpenAnyway.value" class="absolute inset-0 flex items-center justify-center">
-      <UiButton variant="outline" @click="assets.openAnyway()">{{ t('scene.openAnyway') }}</UiButton>
-    </div>
+    <OpenAnyway :assets="assets" overlay />
   </main>
 </template>

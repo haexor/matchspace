@@ -95,7 +95,6 @@ onBeforeUnmount(() => unseed?.())
 
 // on a check page (check=1) the figures carry the cloth at every level, for the cloth report; the page itself moves it only where offered
 const assets = useSceneAssets(q.match, { allowFar: q.far, kit: q.kit, layer: q.layer, figure: q.figure, fx: q.fx, face: q.face, cloth: clothOffered || q.check })
-const { canOpenAnyway, openAnyway } = assets
 /** Directory url of the scene data (known once it is loaded). */
 const base = ref('')
 
@@ -237,9 +236,8 @@ useEventListener(window, 'keydown', (e: KeyboardEvent) => {
       <SceneInfo
         :track="track"
         :status="status"
-        :can-open-anyway="canOpenAnyway"
+        :assets="assets"
         :meter="q.meter ? { frameMs, gpu } : null"
-        @open-anyway="openAnyway"
       />
       <ReferenceVideo
         v-if="referenceMeta"

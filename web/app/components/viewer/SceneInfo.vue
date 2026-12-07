@@ -1,17 +1,19 @@
 <script setup lang="ts">
+import OpenAnyway from '~/components/viewer/OpenAnyway.vue'
 import type { StageStatus } from '~/composables/useThreeStage'
 import type { Track } from '~/lib/scene/track'
+import type { useSceneAssets } from '~/composables/useSceneAssets'
 
 /** Title, standing state and help text over the scene: the loading text while the scene loads, then the source, rate,
  *  pitch size and where the body poses come from. A refused scene shows the "open anyway" button (the reason is a toast). */
 const props = defineProps<{
   track: Track | null
   status: StageStatus
-  canOpenAnyway: boolean
+  /** For the "open anyway" action of a refused scene. */
+  assets: Pick<ReturnType<typeof useSceneAssets>, 'canOpenAnyway' | 'openAnyway'>
   /** meter=1: the mean frame time (null until the first 5 s window) and the GPU that renders. */
   meter?: { frameMs: number | null, gpu: string } | null
 }>()
-defineEmits<{ openAnyway: [] }>()
 
 const { t } = useI18n({ useScope: 'global' })
 
@@ -45,15 +47,7 @@ const info = computed(() => {
       <p v-if="meter" class="opacity-85" data-meter>
         {{ meter.frameMs === null ? t('viewer.meter.waiting', { gpu: meter.gpu }) : t('viewer.meter.line', { ms: round1(meter.frameMs), gpu: meter.gpu }) }}
       </p>
-      <UiButton
-        v-if="canOpenAnyway"
-        class="pointer-events-auto mt-2"
-        variant="outline"
-        size="sm"
-        @click="$emit('openAnyway')"
-      >
-        {{ t('scene.openAnyway') }}
-      </UiButton>
+      <OpenAnyway :assets="assets" class="pointer-events-auto mt-2" />
     </div>
     <p class="hidden max-w-65 text-right text-xs opacity-70 min-[700px]:block">{{ t('viewer.help') }}</p>
   </div>
