@@ -115,7 +115,8 @@ def lines(rep, count=10):
     out.append("scene medians: planted share " + ", ".join(
         f"{n} l {_ba(ps and ps['plantedShare'][n]['l'], s['plantedShare'][n]['l'])}/r {_ba(ps and ps['plantedShare'][n]['r'], s['plantedShare'][n]['r'])}"
         for n, _, _ in gm.BANDS)
-               + f"; slip {_ba(ps and ps['slip'], s['slip'], ' m/s')}; bounce in range "
+               + f"; slip {_ba(ps and ps['slip'], s['slip'], ' m/s')}, contact point {_ba(ps and ps.get('contactSlip'), s['contactSlip'], ' m/s')}"
+               + "; bounce in range "
                + "/".join(_ba(ps and ps['bounce']['inRange'][n], s['bounce']['inRange'][n]) for n, _, _ in gm.BANDS)
                + f", phase walk/run {_ba(ps and ps['bounce']['phase']['walk'], s['bounce']['phase']['walk'])}/"
                + f"{_ba(ps and ps['bounce']['phase']['run'], s['bounce']['phase']['run'])}; cadence {_ba(ps and ps['cadence']['within15'], s['cadence']['within15'])}"

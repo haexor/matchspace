@@ -255,13 +255,16 @@ players look human to the owner.
   inside for each speed band, as required by FR-004.
   `gait_nature.foot_align` (`footAlign`): at mid-stance against the knee's hinge (the hip line below 10° bend), range −10…25° from
   the table's foot turn at a straight knee (R2). 705/demo after the shaping: 69–91 % of steps inside, median 2–6° out.
-- [ ] T041 [US3] Create `tools/gait_shape.py` with the method of T024 (research R8 after the baseline: all three candidates, in this
+- [X] T041 [US3] Create `tools/gait_shape.py` with the method of T024 (research R8 after the baseline: all three candidates, in this
   order: stance knee and crouch from the band's range where 018 trust is low; arm swing phase from the legs' phase where the arms are not
   read; trunk lean by speed through `max_lean`, after checking whether the limits or the readings cause the spread). Step rate and length
   stay as the video shows them and are reported but not included in SC-003 (FR-009). Gliding (FR-017, SC-011) is part of this task:
   the standing feet hold their place, with the 023 US2 lesson that a planted foot must stay within the joint ranges. T040a–T040b cover action eligibility and foot alignment
   and per-player reporting. Measure the gait again after US2 first: the feet change the touch-downs. At most 500 lines.
-  Done without gliding: stance and swing knee, arm swing, trunk lean and head, weighted by `1 - detail` (T041a); gliding is open.
+  Done without gliding: stance and swing knee, arm swing, trunk lean and head, weighted by `1 - detail` (T041a). Gliding: a stance
+  carried on the toes counts (`foot_planting.stance`), a held foot out of the leg's reach rises instead of pulling the body down, the
+  standing foot keeps its heading and rolls over heel and toe about a fixed point, the swinging foot clears the grass where the other
+  foot is down, joints are stored relative to the rounded ground position; measured as `contactSlip` (gait_measure).
 - [X] T041a [US3] From the owner's verdict on US2 clip 11: the detail a frame shows comes from the body height in the image and the
   share of detected keypoints of the 2D fit as well as from the body model's quality (at 60 px knees, arms and head are not readable);
   the swing knee and the head (in line with the trunk while moving) are shaped as well; clip 11 is the test case of the US3 clips.

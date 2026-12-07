@@ -8,13 +8,14 @@ level and forward in the world whatever the shank did, which folded the toes ont
   off the ground is in `swing`; a player below walking pace stands (`none`).
 - `apply(joints, positions, phases, bands, lengths, ...)`: heel and toe by phase:
   - landing: toes up by the band's landing angle (the middle of the published range, tools/gait_nature.RANGES), flattening to the
-    ground by the end of the phase; the foot turns about the ankle, so the landing leg stays as straight as it was (turning about the
-    heel lifted the ankle and bent the knee: more crouching on the demo scene) and the build grounds the heel;
+    ground by the end of the phase; the heel keeps its place over the grass, the ankle moves only across it (the landing leg stays as
+    straight as it was: lifting the ankle about the heel bent the knee, more crouching on the demo scene) and the build grounds the heel;
   - stance and none: flat on the ground;
   - pushOff: the heel rises towards the band's push-off angle at lift-off, and at once wherever a flat foot would need more
-    dorsiflexion than the range allows; with the other foot down the foot turns about the toe and the leg follows
-    (tools/foot_planting.reach_leg); with the other foot in the air it turns about the ankle and the body rises with it (turning about
-    the toe there bent the knee: a quarter more crouching on the demo scene);
+    dorsiflexion than the range allows; the toe keeps its place over the grass (027 US3: turning about the ankle slid it). With the
+    other foot down the leg follows the toe up as far as it reaches (tools/foot_planting.reach_leg); with the other foot in the air the
+    ankle moves only across the grass and the body rises with the push-off (lifting the ankle there bent the knee: a quarter more
+    crouching on the demo scene);
   - swing: the ankle eases from its push-off angle to RELAX and on to the next landing; the toe stays above the grass.
   Legs do not cross while moving: where the left ankle lies right of the right one (tools/visible_faults.py "Legs crossed"), the leg in
   the air steps out (both half where both are in the air or both stand), smoothed over ±SMOOTH frames; the knee follows.
@@ -46,7 +47,12 @@ FOOT_TRUST = 0.8                    # body-model trust from which its foot readi
 SMOOTH = 2                          # frames on each side over which the foot's heading and the ankles' uncrossing are averaged
 BLEND = 3                           # frames on each side over which the switch to and from a read foot is spread (R7)
 TURN = 1000 * DEG                   # per second: the fastest the foot turns (check_motion "Bone spin" flags 2000°/s)
+HOLD_TURN = 15 * DEG                # a standing foot's heading stays at most this far from the leg's, it pivots beyond (less lets the
+                                    # foot follow a knee whose plane the video reads unsteadily; 8° still turned 8° in 4 frames)
 TOE_CLEAR = 0.01                    # m: the lowest a swinging toe goes over the grass
+# m: the swinging foot's lowest point at mid-swing at least this high over the standing foot's ground (027 US3: feet skimmed the grass at
+# swing speed); the knee bends for it. Walking toe clearance is low (1-2 cm at mid-swing, more after toe-off), runners fold the leg up.
+SWING_CLEAR = {"walk": 0.04, "jog": 0.10, "run": 0.15, "sprint": 0.20}
 GAP = 0.0                           # m: while moving, the left ankle stays at least this far left of the right one (along the hips)
 HEEL_SHAPE = (-0.65, -0.76)         # the heel from the ankle: along the foot, along the sole's up (tools/pose_limits.directions_from_h36m)
 NAMES = ("none", "landing", "stance", "pushOff", "swing")
@@ -138,25 +144,77 @@ def _smooth(v, frames):
     return out
 
 
-def _place_contact(out, side, h, pitch, pivot, lengths):
-    """Stance-side feet: the foot pitched about its pivot per frame: "toe" (the toe stays where the flat foot's toe is, the leg follows)
-    or "ankle" (the leg stays as it is; the build grounds the lowest point: the heel at landing, the toe at a push-off in single
-    support)."""
+def _place_contact(out, side, h, pitch, pivot, lengths, level=None, anchor=None):
+    """Stance-side feet: the foot pitched per frame about its pivot, "heel" at landing or "toe" at push-off (that point stays where the
+    flat foot has it, the leg follows), or "ankle" (the leg stays as it is). Where `level` the ankle moves only across the grass (the
+    contact point keeps its place over the grass, the build sets the height: the body rises with a push-off in the air instead of
+    crouching). `anchor` (n, 3): where heel or toe stays over a whole landing or push-off (NaN: the flat foot's point in that frame).
+    The foot rolls only as far as the leg reaches; the rest of the pitch turns about the ankle."""
     A = out[:, I[side + "Ankle"]]
+    hip = out[:, I[side + "Hip"]]
+    leg = np.maximum(lengths[side + "Knee"] + lengths[side + "Ankle"] - 2e-3, np.linalg.norm(A - hip, axis=1))
     heel0, toe0 = _foot(h, np.broadcast_to([0.0, 0.0, 1.0], h.shape), lengths, side)
-    f, n_up = _pitched(h, pitch)
-    heel, toe = _foot(f, n_up, lengths, side)
     point_heel = A + heel0
     point_toe = point_heel + toe0
-    target = np.where(pivot[:, None] == "toe", point_toe - toe - heel, A)
+    if anchor is not None:
+        held = ~np.isnan(anchor[:, 0])[:, None]
+        point_heel = np.where(held & (pivot[:, None] == "heel"), anchor, point_heel)
+        point_toe = np.where(held & (pivot[:, None] == "toe"), anchor, point_toe)
+
+    def ankle_for(p):
+        heel, toe = _foot(*_pitched(h, p), lengths, side)
+        t = np.where(pivot[:, None] == "toe", point_toe - toe - heel, np.where(pivot[:, None] == "heel", point_heel - heel, A))
+        if level is not None:
+            t[:, 2] = np.where(level, A[:, 2], t[:, 2])
+        return t
+    target = ankle_for(pitch)
+    short = np.linalg.norm(target - hip, axis=1) > leg
+    if short.any():   # the largest share of the pitch the leg reaches (the flat foot's ankle is where the leg already is)
+        lo, hi = np.zeros(len(A)), np.ones(len(A))
+        for _ in range(10):
+            mid = (lo + hi) / 2
+            ok = np.linalg.norm(ankle_for(pitch * mid) - hip, axis=1) <= leg
+            lo, hi = np.where(ok, mid, lo), np.where(ok, hi, mid)
+        target = np.where(short[:, None], ankle_for(pitch * lo), target)
     move = np.linalg.norm(target - A, axis=1) > 1e-4      # only where the foot turns about heel or toe: elsewhere the leg stays as it is
     if move.any():
         knee, ankle = foot_planting.reach_leg(out[move], side, target[move], lengths)
         out[move, I[side + "Knee"]], out[move, I[side + "Ankle"]] = knee, ankle
+    f, n_up = _pitched(h, pitch)
+    heel, toe = _foot(f, n_up, lengths, side)
     ankle = out[:, I[side + "Ankle"]]
     out[:, I[side + "Heel"]] = ankle + heel
     out[:, I[side + "Toe"]] = ankle + heel + toe
     return f
+
+
+def _held(h):
+    """Headings (n, 3) of one ground contact: their mean, held, but at most HOLD_TURN away from each frame's own heading (a body that
+    turns on a standing foot pivots it on the ball instead of twisting the leg against it, 027 US3: feet turned in by up to 86°)."""
+    own = np.arctan2(h[:, 1], h[:, 0])
+    mean = _unit(np.nanmean(h, axis=0))
+    off = np.angle(np.exp(1j * (np.arctan2(mean[1], mean[0]) - own)))
+    yaw = own + np.clip(np.nan_to_num(off), -HOLD_TURN, HOLD_TURN)
+    out = np.column_stack([np.cos(yaw), np.sin(yaw), np.zeros(len(h))])
+    return np.where(np.isfinite(h[:, :1]), out, h)
+
+
+def _anchors(out, side, h, p, act, positions, lengths):
+    """(T, 3) relative to the ground position: the flat foot's heel where the landing hands over to the stance, held over the landing,
+    and its toe where the stance hands over to the push-off, held over the push-off; NaN elsewhere."""
+    T = len(out)
+    anchor = np.full((T, 3), np.nan)
+    heel0, toe0 = _foot(h, np.broadcast_to([0.0, 0.0, 1.0], h.shape), lengths, side)
+    flat_heel = out[:, I[side + "Ankle"]] + heel0
+    ground = np.column_stack([np.asarray(positions, float), np.zeros(T)])
+    for name, point in (("landing", flat_heel), ("pushOff", flat_heel + toe0)):
+        for a, b in segments((p == name) & act, 1):
+            if name == "landing":
+                k = b if b < T and act[b] and p[b] == "stance" else b - 1
+            else:
+                k = a - 1 if a > 0 and act[a - 1] and p[a - 1] == "stance" else a
+            anchor[a:b] = point[k] + ground[k] - ground[a:b]
+    return anchor
 
 
 def apply(joints, positions, ph, bands, lengths, trust=None, skip=None, seen=None, fps=25):
@@ -184,18 +242,22 @@ def apply(joints, positions, ph, bands, lengths, trust=None, skip=None, seen=Non
         p = ph[side]
         act = present & ~skip
         h = _smooth(np.where(act[:, None], heading(out, side), np.nan), SMOOTH)
+        for a, b in segments(act & np.isin(p, ("landing", "stance", "pushOff")), 1):
+            h[a:b] = _held(h[a:b])   # a standing foot keeps its heading: turning about the ankle slides heel and toe
         pitch = np.zeros(T)
-        other = ph["r" if side == "l" else "l"]
-        # the heel rises about the toe while the other foot is down (the leg follows, the knee bends); with the other foot in the air
-        # the foot turns about the ankle and the build grounds the toe, so the body rises with the push-off instead of crouching
-        pivot = np.where(other == "swing", "ankle", "toe").astype(object)
+        # the heel rises about the toe, landing turns about the heel: the contact point keeps its place (_place_contact). With the other
+        # foot down the leg follows the toe up; landing, and a push-off with the other foot in the air, move the ankle only across the
+        # grass and the build grounds the lowest point (turning fully about the heel or toe there bent the knee: more crouching)
+        pivot = np.full(T, "toe", dtype=object)
+        level = (ph["r" if side == "l" else "l"] == "swing") | (p == "landing")
+        anchor = _anchors(out, side, h, p, act, positions, lengths)
         for name in ("landing", "pushOff"):
             for a, b in segments((p == name) & act, 1):
                 band = bands[a] or "walk"
                 k = (np.arange(b - a) + 1) / (b - a)
                 if name == "landing":
                     pitch[a:b] = _mid("landing", band) * (1 - k + 1 / (b - a))
-                    pivot[a:b] = "ankle"
+                    pivot[a:b] = "heel"
                 else:
                     pitch[a:b] = -_mid("pushOff", band) * k
         contact = act & np.isin(p, ("landing", "stance", "pushOff", "none"))
@@ -219,11 +281,12 @@ def apply(joints, positions, ph, bands, lengths, trust=None, skip=None, seen=Non
                 lift = (over > 0) & (p[idx] != "landing")
                 pitch[idx] = np.where(lift, pitch[idx] - over, pitch[idx])
                 sub = out[idx].copy()
-                _place_contact(sub, side, h[idx], pitch[idx], pivot[idx], lengths)
+                _place_contact(sub, side, h[idx], pitch[idx], pivot[idx], lengths, level[idx], anchor[idx])
             out[idx] = sub
         swing = act & (p == "swing")
         for a, b in segments(swing, 1):
-            _swing(out, side, a, b, h, lengths)
+            _swing(out, side, a, b, h, lengths, SWING_CLEAR.get(bands[(a + b) // 2] or "walk", SWING_CLEAR["walk"]),
+                   ph["r" if side == "l" else "l"][a:b] != "swing")
         w = keep_side[:, None]
         for j in ("Knee", "Ankle", "Heel", "Toe"):
             k = I[side + j]
@@ -315,8 +378,11 @@ def _ankle_angle(out, side, f):
     return np.arcsin(np.clip(_dot(f, s)[:, 0], -1, 1))
 
 
-def _swing(out, side, a, b, h, lengths):
-    """The ankle eases from the angle before the swing to RELAX and on to the angle after it; the toe stays above the grass."""
+def _swing(out, side, a, b, h, lengths, clear=0.0, down=None):
+    """The ankle eases from the angle before the swing to RELAX and on to the angle after it; the toe stays above the grass. The foot's
+    lowest point rises to `clear` (m) over the lowest point of the other foot at mid-swing (sine over the swing) where that foot is down
+    (`down`, bool (b - a,)); the knee bends for it. With both feet in the air (a running stride's flight) nothing is raised: the other
+    foot is no ground, and raising over it bent both knees (027 US3: crouch 6 % -> 18 % of moving frames)."""
     T = len(out)
     def angle_at(t):
         if t < 0 or t >= T or not np.isfinite(out[t, 0, 0]):
@@ -328,19 +394,35 @@ def _swing(out, side, a, b, h, lengths):
     ease = lambda x: x * x * (3 - 2 * x)  # noqa: E731
     target = np.where(u < 0.4, a0 + (RELAX - a0) * ease(np.clip(u / 0.4, 0, 1)),
                       RELAX + (a1 - RELAX) * ease(np.clip((u - 0.4) / 0.6, 0, 1)))
-    seg = out[a:b]
-    s = _unit(seg[:, I[side + "Knee"]] - seg[:, I[side + "Ankle"]])
-    front = _unit(h[a:b] - _dot(h[a:b], s) * s)
-    ankle = seg[:, I[side + "Ankle"]]
-    for _ in range(3):
-        f = np.sin(target)[:, None] * s + np.cos(target)[:, None] * front
-        n_up = _unit(s - _dot(s, f) * f)
-        heel, toe = _foot(f, n_up, lengths, side)
-        low = np.minimum((ankle + heel)[:, 2], (ankle + heel + toe)[:, 2]) - TOE_CLEAR
-        target = np.where(low < 0, target - low / lengths[side + "Toe"], target)   # toe up until it clears the grass
-    seg[:, I[side + "Heel"]] = ankle + heel
-    seg[:, I[side + "Toe"]] = ankle + heel + toe
-    out[a:b] = seg
+    def put(target):
+        seg = out[a:b]
+        s = _unit(seg[:, I[side + "Knee"]] - seg[:, I[side + "Ankle"]])
+        front = _unit(h[a:b] - _dot(h[a:b], s) * s)
+        ankle = seg[:, I[side + "Ankle"]]
+        for _ in range(3):
+            f = np.sin(target)[:, None] * s + np.cos(target)[:, None] * front
+            n_up = _unit(s - _dot(s, f) * f)
+            heel, toe = _foot(f, n_up, lengths, side)
+            low = np.minimum((ankle + heel)[:, 2], (ankle + heel + toe)[:, 2]) - TOE_CLEAR
+            target = np.where(low < 0, target - low / lengths[side + "Toe"], target)   # toe up until it clears the grass
+        seg[:, I[side + "Heel"]] = ankle + heel
+        seg[:, I[side + "Toe"]] = ankle + heel + toe
+        out[a:b] = seg
+
+    put(target)
+    if clear > 0:
+        other = "r" if side == "l" else "l"
+        ground = np.minimum(out[a:b, I[other + "Heel"], 2], out[a:b, I[other + "Toe"], 2])
+        low = np.minimum(out[a:b, I[side + "Heel"], 2], out[a:b, I[side + "Toe"], 2])
+        need = np.nan_to_num(ground + clear * np.sin(np.pi * u) - low)
+        if down is not None:
+            need = np.where(down, need, 0.0)
+        if (need > 0).any():
+            raised = out[a:b, I[side + "Ankle"]].copy()
+            raised[:, 2] += np.maximum(need, 0)
+            knee, ankle = foot_planting.reach_leg(out[a:b], side, raised, lengths)
+            out[a:b, I[side + "Knee"]], out[a:b, I[side + "Ankle"]] = knee, ankle
+            put(target)   # the foot again against the bent shank
 
 
 def place(joints, positions, lengths, fps, trust=None, skip=None, seen=None):
