@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ThemeSwitch from '~/components/ThemeSwitch.vue'
 /** The Document layout (DESIGN.md section 5): a page without a scene. A header row, then either a centred column that scrolls with
  *  the page, or (with the `sidebar` slot) a sidebar and a content area filling the window, each scrolling on its own. */
 defineSlots<{ header(): unknown, default(): unknown, sidebar?(): unknown }>()
@@ -6,8 +7,11 @@ defineSlots<{ header(): unknown, default(): unknown, sidebar?(): unknown }>()
 
 <template>
   <div :class="['flex flex-col text-sm', $slots.sidebar ? 'h-dvh' : 'min-h-dvh']">
-    <header class="flex flex-wrap items-center gap-x-6 gap-y-1 border-b px-4 py-2.5">
-      <slot name="header" />
+    <header class="flex items-center gap-x-6 border-b px-4 py-2.5">
+      <div class="flex flex-1 flex-wrap items-center gap-x-6 gap-y-1">
+        <slot name="header" />
+      </div>
+      <ThemeSwitch />
     </header>
     <main v-if="$slots.sidebar" class="grid min-h-0 flex-1 grid-cols-[230px_1fr]">
       <aside class="min-h-0">

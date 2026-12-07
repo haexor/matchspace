@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import StageBar from '~/components/layout/StageBar.vue'
+import ThemeSwitch from '~/components/ThemeSwitch.vue'
 import type { Figure, Layer } from '~/lib/query'
 import type { PlayerOption } from '~/lib/player/roster'
 
@@ -58,5 +59,6 @@ const switches = computed(() => [
     </div>
     <!-- fills the rest of its row; below its minimum width it takes a row of its own instead of a narrow column -->
     <span class="min-w-60 flex-1 text-xs sm:text-right text-muted-foreground">{{ status }}</span>
+    <ThemeSwitch />
   </StageBar>
 </template>

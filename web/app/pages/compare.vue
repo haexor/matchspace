@@ -5,6 +5,7 @@ import CompareStage from '~/components/compare/CompareStage.vue'
 import OpenAnyway from '~/components/viewer/OpenAnyway.vue'
 import StageLayout from '~/components/layout/StageLayout.vue'
 import StageBar from '~/components/layout/StageBar.vue'
+import ThemeSwitch from '~/components/ThemeSwitch.vue'
 import ReferenceVideo from '~/components/viewer/ReferenceVideo.vue'
 import { COMPARE_SPEEDS, compareFrames, parseCompareQuery } from '~/lib/query'
 import type { CompareSpeed } from '~/lib/query'
@@ -139,6 +140,7 @@ watchDebounced([player, speed, ghost], writeQuery, { debounce: 150 })
       </ShadcnLabel>
       <span class="text-muted-foreground">{{ t('compare.range', range) }} · {{ t('compare.time', { time }) }}</span>
       <span class="ml-auto text-xs text-muted-foreground">{{ previousNote }}</span>
+      <ThemeSwitch />
     </StageBar>
     <OpenAnyway :assets="assets" overlay />
   </StageLayout>

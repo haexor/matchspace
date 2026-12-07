@@ -2,7 +2,8 @@
 import { planSync } from '~/lib/scene/reference'
 import type { ReferenceMeta } from '~/lib/scene/reference'
 
-/** The original video below the scene. The page calls `sync` with the scene's frame, so that both run in step. */
+/** The original video below the scene. The page calls `sync` with the scene's frame, so that both run in step. The video area is
+ *  black in both themes, so its label takes the dark tokens (class `dark`). */
 const props = defineProps<{
   src: string
   reference: ReferenceMeta
@@ -27,7 +28,7 @@ defineExpose({ sync })
 </script>
 
 <template>
-  <div class="flex justify-center border-t border-border bg-black">
+  <div class="dark flex justify-center border-t border-border bg-black text-foreground">
     <video
       ref="video"
       class="h-full max-w-full object-contain"

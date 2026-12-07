@@ -6,6 +6,7 @@ import ClothSwitch from '~/components/viewer/ClothSwitch.vue'
 import SceneInfo from '~/components/viewer/SceneInfo.vue'
 import ReferenceVideo from '~/components/viewer/ReferenceVideo.vue'
 import TransportBar from '~/components/viewer/TransportBar.vue'
+import ThemeSwitch from '~/components/ThemeSwitch.vue'
 import StageLayout from '~/components/layout/StageLayout.vue'
 import { parseMatchQuery } from '~/lib/query'
 import { createFidelityHook, seedMathRandom, trackLoading } from '~/lib/scene/fidelity-hook'
@@ -274,6 +275,7 @@ useEventListener(window, 'keydown', (e: KeyboardEvent) => {
         >
           <CameraLookPanel :parts="parts" :all="filmAll" :effects="effects" :quality="q.quality" @change="onFilm" />
           <ClothSwitch :on="clothOn" :offered="clothOffered && !clothFailed" :failed="clothFailed" :quality="q.quality" @change="onCloth" />
+          <ThemeSwitch />
         </TransportBar>
       </div>
     </template>

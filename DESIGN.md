@@ -21,8 +21,9 @@ interface stays out of its way. Controls sit in translucent bars over the scene,
 pages without a scene (reports, reviews) are plain documents. Colour carries meaning only through
 the state tokens (success, warning, error, destructive); everything else is neutral.
 
-The interface MUST work in both the light and the dark theme. [OPEN: the app is currently fixed to
-dark (`app.head.htmlAttrs.class` in `web/nuxt.config.ts`); how the theme is chosen once both work.]
+The interface MUST work in both the light and the dark theme. The user chooses with a switch
+(`ThemeSwitch`, in the bar of every page); the choice is kept in the browser, and without one the
+interface is dark. The class `dark` on `<html>` switches the tokens (`web/app/lib/theme.ts`).
 
 ## 2. Colour and tokens
 
@@ -73,6 +74,7 @@ The font and weights are haex-ui's; MatchSpace adds none.
 | `ShadcnSonnerToaster` | the one toast outlet of the app | – | mounted once in `web/app/app.vue` | `@haex-space/ui` |
 | `TransportBar` | play, pause, seek, speed, frame step under a scene | – | keyboard: see section 6 | `web/app/components/viewer/TransportBar.vue` |
 | `SceneInfo` | title, loading text, source line and `OpenAnyway` over the viewer scene | – | shows the loading state of the stage | `web/app/components/viewer/SceneInfo.vue` |
+| `ThemeSwitch` | choosing the light or the dark theme | – | in the bar of every page (Document layout: at the end of the header) | `web/app/components/ThemeSwitch.vue` |
 | `QualityHint` | a standing hint when the page draws too slowly for its quality level | – | `role="status"`; not a toast | `web/app/components/QualityHint.vue` |
 | `OpenAnyway` | offering to open a scene its quality gate refused (too far away, ball jumps) | `overlay`: centred on an otherwise empty stage; without it a small button in a bar | the reason comes as a toast; renders nothing while the scene is not refused | `web/app/components/viewer/OpenAnyway.vue` |
 
@@ -132,6 +134,7 @@ Mobile use and embedding in vereinsfunk (Nuxt 4, mobile) are planned and have no
 | ----- | -------------------------- | --- |
 | 3D scene colours (sky, grass, light) | literal colours instead of tokens | they belong to the scene, not to the interface. They MUST live in `web/app/lib/scene/`, never in a component: the pitch scene's in `web/app/lib/scene/lighting.ts`, the studio's (player, squad, compare) in `web/app/lib/scene/studio.ts` |
 | video areas (`viewer/ReferenceVideo.vue`, `review/Stage.vue`, `viewer/SceneInfo.vue`) | black background | letterboxing around a video, in both themes |
+| text straight on the scene or on a video, without a bar (`viewer/SceneInfo.vue`, the label of `viewer/ReferenceVideo.vue`) | dark tokens in both themes (class `dark` on its container) | the scene and the video do not change with the theme |
 
 ## 9. Checks
 
