@@ -15,7 +15,7 @@ function stateOf(s: Spot): State {
   return a.choice === 'unclear' ? 'unclear' : a.source === 'auto' ? 'auto' : 'done'
 }
 const GLYPH: Record<State, string> = { open: '', done: '✓', unclear: '?', auto: 'A' }
-const GLYPH_CLASS: Record<State, string> = { open: '', done: 'text-emerald-500', unclear: 'text-amber-500', auto: 'text-muted-foreground' }
+const GLYPH_CLASS: Record<State, string> = { open: '', done: 'text-success', unclear: 'text-warning', auto: 'text-muted-foreground' }
 
 watch(() => props.current, () => list.value?.children[props.current]?.scrollIntoView({ block: 'nearest' }), { flush: 'post' })
 onMounted(() => list.value?.children[props.current]?.scrollIntoView({ block: 'nearest' }))

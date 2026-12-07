@@ -70,9 +70,9 @@ function release() {
       >
         {{ t('play.tpose.link') }}
       </NuxtLink>
-      <ShadcnButton v-if="assets.canOpenAnyway.value" size="sm" variant="outline" @click="assets.openAnyway()">
+      <UiButton v-if="assets.canOpenAnyway.value" size="sm" variant="outline" @click="assets.openAnyway()">
         {{ t('scene.openAnyway') }}
-      </ShadcnButton>
+      </UiButton>
       <span class="ml-auto text-xs text-muted-foreground">{{ status }}</span>
     </header>
   </main>

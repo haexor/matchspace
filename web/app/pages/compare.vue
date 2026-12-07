@@ -128,7 +128,7 @@ watchDebounced([player, speed, ghost], writeQuery, { debounce: 150 })
     <header class="absolute inset-x-0 top-0 flex flex-wrap items-center gap-x-4 gap-y-2 bg-background/80 px-4 py-2 backdrop-blur-sm">
       <b>{{ t('compare.heading') }}</b>
       <UiSelect v-model="player" class="w-60" :label="t('compare.player')" :options="playerOptions" />
-      <ShadcnButton variant="outline" size="sm" @click="playing = !playing">{{ playing ? t('compare.pause') : t('compare.play') }}</ShadcnButton>
+      <UiButton variant="outline" size="sm" @click="playing = !playing">{{ playing ? t('compare.pause') : t('compare.play') }}</UiButton>
       <div class="w-28"><UiSelect v-model="speedModel" class="w-28" :label="t('compare.speed')" :options="speedOptions" /></div>
       <ShadcnLabel for="compare-ghost" class="flex items-center gap-2 text-muted-foreground">
         <ShadcnSwitch id="compare-ghost" v-model="ghost" :disabled="!hasPrevious" />
@@ -138,7 +138,7 @@ watchDebounced([player, speed, ghost], writeQuery, { debounce: 150 })
       <span class="ml-auto text-xs text-muted-foreground">{{ previousNote }}</span>
     </header>
     <div v-if="assets.canOpenAnyway.value" class="absolute inset-0 flex items-center justify-center">
-      <ShadcnButton variant="outline" @click="assets.openAnyway()">{{ t('scene.openAnyway') }}</ShadcnButton>
+      <UiButton variant="outline" @click="assets.openAnyway()">{{ t('scene.openAnyway') }}</UiButton>
     </div>
   </main>
 </template>

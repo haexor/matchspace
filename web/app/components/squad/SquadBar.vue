@@ -46,7 +46,7 @@ function applyScene() {
       <ShadcnSwitch id="squad-face" v-model="videoFace" />
       {{ t('squad.face') }}
     </ShadcnLabel>
-    <ShadcnButton size="sm" variant="outline" @click="emit('origins')">{{ t('squad.origins.button') }}</ShadcnButton>
+    <UiButton size="sm" variant="outline" @click="emit('origins')">{{ t('squad.origins.button') }}</UiButton>
     <span v-if="count !== null" class="ml-auto text-xs text-muted-foreground">{{ t('squad.count', { count }, count) }}</span>
   </header>
 </template>
