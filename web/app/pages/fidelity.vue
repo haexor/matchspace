@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { toast } from 'vue-sonner'
+import DocumentLayout from '~/components/layout/DocumentLayout.vue'
 import FidelityMoment from '~/components/fidelity/FidelityMoment.vue'
 import FidelitySummary from '~/components/fidelity/FidelitySummary.vue'
 import { parseFidelityReport, reportFile, worstFirst } from '~/lib/fidelity/report'
@@ -68,11 +69,11 @@ function choose(frame: number | null, id: string | null) {
 </script>
 
 <template>
-  <main class="mx-auto flex max-w-6xl flex-col gap-6 p-4 text-sm">
-    <header class="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+  <DocumentLayout>
+    <template #header>
       <h1 class="text-lg font-semibold">{{ t('fidelity.heading') }}</h1>
       <span class="text-muted-foreground">{{ q.match }} · {{ t('fidelity.run.label') }}: {{ q.run === 'latest' || q.run === 'baseline' ? t(`fidelity.run.${q.run}`) : q.run }}</span>
-    </header>
+    </template>
     <p v-if="missing" class="rounded border p-4">{{ t('fidelity.empty', { scene: q.match }) }}</p>
     <template v-if="report">
       <FidelitySummary :report="report" />
@@ -102,5 +103,5 @@ function choose(frame: number | null, id: string | null) {
         @select="(id) => choose(moment?.frame ?? null, id)"
       />
     </template>
-  </main>
+  </DocumentLayout>
 </template>

@@ -2,6 +2,7 @@
 import { watchDebounced } from '@vueuse/core'
 import type { LocationQueryRaw } from 'vue-router'
 import OpenAnyway from '~/components/viewer/OpenAnyway.vue'
+import StageLayout from '~/components/layout/StageLayout.vue'
 import { parsePlayerQuery } from '~/lib/query'
 import { pickPlayer, startFrame } from '~/lib/player/roster'
 import type { PlayerOption } from '~/lib/player/roster'
@@ -71,7 +72,7 @@ watchDebounced([player, frame, tpose, turn, () => options.layer, () => options.k
 </script>
 
 <template>
-  <main class="fixed inset-0 overflow-hidden bg-background">
+  <StageLayout>
     <PlayerStage
       :key="`${options.layer}-${options.kit}-${options.figure}`"
       :assets="assets"
@@ -103,5 +104,5 @@ watchDebounced([player, frame, tpose, turn, () => options.layer, () => options.k
       :figure="options.figure"
     />
     <OpenAnyway :assets="assets" overlay />
-  </main>
+  </StageLayout>
 </template>

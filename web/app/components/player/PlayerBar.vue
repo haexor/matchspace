@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import StageBar from '~/components/layout/StageBar.vue'
 import type { Figure, Layer } from '~/lib/query'
 import type { PlayerOption } from '~/lib/player/roster'
 
@@ -35,7 +36,7 @@ const switches = computed(() => [
 </script>
 
 <template>
-  <header class="absolute inset-x-0 top-0 flex flex-wrap items-center gap-x-4 gap-y-2 bg-background/80 px-4 py-2 backdrop-blur-sm">
+  <StageBar>
     <b>{{ t('player.heading') }}</b>
     <UiSelect v-model="playerId" class="w-60" :label="t('common.figure')" :options="playerOptions" />
     <ShadcnLabel class="flex items-center gap-2 whitespace-nowrap text-muted-foreground">
@@ -57,5 +58,5 @@ const switches = computed(() => [
     </div>
     <!-- fills the rest of its row; below its minimum width it takes a row of its own instead of a narrow column -->
     <span class="min-w-60 flex-1 text-xs sm:text-right text-muted-foreground">{{ status }}</span>
-  </header>
+  </StageBar>
 </template>

@@ -87,14 +87,16 @@ It is not built locally in a page.
 
 | Layout | Use it for | Regions | Path |
 | ------ | ---------- | ------- | ---- |
-| Stage | pages with a 3D scene: viewer (`index`), `compare`, `play`, `player`, `squad` | full-window scene; translucent bars over it at the top and bottom; centred overlay for hints and empty states | [OPEN: does not exist yet; to be added under `web/app/layouts/` or `web/app/components/`] |
-| Document | pages without a scene: `fidelity`, `review` | header; centred column, or a sidebar and content (review) | [OPEN: does not exist yet, as above] |
+| Stage | pages with a 3D scene: viewer (`index`), `compare`, `play`, `player`, `squad` | full-window scene; translucent bars over it at the top and bottom (`StageBar`, `at="top"` or `"bottom"`); `overlay` slot centred on the stage for hints and empty states | `web/app/components/layout/StageLayout.vue`, `web/app/components/layout/StageBar.vue` |
+| Document | pages without a scene: `fidelity`, `review` | `header` slot; then a centred column that scrolls with the page, or with the `sidebar` slot a sidebar and a content area that fill the window and scroll each on their own (review) | `web/app/components/layout/DocumentLayout.vue` |
 
-A page uses one of these layouts and defines no outer structure of its own.
+A page uses one of these layouts and defines no outer structure of its own. A bar over a scene is a
+`StageBar`. Exception: the viewer's `TransportBar` keeps its own frame (a more opaque background and
+room for the safe area at the bottom of a phone screen).
 
 [OPEN: spacing and radius steps beyond haex-ui's defaults, the maximum content width of the
-Document layout, breakpoints and what changes at each. Mobile use and embedding in vereinsfunk
-(Nuxt 4, mobile) are planned and have no rules yet.]
+Document layout (it keeps the width the fidelity page had), breakpoints and what changes at each.
+Mobile use and embedding in vereinsfunk (Nuxt 4, mobile) are planned and have no rules yet.]
 
 ## 6. Interaction and feedback
 

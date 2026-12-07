@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useEventListener } from '@vueuse/core'
 import { toast } from 'vue-sonner'
+import DocumentLayout from '~/components/layout/DocumentLayout.vue'
 import { useKindText } from '~/components/review/kinds'
 import { fetchSpots, postAnswer, ReviewApiError, type Answer, type AnswerBody, type Decision, type ReviewData } from '~/lib/review/api'
 import { answerCounts, clampIndex, nextOpenSpot, startIndex, zoomIn, zoomOut } from '~/lib/review/geometry'
@@ -123,8 +124,8 @@ useEventListener(document, 'keydown', onKey)
 </script>
 
 <template>
-  <div class="flex h-screen flex-col">
-    <header class="flex items-center gap-6 border-b px-4 py-2.5">
+  <DocumentLayout>
+    <template #header>
       <strong>{{ data?.scene ?? t('review.scene.placeholder') }}</strong>
       <span class="text-muted-foreground">{{ progress }}</span>
       <UiTooltip :tooltip="t('review.repeat.title')" class="ml-auto">
@@ -133,45 +134,45 @@ useEventListener(document, 'keydown', onKey)
           <ShadcnLabel for="review-repeat" class="cursor-pointer">{{ t('review.repeat.label') }}</ShadcnLabel>
         </div>
       </UiTooltip>
-    </header>
-
-    <p v-if="loaded && !spots.length" class="m-4 text-muted-foreground">{{ t('review.empty') }}</p>
-    <main v-else-if="data && spot" class="grid min-h-0 flex-1 grid-cols-[230px_1fr]">
+    </template>
+    <template v-if="data && spot" #sidebar>
       <ReviewSpotList :spots="spots" :answers="data.answers" :fps="data.fps" :current="index" @select="show" />
-      <section class="min-w-0 space-y-3 overflow-y-auto px-5 py-3">
-        <ReviewStage
-          ref="stage"
-          :spot="spot"
-          :fps="data.fps"
-          :lens-size="data.lensSize"
-          :zoom="zoom"
-          :slow="slow"
-          :restart="shown"
-        />
-        <ReviewQuestion
-          ref="question"
-          :key="`${spot.id}:${shown}`"
-          :spot="spot"
-          :previous="data.answers[spot.id]"
-          :kinds="kindText(spot.kinds)"
-          @decide="send"
-        >
-          <template #hint>
-            <i18n-t keypath="review.hint" tag="p" class="mb-2.5 max-w-[70em] text-[13px] text-muted-foreground">
-              <template #boxes><em>{{ t('review.hintBoxes') }}</em></template>
-              <template #before><em>{{ t('review.hintBefore') }}</em></template>
-              <template #key><kbd :class="kbdClass">U</kbd></template>
-            </i18n-t>
-          </template>
-        </ReviewQuestion>
-        <p class="text-xs text-muted-foreground">
-          <span v-for="(item, i) in keyHelp" :key="i">
-            <template v-if="i"> · </template>
-            <template v-for="(k, j) in item.keys" :key="k"><template v-if="j">/</template><kbd :class="kbdClass">{{ k }}</kbd></template>
-            {{ item.text }}
-          </span>
-        </p>
-      </section>
-    </main>
-  </div>
+    </template>
+
+    <p v-if="loaded && !spots.length" class="text-muted-foreground">{{ t('review.empty') }}</p>
+    <template v-else-if="data && spot">
+      <ReviewStage
+        ref="stage"
+        :spot="spot"
+        :fps="data.fps"
+        :lens-size="data.lensSize"
+        :zoom="zoom"
+        :slow="slow"
+        :restart="shown"
+      />
+      <ReviewQuestion
+        ref="question"
+        :key="`${spot.id}:${shown}`"
+        :spot="spot"
+        :previous="data.answers[spot.id]"
+        :kinds="kindText(spot.kinds)"
+        @decide="send"
+      >
+        <template #hint>
+          <i18n-t keypath="review.hint" tag="p" class="mb-2.5 max-w-[70em] text-[13px] text-muted-foreground">
+            <template #boxes><em>{{ t('review.hintBoxes') }}</em></template>
+            <template #before><em>{{ t('review.hintBefore') }}</em></template>
+            <template #key><kbd :class="kbdClass">U</kbd></template>
+          </i18n-t>
+        </template>
+      </ReviewQuestion>
+      <p class="text-xs text-muted-foreground">
+        <span v-for="(item, i) in keyHelp" :key="i">
+          <template v-if="i"> · </template>
+          <template v-for="(k, j) in item.keys" :key="k"><template v-if="j">/</template><kbd :class="kbdClass">{{ k }}</kbd></template>
+          {{ item.text }}
+        </span>
+      </p>
+    </template>
+  </DocumentLayout>
 </template>
