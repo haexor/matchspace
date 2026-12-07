@@ -6,7 +6,7 @@ SPEC: name, macros (MakeHuman macro values), skin (.mhmat), hair {style: .mhclo}
 tools (folder of this script), standardFaces {name: {target: weight}} (morph targets face_<name> of the body, tools/template_faces.py;
 their head shapes go to OUTPUT.faces.json). Steps: MakeHuman body from the macros, skin, game-engine rig, eyes, eyebrows, eyelashes, the hair styles;
 arms horizontal and that pose made the rest pose (T-pose, as the viewer expects); export copy with the helper geometry removed; head bone
-renamed to `Head`; garments (tools/template_garments.py); GLB export.
+renamed to `Head`; garments (tools/template_garments.py, the boots tools/template_boots.py); GLB export.
 """
 import importlib
 import json
@@ -20,6 +20,7 @@ HAIR_TEXTURE = 1024
 SPEC = json.loads(Path(sys.argv[sys.argv.index("--") + 1]).read_text())
 sys.path.insert(0, SPEC["tools"])
 import template_body  # noqa: E402
+import template_boots  # noqa: E402
 import template_faces  # noqa: E402
 import template_garments  # noqa: E402
 import template_skin  # noqa: E402
@@ -123,7 +124,7 @@ def main():
     boots = bpy.data.objects.get("Garment_boots")
     if boots is None:
         raise RuntimeError("the shoe asset did not come through the export copy")
-    template_garments.football_boots(boots, root)
+    template_boots.football_boots(boots, root)
     if deltas:
         matched, moved = template_faces.apply(body, base, deltas, human.matrix_world.inverted() @ body.matrix_world)
         print(f"standard faces: {matched} body vertices matched of {moved} moved base vertices")
