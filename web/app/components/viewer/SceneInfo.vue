@@ -47,7 +47,9 @@ const info = computed(() => {
       <p v-if="meter" class="opacity-85" data-meter>
         {{ meter.frameMs === null ? t('viewer.meter.waiting', { gpu: meter.gpu }) : t('viewer.meter.line', { ms: round1(meter.frameMs), gpu: meter.gpu }) }}
       </p>
-      <OpenAnyway :assets="assets" class="pointer-events-auto mt-2" />
+      <div class="pointer-events-auto mt-2">
+        <OpenAnyway :assets="assets" />
+      </div>
     </div>
     <p class="hidden max-w-65 text-right text-xs opacity-70 min-[700px]:block">{{ t('viewer.help') }}</p>
   </div>
