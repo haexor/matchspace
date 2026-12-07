@@ -6,6 +6,7 @@ import ClothSwitch from '~/components/viewer/ClothSwitch.vue'
 import SceneInfo from '~/components/viewer/SceneInfo.vue'
 import ReferenceVideo from '~/components/viewer/ReferenceVideo.vue'
 import TransportBar from '~/components/viewer/TransportBar.vue'
+import StageLayout from '~/components/layout/StageLayout.vue'
 import { parseMatchQuery } from '~/lib/query'
 import { createFidelityHook, seedMathRandom, trackLoading } from '~/lib/scene/fidelity-hook'
 import { createMatchScene } from '~/lib/scene/match-scene'
@@ -229,7 +230,7 @@ useEventListener(window, 'keydown', (e: KeyboardEvent) => {
 </script>
 
 <template>
-  <div class="fixed inset-0 overflow-hidden text-sm">
+  <StageLayout>
     <div ref="host" class="absolute inset-x-0 top-0 touch-none [&_canvas]:block" :style="{ height: stageHeight }" />
     <template v-if="q.ui">
       <QualityHint :slow="slow" :quality="q.quality" />
@@ -276,5 +277,5 @@ useEventListener(window, 'keydown', (e: KeyboardEvent) => {
         </TransportBar>
       </div>
     </template>
-  </div>
+  </StageLayout>
 </template>

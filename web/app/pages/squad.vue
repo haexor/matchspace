@@ -2,6 +2,8 @@
 import { watchDebounced } from '@vueuse/core'
 import type { LocationQueryRaw, RouteLocationRaw } from 'vue-router'
 import OpenAnyway from '~/components/viewer/OpenAnyway.vue'
+import StageLayout from '~/components/layout/StageLayout.vue'
+import StageBar from '~/components/layout/StageBar.vue'
 import { parseSquadQuery } from '~/lib/query'
 import type { SquadTeam } from '~/lib/squad/layout'
 import type { Track } from '~/lib/scene/track'
@@ -62,7 +64,7 @@ function openPlayer(id: string) {
 </script>
 
 <template>
-  <main class="fixed inset-0 overflow-hidden bg-background">
+  <StageLayout>
     <SquadStage
       :key="`${options.figure}-${options.face}`"
       :assets="assets"
@@ -85,11 +87,7 @@ function openPlayer(id: string) {
       @origins="origins = true"
     />
     <SquadOrigins v-model:open="origins" :track="sceneTrack" />
-    <nav
-      v-if="teams?.length"
-      :aria-label="t('squad.list.label')"
-      class="absolute inset-x-0 bottom-0 flex max-h-[40vh] flex-wrap overflow-y-auto items-center gap-x-5 gap-y-1 bg-background/80 px-4 py-2 backdrop-blur-sm"
-    >
+    <StageBar v-if="teams?.length" at="bottom" as="nav" :aria-label="t('squad.list.label')" class="max-h-[40vh] overflow-y-auto">
       <div v-for="team in teams" :key="team.team" role="group" :aria-label="team.name" class="flex flex-wrap items-center gap-1">
         <span class="mr-1 text-xs text-muted-foreground" aria-hidden="true">{{ team.name }}</span>
         <UiButton v-for="f in team.figures" :key="f.id" as-child size="sm" variant="outline" class="h-7 min-w-7 px-2">
@@ -101,10 +99,10 @@ function openPlayer(id: string) {
           </NuxtLink>
         </UiButton>
       </div>
-    </nav>
-    <div v-if="stageStatus === 'ready' && count === 0" class="absolute inset-0 flex items-center justify-center text-muted-foreground">
-      {{ t('squad.empty') }}
-    </div>
+    </StageBar>
+    <template v-if="stageStatus === 'ready' && count === 0" #overlay>
+      <p>{{ t('squad.empty') }}</p>
+    </template>
     <OpenAnyway :assets="assets" overlay />
-  </main>
+  </StageLayout>
 </template>

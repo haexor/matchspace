@@ -25,9 +25,9 @@ onMounted(() => list.value?.children[props.current]?.scrollIntoView({ block: 'ne
   <ShadcnScrollArea class="h-full border-r">
     <ol ref="list" class="m-0 list-none p-0">
       <li v-for="(s, i) in spots" :key="s.id" class="border-b">
-        <button
-          type="button"
-          class="flex w-full cursor-pointer justify-between gap-2 px-3 py-1.5 text-left hover:bg-accent"
+        <UiButton
+          variant="ghost"
+          class="h-auto w-full justify-between rounded-none px-3 py-1.5 text-left font-normal whitespace-normal"
           :class="{ 'bg-primary/20': i === current }"
           :aria-current="i === current ? 'true' : undefined"
           @click="emit('select', i)"
@@ -37,7 +37,7 @@ onMounted(() => list.value?.children[props.current]?.scrollIntoView({ block: 'ne
             <span class="text-xs text-muted-foreground">{{ kindText(s.kinds) }}</span>
           </span>
           <span :class="GLYPH_CLASS[stateOf(s)]">{{ GLYPH[stateOf(s)] }}</span>
-        </button>
+        </UiButton>
       </li>
     </ol>
   </ShadcnScrollArea>

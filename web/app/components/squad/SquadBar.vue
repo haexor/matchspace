@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import StageBar from '~/components/layout/StageBar.vue'
 import type { Figure } from '~/lib/query'
 
 /** The controls of the squad page: scene, turntables, back view, body model and face layer. The scene is applied on Enter. */
@@ -27,7 +28,7 @@ function applyScene() {
 </script>
 
 <template>
-  <header class="absolute inset-x-0 top-0 flex flex-wrap items-center gap-x-4 gap-y-2 bg-background/80 px-4 py-2 backdrop-blur-sm">
+  <StageBar>
     <b>{{ t('squad.heading') }}</b>
     <ShadcnLabel for="squad-scene" class="flex items-center gap-2 text-muted-foreground">
       {{ t('squad.scene') }}
@@ -48,5 +49,5 @@ function applyScene() {
     </ShadcnLabel>
     <UiButton size="sm" variant="outline" @click="emit('origins')">{{ t('squad.origins.button') }}</UiButton>
     <span v-if="count !== null" class="ml-auto text-xs text-muted-foreground">{{ t('squad.count', { count }, count) }}</span>
-  </header>
+  </StageBar>
 </template>

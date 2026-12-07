@@ -3,6 +3,8 @@ import { useWindowSize, watchDebounced } from '@vueuse/core'
 import type { LocationQueryRaw } from 'vue-router'
 import CompareStage from '~/components/compare/CompareStage.vue'
 import OpenAnyway from '~/components/viewer/OpenAnyway.vue'
+import StageLayout from '~/components/layout/StageLayout.vue'
+import StageBar from '~/components/layout/StageBar.vue'
 import ReferenceVideo from '~/components/viewer/ReferenceVideo.vue'
 import { COMPARE_SPEEDS, compareFrames, parseCompareQuery } from '~/lib/query'
 import type { CompareSpeed } from '~/lib/query'
@@ -99,7 +101,7 @@ watchDebounced([player, speed, ghost], writeQuery, { debounce: 150 })
 </script>
 
 <template>
-  <main class="fixed inset-0 overflow-hidden bg-background text-sm">
+  <StageLayout>
     <div class="absolute inset-x-0 top-0" :style="{ bottom: `${referenceBox}px` }">
       <CompareStage
         :assets="assets"
@@ -126,7 +128,7 @@ watchDebounced([player, speed, ghost], writeQuery, { debounce: 150 })
       :src="`${base}${referenceMeta.file}`"
       :reference="referenceMeta"
     />
-    <header class="absolute inset-x-0 top-0 flex flex-wrap items-center gap-x-4 gap-y-2 bg-background/80 px-4 py-2 backdrop-blur-sm">
+    <StageBar>
       <b>{{ t('compare.heading') }}</b>
       <UiSelect v-model="player" class="w-60" :label="t('compare.player')" :options="playerOptions" />
       <UiButton variant="outline" size="sm" @click="playing = !playing">{{ playing ? t('compare.pause') : t('compare.play') }}</UiButton>
@@ -137,7 +139,7 @@ watchDebounced([player, speed, ghost], writeQuery, { debounce: 150 })
       </ShadcnLabel>
       <span class="text-muted-foreground">{{ t('compare.range', range) }} · {{ t('compare.time', { time }) }}</span>
       <span class="ml-auto text-xs text-muted-foreground">{{ previousNote }}</span>
-    </header>
+    </StageBar>
     <OpenAnyway :assets="assets" overlay />
-  </main>
+  </StageLayout>
 </template>

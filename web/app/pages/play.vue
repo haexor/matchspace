@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import OpenAnyway from '~/components/viewer/OpenAnyway.vue'
+import StageLayout from '~/components/layout/StageLayout.vue'
+import StageBar from '~/components/layout/StageBar.vue'
 import { parsePlayQuery } from '~/lib/query'
 import { pickPlayer } from '~/lib/player/roster'
 import type { PlayerOption } from '~/lib/player/roster'
@@ -52,7 +54,7 @@ function release() {
 </script>
 
 <template>
-  <main class="fixed inset-0 overflow-hidden bg-background">
+  <StageLayout>
     <PlayStage
       :assets="assets"
       :player-id="player"
@@ -62,7 +64,7 @@ function release() {
       @figure="(id, look) => (figure = { id, look })"
       @status="(s) => (stageStatus = s)"
     />
-    <header class="absolute inset-x-0 top-0 z-10 flex flex-wrap items-center gap-x-4 gap-y-2 bg-background/80 px-4 py-2 backdrop-blur-sm">
+    <StageBar>
       <b>{{ t('play.heading') }}</b>
       <UiSelect v-model="player" class="w-60" :label="t('common.figure')" :options="options" @update:model-value="release" />
       <NuxtLink
@@ -73,6 +75,6 @@ function release() {
       </NuxtLink>
       <OpenAnyway :assets="assets" />
       <span class="ml-auto text-xs text-muted-foreground">{{ status }}</span>
-    </header>
-  </main>
+    </StageBar>
+  </StageLayout>
 </template>
