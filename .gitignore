@@ -15,3 +15,6 @@ __pycache__/
 
 # local environment (direnv/nix)
 .direnv/
+
+# machine-local direnv settings, sourced by the delivered .envrc
+.envrc.local
