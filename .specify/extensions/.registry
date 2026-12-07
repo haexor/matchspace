@@ -14,6 +14,21 @@
       },
       "registered_skills": [],
       "installed_at": "2026-12-07T07:19:01.004164+00:00"
+    },
+    "design": {
+      "version": "0.1.0",
+      "source": "local",
+      "manifest_hash": "sha256:53804cefb373d55a09ddfcc90564be62dc1f4462d1dd44e64ea9da6990d16e75",
+      "enabled": true,
+      "priority": 10,
+      "registered_commands": {
+        "claude": [
+          "speckit.design.init",
+          "speckit.design.plan"
+        ]
+      },
+      "registered_skills": [],
+      "installed_at": "2026-12-07T07:19:26.896318+00:00"
     }
   }
 }

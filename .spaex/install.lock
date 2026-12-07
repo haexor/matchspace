@@ -6,7 +6,7 @@
     ".envrc": "sha256:55e58863c9df0092aa5042028528d39b699b89bbe9462e78924ec5a7fd71e942",
     "flake.nix": "sha256:4f6bbf5e92a61f29c015c225b51673d1092dcee24807e63ce1e87b00fa7fc1bc"
   },
-  "generation_id": "g_20261207T071903Z_e3b0",
+  "generation_id": "g_20261207T071929Z_e3b0",
   "molecules": [
     {
       "id": "com.github.haexmas.atoms.ast-grep",
@@ -181,6 +181,15 @@
           "claude"
         ]
       }
+    },
+    {
+      "hook_status": "ok",
+      "id": "com.github.haexmas.atoms.ui-design",
+      "paths": [
+        ".spaex/constitution.md"
+      ],
+      "revision": "2b006b978315362b84326777b45158c2b71f1e83",
+      "source": "https://github.com/haexmas/atoms"
     }
   ],
   "spaex_version": "4"
