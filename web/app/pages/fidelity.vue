@@ -81,17 +81,17 @@ function choose(frame: number | null, id: string | null) {
       <section class="flex flex-col gap-2">
         <h2 class="text-base font-semibold">{{ t('fidelity.moments') }}</h2>
         <div class="flex gap-2 overflow-x-auto pb-2">
-          <button
+          <UiButton
             v-for="m in report.moments"
             :key="m.frame"
-            type="button"
-            class="shrink-0 rounded border p-1"
+            variant="ghost"
+            class="h-auto shrink-0 flex-col gap-0 rounded border p-1 font-normal"
             :class="m.frame === moment?.frame ? 'border-primary ring-2 ring-primary' : ''"
             @click="choose(m.frame, null)"
           >
             <img :src="`${folder}${m.region}`" :alt="t('fidelity.moment', { frame: m.frame, time: m.time.toFixed(2) })" class="h-16">
             <span class="block text-xs tabular-nums">{{ m.frame }}</span>
-          </button>
+          </UiButton>
         </div>
       </section>
       <FidelityMoment

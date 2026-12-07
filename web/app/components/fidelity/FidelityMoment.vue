@@ -37,9 +37,9 @@ const ball = computed(() => (props.moment.ball.status === 'measured' && props.mo
     <p class="text-xs text-muted-foreground">{{ t('fidelity.strip') }}</p>
     <ul class="m-0 flex list-none flex-wrap gap-3 p-0">
       <li v-for="p in measured" :key="p.id">
-        <button
-          type="button"
-          class="flex flex-col items-start gap-1 rounded border p-1 text-left"
+        <UiButton
+          variant="ghost"
+          class="h-auto flex-col items-start gap-1 rounded border p-1 text-left font-normal whitespace-normal"
           :class="p.id === selected ? 'border-primary ring-2 ring-primary' : ''"
           @click="emit('select', p.id)"
         >
@@ -48,7 +48,7 @@ const ball = computed(() => (props.moment.ball.status === 'measured' && props.mo
           <span class="text-xs text-muted-foreground tabular-nums">
             {{ t('fidelity.numbers', { position: fmt(p.positionM), iou: fmt(p.iou), shirt: fmt(p.deltaE.shirt, 1) }) }}
           </span>
-        </button>
+        </UiButton>
       </li>
     </ul>
     <div v-if="missing.length">
