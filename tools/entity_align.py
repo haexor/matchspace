@@ -1,0 +1,130 @@
+"""Gives a rebuilt motion the entity ids and order of the scene it replaces, by pairing the tracks.
+
+A scene built before the pipeline read shirt numbers (e.g. veo-szene-4928-luft) has the same tracks as a rebuild, but other ids
+(`opponent-1003` there is `opponent-66` now) and so another order. The looks, kits and faces of the scene hang on its ids, so the
+rebuilt motion is renamed and reordered to the scene's, never the other way round.
+
+Two entities are one when they have the same kind and team and their positions agree (median distance at most PAIR_DIST over the frames
+both have, covering at least PAIR_COVER of the scene entity's frames). Entities without any position (tracks the gap closing joined into
+another one or removed as too short) pair among themselves in order; a rebuilt one left over is dropped, a scene one left over gets
+an empty column. Anything else left over is a Mismatch: the rebuild is then another scene.
+
+Rewritten in the build folder: tracks.bin, poses/*.bin, motion/raw.npz (its `ids`), and in meta.json the entities, `filled` and the
+`bodyCollision` report. Used by tools/motion_update.py --match-tracks. Tests: tests/test_entity_align.py.
+"""
+import json
+from pathlib import Path
+
+import numpy as np
+
+import atomic_write
+
+PAIR_DIST = 0.05     # m: median distance of two tracks of the same person (positions are stored at 1 cm)
+PAIR_COVER = 0.9     # share of the scene entity's frames the rebuilt one must also have
+
+
+class Unpaired(Exception):
+    """A scene or rebuilt entity with positions found no partner."""
+
+
+def read_tracks(folder: Path, meta: dict) -> np.ndarray:
+    """Raw int16 positions (frames, entities, 3)."""
+    return np.fromfile(folder / meta["tracks"]["file"], "<i2").reshape(meta["frames"], len(meta["entities"]), 3)
+
+
+def pair(scene_meta: dict, scene_tracks: np.ndarray, new_meta: dict, new_tracks: np.ndarray) -> list:
+    """For each scene entity the index of its rebuilt partner, or None (an empty scene entity without one)."""
+    missing = scene_meta["tracks"]["missing"]
+    scale = scene_meta["tracks"]["scale"]
+    old_e, new_e = scene_meta["entities"], new_meta["entities"]
+    have_old = (scene_tracks[:, :, :2] != missing).all(axis=2)
+    have_new = (new_tracks[:, :, :2] != new_meta["tracks"]["missing"]).all(axis=2)
+    key = lambda e: (e.get("kind"), e.get("team"))   # noqa: E731
+    choices = []
+    for i, e in enumerate(old_e):
+        if not have_old[:, i].any():
+            continue
+        for j, f in enumerate(new_e):
+            both = have_old[:, i] & have_new[:, j]
+            if key(e) != key(f) or both.sum() < PAIR_COVER * have_old[:, i].sum():
+                continue
+            gap = np.linalg.norm((scene_tracks[both, i, :2].astype(float) - new_tracks[both, j, :2]) * scale, axis=1)
+            if np.median(gap) <= PAIR_DIST:
+                choices.append((float(np.median(gap)), i, j))
+    partner, taken = [None] * len(old_e), set()
+    for _, i, j in sorted(choices):
+        if partner[i] is None and j not in taken:
+            partner[i] = j
+            taken.add(j)
+    lost = [old_e[i]["id"] for i in range(len(old_e)) if have_old[:, i].any() and partner[i] is None]
+    extra = [new_e[j]["id"] for j in range(len(new_e)) if have_new[:, j].any() and j not in taken]
+    if lost or extra:
+        raise Unpaired(f"no partner by position: scene {lost}, rebuilt {extra}")
+    empty_new = [j for j in range(len(new_e)) if not have_new[:, j].any()]
+    for i, e in enumerate(old_e):
+        if partner[i] is None:
+            j = next((j for j in empty_new if j not in taken and key(new_e[j]) == key(e)), None)
+            if j is not None:
+                partner[i] = j
+                taken.add(j)
+    return partner
+
+
+def _players(meta: dict) -> list:
+    return [i for i, e in enumerate(meta["entities"]) if e.get("kind") == "player"]
+
+
+def _reorder(rows: np.ndarray, columns: list, missing: int) -> np.ndarray:
+    out = np.full((rows.shape[0], len(columns)) + rows.shape[2:], missing, rows.dtype)
+    for k, j in enumerate(columns):
+        if j is not None:
+            out[:, k] = rows[:, j]
+    return out
+
+
+def apply(build: Path, scene_meta: dict, new_meta: dict, partner: list) -> dict:
+    """Rewrites the build folder in the scene's ids and order; returns the rewritten meta (also written)."""
+    build = Path(build)
+    rename = {new_meta["entities"][j]["id"]: scene_meta["entities"][i]["id"] for i, j in enumerate(partner) if j is not None}
+    tracks = _reorder(read_tracks(build, new_meta), partner, new_meta["tracks"]["missing"])
+    atomic_write.atomic_write(build / new_meta["tracks"]["file"], tracks.astype("<i2").tofile)
+
+    poses = new_meta["poses"]
+    new_players, old_players = _players(new_meta), _players(scene_meta)
+    files = [build / poses["path"].format(chunk=f"{k:03d}") for k in range(poses["chunks"])]
+    joints = len(poses["skeleton"]["joints"])
+    rows = np.concatenate([np.fromfile(f, "<i2") for f in files]).reshape(-1, len(new_players), joints, 3)
+    columns = [None if partner[i] is None else new_players.index(partner[i]) for i in old_players]
+    rows = _reorder(rows, columns, poses["missing"])
+    per = poses["chunkFrames"]
+    for k, f in enumerate(files):
+        atomic_write.atomic_write(f, rows[k * per:(k + 1) * per].astype("<i2").tofile)
+
+    raw = build / "motion" / "raw.npz"
+    if raw.exists():
+        with np.load(raw) as z:
+            data = {k: z[k] for k in z.files}
+        data["ids"] = np.array([rename.get(i, i) for i in data["ids"]])
+        with open(raw, "wb") as out:
+            np.savez_compressed(out, **data)
+
+    meta = dict(new_meta)
+    meta["entities"] = [dict(e) for e in scene_meta["entities"]]
+    if "filled" in meta:
+        meta["filled"] = {rename.get(k, k): v for k, v in meta["filled"].items() if k in rename}
+    for stage in meta.get("bodyCollision", {}).values():
+        if isinstance(stage, dict):
+            for player in stage.get("players", []):
+                player["id"] = rename.get(player["id"], player["id"])
+    atomic_write.write_json(build / "meta.json", meta, trailing_newline=True, indent=2, ensure_ascii=False)
+    return meta
+
+
+def align(build: Path, scene: Path, scene_meta: dict) -> dict:
+    """Pairs and rewrites the build folder; returns {rebuilt id: scene id} for the ids that changed."""
+    build, scene = Path(build), Path(scene)
+    new_meta = json.loads((build / "meta.json").read_text())
+    partner = pair(scene_meta, read_tracks(scene, scene_meta), new_meta, read_tracks(build, new_meta))
+    apply(build, scene_meta, new_meta, partner)
+    return {new_meta["entities"][j]["id"]: e["id"] for e, j in zip(scene_meta["entities"], partner)
+            if j is not None and new_meta["entities"][j]["id"] != e["id"]}
