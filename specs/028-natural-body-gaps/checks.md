@@ -135,7 +135,7 @@ turn limited to 720°/s the hips turned at about that rate over several frames, 
 | 4928-luft | 0.70 % | 55° | 10 / 103 / 17 | 156 → 29 |
 
 - **Bone spin**: the bones still spinning are mostly forearms (705: 9 of 11; 4928-luft: 9 of 17; nah2-ki: 3 of 5), which US3's arm
-  phase takes up. Hip and shoulder lines are left with 1–4 frames per scene, shins with 0–2.
+  phase takes up. Hip and shoulder lines are left with 0–4 frames per scene, shins with 0–2.
 - **Turns towards the travel**: fast hip turns (above 360°/s) as events, before 027 → merged → candidate: 705 10 → 62 → 91 (above 90°:
   1 → 25 → 49; frames per turn, median, 1 → 1 → 5), 4928-luft 34 → 144 → 148, nah2-ki 7 → 51 → 42. The half-turns come from 027's
   `face_travel`; US1 spreads them over frames instead of one. Whether a jogging body read facing away is really turned round is US4's
