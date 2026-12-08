@@ -4,6 +4,8 @@ import { parseQuality } from './scene/quality'
 import type { Quality } from './scene/quality'
 import { LOOK_PARTS } from './scene/camera-look'
 import type { LookPart } from './scene/camera-look'
+import { COMPARE_VIEWS } from './scene/compare-view'
+import type { CompareView } from './scene/compare-view'
 
 /** The shape of vue-router's LocationQuery; a repeated parameter arrives as an array, a bare `?name` as null. */
 export type RawQuery = Record<string, string | null | Array<string | null> | undefined>
@@ -239,6 +241,8 @@ export interface CompareQuery extends SceneQuery {
   speed: CompareSpeed
   /** ghost=0 hides the previous motion. */
   ghost: boolean
+  /** Camera angle around the figure (lib/scene/compare-view.ts); free when missing or unknown. */
+  view: CompareView
 }
 
 export function parseCompareQuery(q: RawQuery): CompareQuery {
@@ -251,6 +255,7 @@ export function parseCompareQuery(q: RawQuery): CompareQuery {
     to: to !== null && to >= 0 && (from === null || to > from) ? to : null,
     speed: COMPARE_SPEEDS.find((s) => s === speed) ?? 0.25,
     ghost: text(q, 'ghost') !== '0',
+    view: choice(q, 'view', COMPARE_VIEWS, 'free'),
   }
 }
 

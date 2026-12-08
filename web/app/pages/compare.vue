@@ -9,6 +9,8 @@ import ThemeSwitch from '~/components/ThemeSwitch.vue'
 import ReferenceVideo from '~/components/viewer/ReferenceVideo.vue'
 import { COMPARE_SPEEDS, compareFrames, parseCompareQuery } from '~/lib/query'
 import type { CompareSpeed } from '~/lib/query'
+import { COMPARE_VIEWS } from '~/lib/scene/compare-view'
+import type { CompareView } from '~/lib/scene/compare-view'
 import type { PlayerOption } from '~/lib/player/roster'
 import { parseReference, referenceHeight } from '~/lib/scene/reference'
 import type { PreviousMotion } from '~/lib/scene/meta'
@@ -39,6 +41,7 @@ const sampled = ref<number | null>(null)
 const playing = ref(true)
 const speed = ref<CompareSpeed>(q.speed)
 const ghost = ref(q.ghost)
+const view = ref<CompareView>(q.view)
 const reference = useTemplateRef<InstanceType<typeof ReferenceVideo>>('reference')
 
 const fps = computed(() => track.value?.meta.fps ?? 25)
@@ -84,6 +87,7 @@ const speedModel = computed({
   get: () => String(speed.value),
   set: (value: string) => { speed.value = COMPARE_SPEEDS.find((s) => String(s) === value) ?? speed.value },
 })
+const viewOptions = COMPARE_VIEWS.map((v) => ({ value: v, label: t(`compare.views.${v}`) }))
 const time = computed(() => (frame.value / fps.value).toFixed(2))
 const range = computed(() => ({ from: (first.value / fps.value).toFixed(1), to: (last.value / fps.value).toFixed(1) }))
 const previousNote = computed(() => {
@@ -96,9 +100,11 @@ function writeQuery() {
   if (player.value) query.player = player.value
   if (ghost.value) delete query.ghost
   else query.ghost = '0'
+  if (view.value === 'free') delete query.view
+  else query.view = view.value
   void router.replace({ query })
 }
-watchDebounced([player, speed, ghost], writeQuery, { debounce: 150 })
+watchDebounced([player, speed, ghost, view], writeQuery, { debounce: 150 })
 </script>
 
 <template>
@@ -113,6 +119,7 @@ watchDebounced([player, speed, ghost], writeQuery, { debounce: 150 })
         :playing="playing"
         :speed="speed"
         :ghost="ghost"
+        :view="view"
         :fx="q.fx"
         :quality="q.quality"
         :cloth="clothOn"
@@ -134,6 +141,7 @@ watchDebounced([player, speed, ghost], writeQuery, { debounce: 150 })
       <UiSelect v-model="player" class="w-60" :label="t('compare.player')" :options="playerOptions" />
       <UiButton variant="outline" size="sm" @click="playing = !playing">{{ playing ? t('compare.pause') : t('compare.play') }}</UiButton>
       <div class="w-28"><UiSelect v-model="speedModel" class="w-28" :label="t('compare.speed')" :options="speedOptions" /></div>
+      <div class="w-36"><UiSelect v-model="view" class="w-36" :label="t('compare.view')" :options="viewOptions" /></div>
       <ShadcnLabel for="compare-ghost" class="flex items-center gap-2 text-muted-foreground">
         <ShadcnSwitch id="compare-ghost" v-model="ghost" :disabled="!hasPrevious" />
         {{ t('compare.ghost') }}

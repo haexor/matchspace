@@ -20,6 +20,7 @@ SCENE is the folder under web/data/ (for example veo-scene-close-own). The origi
 --web serves /data/ and /models/ from another web folder (a worktree has neither: point it at the main checkout's web/).
 --clip (with --page compare): OUTPUT is an .mp4 under data/work/ (it shows minors): the page is stepped frame by frame through its range
 (window.__compare) and the images are encoded with ffmpeg at 25 fps of playback time times the speed of --query (speed=0.25 default).
+The camera angle comes from --query too (view=front|left|right|back|top, relative to the figure's direction of travel; default free).
 --penetration (match viewer): runs the garment penetration check of the template figure (window.__figureCheck with check=1, feature 017 SC-004)
 on every --step-th frame, writes its result as JSON and prints one line per figure and the verdict against the target (fewer than 1 % of the
 checked frames per figure with body more than 2 mm outside its garments); exit status 1 when a figure misses the target, 3 when the check

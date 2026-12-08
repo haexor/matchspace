@@ -358,6 +358,15 @@
     "range": "Bereich {from}–{to} s",
     "speed": "Tempo",
     "ghost": "Vorherige Bewegung",
+    "view": "Kamera",
+    "views": {
+      "free": "Frei",
+      "front": "Von vorn",
+      "left": "Linke Seite",
+      "right": "Rechte Seite",
+      "back": "Von hinten",
+      "top": "Von oben"
+    },
     "play": "Abspielen",
     "pause": "Anhalten",
     "time": "{time} s",
