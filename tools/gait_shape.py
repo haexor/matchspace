@@ -44,10 +44,12 @@ HEAD_FORWARD = 8.0      # degrees the head leans forward of the trunk while movi
 # degrees a moving thigh stands at most out to the side or in across the body: the feet of walking and running land a few centimetres
 # either side of the line of travel (step width about 0.05-0.15 m: Donelan et al. 2001; Arellano and Kram 2011)
 LEG_OUT = 10.0
+KNEE_TURN = 1000.0      # degrees per second the shaped knee may change (foot_pose.TURN; the motion check's "Bone spin" flags 2000°/s)
 # degrees the hips may face away from the travel at jogging pace and faster: people run facing where they go (sideways shuffles and
 # backpedalling are walking pace); a body read at a few dozen pixels faced 50° off its path and its legs swung across it (027 US3)
 FACE_OFF = 20.0
-FACE_BANDS = ("jog", "run", "sprint")
+FACE_PACE = (1.6, 2.4)  # m/s over which that limit fades in, around the walk/jog border of 2.0 m/s (028 T017a)
+BODY_TURN = 720.0       # degrees per second the facing turn may change: the motion check's "Body turn"
 UPPER = ("neck", "head", "nose", "lShoulder", "rShoulder", "lElbow", "rElbow", "lWrist", "rWrist")
 
 
@@ -109,6 +111,19 @@ def swings(theta, fps):
     for a, b in segments(rate > 0, 1):
         if MIN_SWING * fps <= b - a <= MAX_SWING * fps:
             out.append((a, b))
+    return out
+
+
+def knee_rate(target, step):
+    """Knee bends (T,) radians lowered where they rise faster than `step` per frame from a neighbour: a folded swing knee straightens
+    towards the stance's bend before touchdown and folds after toe-off, instead of turning the shank over in one frame (028 R3). Only
+    lowers, so a stance range already met stays; NaN stays."""
+    out = np.array(target, float)
+    for order in (range(1, len(out)), range(len(out) - 2, -1, -1)):
+        for i in order:
+            j = i - 1 if order.step == 1 else i + 1
+            if np.isfinite(out[i]) and np.isfinite(out[j]) and out[i] > out[j] + step:
+                out[i] = out[j] + step
     return out
 
 
@@ -213,26 +228,39 @@ def _travel(pos):
     return travel
 
 
-def face_travel(d, pos, w, bands):
+def face_travel(d, pos, w, pace, fps):
     """The whole body turned about the vertical so that at jogging pace and faster its hips face at most FACE_OFF away from the travel,
-    by the weight w (T,). Returns the frames turned by more than 1°."""
+    by the weight w (T,). The limit fades in over FACE_PACE (pace (T,) m/s) instead of switching at the walk/jog border, and the turn
+    changes at most BODY_TURN per second, so a body read facing away turns round over time (028 T017a: the merged scenes turned hips and
+    shoulders 80–180° in one frame where the pace crossed 2.0 m/s). Returns the frames turned by more than 1°."""
     T = len(d)
     travel = _travel(pos)
     _, _, fwd = frames(d)
     flat = _unit(fwd * np.array([1.0, 1.0, 0.0]))
     off = np.arctan2(flat[:, 0] * travel[:, 1] - flat[:, 1] * travel[:, 0], _dot(flat, travel)[:, 0])
     lim = FACE_OFF * DEG
-    fast = np.isin(bands.astype(str), FACE_BANDS)
+    fade = np.clip((np.nan_to_num(pace) - FACE_PACE[0]) / (FACE_PACE[1] - FACE_PACE[0]), 0, 1)
     excess = np.where(np.isfinite(off), off - np.clip(off, -lim, lim), 0.0)
     excess = np.unwrap(excess)
-    excess = np.where(fast, convolve_same(excess, np.ones(5) / 5), 0.0)
-    change = (np.asarray(w, float) * excess)[:, None]
+    excess = convolve_same(excess, np.ones(5) / 5)
+    change = turn_rate(np.asarray(w, float) * fade * excess, BODY_TURN * DEG / fps)[:, None]
     z = np.tile([0.0, 0.0, 1.0], (T, 1))
     turn = np.abs(change) > 1e-9
     for k in range(d.shape[1]):
         v = d[:, k]
         d[:, k] = np.where(turn & np.isfinite(v), _turn(np.nan_to_num(v), z, change), v)
     return int((np.abs(change[:, 0]) > DEG).sum())
+
+
+def turn_rate(angle, step):
+    """Angles (T,) radians changed by at most `step` per frame, following the input as closely as that allows (forward, then backward,
+    so that a turn starts before the frame that asks for it as much as it ends after it)."""
+    out = np.array(angle, float)
+    for order in (range(1, len(out)), range(len(out) - 2, -1, -1)):
+        for i in order:
+            j = i - 1 if order.step == 1 else i + 1
+            out[i] = np.clip(out[i], out[j] - step, out[j] + step)
+    return out
 
 
 def _lean(d, pos, w, bands, fps):
@@ -270,7 +298,7 @@ def shape(d, pos, fps, det, skip=None, ball=None):
     if not counts["frames"]:
         return d, counts
     bands = _bands(pace)
-    counts["face"] = face_travel(d, pos, w, bands)
+    counts["face"] = face_travel(d, pos, w, pace, fps)
     counts["lean"] = _lean(d, pos, w, bands, fps)
     up, left, fwd = frames(d)
     # A hand above its shoulder does something else than swing with the gait (an appeal, a header, celebrating): the arms stay as read
@@ -294,6 +322,7 @@ def shape(d, pos, fps, det, skip=None, ball=None):
             in_swing[a:b] = True
         stance = ~in_swing & present
         target[stance] = np.clip(knee[stance], np.nan_to_num(lo[stance]), np.where(np.isfinite(hi[stance]), hi[stance], np.pi))
+        target = knee_rate(target, KNEE_TURN * DEG / fps)     # no shank turning over at touchdown or toe-off (028 R3)
         new = knee + w * (target - knee)
         moved = np.abs(new - knee) > 1 * DEG
         counts["stance"] += int((moved & stance).sum())
