@@ -530,3 +530,64 @@ Own look:
 - Clip 05: on main both hands hold the knees; on US4 one hand at times hangs beside the knee. The relaxed palm (to the body's middle)
   replaces the forearm's turn that main copied, which here happened to put the palm on the knee: the data has no hand points, and a
   hand that holds or leans on something has no pose of its own yet.
+
+## Rebuild of the real scenes (T054)
+
+On 2026-12-08 every real scene of the run argument table got the merged motion (code of main b2710c4 plus the pairing below, motion
+version 6301938): one pipeline run per recorded run, copied into each scene of that run with `tools/motion_update.py`. That is 16 scenes:
+nah-ki, nah-foto, nah-eigen, nah-ki-body, nah2-ki, nah2-foto, wurf-ki, wurf-foto, 705, 705-eigen, 722, 722-eigen, 4928-eigen,
+4928-koerper and 4928-luft. wurf-eigen stays as it was (no run arguments). Each scene's motion before 027 is in its `motion.previous/`
+(nah-ki: the 018 motion; nah-ki-body: the 023-steps motion it carried, now replaced as T054 asks). The demo scene shows only merged
+motion (FR-015). One pipeline run took 163–894 s while other work loaded the machine (load average 6–13), so SC-010 is not measured here.
+
+Two gaps from US2 resolved:
+- The "players without poses" of wurf-ki (opponent-1011, -1012) and nah2-ki (own-1011, -1012) were not a fault. The gap closing
+  (`tools/scene_fill.py`) joins fragments of one person, which the older builds of these scenes did not: opponent-1011 and -1012 ran
+  1.6–1.7 m beside opponent-1010 (one player detected twice), own-1011 filled a gap of own-1001 (0.8 m apart) and own-1012 one of
+  own-1002 (0.3 m). The absorbed entities keep no positions and the viewer hides them; before, these players flickered between two ids.
+- 4928-eigen, -koerper and -luft were built before the pipeline read the shirt numbers it reads now, so a rebuild gives other ids
+  (`opponent-66` for `opponent-1003`, `opponent-24` for `opponent-1002`, …) and `motion_update` refused it. `--match-tracks`
+  (`tools/entity_align.py`) pairs the rebuilt tracks with the scene's by position (median distance at most 5 cm over at least 90 % of
+  the scene track's frames) and writes the motion under the scene's ids and order, so looks and kits stay with their players. Where the
+  rebuild joined fragments the scene kept apart (4928: own-1003 into own-1013, opponent-1001 into opponent-1011, …) the track takes the
+  id of the longest fragment and the others stay empty; scene tracks shorter than the gap closing keeps (20 % of the scene) may have no
+  partner (removed as noise). Any other unpaired track refuses the rebuild. For the scenes with unchanged ids the same ids are the same
+  players: no track moved more than 0.37 m against its previous one, apart from the joined fragments.
+
+Motion report (`tools/motion_report.py --previous`), before 027 → merged. nah-foto, nah-eigen, nah2-foto, wurf-foto, 4928-eigen and
+4928-koerper share their run's motion with a scene of the table and give the same numbers after, within 0.02 points (their previous
+motions differ slightly); 705-eigen and 722-eigen are runs of their own.
+
+| Scene | Beyond a range | Largest excess | Arm in shirt | Legs crossed | Leg sideways | Contact slip (m/s) | Crouch | SC-003 measures at 90 % | Arms against legs |
+|---|---|---|---|---|---|---|---|---|---|
+| nah-ki (demo, before = 018) | 8.96 % → 0.48 % | 32° → 10° | 20.7 % → 0.0 % | 0.7 % → 0.4 % | 4.6 % → 6.9 % | 0.43 → 0.03 | 7.9 % | 2 of 18 | 75 % |
+| nah-ki-body (before = 023-steps) | 36.8 % → 0.48 % | 89° → 10° | 20.8 % → 0.0 % | 12.2 % → 0.4 % | 16.4 % → 6.9 % | 0.025 → 0.03 | 7.9 % | 2 of 18 | 75 % |
+| nah2-ki | 53.2 % → 1.04 % | 95° → 35° | 7.8 % → 0.2 % | 3.4 % → 0.3 % | 9.5 % → 7.2 % | 0.18 → 0.013 | 12.4 % | 4 of 23 | 86 % |
+| wurf-ki | 10.1 % → 0.30 % | 93° → 65° | 16.2 % → 0.0 % | 0.8 % → 0.1 % | 4.8 % → 5.8 % | 0.45 → 0.00 | 6.5 % | 2 of 18 | 76 % |
+| 705 | 41.7 % → 0.21 % | 137° → 32° | 5.7 % → 0.0 % | 4.3 % → 0.2 % | 11.5 % → 4.8 % | 0.21 → 0.00 | 5.3 % | 6 of 24 | 89 % |
+| 705-eigen | 42.3 % → 0.22 % | 95° → 29° | 5.8 % → 0.1 % | 3.6 % → 0.3 % | 10.9 % → 4.3 % | 0.21 → 0.00 | 5.6 % | 7 of 24 | 88 % |
+| 722 | 39.8 % → 0.45 % | 143° → 34° | 5.2 % → 0.1 % | 3.9 % → 0.4 % | 10.1 % → 4.9 % | 0.21 → 0.00 | 5.1 % | 8 of 24 | 88 % |
+| 722-eigen | 42.3 % → 0.47 % | 108° → 47° | 5.3 % → 0.1 % | 3.8 % → 0.4 % | 10.8 % → 4.1 % | 0.23 → 0.00 | 5.6 % | 6 of 24 | 90 % |
+| 4928-luft | 45.6 % → 0.69 % | 95° → 46° | 7.7 % → 0.1 % | 4.1 % → 0.3 % | 9.8 % → 6.5 % | 0.20 → 0.00 | 7.6 % | 4 of 24 | 85 % |
+
+- nah2-ki has 65 frames beyond a range now against 43 on its US3 candidate (code a458abd). The review fixes merged with US3 after the
+  candidate was built (012c32b: the leg plane's hinge, the swinging foot's fallback, the travel direction) change the legs; the extra
+  frames are almost all feet turned in (footTurnIn 35 → 54 frames).
+- Still open as after US3: SC-001 holds by share (at most 0.5 %) on all scenes but nah2-ki and 4928, and no scene keeps the largest
+  excess within 5°; SC-004 (crouch 5–12 %); SC-003 and SC-005 as before.
+
+Viewer figure check on the rebuilt scenes (`tools/viewer_shot.py --penetration`, viewer built from this branch, default sampling):
+
+| Scene | Arm in trunk | Joint range | Body parts in each other |
+|---|---|---|---|
+| nah-ki | 2.2 % | 0.7 % | 0.0 % |
+| 705 | 0.7 % | 0.3 % | 0.0 % |
+| 722 | 1.3 % | 0.6 % | 0.2 % |
+| nah2-ki | 5.0 % | 1.0 % | 0.4 % |
+| wurf-ki | 1.8 % | 0.1 % | 0.0 % |
+| 4928-luft | 4.1 % | 0.8 % | 0.4 % |
+
+Own look at 4928-luft after the renaming (follow camera, 20 s): own-1005 (shirt number 9 in the rebuild) and opponent-1003 (66) stand
+in their team's kit, with their scene labels, among complete figures; no figure is missing or doubled.
+
+Tests: Python `unittest discover` passes (with `tests/test_entity_align.py`), code checks pass.
