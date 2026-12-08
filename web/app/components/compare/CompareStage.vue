@@ -7,6 +7,8 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { playerOptions } from '~/lib/player/roster'
 import type { PlayerOption } from '~/lib/player/roster'
 import { makeGhost } from '~/lib/scene/ghost'
+import { compareCamera, figureHeading } from '~/lib/scene/compare-view'
+import type { CompareView } from '~/lib/scene/compare-view'
 import { STUDIO, addStudioLights, studioFloor } from '~/lib/scene/studio'
 import { previousMotion } from '~/lib/scene/meta'
 import type { PlayerEntity, PreviousMotion } from '~/lib/scene/meta'
@@ -27,6 +29,8 @@ const props = defineProps<{
   playing: boolean
   speed: number
   ghost: boolean
+  /** Camera angle around the figure, placed again when it, the player or the range changes; the user may orbit from there. */
+  view: CompareView
   fx: boolean
   /** quality of the address (lib/scene/quality.ts, read when the stage is built). */
   quality: Quality
@@ -85,6 +89,7 @@ async function build({ renderer, scene, camera, onDispose }: Stage): Promise<Fra
   let current: ReturnType<typeof looks.avatarFor> | null = null
   let ghost: ReturnType<typeof looks.avatarFor> | null = null
   let shownId: string | null = null
+  let placed: string | null = null
   let t = props.frame
   // the cloth of the current figure (not the ghost's); the figure runs on the spot here, the cloth is told the motion taken out
   const cloth = props.cloth ? createClothDriver({ on: true, onFailed: () => toast.error(tr('viewer.cloth.loadFailed'), { id: 'cloth-load' }) }) : null
@@ -108,6 +113,20 @@ async function build({ renderer, scene, camera, onDispose }: Stage): Promise<Fra
       scene.add(ghost.root)
     }
     shownId = option.id
+  }
+
+  /** The camera for the view, relative to the figure's heading over the range (lib/scene/compare-view.ts). */
+  function place(option: PlayerOption) {
+    const travel = track.sample(option.entity, props.first, here) && track.sample(option.entity, props.last, there)
+      ? { x: there.x - here.x, z: there.z - here.z }
+      : null
+    const face = track.samplePose(option.slot, props.first, { x: 0, z: 0 }, joints)
+      ? { x: joints[track.jointIndex.nose]!.x - joints[track.jointIndex.head]!.x, z: joints[track.jointIndex.nose]!.z - joints[track.jointIndex.head]!.z }
+      : null
+    const { position, target } = compareCamera(props.view, figureHeading(travel, face))
+    camera.position.set(position.x, position.y, position.z)
+    controls.target.set(target.x, target.y, target.z)
+    controls.update()
   }
 
   /** Both poses at frame f, placed around the current figure's hips; the ghost keeps its own path (offset to the current one). */
@@ -143,6 +162,12 @@ async function build({ renderer, scene, camera, onDispose }: Stage): Promise<Fra
   return (dt) => {
     const option = roster.find((o) => o.id === props.playerId)
     if (option && shownId !== option.id) show(option)
+    // again when the range arrives: the page learns it from `loaded` a tick after the first frames
+    const placing = option ? `${option.id}/${props.view}/${props.first}/${props.last}` : null
+    if (option && placed !== placing) {
+      place(option)
+      placed = placing
+    }
     if (props.playing) {
       t += dt * track.meta.fps * props.speed
       if (t > props.last || t < props.first) t = props.first

@@ -358,6 +358,15 @@
     "range": "Range {from}–{to} s",
     "speed": "Speed",
     "ghost": "Previous motion",
+    "view": "Camera",
+    "views": {
+      "free": "Free",
+      "front": "Front",
+      "left": "Left side",
+      "right": "Right side",
+      "back": "Back",
+      "top": "From above"
+    },
     "play": "Play",
     "pause": "Pause",
     "time": "{time} s",

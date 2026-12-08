@@ -107,7 +107,7 @@ describe('parseReviewQuery', () => {
 describe('parseCompareQuery', () => {
   it('has defaults: whole scene, quarter speed, ghost on', () => {
     const q = parseCompareQuery({ match: 'veo-szene-nah-ki' })
-    expect(q).toMatchObject({ match: 'veo-szene-nah-ki', player: null, from: null, to: null, speed: 0.25, ghost: true, figure: 'template', fx: true })
+    expect(q).toMatchObject({ match: 'veo-szene-nah-ki', player: null, from: null, to: null, speed: 0.25, ghost: true, view: 'free', figure: 'template', fx: true })
   })
 
   it('reads range, speed, player and ghost', () => {
@@ -119,6 +119,11 @@ describe('parseCompareQuery', () => {
     const q = parseCompareQuery({ from: '-1', to: 'x', speed: '3' })
     expect(q).toMatchObject({ from: null, to: null, speed: 0.25 })
     expect(parseCompareQuery({ from: '5', to: '4' }).to).toBeNull()
+    expect(parseCompareQuery({ view: 'below' }).view).toBe('free')
+  })
+
+  it('reads the camera angle', () => {
+    expect(parseCompareQuery({ view: 'left' }).view).toBe('left')
   })
 })
 
