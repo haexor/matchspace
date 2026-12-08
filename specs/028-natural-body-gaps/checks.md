@@ -29,3 +29,42 @@ Body turned against travel: in the demo scene, running players face against it i
 3.3 s.
 
 ## User Story 1: feet and knees
+
+### Baseline with the 027 readings (T005)
+
+`tools/range_residuals.py` on the merged scenes (2026-12-08). The table lists player-frames beyond the table's tolerance; "knee <30°"
+is the share of those frames whose knee is bent less than 30°.
+
+| Scene | Player-frames | Foot turned in | knee median, <30° | Knee overstretched | Other |
+|---|---|---|---|---|---|
+| nah-ki | 5000 | 7 (up to 10°) | 20–23°, 100 % | 17 (up to 7°) | 0 |
+| nah2-ki | 6279 | 54 (up to 35°) | 26–29°, 52–70 % | 6 (up to 7°) | 7 (foot turned out up to 16°, ankle) |
+| wurf-ki | 4977 | 12 (up to 65°) | 20–22°, 88–100 % | 3 (up to 15°) | 3 (hip turned out up to 34°, foot out) |
+| 705 | 13125 | 24 (up to 32°) | 23–26°, 73–92 % | 0 | 5 |
+| 722 | 12500 | 47 (up to 24°) | 24–30°, 48–67 % | 9 (up to 17°) | 4 |
+| 4928-luft | 24728 | 113 (up to 46°) | 23–24°, 75–79 % | 50 (up to 10°) | 13 |
+
+"Bone spin" (`check_motion`, a bone turning faster than 2000°/s), merged against before 027 (`motion.previous/`):
+
+| Scene | Before 027 | Merged | Bones (merged, local script) |
+|---|---|---|---|
+| nah-ki | 0 | 4 | shoulder line 2, forearm 1, left shin 1 |
+| nah2-ki | 3 | 35 | shoulder line 12, hip line 11, forearms 5, left shin 3, feet 4 |
+| wurf-ki | 0 | 21 | shoulder line 9, hip line 5, shins 3, forearm 2, feet 2 |
+| 705 | 1 | 55 | hip line 15, shoulder line 13, left shin 12, forearms 8, right shin 3, feet 4 |
+| 722 | 4 | 20 | left shin 9, shoulder line 3, hip line 2, forearms 2, others 4 |
+| 4928-luft | 10 | 103 | shoulder line 25, hip line 25, left shin 25, forearms 14, right shin 4, feet 10 |
+
+Findings:
+- **Hip and shoulder lines**: they turn 80–180° in one frame, most often where the body's pace crosses 2.0 m/s, the border between
+  walking and jogging. 027's `gait_shape.face_travel` turns a jogging body to within 20° of its travel and nothing below that pace, so
+  a body read facing away while walking is turned round in one frame when it starts to jog, and back when it slows. These are body
+  snaps, visible in the viewer, not only measure noise.
+  - On 705, 20 of the 34 flips lie at 1.92–2.18 m/s.
+  - 11 lie at 2.36–3.09 m/s and 3 at 4.66–4.92 m/s. These are not yet separated: the shaping weight or the band changes there.
+- **Left shin**: the knee jumps from about 120–130° of bend to 10–50° in one frame. The swing keeps the read knee where it is bent more
+  than the swing profile, and the stance range then clamps it at touchdown (research R3).
+- **Forearms**: before 027 they spin in 0 (nah-ki), 2 (722) and 1 (705) frames, merged in 1, 2 and 8. They count towards SC-001's
+  "no more than before 027". The arm swing is blended by the same shaping weight as the facing turn, so they are measured again after
+  T017a.
+- New task T017a: the facing turn must fade in and out over pace instead of switching at 2.0 m/s.

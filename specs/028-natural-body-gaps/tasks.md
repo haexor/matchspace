@@ -29,10 +29,10 @@ before the implementation. Python and TypeScript share the fixture `tests/fixtur
 
 **Purpose**: the record file and the worktree's local links.
 
-- [ ] T001 Create `specs/028-natural-body-gaps/checks.md` with:
+- [X] T001 Create `specs/028-natural-body-gaps/checks.md` with:
   - one section per story;
   - the merged numbers of 2026-12-08 from `specs/027-natural-body/checks.md` (rebuild table, figure check table, the own-6 facing finding) as the starting point.
-- [ ] T002 [P] Link the local scene data the worktree needs:
+- [X] T002 [P] Link the local scene data the worktree needs:
   - `.venv` already points to the main checkout's `.venv`;
   - `viewer_shot --web` points at the main checkout's `web/` for `/data/` and `/models/`;
   - record the commands in `specs/028-natural-body-gaps/quickstart.md` if they differ from it.
@@ -44,7 +44,7 @@ before the implementation. Python and TypeScript share the fixture `tests/fixtur
 
 **Purpose**: a measurement script every story uses for its before/after numbers.
 
-- [ ] T004 Copy the residual-violation script used for research R1 into `tools/range_residuals.py`, with its test in `tests/test_range_residuals.py` (a synthetic player with one foot turned in at 25° knee bend). Per scene it prints:
+- [X] T004 Copy the residual-violation script used for research R1 into `tools/range_residuals.py`, with its test in `tests/test_range_residuals.py` (a synthetic player with one foot turned in at 25° knee bend). Per scene it prints:
   - the player-frames;
   - per joint, direction and side: the frames beyond the table's tolerance and the deepest excess;
   - for the foot turn and knee overstretch: the median knee flexion and the share below 30°.
@@ -66,7 +66,7 @@ before the implementation. Python and TypeScript share the fixture `tests/fixtur
 
 ### Baseline for User Story 1
 
-- [ ] T005 [US1] Record the baseline with the old readings in `specs/028-natural-body-gaps/checks.md`, before any code change:
+- [X] T005 [US1] Record the baseline with the old readings in `specs/028-natural-body-gaps/checks.md`, before any code change:
   - `tools/range_residuals.py` and `tools/check_motion.py --listing 3` on nah-ki, nah2-ki, wurf-ki, 705, 722 and 4928-luft;
   - the "Bone spin" frames of the same scenes and of their `motion.previous/` (before 027).
 
@@ -108,6 +108,12 @@ before the implementation. Python and TypeScript share the fixture `tests/fixtur
   - in `tools/foot_pose.py` `_swing`, limit the shin's turn per frame to `TURN`.
 
   Keep `foot_pose.py` ≤ 480 lines; move the shin limit into `tools/foot_pose_swing.py` if it would pass.
+- [ ] T017a [US1] Make `tools/gait_shape.py` `face_travel` continuous over pace (found in T005: the hip and shoulder lines turn 80–180° in one frame where the pace crosses 2.0 m/s):
+  - fade the facing limit in from 1.6 to 2.4 m/s instead of switching at the walk/jog border;
+  - limit the turn's change to the "Body turn" rate (720°/s);
+  - take the shorter way round where the body faces about 180° from the travel, without flipping sides between frames.
+
+  Test in `tests/test_gait_shape_facing_edge.py`: a body read facing 170° from its travel, accelerating from 1.5 to 3 m/s, turns no bone faster than 720°/s.
 - [ ] T018 [US1] Run the full test suites, then commit the code changes of T012–T017:
   - `nix develop -c .venv/bin/python -m unittest discover -s tests -t .`;
   - vitest, vue-tsc and eslint in `web/`;
