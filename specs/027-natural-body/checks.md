@@ -499,6 +499,17 @@ trunk), or when one joint is more than 3° beyond the table (joint range).
   the US4 build before the `bindMatrixInverse` fix (one more matrix inverse per figure and frame). After the fix, three runs each at
   load average 3.5–4.6 (5 of 12 runs ended without a reading): 722 10.9 ms (main) against 10.8 / 10.8 ms; nah-ki 11.8 / 11.8 /
   12.4 ms against 11.3 ms. These post-fix runs are too noisy to establish a reliable comparison.
+- Frame time under load (T052, 08.12.; the owner: the machine will not get quieter): the build before US4 (9218100) against main
+  after the merges (with the review fixes), same flags, the same rebuilt scene data, six pairs per scene, alternating ABBA so that the
+  changing load (average 4.4–13.9 during the runs) falls on both; every run gave a reading.
+
+  | Scene | Before US4, median | Main, median | Main − before, per pair | Median of the differences |
+  |---|---|---|---|---|
+  | 722 | 10.9 ms | 11.5 ms | +0.1, +0.3, +1.7, +6.7, 0.0, 0.0 | +0.2 ms |
+  | nah-ki | 11.9 ms | 12.4 ms | +0.2, +2.0, +4.9, +0.7, +0.4, +0.6 | +0.65 ms |
+
+  The large differences come from the two pairs at the highest load (pairs 2 and 3, load 8–14); in the four calmer pairs US4 costs
+  0–0.3 ms on 722 and 0.2–0.7 ms on nah-ki, as before the bindMatrixInverse fix. The viewer stays above 80 fps on both scenes.
 - Tests: `vitest run` 551 passed, `vue-tsc` and `eslint` clean, Python 1704 passed, code checks pass.
 
 ### Owner clips (T053)
