@@ -43,7 +43,7 @@ class JointAnglesTest(unittest.TestCase):
 
     def test_turns_are_undefined_with_straight_joints(self):
         got = joint_angles.angles(np.array(FIXTURE["poses"][0]["joints"]))
-        for key in ("hip.internalRotation.l", "ankle.footTurnOut.r", "shoulder.externalRotation.l"):
+        for key in ("hip.internalRotation.l", "shoulder.externalRotation.l"):   # the foot turn is read at every bend (028 R1)
             self.assertTrue(np.isnan(got[key]), key)
 
     def test_horizontal_adduction_is_undefined_for_an_overhead_arm(self):

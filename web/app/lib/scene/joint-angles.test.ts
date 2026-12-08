@@ -22,7 +22,7 @@ describe('joint angles (shared fixture with tools/joint_angles.py)', () => {
 
   it('leaves the turns undefined with straight joints', () => {
     const got = angles(fixture.poses[0]!)
-    for (const key of ['hip.internalRotation.l', 'ankle.footTurnOut.r', 'shoulder.externalRotation.l']) expect(Number.isNaN(got[key])).toBe(true)
+    for (const key of ['hip.internalRotation.l', 'shoulder.externalRotation.l']) expect(Number.isNaN(got[key])).toBe(true)
   })
 
   it('leaves horizontal adduction undefined for an overhead arm', () => {
