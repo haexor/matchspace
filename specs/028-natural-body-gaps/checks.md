@@ -115,3 +115,39 @@ the merged scenes were checked unchanged by checksum). Measured with the reading
 scenes they are 900–1100°/s, apart from one player each on nah2-ki (3981°/s), 705 (2290°/s) and 722 (2568°/s, as merged); 4928-luft
 keeps 2300–3600°/s. The likely cause, to be confirmed by the second round: the turn towards the travel was limited to 720°/s on its
 own, and a body read turning added its own rate on top. Changed in 8c0d400 (the turned heading is limited, not the turn).
+
+### Candidates, second round (T020, T021)
+
+Built on 2026-12-08 with the code of 74fc55d. Measured with the readings of US1.
+
+**The first round's "Body turn" was not the cause named above.** Limiting the turned heading (8c0d400) left 705 at 161 frames. With the
+turn limited to 720°/s the hips turned at about that rate over several frames, and the later build steps pushed them just over it
+(median 736°/s at the flagged frames; before 027 no frame of 705 turned faster than 500°/s). The facing turn is now limited to 540°/s
+(74fc55d).
+
+| Scene | Joint range | Largest | Bone spin, before 027 / merged / candidate | Body turn, merged → candidate |
+|---|---|---|---|---|
+| nah-ki | 0.20 % | 7° | 0 / 4 / 0 | 14 → 1 |
+| nah2-ki | 1.16 % | 35° | 3 / 35 / 5 | 59 → 8 |
+| wurf-ki | 0.20 % | 10° | 0 / 21 / 1 | 54 → 4 |
+| 705 | 0.19 % | 11° | 1 / 55 / 11 | 70 → 1 |
+| 722 | 0.44 % | 27° | 4 / 20 / 9 | 11 → 2 |
+| 4928-luft | 0.70 % | 55° | 10 / 103 / 17 | 156 → 29 |
+
+- **Bone spin**: the bones still spinning are mostly forearms (705: 9 of 11; 4928-luft: 9 of 17; nah2-ki: 3 of 5), which US3's arm
+  phase takes up. Hip and shoulder lines are left with 1–4 frames per scene, shins with 0–2.
+- **Turns towards the travel**: fast hip turns (above 360°/s) as events, before 027 → merged → candidate: 705 10 → 62 → 91 (above 90°:
+  1 → 25 → 49; frames per turn, median, 1 → 1 → 5), 4928-luft 34 → 144 → 148, nah2-ki 7 → 51 → 42. The half-turns come from 027's
+  `face_travel`; US1 spreads them over frames instead of one. Whether a jogging body read facing away is really turned round is US4's
+  question.
+- **SC-008 guards**, merged → candidate:
+  - contact point slip: nah-ki 0.03 → 0.006 m/s, the others unchanged (0–0.013 m/s);
+  - legs crossed and arm in shirt: within 0.1 points;
+  - **leg sideways rises on five scenes**: nah2-ki 7.2 → 7.5 %, wurf-ki 5.8 → 6.5 %, 705 4.8 → 5.9 %, 722 4.9 → 5.3 %, 4928-luft
+    6.5 → 7.3 % (nah-ki 6.9 → 6.8 %). On 705 the new frames are 249 of 270 a knee bending in a plane turned more than 30° from the
+    trunk's, and 198 of 270 lie where the hips stand turned more than 20° against the merged motion: the hips turn over several frames
+    while a standing leg stays. Open for the owner with the clips; US4 decides whether these turns stay.
+- **T010**: needed. Running the range projection once more over the candidates' built poses removes every remaining excess (all six
+  scenes, 0 left), so they arise after the last limit pass (`scene_poses.py`, line 230). After it only the gap filling and the 026
+  correction run; 0–3 excesses per scene lie in filled frames. The 026 correction's replant is fixed in acf9def (T016); the candidates
+  are built a third time with it.
