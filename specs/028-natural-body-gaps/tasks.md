@@ -148,7 +148,7 @@ before the implementation. Python and TypeScript share the fixture `tests/fixtur
 - [X] T021 [US1] Measure the candidates and record them in `specs/028-natural-body-gaps/checks.md`:
   - `tools/range_residuals.py`, `tools/check_motion.py` and `tools/motion_report.py --previous`;
   - against SC-001 and the no-worse guards of SC-008: contact slip, legs crossed, arm in shirt, leg sideways and the 026 overlap measure.
-- [ ] T022 [US1] Run the viewer's figure check (`tools/viewer_shot.py --penetration`) on the candidates of nah-ki, nah2-ki, 722 and 4928-luft. Record the joint range share (SC-002) in `specs/028-natural-body-gaps/checks.md`.
+- [X] T022 [US1] Run the viewer's figure check (`tools/viewer_shot.py --penetration`) on the candidates of nah-ki, nah2-ki, 722 and 4928-luft. Record the joint range share (SC-002) in `specs/028-natural-body-gaps/checks.md`.
 - [ ] T023 [US1] Run the fidelity report on nah-ki and 722 candidates against the merged scenes (delegated, 20–28 min each). Record SC-008's "at most 2 % worse" in `specs/028-natural-body-gaps/checks.md`.
 - [X] T024 [US1] Render owner clips under `data/work/natural-body-gaps/us1/`:
   - the five worst feet of T005 and one overstretched knee;
