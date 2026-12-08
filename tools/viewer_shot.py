@@ -220,6 +220,11 @@ def read_frame_time(page, timeout=20000, windows=1):
         return None
 
 
+def console_problem(kind, location):
+    """A console message that makes the shot fail: errors, except the favicon a visible browser asks for (the viewer has none)."""
+    return kind == "error" and not str((location or {}).get("url", "")).endswith("/favicon.ico")
+
+
 def frame_line(ms, gpu=None):
     """Report line of a frame time measurement, with the GPU it was measured on when known."""
     on = f" on {gpu}" if gpu else ""
@@ -390,7 +395,7 @@ def main():
     with sync_playwright() as p:
         browser = p.chromium.launch(args=args, env=env, headless=not a.headed)
         page = browser.new_page(viewport={"width": a.width, "height": a.height}, device_scale_factor=a.scale, locale=LOCALE)
-        page.on("console", lambda m: problems.append(f"{m.type}: {m.text[:200]}") if m.type == "error" else None)
+        page.on("console", lambda m: problems.append(f"{m.type}: {m.text[:200]}") if console_problem(m.type, m.location) else None)
         page.on("pageerror", lambda e: problems.append(f"Page error: {str(e)[:300]}"))
         query = penetration_query(a.query) if a.penetration else viewer_cloth.cloth_query("off", a.query) if a.cloth_report else a.query
         url = lambda q: viewer_url(server.server_address[1], a.scene, a.time, a.player, a.mode, not a.no_ui, a.original, a.page, q)  # noqa: E731
