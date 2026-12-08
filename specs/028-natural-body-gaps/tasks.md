@@ -158,7 +158,7 @@ before the implementation. Python and TypeScript share the fixture `tests/fixtur
   Watch each clip yourself over several frames and index them in `specs/028-natural-body-gaps/checks.md` with your own look.
 
   Done with the five deepest feet of the merged scenes read with the US1 readings (T019) instead of T005's, plus one facing snap.
-- [ ] T025 [US1] Open the US1 pull request:
+- [X] T025 [US1] Open the US1 pull request:
   - branch `028-us1-feet`;
   - push via the haexor token;
   - numbers only, no attribution.
