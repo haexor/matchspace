@@ -37,6 +37,17 @@ class FacingEdgeTest(unittest.TestCase):
         self.assertGreater(counts["face"], 0)
         self.assertLessEqual(float(hip_rate(out).max()), BODY_TURN + 1e-6)
 
+    def test_a_body_read_turning_is_not_turned_faster_by_the_correction(self):
+        d, pos = speeding_up(170.0)
+        T = len(d)
+        z = np.tile([0.0, 0.0, 1.0], (T, 1))
+        read = np.radians(500.0) / FPS * np.arange(T) * (np.arange(T) > T // 2)    # turning 500°/s in the jog half
+        read = np.where(np.arange(T) > T // 2, read - read[T // 2 + 1], 0.0)[:, None]
+        for k in range(1, d.shape[1]):
+            d[:, k] = gs._turn(d[:, k], z, read)
+        out, _ = gs.shape(d, pos, FPS, np.zeros(T))
+        self.assertLessEqual(float(hip_rate(out).max()), BODY_TURN + 1e-6)
+
     def test_slow_walking_keeps_its_facing_and_the_jog_faces_its_travel(self):
         d, pos = speeding_up(170.0)
         out, _ = gs.shape(d, pos, FPS, np.zeros(len(d)))
