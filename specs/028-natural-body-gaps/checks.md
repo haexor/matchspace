@@ -88,8 +88,8 @@ Player-frames beyond the tolerance, both sides together, largest excess in brack
 - **Overstretch**: it falls on every scene but wurf-ki (equal) and 705 (none). The old count included nearly straight knees bent
   sideways, whose twist reads beyond 90°.
 - **Foot turn**: it rises, because the new reading sees the foot's turn at a nearly straight knee, which the old one did not read at all
-  (below 20° of bend). Of the frames beyond the table, 76–100 % now have the knee bent less than 30°, with medians of 11–12° (turned
-  out) and 17–18° (turned in).
+  (below 20° of bend). Of the frames beyond the table, 76–100 % per scene and side now have the knee bent less than 30°; the knee's
+  median per scene and side is 7–13° where the foot is turned out and 17–21° where it is turned in.
 - **The deep cases are hip flips**: of the feet turned more than 20° beyond the table, 93 % (705, 14 frames), 83 % (4928-luft, 30) and
   85 % (nah2-ki, 20) lie within 2 frames of the hip line turning more than 30° in one frame. There the hips turn round with the facing
   snap (T005 findings) and the feet stay where they are, so the foot reads as turned up to 136° against the hips. T017a removes the
