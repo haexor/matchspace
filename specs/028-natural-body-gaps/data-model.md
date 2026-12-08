@@ -24,7 +24,7 @@ Per player and frame, whether the video shows a lowered body (research R4).
 
 | Field | Type | Rule |
 |---|---|---|
-| `image_height` | float, px | detection box height, or the vertical span of the read keypoints; NaN where neither exists |
+| `image_height` | float, px | detection-box height, or the vertical span of the read keypoints; if neither is available, the body-model height projected at the pelvis where it read the player; NaN only when all three sources are missing |
 | `standing_height` | float, px | `height_px` of the camera mapping at that position |
 | `seen_crouch` | bool | `image_height ≤ 0.9 · standing_height` for at least 0.3 s (8 frames at 25 fps) |
 
@@ -78,10 +78,12 @@ Per figure, frame and hand (`web/app/lib/scene/hand-contact.ts`, research R8):
 
 - **Rest**: the wrist is within 6 cm of the limb capsule (026 body model of the figure's preset) for at least 5 frames, moving less than
   0.3 m/s against it.
-- **Ball**: the ball's centre is within 0.2 m of the midpoint of the wrists, the wrists are above 0.9 m, and both palms can face it
-  within the forearm-turn range.
+- **Ball hold**: from the first frame where the ball's centre is within 0.2 m of the midpoint of the wrists and both palms can face it
+  within the forearm-turn range, through the last such frame. There is no minimum wrist height, entry delay or exit hysteresis; a pickup
+  below 0.9 m is valid. The three-frame pose blend begins at pickup and eases out at release.
 
-**Lifecycle**: `none` → (rest or ball, after 5 frames) → `none` (when the condition fails for 3 frames).
+**Lifecycle**: rest uses its five-frame entry and three-frame exit hysteresis. Ball hold starts and ends on the qualifying frames above,
+independently of rest-contact hysteresis.
 
 ## Figure check report (viewer)
 

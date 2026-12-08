@@ -131,9 +131,15 @@ def in_range(joints, base, side):
     over = np.nan_to_num(np.asarray(joint_angles.angles(out)[f"knee.extension.{side}"], float)) > _EXTENSION
     if over.any():
         f = np.flatnonzero(over)
+        left = out[f, I["lHip"]] - out[f, I["rHip"]]
         up = _unit(out[f, I["neck"]] - out[f, I["pelvis"]])
-        fwd = np.cross(_unit(out[f, I["lHip"]] - out[f, I["rHip"]]), up)
         line = _unit(out[f, ankle] - out[f, hip])
+        # Match joint_angles._leg: its sagittal axis is the hips-left axis
+        # projected square to the thigh. For the hip–ankle line, line × left
+        # gives the corresponding forward normal, including oblique legs.
+        fwd = np.cross(line, left)
+        fallback = np.cross(_unit(left), up)
+        fwd = np.where(np.linalg.norm(fwd, axis=-1, keepdims=True) > 1e-9, fwd, fallback)
         fwd = _unit(fwd - np.sum(fwd * line, axis=-1, keepdims=True) * line)
         perp = out[f, knee] - out[f, hip]
         perp = perp - np.sum(perp * line, axis=-1, keepdims=True) * line
@@ -144,7 +150,16 @@ def in_range(joints, base, side):
             turn |= np.nan_to_num(np.asarray(excess, float)) > 0
     if turn.any():
         f = np.flatnonzero(turn)
-        kept = range_projection.project(pose_limits.directions_of(out[f]), pose_limits.TABLE)
+        # Project only the ankle against the leg that planted() keeps. A full
+        # projection may change the thigh and shank before limiting the foot;
+        # copying that foot back would use a discarded reference leg.
+        kept = pose_limits.directions_of(out[f])
+        up = kept[:, I["neck"]]
+        left = _unit(kept[:, I["lHip"]] - kept[:, I["rHip"]])
+        fwd = np.cross(left, up)
+        range_projection._foot(kept, side, 1.0 if side == "l" else -1.0,
+                               kept[:, knee], kept[:, ankle], up, left, fwd,
+                               range_projection._entries(pose_limits.TABLE))
         heel_len = np.linalg.norm(base[f, heel] - base[f, ankle], axis=-1, keepdims=True)
         toe_len = np.linalg.norm(base[f, toe] - base[f, heel], axis=-1, keepdims=True)
         out[f, heel] = out[f, ankle] + kept[:, heel] * heel_len

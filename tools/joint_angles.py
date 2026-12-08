@@ -130,7 +130,8 @@ def _leg(j, side, up, left, fwd, out):
     w = np.where(over, 0.0, np.clip((np.nan_to_num(bend) - PLANE_FROM) / (PLANE_FULL - PLANE_FROM), 0, 1))[..., None]
     knee_front = np.nan_to_num(_unit(t - _dot(t, sk)[..., None] * sk))   # undefined for a straight knee, where w is 0
     hips_front = _unit(np.cross(_flat(left, s), s))    # the hips' forward turned with the leg's swing (a raised leg's front points up)
-    front = _unit((1 - w) * hips_front + w * knee_front)
+    blended_front = _unit((1 - w) * hips_front + w * knee_front)
+    front = np.where(w >= 1.0, knee_front, blended_front)
     lateral = np.cross(s, front)                        # points to the body's left for a knee bending normally
     fp = _flat(f, s)
     across = np.linalg.norm(fp, axis=-1) >= FOOT_ACROSS

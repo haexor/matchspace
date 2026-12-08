@@ -65,13 +65,15 @@ of the leg) places the ankle on the far side of the hip–ankle line.
 landing: it points forward at the end of the swing and bent back at touchdown. With the gait shaping alone it was already 6 frames.
 
 **Decision**:
-- The swing's knee profile (`gait_shape.shape`, a sine from the floor to the peak) ends at the stance range's lower bound at touchdown,
-  so the knee is not folded at landing.
-- `foot_pose._swing` limits the shin's turn per frame to the rate `foot_pose.TURN` already uses for the foot, 1000°/s, half the rule's
-  2000°/s.
+- `gait_shape.knee_rate` limits changes to the shaped knee target to 1000°/s before planting and later pose changes. This helps the
+  target knee straighten at landing; it does not directly limit shin rotation or guarantee that the final placed shin stays under that
+  rate.
+- The landing test measures the placed shin after `foot_pose.place` on every frame, including the sequence ends, so later pose changes
+  are covered by the synthetic acceptance case.
 - The "Bone spin" rule stays as it is. The target is no more frames than before 027 (SC-001).
 
-**Alternatives considered**: smoothing the shin over frames. It blurs real fast kicks, which the rule's 2000°/s already allows.
+**Alternatives considered**: limiting final shin rotation after placement. That would also smooth the thigh's real turning motion; the
+placed-shin test checks whether the current knee-target limit is sufficient for the landing case before adding that broader correction.
 
 ## R4 Crouch: knees bent while moving
 
@@ -87,9 +89,10 @@ landing: it points forward at the end of the swing and bent back at touchdown. W
 - **Clamp the stance knee for every moving player**, not only for those the video shows small, wherever the video gives no evidence of
   a deeper bend.
 - **Evidence of a crouch** (Principle I: what the video shows wins): the player's height in the image is at least 10 % below the
-  standing height the camera mapping gives at that position (`height_px` in `scene_poses`), for at least 0.3 s. The height in the
-  image is the detection box, or the vertical span of the keypoints read. Where it shows that, the read bend stays. Which of the two
-  the build has per frame is the first task of US2.
+  standing height the camera mapping gives at that position (`height_px` in `scene_poses`), for at least 0.3 s. Use the detection-box
+  height or the vertical span of the keypoints read; if both are missing, use the body-model height projected at the pelvis where it
+  read the player. If that is missing too, keep NaN and do not count the frame as seen crouched. US2's first task records the per-frame
+  source available in the build.
 - **New weight**: a second weight next to `gait_shape.weight`. The stance knee's weight is 1 outside a seen crouch, and the old weight
   inside one.
 - **Check against a known real crouch**: the longest crouch of 027 (4928-luft own-1009, 31.0–33.4 s, a lunge in a turn) must stay
@@ -105,7 +108,8 @@ of a lowered body, independent of the model.
 ## R5 Push-off: the heel rising at toe-off
 
 **Known from 027**:
-- The heel's rise at toe-off stays near 0° in every band. The published range is 10–25° for walking and 6–32° faster
+- The heel's rise at toe-off stays near 0° in every band. The ranges used by the existing table are 10–25° for walking, 6–28° for
+  jogging, and 11–32° for running and sprinting.
   (`gait_nature.RANGES["pushOff"]`).
 - `foot_pose` lifts the heel only when the ankle would pass 27° of dorsiflexion (`DORSI_KEEP`), and only as far as the leg reaches.
 

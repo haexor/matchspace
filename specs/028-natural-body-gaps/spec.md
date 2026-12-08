@@ -35,7 +35,7 @@ What lies behind these numbers:
   far add to it. The viewer figure shows the same faults: they come from the scene data, not from the figure.
 - **Crouch**: walking players crouch more than running ones. The hip height comes from the video, and a pushed-off foot lifts the
   ankle under it, so the knees bend.
-- **Push-off**: the heel does not rise at toe-off as far as a person's does (published 10–25°); it stays near 0° in every speed band.
+- **Push-off**: the heel does not rise at toe-off as far as a person's does (the running range in the existing table is 11–32°); it stays near 0° in every speed band.
   The foot rolls only as far as the leg reaches.
 - **Landing shin**: the shin of the left leg turns in one frame from pointing forward at the end of the swing to bent back at landing.
   It makes the "bone spin" rule count more frames than before 027 (705: 7 → 21, 722: 2 → 13).
@@ -247,7 +247,7 @@ the ball at a throw-in.
 
 - Feature 027 is merged and is the base: its range table, motion check, motion report, gait shaping, figure check and the rebuilt scenes
   (2026-12-08).
-- The push-off and stance ranges are the published ones 027 already uses (heel rise at toe-off 10–25° for running). Where youth values
+- The push-off and stance ranges are the published ones 027 already uses (heel rise at toe-off 11–32° for running). Where youth values
   differ, the youth values are used.
 - Where the video and the norms disagree and the video is clear, the video wins within the range. Only one camera is available; the
   method must not be tuned to this single view.

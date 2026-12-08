@@ -44,6 +44,12 @@ describe('joint angles at the knee\'s straight end', () => {
     expect(read(pose('straight leg, foot turned in 20'))['ankle.footTurnIn.l']).toBeCloseTo(20, 1)
   })
 
+  it('uses the knee plane directly when the hips plane is undefined', () => {
+    const got = read(pose('knee bent 90 across the shank, foot across'))
+    expect(got['ankle.footTurnIn.l']).toBeCloseTo(90, 1)
+    expect(got['ankle.footTurnOut.l']).toBeCloseTo(0, 1)
+  })
+
   it('has no step in the foot turn between neighbouring knee bends', () => {
     const turn = Array.from({ length: 41 }, (_, b) => read(leftLeg(b, 20, 15))['ankle.footTurnIn.l']!)
     for (let b = 1; b < turn.length; b++) expect(Math.abs(turn[b]! - turn[b - 1]!), `bend ${b}`).toBeLessThanOrEqual(1.5)

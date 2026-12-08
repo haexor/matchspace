@@ -91,14 +91,14 @@ before the implementation. Python and TypeScript share the fixture `tests/fixtur
   - after `range_projection.project`, no foot is turned beyond the table at any knee bend from 0° to 60°;
   - no knee is overstretched beyond 5°;
   - a foot turned within the range is left unchanged (within 0.1°).
-- [X] T010 [P] [US1] Test in `tests/test_collision_solver_limits.py` that the 026 correction's replant of standing feet (`collision_solver`, two-bone knee after the limit pass, heel and toe carried with the ankle) leaves no foot turned beyond the table and no knee overstretched beyond 5° in the hips' forward plane (found while writing the tests: the replant runs after the last limit pass). Write it only if T021's candidates still show violations inside 026 windows; otherwise mark it not needed, with the numbers.
-- [X] T011 [P] [US1] Landing shin test in `tests/test_foot_pose_landing.py`:
+- [X] T010 [P] [US1] Test in `tests/test_collision_solver_limits.py` that the 026 correction's replant of standing feet (`collision_solver`, two-bone knee after the limit pass, heel and toe carried with the ankle) leaves no foot turned beyond the table and no knee overstretched beyond 5° in the hips' forward plane. The second-round candidates built before T016, recorded in `checks.md` under T021, showed excesses after the last limit pass; this establishes the need for the test and the T016 fix without depending on the final candidate round.
+- [X] T011 [P] [US1] Landing shin test in `tests/test_gait_shape_landing.py`:
   - a synthetic run whose swing ends with the knee folded 90° and lands with it straight;
-  - after `foot_pose.place` the shin turns at most 1000°/s (`foot_pose.TURN`) in every frame.
+  - after `foot_pose.place`, measure the placed shin's turn rate on every frame, including both sequence ends, and require at most
+    1000°/s (`foot_pose.TURN`). Do not use knee-bend changes as a proxy; retain the gait-shape and stance-range checks.
 
-  Done in `tests/test_gait_shape_landing.py` instead: the jump comes from `gait_shape.shape` (the stance range takes over a knee read
-  folded back through the swing), not from `foot_pose`; a run read folded 110° keeps the shaped knee ≤ 1000°/s and still reaches the
-  stance range.
+  The jump comes from `gait_shape.shape` (the stance range takes over a knee read folded back through the swing), not from
+  `foot_pose`; the test still measures the placed shin after the later foot pass.
 
 ### Implementation for User Story 1
 
@@ -121,14 +121,14 @@ before the implementation. Python and TypeScript share the fixture `tests/fixtur
 
   Keep `foot_pose.py` ≤ 480 lines; move the shin limit into `tools/foot_pose_swing.py` if it would pass.
 
-  Done as `gait_shape.knee_rate`: after the stance clamp the shaped knee changes at most `KNEE_TURN` 1000°/s, lowering values only
-  (forward and backward pass), so the knee straightens at the end of the swing; `foot_pose` is unchanged.
+  `gait_shape.knee_rate` limits the shaped knee target to 1000°/s before planting and later pose changes. The test checks the actual
+  placed shin in the synthetic landing sequence; this target limit alone is not a general guarantee on final shin rotation.
 - [X] T017a [US1] Make `tools/gait_shape.py` `face_travel` continuous over pace (found in T005: the hip and shoulder lines turn 80–180° in one frame where the pace crosses 2.0 m/s):
   - fade the facing limit in from 1.6 to 2.4 m/s instead of switching at the walk/jog border;
-  - limit the turn's change to the "Body turn" rate (720°/s);
+  - limit the turn's change to 540°/s, unless the read heading itself turns faster;
   - take the shorter way round where the body faces about 180° from the travel, without flipping sides between frames.
 
-  Test in `tests/test_gait_shape_facing_edge.py`: a body read facing 170° from its travel, accelerating from 1.5 to 3 m/s, turns no bone faster than 720°/s.
+  Test in `tests/test_gait_shape_facing_edge.py`: a body read facing 170° from its travel, accelerating from 1.2 to 3 m/s, turns no bone faster than 540°/s unless the read heading itself turns faster.
 
   Done: `FACE_PACE` (1.6, 2.4) fades the limit in, `turn_rate` limits the change to `BODY_TURN`; the test accelerates from 1.2 m/s so
   that the walking frames before the fade can be checked to keep their facing, and checks the hip line's turn rate.
@@ -181,8 +181,8 @@ before the implementation. Python and TypeScript share the fixture `tests/fixtur
 
 ### Evidence for User Story 2
 
-- [ ] T027 [US2] Settle which image height per frame `tools/scene_poses.py` has: the detection box height, or the vertical span of the read keypoints. Record the answer and the source variable in `specs/028-natural-body-gaps/checks.md`.
-  - If neither exists per frame, use the body model's pelvis height where it read the player (plan, open points).
+- [ ] T027 [US2] Settle which image height per frame `tools/scene_poses.py` has: the detection-box height, or the vertical span of the read keypoints. Record the answer and source variable in `specs/028-natural-body-gaps/checks.md`.
+  - If neither exists, use the body-model height projected at the pelvis where it read the player. If that reading is also missing, use NaN; T029 must treat NaN as not seen crouched.
   - Write the decision into research.md R4.
 - [ ] T028 [US2] Measure the crouch baseline per scene and speed band in `specs/028-natural-body-gaps/checks.md`, using `gait_nature` on the rebuilt US1 scenes:
   - the share of crouch frames per band;
@@ -341,7 +341,8 @@ no rebuild.
 - [ ] T066 [US5] Call `handContact` from `web/app/lib/scene/pose-driver.ts` and blend the pose by `blend`. Pass the ball position from the match scene. Add `hands` to `web/app/lib/query.ts` (T063).
 - [ ] T067 [US5] Add `handContact` to the figure check report in `web/app/lib/scene/figure-check.ts`. Print its line in `tools/viewer_shot.py --penetration` (contracts/viewer.md), with a test in `tests/test_viewer_shot.py`.
 - [ ] T068 [US5] Run vitest, vue-tsc, eslint, the Python tests and the code checks, then commit.
-- [ ] T069 [US5] Run the figure check on nah-ki, nah2-ki, wurf-ki, 705, 722 and 4928-luft (`--penetration`), and record arm in trunk, joint range and hand contacts in `specs/028-natural-body-gaps/checks.md`.
+- [ ] T069 [US5] Run the figure check on nah-ki, nah2-ki, wurf-ki, 705, 722 and 4928-luft (`--penetration`), and record arm in trunk, joint range and hand contacts in `specs/028-natural-body-gaps/checks.md`. Identify the frames responsible for any arm-in-trunk result above SC-007, including whether either hand is in contact.
+- [ ] T069a [US5] Correct existing arm or hand intrusion into the trunk on frames where that hand is not in contact. Preserve contact poses and already-read arm action; add a regression test for the affected figure frames, rerun T069, and record the result or remaining cause in `checks.md`.
 - [ ] T070 [US5] Measure the frame time as 027 T052 did:
   - main against US5;
   - 6 alternating pairs on 722 and nah-ki;
@@ -366,7 +367,7 @@ no rebuild.
   - the `hands=0` switch.
 
   Only what was merged.
-- [ ] T074 [P] Record per story in `specs/028-natural-body-gaps/checks.md` the build time of one scene before and after (SC-010: at most 1 minute longer).
+- [ ] T074 For each pose-changing story (US1–US4), record in `specs/028-natural-body-gaps/checks.md` the build time of one scene before and after (SC-010: at most 1 minute longer). Run it after that story's candidate build and measurements, before presenting its clips and numbers for the owner's verdict. US5's viewer frame-time check is T070.
 - [ ] T075 Run quickstart.md sections 1–4 on main after the last merged story. Record the final table of SC-001 to SC-010 in `specs/028-natural-body-gaps/checks.md`.
 
 ---
@@ -378,8 +379,9 @@ no rebuild.
 - **US2 (T027–T040)** starts on the scenes rebuilt with US1 (T026).
 - **US3 (T041–T050)** starts on the scenes rebuilt with US2 (T040). The push-off raises the body, and the crouch must stay within SC-003.
 - **US4 (T051–T060)**:
-  - its rule (T051, T053, T054) can be written after T004, independent of US1–US3;
-  - its build change (T055) and candidates wait for the US3 rebuild (T050).
+  - its rule tests and report code (T051, T053) can be written after T004, independent of US1–US3;
+  - its build change, US3 motion measurement (T054), and candidates wait for the US3 rebuild (T050).
+- **T074** is carried out after each US1–US4 candidate build and before the matching owner verdict (T025, T035, T049, T059).
 - **US5 (T061–T072)** is viewer only. It can be written after T003, independent of US1–US4. Its figure check numbers (T069) are taken on the latest rebuilt scenes.
 - **Polish (T073–T075)**: after the last story the owner accepts.
 - **Order inside a story**: tests before implementation, implementation before candidates, candidates before clips, clips before the

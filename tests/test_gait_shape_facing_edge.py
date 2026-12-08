@@ -53,6 +53,14 @@ class FacingEdgeTest(unittest.TestCase):
         self.assertGreater(float(np.min(off[2 * gs.EASE:30])), 165)           # below 1.6 m/s: walking, as read
         self.assertLess(float(np.max(off[-FPS:-2 * gs.EASE])), gs.FACE_OFF + 1.0)   # near 3 m/s: within the jog's limit
 
+    def test_entering_excluded_frames_leaves_their_pose_unchanged(self):
+        d, pos = speeding_up(170.0)
+        skip = np.zeros(len(d), bool)
+        skip[-12:] = True
+        out, _ = gs.shape(d, pos, FPS, np.zeros(len(d)), skip=skip)
+        np.testing.assert_array_equal(out[skip], d[skip])
+        self.assertLessEqual(float(hip_rate(out).max()), gs.BODY_TURN + 1e-6)
+
 
 if __name__ == "__main__":
     unittest.main()
