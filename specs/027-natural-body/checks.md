@@ -509,7 +509,7 @@ trunk), or when one joint is more than 3° beyond the table (joint range).
   | nah-ki | 11.9 ms | 12.4 ms | +0.2, +2.0, +4.9, +0.7, +0.4, +0.6 | +0.65 ms |
 
   The large differences come from the two pairs at the highest load (pairs 2 and 3, load 8–14); in the four calmer pairs US4 costs
-  0–0.3 ms on 722 and 0.2–0.7 ms on nah-ki, as before the bindMatrixInverse fix. The viewer stays above 80 fps on both scenes.
+  0–0.3 ms on 722 and 0.2–0.7 ms on nah-ki, as before the bindMatrixInverse fix. The medians of main stay above 80 fps (87 and 81 fps).
 - Tests: `vitest run` 551 passed, `vue-tsc` and `eslint` clean, Python 1704 passed, code checks pass.
 
 ### Owner clips (T053)
