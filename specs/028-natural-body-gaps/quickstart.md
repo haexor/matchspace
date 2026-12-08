@@ -1,7 +1,7 @@
 # Quickstart: Natural body, the remaining gaps
 
-- **Python tools**: run them in the devShell, with `nix develop` and `.venv/bin/python`. A new worktree needs `.venv` linked to the main
-  checkout's.
+- **Python tools**: run them in the devShell, with `nix develop` and `.venv/bin/python`. A new worktree needs `.venv`, `models` and
+  `web/models` linked to the main checkout's; the pipeline reads `web/models/Xbot.glb` and the YOLO weights next to its own code.
 - **Clips and frame-time runs**: run them outside the devShell, with `--headed --prime` for the NVIDIA GPU.
 - **Scenes, clips and renders**: they stay local (`web/data/`, `data/work/natural-body-gaps/`). Only numbers go into `checks.md` and
   pull requests.
