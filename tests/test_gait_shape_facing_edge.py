@@ -10,8 +10,6 @@ from tests.test_gait_shape_plane import facing_off
 import gait_shape as gs
 from synth_poses import I
 
-BODY_TURN = 720.0   # degrees per second: the motion check's "Body turn"
-
 
 def speeding_up(angle, start=1.2, end=3.0, seconds=6.0):
     d, _ = walk(seconds=seconds, speed=(start + end) / 2)
@@ -35,7 +33,7 @@ class FacingEdgeTest(unittest.TestCase):
         d, pos = speeding_up(170.0)
         out, counts = gs.shape(d, pos, FPS, np.zeros(len(d)))
         self.assertGreater(counts["face"], 0)
-        self.assertLessEqual(float(hip_rate(out).max()), BODY_TURN + 1e-6)
+        self.assertLessEqual(float(hip_rate(out).max()), gs.BODY_TURN + 1e-6)
 
     def test_a_body_read_turning_is_not_turned_faster_by_the_correction(self):
         d, pos = speeding_up(170.0)
@@ -46,7 +44,7 @@ class FacingEdgeTest(unittest.TestCase):
         for k in range(1, d.shape[1]):
             d[:, k] = gs._turn(d[:, k], z, read)
         out, _ = gs.shape(d, pos, FPS, np.zeros(T))
-        self.assertLessEqual(float(hip_rate(out).max()), BODY_TURN + 1e-6)
+        self.assertLessEqual(float(hip_rate(out).max()), gs.BODY_TURN + 1e-6)
 
     def test_slow_walking_keeps_its_facing_and_the_jog_faces_its_travel(self):
         d, pos = speeding_up(170.0)
