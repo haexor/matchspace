@@ -102,7 +102,7 @@ def recover(staging, scene) -> bool:
 def update(scene, build, version=None, reason="pose chain changed", match_tracks=False) -> float:
     """Rebuilds the motion of `scene`; build(out_dir) runs the pipeline into out_dir. Returns the seconds the build took.
 
-    match_tracks: give the rebuilt entities the scene's ids and order by pairing their tracks (tools/entity_align.py)."""
+    match_tracks: when the ids differ, give the rebuilt entities the scene's ids and order by pairing their tracks (tools/entity_align.py)."""
     scene = Path(scene)
     meta = json.loads((scene / "meta.json").read_text())
     version = version or code_version()
@@ -112,7 +112,8 @@ def update(scene, build, version=None, reason="pose chain changed", match_tracks
         build(out)
         seconds = time.monotonic() - began
         new_meta = json.loads((out / "meta.json").read_text())
-        if match_tracks and meta["frames"] == new_meta["frames"]:
+        same = [e["id"] for e in meta["entities"]] == [e["id"] for e in new_meta["entities"]]
+        if match_tracks and not same and meta["frames"] == new_meta["frames"]:
             try:
                 renamed = entity_align.align(out, scene, meta)
             except entity_align.Unpaired as err:

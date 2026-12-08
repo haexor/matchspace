@@ -4,10 +4,12 @@ A scene built before the pipeline read shirt numbers (e.g. veo-szene-4928-luft) 
 (`opponent-1003` there is `opponent-66` now) and so another order. The looks, kits and faces of the scene hang on its ids, so the
 rebuilt motion is renamed and reordered to the scene's, never the other way round.
 
-Two entities are one when they have the same kind and team and their positions agree (median distance at most PAIR_DIST over the frames
-both have, covering at least PAIR_COVER of the scene entity's frames). Entities without any position (tracks the gap closing joined into
-another one or removed as too short) pair among themselves in order; a rebuilt one left over is dropped, a scene one left over gets
-an empty column. Anything else left over is a Mismatch: the rebuild is then another scene.
+Two entities are one person when they have the same kind and team and their positions agree (median distance at most PAIR_DIST over the
+frames both have, covering at least PAIR_COVER of the scene entity's frames); the ball is the ball. A rebuilt track may cover several
+scene tracks: the gap closing (tools/scene_fill.py) now joins fragments of one person that an older build kept apart. It takes the id of
+the longest of them, the others stay without positions. A scene track with no partner at all is allowed only when it is shorter than what
+the gap closing keeps (scene_fill.MIN_SHARE of the scene): it was removed as noise. A rebuilt track with positions that no scene track
+claims, or a longer scene track without partner, is a Mismatch: the rebuild is then another scene.
 
 Rewritten in the build folder: tracks.bin, poses/*.bin, motion/raw.npz (its `ids`), and in meta.json the entities, `filled` and the
 `bodyCollision` report. Used by tools/motion_update.py --match-tracks. Tests: tests/test_entity_align.py.
@@ -18,6 +20,7 @@ from pathlib import Path
 import numpy as np
 
 import atomic_write
+from scene_fill import MIN_SHARE
 
 PAIR_DIST = 0.05     # m: median distance of two tracks of the same person (positions are stored at 1 cm)
 PAIR_COVER = 0.9     # share of the scene entity's frames the rebuilt one must also have
@@ -33,40 +36,40 @@ def read_tracks(folder: Path, meta: dict) -> np.ndarray:
 
 
 def pair(scene_meta: dict, scene_tracks: np.ndarray, new_meta: dict, new_tracks: np.ndarray) -> list:
-    """For each scene entity the index of its rebuilt partner, or None (an empty scene entity without one)."""
-    missing = scene_meta["tracks"]["missing"]
+    """For each scene entity the index of its rebuilt partner, or None (it keeps no positions)."""
     scale = scene_meta["tracks"]["scale"]
     old_e, new_e = scene_meta["entities"], new_meta["entities"]
-    have_old = (scene_tracks[:, :, :2] != missing).all(axis=2)
+    have_old = (scene_tracks[:, :, :2] != scene_meta["tracks"]["missing"]).all(axis=2)
     have_new = (new_tracks[:, :, :2] != new_meta["tracks"]["missing"]).all(axis=2)
     key = lambda e: (e.get("kind"), e.get("team"))   # noqa: E731
-    choices = []
+    claims = {}     # rebuilt index -> scene indices whose positions it carries
     for i, e in enumerate(old_e):
         if not have_old[:, i].any():
             continue
+        best = None
         for j, f in enumerate(new_e):
             both = have_old[:, i] & have_new[:, j]
-            if key(e) != key(f) or both.sum() < PAIR_COVER * have_old[:, i].sum():
+            if key(e) != key(f) or not both.any():
                 continue
-            gap = np.linalg.norm((scene_tracks[both, i, :2].astype(float) - new_tracks[both, j, :2]) * scale, axis=1)
-            if np.median(gap) <= PAIR_DIST:
-                choices.append((float(np.median(gap)), i, j))
-    partner, taken = [None] * len(old_e), set()
-    for _, i, j in sorted(choices):
-        if partner[i] is None and j not in taken:
-            partner[i] = j
-            taken.add(j)
-    lost = [old_e[i]["id"] for i in range(len(old_e)) if have_old[:, i].any() and partner[i] is None]
-    extra = [new_e[j]["id"] for j in range(len(new_e)) if have_new[:, j].any() and j not in taken]
+            if e.get("kind") == "ball":
+                best = (0.0, j)
+                break
+            if both.sum() < PAIR_COVER * have_old[:, i].sum():
+                continue
+            gap = float(np.median(np.linalg.norm((scene_tracks[both, i, :2].astype(float) - new_tracks[both, j, :2]) * scale, axis=1)))
+            if gap <= PAIR_DIST and (best is None or gap < best[0]):
+                best = (gap, j)
+        if best is not None:
+            claims.setdefault(best[1], []).append(i)
+    partner = [None] * len(old_e)
+    for j, scene in claims.items():
+        partner[max(scene, key=lambda i: have_old[:, i].sum())] = j
+    claimed = {i for scene in claims.values() for i in scene}
+    lost = [old_e[i]["id"] for i in range(len(old_e))
+            if have_old[:, i].any() and i not in claimed and have_old[:, i].sum() >= MIN_SHARE * len(have_old)]
+    extra = [new_e[j]["id"] for j in range(len(new_e)) if have_new[:, j].any() and j not in claims]
     if lost or extra:
         raise Unpaired(f"no partner by position: scene {lost}, rebuilt {extra}")
-    empty_new = [j for j in range(len(new_e)) if not have_new[:, j].any()]
-    for i, e in enumerate(old_e):
-        if partner[i] is None:
-            j = next((j for j in empty_new if j not in taken and key(new_e[j]) == key(e)), None)
-            if j is not None:
-                partner[i] = j
-                taken.add(j)
     return partner
 
 

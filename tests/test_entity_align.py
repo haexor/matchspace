@@ -82,6 +82,25 @@ class AlignTest(unittest.TestCase):
         with np.load(raw / "raw.npz") as z:
             self.assertEqual(z["ids"].tolist(), ["own-1006", "own-1005"])
 
+    def test_fragments_joined_by_the_rebuild_give_their_track_to_the_longest(self):
+        scene_meta = write(self.root / "scene", ["own-1", "own-2", "own-3", "ball"],
+                           {"own-1": WALK[:2] + [None] * 4, "own-2": [None] * 2 + WALK[2:], "own-3": [None] * 5 + [700]})
+        write(self.root / "build", ["own-9", "ball"], {"own-9": WALK})
+        ea.align(self.root / "build", self.root / "scene", scene_meta)
+        meta = json.loads((self.root / "build" / "meta.json").read_text())
+        tracks = ea.read_tracks(self.root / "build", meta)
+        self.assertEqual([e["id"] for e in meta["entities"]], ["own-1", "own-2", "own-3", "ball"])
+        self.assertTrue((tracks[:, 0] == MISSING).all())        # joined into own-2's track
+        self.assertEqual(tracks[:, 1, 0].tolist(), WALK)
+        self.assertTrue((tracks[:, 2] == MISSING).all())        # one frame: removed as noise
+
+    def test_the_ball_pairs_wherever_it_flies(self):
+        scene_meta = write(self.root / "scene", ["own-1", "ball"], {"own-1": WALK, "ball": STAND})
+        write(self.root / "build", ["own-2", "ball"], {"own-2": WALK, "ball": WALK})
+        ea.align(self.root / "build", self.root / "scene", scene_meta)
+        meta = json.loads((self.root / "build" / "meta.json").read_text())
+        self.assertEqual(ea.read_tracks(self.root / "build", meta)[:, 1, 0].tolist(), WALK)
+
     def test_a_track_without_partner_is_refused(self):
         scene_meta = write(self.root / "scene", ["own-1", "ball"], {"own-1": WALK})
         write(self.root / "build", ["own-1", "ball"], {"own-1": STAND})
