@@ -151,3 +151,28 @@ turn limited to 720°/s the hips turned at about that rate over several frames, 
   scenes, 0 left), so they arise after the last limit pass (`scene_poses.py`, line 230). After it only the gap filling and the 026
   correction run; 0–3 excesses per scene lie in filled frames. The 026 correction's replant is fixed in acf9def (T016); the candidates
   are built a third time with it.
+
+### Candidates, third round (T020, T021): the US1 result
+
+Built on 2026-12-08 with the code of acf9def (motion version 4b24758; the commits after acf9def change only docs). Measured with the
+readings of US1, against the merged scenes read the same way (T019).
+
+| Scene | Joint range, merged → candidate | Largest | Bone spin, before 027 / merged / candidate | Body turn, merged → candidate |
+|---|---|---|---|---|
+| nah-ki | 0.66 % → 0 | 12° → – | 0 / 4 / 0 | 14 → 1 |
+| nah2-ki | 1.97 % → 0 | 56° → – | 3 / 35 / 5 | 59 → 8 |
+| wurf-ki | 0.56 % → 0 | 42° → – | 0 / 21 / 1 | 54 → 4 |
+| 705 | 0.68 % → 0.01 % (1 frame) | 88° → 3° | 1 / 55 / 11 | 70 → 1 |
+| 722 | 0.99 % → 0.02 % (3) | 39° → 14° | 4 / 20 / 9 | 11 → 2 |
+| 4928-luft | 1.16 % → 0.02 % (4) | 136° → 17° | 10 / 103 / 18 | 156 → 29 |
+
+- **SC-001 (at most 0.5 % beyond a range, at most 5° beyond)**: the share holds on all six scenes. The depth holds on nah-ki, nah2-ki,
+  wurf-ki and 705; 722 keeps one player 14° beyond in hip external rotation (3 frames), 4928-luft one 17° beyond in hip internal
+  rotation and one foot 5° turned in. Running the range projection once more over the built poses removes these too.
+- **Bone spin**: still above before 027 on nah2-ki, wurf-ki, 705, 722 and 4928-luft; mostly forearms (705: 9 of 11, 4928-luft: 9 of 18,
+  nah2-ki: 3 of 5), left for US3's arm phase.
+- **Body turn**: a few frames remain on 4928-luft (29, 10 players, up to 3489°/s), nah2-ki (8) and wurf-ki (4); most single frames were
+  there before (merged).
+- **SC-008 guards**, merged → candidate: contact point slip ≤ 0.025 m/s on all scenes (nah2-ki 0.013 → 0.025, 4928-luft 0 → 0.025,
+  nah-ki 0.03 → 0.006); legs crossed and arm in shirt within 0.1 points; leg sideways as in the second round (rises on five scenes by
+  0.3–1.1 points, on 705 4.8 → 5.9 %), open for the owner with the clips.
