@@ -143,6 +143,8 @@ before the implementation. Python and TypeScript share the fixture `tests/fixtur
   - scenes: nah-ki, nah2-ki, wurf-ki, 705, 722 and 4928-luft;
   - the ghost is the merged motion;
   - `tools/motion_update.py` with the run arguments recorded in `specs/027-natural-body/checks.md`, and `--match-tracks` for 4928-*.
+
+  Named `web/data/veo-szene-SCENE-028-us1`: `veo-szene-nah-ki-us1` still holds 027's US1 candidate.
 - [ ] T021 [US1] Measure the candidates and record them in `specs/028-natural-body-gaps/checks.md`:
   - `tools/range_residuals.py`, `tools/check_motion.py` and `tools/motion_report.py --previous`;
   - against SC-001 and the no-worse guards of SC-008: contact slip, legs crossed, arm in shirt, leg sideways and the 026 overlap measure.
