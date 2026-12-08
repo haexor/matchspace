@@ -21,6 +21,7 @@ import numpy as np
 
 import atomic_write
 from scene_fill import MIN_SHARE
+import track_file
 
 PAIR_DIST = 0.05     # m: median distance of two tracks of the same person (positions are stored at 1 cm)
 PAIR_COVER = 0.9     # share of the scene entity's frames the rebuilt one must also have
@@ -32,10 +33,10 @@ class Unpaired(Exception):
 
 def read_tracks(folder: Path, meta: dict) -> np.ndarray:
     """Raw int16 positions (frames, entities, 3)."""
-    return np.fromfile(folder / meta["tracks"]["file"], "<i2").reshape(meta["frames"], len(meta["entities"]), 3)
+    return track_file.read_raw(folder, meta)
 
 
-def pair(scene_meta: dict, scene_tracks: np.ndarray, new_meta: dict, new_tracks: np.ndarray) -> list:
+def pair(scene_meta: dict, scene_tracks: np.ndarray, new_meta: dict, new_tracks: np.ndarray, claims_out: dict | None = None) -> list:
     """For each scene entity the index of its rebuilt partner, or None (it keeps no positions)."""
     scale = scene_meta["tracks"]["scale"]
     old_e, new_e = scene_meta["entities"], new_meta["entities"]
@@ -61,6 +62,8 @@ def pair(scene_meta: dict, scene_tracks: np.ndarray, new_meta: dict, new_tracks:
                 best = (gap, j)
         if best is not None:
             claims.setdefault(best[1], []).append(i)
+    if claims_out is not None:
+        claims_out.update(claims)
     partner = [None] * len(old_e)
     for j, scene in claims.items():
         partner[max(scene, key=lambda i: have_old[:, i].sum())] = j
@@ -107,7 +110,14 @@ def apply(build: Path, scene_meta: dict, new_meta: dict, partner: list) -> dict:
     if raw.exists():
         with np.load(raw) as z:
             data = {k: z[k] for k in z.files}
-        data["ids"] = np.array([rename.get(i, i) for i in data["ids"]])
+        raw_ids = [str(i) for i in data["ids"]]
+        scene_ids = [scene_meta["entities"][i]["id"] for i in old_players]
+        raw_slots = {rename[raw_id]: k for k, raw_id in enumerate(raw_ids) if raw_id in rename}
+        raw_order = [raw_slots[scene_id] for scene_id in scene_ids if scene_id in raw_slots]
+        for key, value in data.items():
+            if key != "ids" and value.ndim >= 2 and value.shape[1] == len(raw_ids):
+                data[key] = value[:, raw_order]
+        data["ids"] = np.array([rename[raw_ids[k]] for k in raw_order])
         with open(raw, "wb") as out:
             np.savez_compressed(out, **data)
 
@@ -123,11 +133,19 @@ def apply(build: Path, scene_meta: dict, new_meta: dict, partner: list) -> dict:
     return meta
 
 
-def align(build: Path, scene: Path, scene_meta: dict) -> dict:
+def align(build: Path, scene: Path, scene_meta: dict, absorbed: dict | None = None) -> dict:
     """Pairs and rewrites the build folder; returns {rebuilt id: scene id} for the ids that changed."""
     build, scene = Path(build), Path(scene)
     new_meta = json.loads((build / "meta.json").read_text())
-    partner = pair(scene_meta, read_tracks(scene, scene_meta), new_meta, read_tracks(build, new_meta))
+    scene_tracks = read_tracks(scene, scene_meta)
+    claims = {}
+    partner = pair(scene_meta, scene_tracks, new_meta, read_tracks(build, new_meta), claims)
+    if absorbed is not None:
+        have_scene = (scene_tracks[:, :, :2] != scene_meta["tracks"]["missing"]).all(axis=2)
+        for indices in claims.values():
+            survivor = max(indices, key=lambda i: have_scene[:, i].sum())
+            survivor_id = scene_meta["entities"][survivor]["id"]
+            absorbed.update({scene_meta["entities"][i]["id"]: survivor_id for i in indices if i != survivor})
     apply(build, scene_meta, new_meta, partner)
     return {new_meta["entities"][j]["id"]: e["id"] for e, j in zip(scene_meta["entities"], partner)
             if j is not None and new_meta["entities"][j]["id"] != e["id"]}

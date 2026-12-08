@@ -324,8 +324,9 @@ noise.
   merged one.
 - [X] T055 [P] Update `README.md` where it describes `pose_limits` and `check_motion`: the joint range table, the foot from the step
   phase and the new rules.
-- [X] T056 [P] Run the quickstart end to end on the demo scene and fix whatever it no longer matches. Steps 1, 2, 3 (without the
-  fidelity report) and 5 run on the rebuilt demo scene; the baseline now reads `motion.previous/`, and `--match-tracks` is described.
+- [ ] T056 [P] Run the quickstart end to end on the rebuilt demo scene and fix whatever it no longer matches. Steps 1, 2, 3 (including
+  the fidelity report), 4 (clips) and 5 remain to be run; the baseline commands now read `motion.previous/` and `--match-tracks` is
+  described.
 
 ---
 

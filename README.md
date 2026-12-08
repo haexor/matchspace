@@ -240,8 +240,9 @@ its own browser (`playwright install chromium`) and the graphics of the machine.
   Run it on a built scene with `python tools/body_collision.py SCENE` (`--measure` only measures, `--dry-run` writes nothing).
   It runs again for the players whose figure `body_girth.py` or `motion_update.py` changes. The viewer draws these poses without a
   correction of its own and counts the same overlaps in its figure check (`viewer_shot.py --penetration`). The body model's trunk is
-  fitted to the skin, the drawn shirt is wider: the viewer turns an arm about the shoulder until forearm and hand lie 2 mm outside the
-  drawn trunk (`trunk-clearance.ts`), lets the hand hang relaxed with the palm to the body (`hand-pose.ts`) and measures "arm in trunk"
+  fitted to the skin, the drawn shirt is wider: the viewer targets a 2 mm gap between forearm and hand and the drawn trunk
+  (`trunk-clearance.ts`), with at most five turns or 0.8 radians per arm and frame. Remaining penetration is recorded in
+  `specs/027-natural-body/checks.md`. It lets the hand hang relaxed with the palm to the body (`hand-pose.ts`) and measures "arm in trunk"
   and its own joint angles against the same range table (`joint-range-check.ts`).
 - Balance: How far a player leans towards the camera or away from it, a camera cannot see.
   This lean is chosen so that he does not fall over: centre of mass above the standing feet, shifted by

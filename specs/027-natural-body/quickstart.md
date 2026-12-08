@@ -19,17 +19,20 @@ Expected:
 ## 2. Baseline (US1)
 
 ```bash
-for s in veo-szene-nah-ki veo-szene-nah-ki/motion.023-steps veo-szene-nah-foto veo-szene-722 veo-szene-705 veo-szene-nah2-ki \
+for s in veo-szene-nah-ki veo-szene-nah-foto veo-szene-722 veo-szene-705 veo-szene-nah2-ki \
          veo-szene-4928-luft veo-szene-wurf-ki; do
-  .venv/bin/python tools/check_motion.py web/data/$s --listing 3 | sed -n '/Joint range/,$p'
+  scene=web/data/$s
+  motion=$scene
+  if [ -d "$scene/motion.previous" ]; then motion=$scene/motion.previous; fi
+  .venv/bin/python tools/check_motion.py "$motion" --listing 3 | sed -n '/Joint range/,$p'
 done
-.venv/bin/python tools/motion_report.py web/data/veo-szene-nah-ki | sed -n '/^joint range/,$p'
+.venv/bin/python tools/check_motion.py web/data/veo-szene-nah-ki/motion.023-steps --listing 3 | sed -n '/Joint range/,$p'
+.venv/bin/python tools/motion_report.py web/data/veo-szene-nah-ki --previous | sed -n '/^joint range/,$p'
 ```
 
-The 023 US2 motion set aside (`web/data/veo-szene-nah-ki/motion.023-steps/`) is a complete motion folder; the motion check reads it in
-place. The motion report needs the scene's body-model readings (`motion/raw.npz`). Since the rebuild of T054 the scenes carry the
-merged motion; the motion before 027 lies in each scene's `motion.previous/` (for the demo scene the 018 motion), which the same commands
-read in place as the baseline.
+The 023 US2 motion set aside (`web/data/veo-szene-nah-ki/motion.023-steps/`) is a separate baseline. For rebuilt scenes, the loop
+checks `motion.previous/` when it exists; otherwise it checks the current motion. The motion report needs the scene's body-model
+readings (`motion/raw.npz`), and `--previous` compares those readings with the scene's previous and current motions.
 
 Expected (SC-002):
 - the 023 US2 motion shows the folded feet (about 20 % of feet) and more crouching than the current motion;
@@ -48,7 +51,8 @@ SCENE_PATH=web/data/$SCENE_NAME
 .venv/bin/python tools/fidelity_report.py "$SCENE_NAME" --against baseline
 ```
 
-- **Arguments**: the run arguments of every real scene are in `checks.md` ("Run arguments of the real scenes"). A scene built with
+- **Arguments**: the run arguments of every rebuilt real scene are in `checks.md` ("Run arguments of the real scenes"). `wurf-eigen`
+  remains unresolved: its source is at second 942, but the original run arguments have not been established. A scene built with
   other entity ids than the pipeline gives today (4928-eigen, -koerper, -luft: built before the shirt numbers were read) needs
   `motion_update.py "$SCENE_PATH" --match-tracks -- …`: the rebuilt tracks are paired with the scene's by position and keep its ids.
 - **Before rebuilding**: confirm `fidelity/baseline.json` represents the current SC-006 motion. If it is missing or stale, create it with `.venv/bin/python tools/fidelity_report.py "$SCENE_NAME" --camera CAMERA.json --video CLIP.mp4 --detections DETECTIONS --set-baseline`; these inputs are needed on the first run and then saved in `fidelity/inputs.json`. Use `--force` only to replace an existing baseline.
@@ -85,5 +89,6 @@ most typical cases from the report:
 
 Expected:
 - `armInTrunk`: forearms and hands outside the drawn trunk except where a hand rests on the hip or belly;
-- `jointRange.share` is 0 (SC-008); what remains comes from the scene data (SC-001);
+- `jointRange.share` has a 0% target (SC-008); the current check reports 0.7% and does not meet it. The measured share includes
+  contributions from scene joints in the scene data;
 - the frame time is unchanged within the measuring noise (`--frame-time --headed --prime`).

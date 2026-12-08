@@ -33,7 +33,7 @@ The `-ki`, `-foto` and `-eigen` variants of one run share its motion and differ 
 | nah-ki, nah-foto, nah-eigen | `- $W/camera.json - $R/nah_1466.mp4 1480 $W/nah/nah.det.json web/data/veo-2026-11-01 OUT` | recorded (018) | |
 | nah2-ki, nah2-foto | `- $W/camera.json - $R/nah2_4928.mp4 4928 $W/nah2/nah2.det.json web/data/veo-2026-11-01 OUT` | reconstructed | |
 | wurf-ki, wurf-foto | `- $W/camera.json - $R/wurf_906.mp4 906 $W/wurf/wurf.det.json web/data/veo-2026-11-01 OUT` | reconstructed | |
-| wurf-eigen | not found: `meta.source` names second 942 and no video or detections of that start exist | | left out |
+| wurf-eigen | `- $W/camera.json - $R/wurf_906.mp4 942 $W/wurf/wurf.det.json web/data/veo-2026-11-01 OUT` | reconstructed from local source and detection files | rebuilt with `--match-tracks` |
 | 705 | `data/raw/veo/2026-11-01 $W/camera.json $W/veo_align.json $W/scene_705.mp4 705 $W/scene_705.det.json web/data/veo-2026-11-01 OUT` | README | Veo positions as built; only the poses are recomputed (as 722 in 018) |
 | 705-eigen | `- $W/camera.json - $W/scene_705.mp4 705 $W/scene_705.det.json web/data/veo-2026-11-01 OUT` | README | |
 | 722 | `data/raw/veo/2026-11-01 $W/camera.json $W/veo_align.json $W/scene_722.mp4 722 $W/scene_722.det.json web/data/veo-2026-11-01 OUT` | recorded (018) | as 705 |
@@ -533,10 +533,10 @@ Own look:
 
 ## Rebuild of the real scenes (T054)
 
-On 2026-12-08 every real scene of the run argument table got the merged motion (code of main b2710c4 plus the pairing below, motion
-version 6301938): one pipeline run per recorded run, copied into each scene of that run with `tools/motion_update.py`. That is 16 scenes:
-nah-ki, nah-foto, nah-eigen, nah-ki-body, nah2-ki, nah2-foto, wurf-ki, wurf-foto, 705, 705-eigen, 722, 722-eigen, 4928-eigen,
-4928-koerper and 4928-luft. wurf-eigen stays as it was (no run arguments). Each scene's motion before 027 is in its `motion.previous/`
+On 2026-12-08 every real scene in the run argument table got the merged motion. The first 16 scenes were rebuilt one run at a time (code
+of main b2710c4 plus the pairing below, motion version 6301938): nah-ki, nah-foto, nah-eigen, nah-ki-body, nah2-ki, nah2-foto,
+wurf-ki, wurf-foto, 705, 705-eigen, 722, 722-eigen, 4928-eigen, 4928-koerper and 4928-luft. `wurf-eigen` was rebuilt separately
+from its local source and detection files at second 942 with `--match-tracks` (motion version 4a438b5-dirty). Each rebuilt scene's motion before 027 is in its `motion.previous/`
 (nah-ki: the 018 motion; nah-ki-body: the 023-steps motion it carried, now replaced as T054 asks). The demo scene shows only merged
 motion (FR-015). One pipeline run took 163–894 s while other work loaded the machine (load average 6–13), so SC-010 is not measured here.
 
@@ -547,8 +547,9 @@ Two gaps from US2 resolved:
   own-1002 (0.3 m). The absorbed entities keep no positions and the viewer hides them; before, these players flickered between two ids.
 - 4928-eigen, -koerper and -luft were built before the pipeline read the shirt numbers it reads now, so a rebuild gives other ids
   (`opponent-66` for `opponent-1003`, `opponent-24` for `opponent-1002`, …) and `motion_update` refused it. `--match-tracks`
-  (`tools/entity_align.py`) pairs the rebuilt tracks with the scene's by position (median distance at most 5 cm over at least 90 % of
-  the scene track's frames) and writes the motion under the scene's ids and order, so looks and kits stay with their players. Where the
+  (`tools/entity_align.py`) pairs player tracks by position (median distance at most 5 cm over at least 90 % of the scene player's
+  frames); the ball is paired with the first rebuilt ball track having any overlapping frame, regardless of distance. It writes the
+  motion under the scene's ids and order, so looks and kits stay with their players. Where the
   rebuild joined fragments the scene kept apart (4928: own-1003 into own-1013, opponent-1001 into opponent-1011, …) the track takes the
   id of the longest fragment and the others stay empty; scene tracks shorter than the gap closing keeps (20 % of the scene) may have no
   partner (removed as noise). Any other unpaired track refuses the rebuild. For the scenes with unchanged ids the same ids are the same
@@ -569,6 +570,7 @@ motions differ slightly); 705-eigen and 722-eigen are runs of their own.
 | 722 | 39.8 % → 0.45 % | 143° → 34° | 5.2 % → 0.1 % | 3.9 % → 0.4 % | 10.1 % → 4.9 % | 0.21 → 0.00 | 5.1 % | 8 of 24 | 88 % |
 | 722-eigen | 42.3 % → 0.47 % | 108° → 47° | 5.3 % → 0.1 % | 3.8 % → 0.4 % | 10.8 % → 4.1 % | 0.23 → 0.00 | 5.6 % | 6 of 24 | 90 % |
 | 4928-luft | 45.6 % → 0.69 % | 95° → 46° | 7.7 % → 0.1 % | 4.1 % → 0.3 % | 9.8 % → 6.5 % | 0.20 → 0.00 | 7.6 % | 4 of 24 | 85 % |
+| wurf-eigen | 10.1 % → 0.30 % | 90° → 65° | 15.3 % → 0.0 % | 0.9 % → 0.1 % | 5.0 % → 5.8 % | 0.45 → 0.00 | 6.5 % | 2 of 18 | 76 % |
 
 - nah2-ki has 65 frames beyond a range now against 43 on its US3 candidate (code a458abd). The review fixes merged with US3 after the
   candidate was built (012c32b: the leg plane's hinge, the swinging foot's fallback, the travel direction) change the legs; the extra
