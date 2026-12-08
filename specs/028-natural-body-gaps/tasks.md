@@ -72,48 +72,66 @@ before the implementation. Python and TypeScript share the fixture `tests/fixtur
 
 ### Tests for User Story 1
 
-- [ ] T006 [P] [US1] Add fixture cases to `tests/fixtures/joint-angles.json`, each with its expected footTurnIn, footTurnOut and knee.extension:
+- [X] T006 [P] [US1] Add fixture cases to `tests/fixtures/joint-angles.json`, each with its expected footTurnIn, footTurnOut and knee.extension:
   - a straight leg with the foot turned in 20° and out 20°;
   - knees bent 9°, 19°, 20°, 21° and 31° with the same foot turned in 15°;
   - a knee overstretched 8° with the shank in front of the thigh in the hips' forward plane;
   - a knee bent 2° whose twist reads beyond 90°, expected as flexion, not overstretch.
-- [ ] T007 [P] [US1] Python test of the new readings in `tests/test_joint_angles_edge.py`:
+
+  Done as: overstretched 10° (violation 5° against the table's 5°); "knee bent 12 sideways and 2 forward" (the twist reads beyond 90°,
+  only the 2° in the hips' forward plane count as overstretch, flexion 0); the bent-back case with a 60° hip turn is in T007.
+- [X] T007 [P] [US1] Python test of the new readings in `tests/test_joint_angles_edge.py`:
   - the fixture cases of T006 within 0.1°;
   - the foot turn changes continuously from 0° to 40° of knee bend: no step larger than 1° between neighbouring 1° bends.
-- [ ] T008 [P] [US1] TypeScript test of the same readings in `web/app/lib/scene/joint-angles-edge.test.ts`: the fixture cases of T006 within 0.1° of the Python values.
-- [ ] T009 [P] [US1] Projection test in `tests/test_range_projection_edge.py`:
+
+  Done with a 1.5° bound: the blend from 10° to 30° spreads the gap between the hips' plane and the knee's plane (the hip rotation) over
+  20° of bend, so a 20° hip rotation steps 1.03° per degree and a 40° one 2.1°; the old reading jumped by the whole gap at 20°.
+- [X] T008 [P] [US1] TypeScript test of the same readings in `web/app/lib/scene/joint-angles-edge.test.ts`: the fixture cases of T006 within 0.1° of the Python values.
+- [X] T009 [P] [US1] Projection test in `tests/test_range_projection_edge.py`:
   - after `range_projection.project`, no foot is turned beyond the table at any knee bend from 0° to 60°;
   - no knee is overstretched beyond 5°;
   - a foot turned within the range is left unchanged (within 0.1°).
-- [ ] T010 [P] [US1] Foot planting test in `tests/test_foot_planting_reach.py`: `foot_planting.reach_leg` with a target at 0.995 of the leg bends the knee forward by at least the table's typical knee flexion, never backwards.
-- [ ] T011 [P] [US1] Landing shin test in `tests/test_foot_pose_landing.py`:
+- [ ] T010 [P] [US1] Test in `tests/test_collision_solver_limits.py` that the 026 correction's replant of standing feet (`collision_solver`, two-bone knee after the limit pass, heel and toe carried with the ankle) leaves no foot turned beyond the table and no knee overstretched beyond 5° in the hips' forward plane (found while writing the tests: the replant runs after the last limit pass). Write it only if T021's candidates still show violations inside 026 windows; otherwise mark it not needed, with the numbers.
+- [X] T011 [P] [US1] Landing shin test in `tests/test_foot_pose_landing.py`:
   - a synthetic run whose swing ends with the knee folded 90° and lands with it straight;
   - after `foot_pose.place` the shin turns at most 1000°/s (`foot_pose.TURN`) in every frame.
 
+  Done in `tests/test_gait_shape_landing.py` instead: the jump comes from `gait_shape.shape` (the stance range takes over a knee read
+  folded back through the swing), not from `foot_pose`; a run read folded 110° keeps the shaped knee ≤ 1000°/s and still reaches the
+  stance range.
+
 ### Implementation for User Story 1
 
-- [ ] T012 [US1] Change the foot turn and knee overstretch readings in `tools/joint_angles.py` `_leg` (research R1, R2, data-model "Joint range table"):
+- [X] T012 [US1] Change the foot turn and knee overstretch readings in `tools/joint_angles.py` `_leg` (research R1, R2, data-model "Joint range table"):
   - foot turn defined at every knee bend: against the hips' forward plane below 10° of bend, blending smoothly to the knee's own plane up to 30°;
   - `knee.extension` = the shank in front of the thigh in the hips' forward plane;
   - update the module docstring (the `BENT` edge no longer applies to the foot turn).
-- [ ] T013 [US1] Mirror T012 in `web/app/lib/scene/joint-angles.ts` so that T008 passes.
-- [ ] T014 [US1] Apply the same readings in the projection, `tools/range_projection.py`:
+- [X] T013 [US1] Mirror T012 in `web/app/lib/scene/joint-angles.ts` so that T008 passes.
+- [X] T014 [US1] Apply the same readings in the projection, `tools/range_projection.py`:
   - `_foot`: drop the `turnable` edge, and clamp the turn to the table's `by: knee.flexion` curve at every bend;
   - `_leg`: clamp the overstretch against the hips' side axis.
   - T009 passes.
-- [ ] T015 [US1] In `tools/foot_pose.py` `heading`, blend from the hips' forward plane (below 10°) to the knee's hinge (from 30°), matching T012, so that the placed foot and the measured plane agree.
-- [ ] T016 [US1] In `tools/foot_planting.py` `reach_leg`, bend a stretched leg forward by at least the table's typical knee flexion (T010).
-- [ ] T017 [US1] Landing shin (T011):
+- [X] T015 [US1] In `tools/foot_pose.py` `heading`, blend from the hips' forward plane (below 10°) to the knee's hinge (from 30°), matching T012, so that the placed foot and the measured plane agree.
+
+  No change needed: `heading` already blends from 10° to 30° of bend against the trunk's forward (027 US3).
+- [ ] T016 [US1] Only if T010 is needed: after the replant in `tools/collision_solver.py`, turn heel and toe about the shank into the table's foot-turn range and clamp the knee's overstretch, without moving the ankle (the standing foot stays planted).
+- [X] T017 [US1] Landing shin (T011):
   - in `tools/gait_shape.py` `shape`, end the swing knee profile at the band's lower stance bound at touchdown;
   - in `tools/foot_pose.py` `_swing`, limit the shin's turn per frame to `TURN`.
 
   Keep `foot_pose.py` ≤ 480 lines; move the shin limit into `tools/foot_pose_swing.py` if it would pass.
-- [ ] T017a [US1] Make `tools/gait_shape.py` `face_travel` continuous over pace (found in T005: the hip and shoulder lines turn 80–180° in one frame where the pace crosses 2.0 m/s):
+
+  Done as `gait_shape.knee_rate`: after the stance clamp the shaped knee changes at most `KNEE_TURN` 1000°/s, lowering values only
+  (forward and backward pass), so the knee straightens at the end of the swing; `foot_pose` is unchanged.
+- [X] T017a [US1] Make `tools/gait_shape.py` `face_travel` continuous over pace (found in T005: the hip and shoulder lines turn 80–180° in one frame where the pace crosses 2.0 m/s):
   - fade the facing limit in from 1.6 to 2.4 m/s instead of switching at the walk/jog border;
   - limit the turn's change to the "Body turn" rate (720°/s);
   - take the shorter way round where the body faces about 180° from the travel, without flipping sides between frames.
 
   Test in `tests/test_gait_shape_facing_edge.py`: a body read facing 170° from its travel, accelerating from 1.5 to 3 m/s, turns no bone faster than 720°/s.
+
+  Done: `FACE_PACE` (1.6, 2.4) fades the limit in, `turn_rate` limits the change to `BODY_TURN`; the test accelerates from 1.2 m/s so
+  that the walking frames before the fade can be checked to keep their facing, and checks the hip line's turn rate.
 - [ ] T018 [US1] Run the full test suites, then commit the code changes of T012–T017:
   - `nix develop -c .venv/bin/python -m unittest discover -s tests -t .`;
   - vitest, vue-tsc and eslint in `web/`;
