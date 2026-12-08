@@ -11,10 +11,12 @@ The build corrects body parts not through each other with the team's figures; pl
 (`entities[].figure`, tools/body_girth.py) are then corrected again with its body model (tools/body_collision.py).
 
 Usage:
-    .venv/bin/python tools/motion_update.py SCENE -- <arguments of tools/veo_scene.py for the run the scene came from>
+    .venv/bin/python tools/motion_update.py SCENE [--match-tracks] -- <arguments of tools/veo_scene.py for the run the scene came from>
     .venv/bin/python tools/motion_update.py SCENE --drop-previous
 
 The last positional argument of veo_scene.py (the output folder) is replaced by the temporary folder. Prints the time of the run.
+--match-tracks: the scene was built with other entity ids (e.g. before shirt numbers were read); the rebuilt entities are paired with
+the scene's by their positions and take the scene's ids and order (tools/entity_align.py).
 Contract: specs/018-natural-motion/contracts/cli.md. Tests: tests/test_motion_update.py.
 """
 import datetime
@@ -29,6 +31,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 import atomic_write  # noqa: E402
 import body_collision  # noqa: E402
+import entity_align  # noqa: E402
 
 PREVIOUS = "motion.previous"
 MOVED = ("poses", "tracks.bin")
@@ -96,8 +99,10 @@ def recover(staging, scene) -> bool:
     return True
 
 
-def update(scene, build, version=None, reason="pose chain changed") -> float:
-    """Rebuilds the motion of `scene`; build(out_dir) runs the pipeline into out_dir. Returns the seconds the build took."""
+def update(scene, build, version=None, reason="pose chain changed", match_tracks=False) -> float:
+    """Rebuilds the motion of `scene`; build(out_dir) runs the pipeline into out_dir. Returns the seconds the build took.
+
+    match_tracks: give the rebuilt entities the scene's ids and order by pairing their tracks (tools/entity_align.py)."""
     scene = Path(scene)
     meta = json.loads((scene / "meta.json").read_text())
     version = version or code_version()
@@ -107,6 +112,14 @@ def update(scene, build, version=None, reason="pose chain changed") -> float:
         build(out)
         seconds = time.monotonic() - began
         new_meta = json.loads((out / "meta.json").read_text())
+        if match_tracks and meta["frames"] == new_meta["frames"]:
+            try:
+                renamed = entity_align.align(out, scene, meta)
+            except entity_align.Unpaired as err:
+                raise Mismatch(str(err)) from err
+            if renamed:
+                print("renamed to the scene's ids: " + ", ".join(f"{a} -> {b}" for a, b in renamed.items()), flush=True)
+            new_meta = json.loads((out / "meta.json").read_text())
         check_match(meta, new_meta)
         previous = scene / PREVIOUS
         if not previous.exists():
@@ -186,12 +199,14 @@ def main(argv: list) -> int:
     if rest == ["--drop-previous"]:
         print("previous motion removed" if drop_previous(scene) else "no previous motion")
         return 0
+    match_tracks = rest[:1] == ["--match-tracks"]
+    rest = rest[1:] if match_tracks else rest
     if not rest or rest[0] != "--":
         print(__doc__, file=sys.stderr)
         return 2
     try:
         pipeline_args(rest[1:], "-")
-        seconds = update(scene, run_pipeline(rest[1:]))
+        seconds = update(scene, run_pipeline(rest[1:]), match_tracks=match_tracks)
     except (ValueError, Mismatch, RuntimeError) as err:
         print(f"{scene}: {err}", file=sys.stderr)
         return 1
