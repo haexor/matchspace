@@ -93,7 +93,7 @@ spaex rules:
 - Conventional Commits, no squash;
 - files ≤ 500 lines, tests in separate files: `range_projection.py` (314) and `foot_pose.py` (440) stay below 500, and `foot_pose`'s push-off goes into a new `push_off.py` if it would pass 480;
 - no local absolute paths in committed files;
-- reuse matched by code search (Reuse below). `graphify-out/` dates from 2026-11-25, so refresh it and query it before writing
+- reuse matched by code search (Reuse below); query `graphify-out/` (built 2026-12-08 when the worktree was created) before writing
   `hand-contact.ts`, the only new named code.
 
 **Result**: no violation. **Post-design re-check**: the same, as the design adds no data source, no UI text and no new file format.

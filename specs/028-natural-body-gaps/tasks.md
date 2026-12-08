@@ -36,7 +36,7 @@ before the implementation. Python and TypeScript share the fixture `tests/fixtur
   - `.venv` already points to the main checkout's `.venv`;
   - `viewer_shot --web` points at the main checkout's `web/` for `/data/` and `/models/`;
   - record the commands in `specs/028-natural-body-gaps/quickstart.md` if they differ from it.
-- [ ] T003 [P] Refresh the code graph (`graphify-out/`, dated 2026-11-25) so that the reuse check before new named code (`hand-contact.ts`) can query it. Record the refresh date in `specs/028-natural-body-gaps/checks.md`.
+- [X] T003 [P] Check that the code graph (`graphify-out/`) is current, so that the reuse check before new named code (`hand-contact.ts`) can query it. Record its date in `specs/028-natural-body-gaps/checks.md`.
 
 ---
 
