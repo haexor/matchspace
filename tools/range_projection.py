@@ -7,9 +7,11 @@ projection is continuous; directions stay unit vectors, so bone lengths stay. Na
 
 Order per side, each step on the result of the one before:
 - hip: swing (flexion, extension; the flexion limit by the knee's bend) and spread (abduction, adduction); shank and foot turn along;
-- knee: flexion, overstretch, and the thigh's turn read from the knee's bending plane (hip rotation, where the knee is bent);
-- ankle: up and down (dorsi- and plantarflexion), the foot's turn against the knee (where the knee is bent and the foot lies across the
-  shank) and the sole's tilt (inversion, eversion);
+- knee: overstretch in the hips' forward plane (feature 028 R2), flexion, and the thigh's turn read from the knee's bending plane (hip
+  rotation, where the knee is bent);
+- ankle: up and down (dorsi- and plantarflexion), the foot's turn against the leg's front at every knee bend where the foot lies across
+  the shank (028 R1: the hips' forward plane while the knee is nearly straight, the knee's own plane once it is bent) and the sole's
+  tilt (inversion, eversion);
 - spine: the shoulder line's sideways tilt against the hip line (lateral bend), the arms carried along;
 - shoulder: the arm's swing forward and back (flexion, extension), out to the side (abduction) and across the chest (horizontal adduction); the upper arm's turn read from the forearm
   (where the elbow is bent); elbow: flexion;
@@ -17,7 +19,7 @@ Order per side, each step on the result of the one before:
 The trunk's lean, the pelvis, and the shoulder girdle's twist keep their own limits in tools/pose_limits.limit_directions, whose
 caps lie within the table.
 
-Tests: tests/test_range_projection.py.
+Tests: tests/test_range_projection.py, tests/test_range_projection_edge.py.
 """
 import sys
 from pathlib import Path
@@ -105,10 +107,13 @@ def _leg(x, side, up, left, fwd, ent):
         x[:, j] = _to(x[:, j], t, t2)
     x[:, kn] = t = t2
     sk = x[:, an]
-    # knee: flexion, overstretch, the bending plane's turn (hip rotation)
+    # knee: flexion, overstretch, the bending plane's turn (hip rotation). The overstretch is the shank's part in front of the thigh in
+    # the hips' forward plane (028 R2): atan(sin(bend)·|cos(twist)| / cos(bend)), so a knee bent forwards is limited in that part only and
+    # keeps a sideways part
     bend, twist, a, n = _knee(t, sk, left)
     forward = np.abs(twist) > np.pi / 2
-    bend2 = np.where(forward, np.minimum(bend, _limit(ent, "knee", "extension")), np.minimum(bend, _limit(ent, "knee", "flexion")))
+    stretch = np.arctan(np.tan(_limit(ent, "knee", "extension")) / np.maximum(np.abs(np.cos(twist)), 1e-9))
+    bend2 = np.where(forward, np.minimum(bend, stretch), np.minimum(bend, _limit(ent, "knee", "flexion")))
     rot = sign * twist                                                   # + internal
     rot2 = np.clip(rot, -_limit(ent, "hip", "externalRotation"), _limit(ent, "hip", "internalRotation"))
     turn_read = np.clip((bend / DEG - joint_angles.BENT + TURN_FADE) / TURN_FADE, 0, 1)
@@ -120,12 +125,15 @@ def _leg(x, side, up, left, fwd, ent):
     for j in (he, to):
         x[:, j] = _to(x[:, j], sk, sk2)
     x[:, an] = sk = sk2
-    _, twist, _, _ = _knee(t, sk, left)
-    _foot(x, side, sign, t, sk, up, left, fwd,
-          (bend2 >= joint_angles.BENT * DEG) & (np.abs(twist) <= np.pi / 2), ent)
+    _foot(x, side, sign, t, sk, up, left, fwd, ent)
 
 
-def _foot(x, side, sign, t, sk, up, left, fwd, turnable, ent):
+def _sagittal(t, sk, left):
+    """Signed knee angle in the hips' forward plane (n, 1): positive folded back, negative overstretched (tools/joint_angles.py _leg)."""
+    return np.arctan2(_dot(np.cross(t, sk), _unit(_flat(left, t))), _dot(t, sk))
+
+
+def _foot(x, side, sign, t, sk, up, left, fwd, ent):
     he, to = I[side + "Heel"], I[side + "Toe"]
     s = -sk
     f = x[:, to]
@@ -148,13 +156,17 @@ def _foot(x, side, sign, t, sk, up, left, fwd, turnable, ent):
     f2 = np.where(np.abs(dorsi2 - dorsi) > 1e-12, np.sin(dorsi2) * s + np.cos(dorsi2) * across, f)
     x[:, he] = _to(x[:, he], f, f2)
     x[:, to] = f = f2
-    # the foot's turn against the knee's bending plane, where the knee is bent and the foot lies across the shank
+    # the foot's turn against the leg's front at every knee bend (028 R1, tools/joint_angles.py _leg): the hips' forward plane turned
+    # with the leg up to PLANE_FROM degrees of knee bend, the knee's own plane from PLANE_FULL, blended between; where the foot lies across
     bend = np.arccos(np.clip(_dot(t, sk), -1, 1))
-    nk = _unit(np.cross(t, sk))
+    over = _sagittal(t, sk, left) < 0
+    knee_deg = np.where(over[:, 0], 0.0, bend[:, 0] / DEG)
+    w = np.clip((knee_deg - joint_angles.PLANE_FROM) / (joint_angles.PLANE_FULL - joint_angles.PLANE_FROM), 0, 1)[:, None]
+    knee_front = np.nan_to_num(_unit(_flat(t, sk)))
+    ref = _unit((1 - w) * _unit(np.cross(_flat(left, s), s)) + w * knee_front)
     fp = _flat(f, s)
-    turn = sign * np.arctan2(_dot(fp, nk), _dot(fp, front))
-    knee_deg = bend[:, 0] / DEG
-    ok = turnable & (np.linalg.norm(fp, axis=-1, keepdims=True) >= joint_angles.FOOT_ACROSS)
+    turn = sign * np.arctan2(_dot(fp, np.cross(s, ref)), _dot(fp, ref))
+    ok = np.linalg.norm(fp, axis=-1, keepdims=True) >= joint_angles.FOOT_ACROSS
     turn2 = np.clip(turn, -_limit(ent, "ankle", "footTurnIn", knee_deg), _limit(ent, "ankle", "footTurnOut", knee_deg))
     delta = np.where(ok, turn2 - turn, 0.0)
     x[:, he] = _turn(x[:, he], s, sign * delta)
