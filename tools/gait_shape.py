@@ -49,7 +49,8 @@ KNEE_TURN = 1000.0      # degrees per second the shaped knee may change (foot_po
 # backpedalling are walking pace); a body read at a few dozen pixels faced 50° off its path and its legs swung across it (027 US3)
 FACE_OFF = 20.0
 FACE_PACE = (1.6, 2.4)  # m/s over which that limit fades in, around the walk/jog border of 2.0 m/s (028 T017a)
-BODY_TURN = 720.0       # degrees per second the facing turn may change: the motion check's "Body turn"
+BODY_TURN = 540.0       # degrees per second the facing turn may change: 3/4 of the motion check's "Body turn" (720°/s), since the later
+                        # build steps (smoothing, planting) add some turn of their own (028: a limit of 720 left 161 frames just above it)
 UPPER = ("neck", "head", "nose", "lShoulder", "rShoulder", "lElbow", "rElbow", "lWrist", "rWrist")
 
 
