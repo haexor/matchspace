@@ -100,7 +100,8 @@ poses.append(out("straight leg, foot turned out 20", p, {"ankle.footTurnOut.l": 
 # parallel to the shank here, so its zero vector must not poison the reading.
 p = standing(); leg(p, "l", -Z, -Y, X)
 poses.append(out("knee bent 90 across the shank, foot across", p,
-                 {"knee.flexion.l": 90, "ankle.footTurnIn.l": 90, "ankle.footTurnOut.l": 0}))
+                 {"knee.flexion.l": 90, "ankle.footTurnIn.l": 90, "ankle.footTurnOut.l": 0},
+                 [("ankle.footTurnIn.l", 65), ("hip.externalRotation.l", 35)]))
 for bend in (9, 19, 20, 21, 31):
     shank = rod(-Z, Y, bend)                       # folded back in the hips' forward plane
     p = standing(); leg(p, "l", -Z, shank, rod(rod(X, Y, bend), -shank, -15))

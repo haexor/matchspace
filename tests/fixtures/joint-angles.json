@@ -2797,7 +2797,16 @@
     "ankle.footTurnIn.l": 90,
     "ankle.footTurnOut.l": 0
    },
-   "violations": []
+   "violations": [
+    {
+     "key": "ankle.footTurnIn.l",
+     "excess": 65
+    },
+    {
+     "key": "hip.externalRotation.l",
+     "excess": 35
+    }
+   ]
   },
   {
    "name": "knee bent 9, foot turned in 15",

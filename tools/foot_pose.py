@@ -301,6 +301,20 @@ def apply(joints, positions, ph, bands, lengths, trust=None, skip=None, seen=Non
         toe = _limit_turn(_unit(out[:, t_] - out[:, h_]), own, TURN / fps)
         out[own, h_] = out[own, a_] + heel[own] * lengths[side + "Heel"]
         out[own, t_] = out[own, h_] + toe[own] * lengths[side + "Toe"]
+        # The knee-target rate in gait shaping happens before this foot pass,
+        # whose changed ankle can still turn the placed shin quickly. Limit the
+        # actual swing shank and move its free foot with it. Contact frames stay
+        # planted; the swing leg keeps both segment lengths.
+        k_ = I[side + "Knee"]
+        free_swing = own & (p == "swing")
+        shank = _limit_turn(_unit(out[:, k_] - out[:, a_]), own, TURN / fps)
+        target_ankle = out[:, k_] - shank * lengths[side + "Ankle"]
+        delta = target_ankle - out[:, a_]
+        out[free_swing, a_] = target_ankle[free_swing]
+        out[free_swing, h_] += delta[free_swing]
+        out[free_swing, t_] += delta[free_swing]
+        contact = own & ~free_swing
+        out[contact, k_] = out[contact, a_] + shank[contact] * lengths[side + "Ankle"]
     # grounded as pose_limits.build does: the lowest point (its half thickness) on the grass; a heel down at landing or a toe down at
     # a push-off in the air lifts the body
     read_foot = np.maximum(keep_by_side["l"], keep_by_side["r"]) >= 1
