@@ -195,3 +195,19 @@ fix is about. My look, over several frames each:
 
 No foot in these clips points against its shin or the travel; I saw no snap. What I cannot judge at this size: the small foot turns of
 5–10° that the table's tolerance is about.
+
+### Viewer figure check (T022)
+
+`tools/viewer_shot.py --penetration` on the third-round candidates, viewer built from this branch (default sampling). Merged values from
+the 027 rebuild (`specs/027-natural-body/checks.md`; 4928-luft was not measured there).
+
+| Scene | Joint range, merged → candidate | Arm in trunk | Body parts in each other |
+|---|---|---|---|
+| nah-ki | 0.7 % → 0 of 1000 | 2.2 % → 1.4 % | 0.0 % → 0.0 % |
+| nah2-ki | 1.0 % → 0 of 1260 | 5.0 % → 5.3 % | 0.4 % → 0.5 % |
+| 722 | 0.6 % → 1 of 2500 (0.04 %) | 1.3 % → 1.4 % | 0.2 % → 0.1 % |
+| 4928-luft | – → 2 of 4950 (0.04 %) | – → 4.2 % | – → 0.2 % |
+
+SC-002 (the figure's joint range 0 %): holds on nah-ki and nah2-ki, 1–2 figure frames on 722 and 4928-luft. The arms in the trunk are
+US5's (SC-007). The checks of nah2-ki, 722 and 4928-luft end "incomplete" only for the figures without poses (tracks the gap closing
+joined into others, as in 027).
