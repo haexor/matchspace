@@ -7,15 +7,14 @@ Python tools in the devShell: `nix develop` and `.venv/bin/python`. The viewer's
 
 ```bash
 nix develop --command bash -c '.venv/bin/python -m unittest discover -s tests -p "test_joint_*.py" && \
-  .venv/bin/python -m unittest tests.test_gait_nature tests.test_check_motion_nature'
-nix develop --command bash -c 'cd web && npx vitest run app/lib/scene/joint-angles.test.ts'
+  .venv/bin/python -m unittest tests.test_gait_nature tests.test_check_motion_nature tests.test_foot_pose tests.test_entity_align'
+nix develop --command bash -c 'cd web && npx vitest run app/lib/scene/joint-angles.test.ts app/lib/scene/joint-range-check.test.ts'
 ```
 
 Expected:
 - Python and TypeScript read the fixture's angles within 0.1°;
 - a synthetic crouched walk fails `crouch`.
 
-US2 adds `tests.test_foot_pose`; US4 adds `joint-range-check.test.ts`.
 
 ## 2. Baseline (US1)
 
@@ -28,7 +27,9 @@ done
 ```
 
 The 023 US2 motion set aside (`web/data/veo-szene-nah-ki/motion.023-steps/`) is a complete motion folder; the motion check reads it in
-place. The motion report needs the scene's body-model readings (`motion/raw.npz`).
+place. The motion report needs the scene's body-model readings (`motion/raw.npz`). Since the rebuild of T054 the scenes carry the
+merged motion; the motion before 027 lies in each scene's `motion.previous/` (for the demo scene the 018 motion), which the same commands
+read in place as the baseline.
 
 Expected (SC-002):
 - the 023 US2 motion shows the folded feet (about 20 % of feet) and more crouching than the current motion;
@@ -47,8 +48,9 @@ SCENE_PATH=web/data/$SCENE_NAME
 .venv/bin/python tools/fidelity_report.py "$SCENE_NAME" --against baseline
 ```
 
-- **Arguments**: the run arguments of the demo scene and of 722 are in `specs/023-gait-and-contact/checks.md`. For the other real scenes,
-  the tasks collect them first.
+- **Arguments**: the run arguments of every real scene are in `checks.md` ("Run arguments of the real scenes"). A scene built with
+  other entity ids than the pipeline gives today (4928-eigen, -koerper, -luft: built before the shirt numbers were read) needs
+  `motion_update.py "$SCENE_PATH" --match-tracks -- …`: the rebuilt tracks are paired with the scene's by position and keep its ids.
 - **Before rebuilding**: confirm `fidelity/baseline.json` represents the current SC-006 motion. If it is missing or stale, create it with `.venv/bin/python tools/fidelity_report.py "$SCENE_NAME" --camera CAMERA.json --video CLIP.mp4 --detections DETECTIONS --set-baseline`; these inputs are needed on the first run and then saved in `fidelity/inputs.json`. Use `--force` only to replace an existing baseline.
 - **Previous motion**: inspect `motion.previous/` before the first rebuild. Keep it if it is the intended comparison baseline; otherwise archive or remove it after owner acceptance. `motion_update.py` preserves an existing snapshot instead of replacing it.
 - **Overlap correction**: the 026 correction runs at the end of the build.
@@ -82,5 +84,6 @@ most typical cases from the report:
 ```
 
 Expected:
-- `jointRange.share` is 0 (SC-008);
+- `armInTrunk`: forearms and hands outside the drawn trunk except where a hand rests on the hip or belly;
+- `jointRange.share` is 0 (SC-008); what remains comes from the scene data (SC-001);
 - the frame time is unchanged within the measuring noise (`--frame-time --headed --prime`).
