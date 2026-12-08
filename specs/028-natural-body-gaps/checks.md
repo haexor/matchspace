@@ -215,7 +215,7 @@ joined into others, as in 027).
 ### Fidelity against the video (T023)
 
 `tools/fidelity_report.py` on the third-round candidates and on control copies of the merged scenes (`-028-merged`, the same build
-inputs), mean over the measured players (nah-ki 184, 722 47), merged → candidate:
+inputs), mean over the measured player-moments (nah-ki 184, 722 47), merged → candidate:
 
 | Scene | Position (m) | Overlap (IoU) | Colour difference ΔE |
 |---|---|---|---|
@@ -224,6 +224,6 @@ inputs), mean over the measured players (nah-ki 184, 722 47), merged → candida
 
 SC-008's "at most 2 % worse" holds on both scenes for position, IoU and ΔE. Below these, three part measures on 722 move by more than
 2 %, each inside the report's own noise tolerance: across the viewing ray 0.105 → 0.109 m (+3.5 %, tolerance 0.017 m), socks ΔE
-17.06 → 17.60 (+3.1 %, tolerance 2.8), hair ΔE 8.13 → 7.46 (−8.3 %, 6 → 5 measured). On nah-ki across moves 0.0657 → 0.0669 m
+17.06 → 17.60 (+3.1 %, tolerance 2.8), hair ΔE 8.13 → 7.46 (−8.3 %, 6 → 5 measured patches). On nah-ki across moves 0.0657 → 0.0669 m
 (+1.8 %). The nah-ki report names no measure as worse, on control and candidate alike; the 722 report names position and shirt colour
 on both, plus hair on the control and along the viewing ray on the candidate.
