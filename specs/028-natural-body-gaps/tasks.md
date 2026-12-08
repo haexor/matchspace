@@ -91,7 +91,7 @@ before the implementation. Python and TypeScript share the fixture `tests/fixtur
   - after `range_projection.project`, no foot is turned beyond the table at any knee bend from 0° to 60°;
   - no knee is overstretched beyond 5°;
   - a foot turned within the range is left unchanged (within 0.1°).
-- [ ] T010 [P] [US1] Test in `tests/test_collision_solver_limits.py` that the 026 correction's replant of standing feet (`collision_solver`, two-bone knee after the limit pass, heel and toe carried with the ankle) leaves no foot turned beyond the table and no knee overstretched beyond 5° in the hips' forward plane (found while writing the tests: the replant runs after the last limit pass). Write it only if T021's candidates still show violations inside 026 windows; otherwise mark it not needed, with the numbers.
+- [X] T010 [P] [US1] Test in `tests/test_collision_solver_limits.py` that the 026 correction's replant of standing feet (`collision_solver`, two-bone knee after the limit pass, heel and toe carried with the ankle) leaves no foot turned beyond the table and no knee overstretched beyond 5° in the hips' forward plane (found while writing the tests: the replant runs after the last limit pass). Write it only if T021's candidates still show violations inside 026 windows; otherwise mark it not needed, with the numbers.
 - [X] T011 [P] [US1] Landing shin test in `tests/test_foot_pose_landing.py`:
   - a synthetic run whose swing ends with the knee folded 90° and lands with it straight;
   - after `foot_pose.place` the shin turns at most 1000°/s (`foot_pose.TURN`) in every frame.
@@ -114,7 +114,7 @@ before the implementation. Python and TypeScript share the fixture `tests/fixtur
 - [X] T015 [US1] In `tools/foot_pose.py` `heading`, blend from the hips' forward plane (below 10°) to the knee's hinge (from 30°), matching T012, so that the placed foot and the measured plane agree.
 
   No change needed: `heading` already blends from 10° to 30° of bend against the trunk's forward (027 US3).
-- [ ] T016 [US1] Only if T010 is needed: after the replant in `tools/collision_solver.py`, turn heel and toe about the shank into the table's foot-turn range and clamp the knee's overstretch, without moving the ankle (the standing foot stays planted).
+- [X] T016 [US1] Only if T010 is needed: after the replant in `tools/collision_solver.py`, turn heel and toe about the shank into the table's foot-turn range and clamp the knee's overstretch, without moving the ankle (the standing foot stays planted).
 - [X] T017 [US1] Landing shin (T011):
   - in `tools/gait_shape.py` `shape`, end the swing knee profile at the band's lower stance bound at touchdown;
   - in `tools/foot_pose.py` `_swing`, limit the shin's turn per frame to `TURN`.
