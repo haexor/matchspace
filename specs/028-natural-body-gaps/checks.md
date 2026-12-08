@@ -68,3 +68,31 @@ Findings:
   "no more than before 027". The arm swing is blended by the same shaping weight as the facing turn, so they are measured again after
   T017a.
 - New task T017a: the facing turn must fade in and out over pace instead of switching at 2.0 m/s.
+
+### New readings on the unchanged merged scenes (T019)
+
+The merged scenes, read with the readings of US1 (`tools/range_residuals.py` and `tools/check_motion.py`, 2026-12-08). The scenes are
+not rebuilt: only the reading changed. "Old" is the T005 table and the starting point.
+
+| Scene | Beyond a range, old → new | Largest, old → new | Foot turned in, old → new | Foot turned out, new | Knee overstretched, old → new |
+|---|---|---|---|---|---|
+| nah-ki | 0.48 % → 0.66 % | 10° → 12° | 7 (10°) → 6 (9°) | 13 (12°) | 17 (7°) → 14 (7°) |
+| nah2-ki | 1.04 % → 1.97 % | 35° → 56° | 54 (35°) → 105 (56°) | 18 (54°) | 6 (7°) → 3 (7°) |
+| wurf-ki | 0.30 % → 0.56 % | 65° → 42° | 12 (65°) → 16 (30°) | 9 (42°) | 3 (15°) → 3 (10°) |
+| 705 | 0.21 % → 0.68 % | 32° → 88° | 24 (32°) → 69 (88°) | 24 (50°) | 0 → 0 |
+| 722 | 0.45 % → 0.99 % | 34° → 39° | 47 (24°) → 88 (22°) | 32 (39°) | 9 (17°) → 2 (16°) |
+| 4928-luft | 0.69 % → 1.16 % | 46° → 136° | 113 (46°) → 226 (105°) | 44 (136°) | 50 (10°) → 19 (7°) |
+
+Player-frames beyond the tolerance, both sides together, largest excess in brackets.
+
+- **Overstretch**: it falls on every scene but wurf-ki (equal) and 705 (none). The old count included nearly straight knees bent
+  sideways, whose twist reads beyond 90°.
+- **Foot turn**: it rises, because the new reading sees the foot's turn at a nearly straight knee, which the old one did not read at all
+  (below 20° of bend). Of the frames beyond the table, 76–100 % now have the knee bent less than 30°, with medians of 11–12° (turned
+  out) and 17–18° (turned in).
+- **The deep cases are hip flips**: of the feet turned more than 20° beyond the table, 93 % (705, 14 frames), 83 % (4928-luft, 30) and
+  85 % (nah2-ki, 20) lie within 2 frames of the hip line turning more than 30° in one frame. There the hips turn round with the facing
+  snap (T005 findings) and the feet stay where they are, so the foot reads as turned up to 136° against the hips. T017a removes the
+  snap; the candidates (T021) show whether these cases go with it.
+- `check_motion` reports the same: "Joint range" is the table above; "Body turn" and "Bone spin" do not depend on the readings and are
+  unchanged.
