@@ -104,6 +104,9 @@ def update(scene, build, version=None, reason="pose chain changed", match_tracks
 
     match_tracks: when the ids differ, give the rebuilt entities the scene's ids and order by pairing their tracks (tools/entity_align.py)."""
     scene = Path(scene)
+    previous = scene / PREVIOUS
+    if not previous.exists():
+        recover(scene / f".{PREVIOUS}.tmp", scene)
     meta = json.loads((scene / "meta.json").read_text())
     version = version or code_version()
     with tempfile.TemporaryDirectory(dir=scene.parent, prefix=f".{scene.name}.motion-") as tmp:
@@ -114,18 +117,22 @@ def update(scene, build, version=None, reason="pose chain changed", match_tracks
         new_meta = json.loads((out / "meta.json").read_text())
         same = [e["id"] for e in meta["entities"]] == [e["id"] for e in new_meta["entities"]]
         if match_tracks and not same and meta["frames"] == new_meta["frames"]:
+            absorbed = {}
             try:
-                renamed = entity_align.align(out, scene, meta)
+                renamed = entity_align.align(out, scene, meta, absorbed)
             except entity_align.Unpaired as err:
                 raise Mismatch(str(err)) from err
             if renamed:
                 print("renamed to the scene's ids: " + ", ".join(f"{a} -> {b}" for a, b in renamed.items()), flush=True)
+            for field in ("events", "ballContacts", "ballHeld"):
+                for item in meta.get(field, []):
+                    if item.get("player") in absorbed:
+                        item["player"] = absorbed[item["player"]]
             new_meta = json.loads((out / "meta.json").read_text())
         check_match(meta, new_meta)
         previous = scene / PREVIOUS
         if not previous.exists():
             staging = scene / f".{PREVIOUS}.tmp"
-            recover(staging, scene)
             staging.mkdir()
             moved = []
             try:
