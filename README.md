@@ -149,7 +149,9 @@ model reading (`motion/raw.npz`, written by the pose step): `kept` (share of the
 2–6 Hz, where the feints are), `jitter` (above 6 Hz), plus the feint candidates with their video time. `tools/motion_update.py SCENE --
 <arguments of tools/veo_scene.py>` recomputes only the motion (paths and poses) of a finished scene with the run it came from (looks, faces,
 kit stay) and keeps the motion before the first update in `motion.previous/` (`--drop-previous` removes it after acceptance); the report
-with `--previous` prints before → after. The page `/compare?match=SCENE&player=ID&from=S&to=S&speed=0.25` plays one player with the previous
+with `--previous` prints before → after. A scene built with other entity ids than the pipeline gives today (before the shirt numbers were
+read) takes `--match-tracks`: the rebuilt entities are paired with the scene's by their positions and keep the scene's ids
+(`tools/entity_align.py`). The page `/compare?match=SCENE&player=ID&from=S&to=S&speed=0.25` plays one player with the previous
 motion as a see-through ghost next to the original video; `tools/viewer_shot.py SCENE data/work/…/clip.mp4 --page compare --query
 "player=ID&from=S&to=S" --clip` writes it as a clip (only under `data/work/`: it shows minors). The pose chain trusts each body reading by
 its quality (size in the image, occlusion, agreement with the neighbouring frames; `tools/motion_smoothing.py`), lets the pelvis tilt
@@ -218,6 +220,15 @@ its own browser (`playwright install chromium`) and the graphics of the machine.
   holds standing feet in place on the grass and plans steps where no gait is visible.
   The joint limits apply as the last step, after smoothing and after fixing the feet. Every
   figure has a skeleton in every frame.
+- Joint ranges and gait (feature 027): one table of human joint ranges for the whole body (`web/app/lib/scene/joint-ranges.json`, read by
+  `joint_ranges.py` and by the viewer, with sources) is used both to build and to check. `range_projection.py` moves every bone beyond
+  it onto the border (hip, knee and the thigh's turn, ankle, spine, shoulder and elbow, neck); an angle inside its range stays as it is. Feet are a few pixels in the video, so `foot_pose.py` sets
+  heel and toe from the step phase: toes up at landing, flat in stance, the heel rising at push-off, toes a little down in the swing.
+  Where the video does not show how far a knee bends or how the arms swing (players a few dozen pixels high), `gait_shape.py` shapes
+  walking and running into the published ranges of `gait_nature.py` by speed band, weighted by how well the frame shows the limbs:
+  stance and swing knee, the leg in the trunk's forward plane, arms opposite to the legs, trunk lean with speed, the head in line.
+  Joints are stored relative to the rounded ground position (`scene_poses.relative_to_stored`), so a standing foot does not slide.
+  Numbers per story: `specs/027-natural-body/checks.md`.
 - Body parts not through each other (`body_collision.py`, feature 026): each preset's template figure carries a body
   model, chains of tapered capsules fitted to the figure (`template_body.py`, `body_model.py`). At the end of the scene build
   every player's motion is corrected to reduce overlaps below 1 cm (leg against leg, hand in the thigh, arm through the trunk or head).
@@ -228,7 +239,10 @@ its own browser (`playwright install chromium`) and the graphics of the machine.
   `meta.bodyCollision` reports before and after; `check_motion.py` checks the result (rule "Body part in body part").
   Run it on a built scene with `python tools/body_collision.py SCENE` (`--measure` only measures, `--dry-run` writes nothing).
   It runs again for the players whose figure `body_girth.py` or `motion_update.py` changes. The viewer draws these poses without a
-  correction of its own and counts the same overlaps in its figure check (`viewer_shot.py --penetration`).
+  correction of its own and counts the same overlaps in its figure check (`viewer_shot.py --penetration`). The body model's trunk is
+  fitted to the skin, the drawn shirt is wider: the viewer turns an arm about the shoulder until forearm and hand lie 2 mm outside the
+  drawn trunk (`trunk-clearance.ts`), lets the hand hang relaxed with the palm to the body (`hand-pose.ts`) and measures "arm in trunk"
+  and its own joint angles against the same range table (`joint-range-check.ts`).
 - Balance: How far a player leans towards the camera or away from it, a camera cannot see.
   This lean is chosen so that he does not fall over: centre of mass above the standing feet, shifted by
   what acceleration and cornering require (`pose_limits.balance_depth`). The distance to the camera
