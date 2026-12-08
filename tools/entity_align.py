@@ -111,9 +111,7 @@ def apply(build: Path, scene_meta: dict, new_meta: dict, partner: list) -> dict:
         with np.load(raw) as z:
             data = {k: z[k] for k in z.files}
         raw_ids = [str(i) for i in data["ids"]]
-        scene_ids = [scene_meta["entities"][i]["id"] for i in old_players]
-        raw_slots = {rename[raw_id]: k for k, raw_id in enumerate(raw_ids) if raw_id in rename}
-        raw_order = [raw_slots[scene_id] for scene_id in scene_ids if scene_id in raw_slots]
+        raw_order = [k for k, raw_id in enumerate(raw_ids) if raw_id in rename]
         for key, value in data.items():
             if key != "ids" and value.ndim >= 2 and value.shape[1] == len(raw_ids):
                 data[key] = value[:, raw_order]
