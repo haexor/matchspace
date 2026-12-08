@@ -132,11 +132,11 @@ before the implementation. Python and TypeScript share the fixture `tests/fixtur
 
   Done: `FACE_PACE` (1.6, 2.4) fades the limit in, `turn_rate` limits the change to `BODY_TURN`; the test accelerates from 1.2 m/s so
   that the walking frames before the fade can be checked to keep their facing, and checks the hip line's turn rate.
-- [ ] T018 [US1] Run the full test suites, then commit the code changes of T012–T017:
+- [X] T018 [US1] Run the full test suites, then commit the code changes of T012–T017:
   - `nix develop -c .venv/bin/python -m unittest discover -s tests -t .`;
   - vitest, vue-tsc and eslint in `web/`;
   - `python3 .code-checks/check.py`.
-- [ ] T019 [US1] Record the new readings on the unchanged merged scenes in `specs/028-natural-body-gaps/checks.md`:
+- [X] T019 [US1] Record the new readings on the unchanged merged scenes in `specs/028-natural-body-gaps/checks.md`:
   - `tools/range_residuals.py` and `check_motion` again on the merged scenes, with the new readings;
   - a table of old reading against new reading per scene, as the plan's open point asks.
 - [ ] T020 [US1] Build candidates `web/data/veo-szene-SCENE-us1` with the code of T012–T017, delegated as a long run:
