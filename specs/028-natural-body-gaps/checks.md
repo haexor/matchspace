@@ -211,3 +211,19 @@ the 027 rebuild (`specs/027-natural-body/checks.md`; 4928-luft was not measured 
 SC-002 (the figure's joint range 0 %): holds on nah-ki and nah2-ki, 1–2 figure frames on 722 and 4928-luft. The arms in the trunk are
 US5's (SC-007). The checks of nah2-ki, 722 and 4928-luft end "incomplete" only for the figures without poses (tracks the gap closing
 joined into others, as in 027).
+
+### Fidelity against the video (T023)
+
+`tools/fidelity_report.py` on the third-round candidates and on control copies of the merged scenes (`-028-merged`, the same build
+inputs), mean over the measured players (nah-ki 184, 722 47), merged → candidate:
+
+| Scene | Position (m) | Overlap (IoU) | Colour difference ΔE |
+|---|---|---|---|
+| nah-ki | 0.507 → 0.504 (−0.6 %) | 0.474 → 0.474 | 16.95 → 16.91 (−0.3 %) |
+| 722 | 0.802 → 0.809 (+0.8 %) | 0.495 → 0.495 (−0.04 %) | 15.44 → 15.60 (+1.1 %) |
+
+SC-008's "at most 2 % worse" holds on both scenes for position, IoU and ΔE. Below these, three part measures on 722 move by more than
+2 %, each inside the report's own noise tolerance: across the viewing ray 0.105 → 0.109 m (+3.5 %, tolerance 0.017 m), socks ΔE
+17.06 → 17.60 (+3.1 %, tolerance 2.8), hair ΔE 8.13 → 7.46 (−8.3 %, 6 → 5 measured). On nah-ki across moves 0.0657 → 0.0669 m
+(+1.8 %). The nah-ki report names no measure as worse, on control and candidate alike; the 722 report names position and shirt colour
+on both, plus hair on the control and along the viewing ray on the candidate.
