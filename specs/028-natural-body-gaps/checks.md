@@ -175,3 +175,23 @@ readings of US1, against the merged scenes read the same way (T019).
 - **SC-008 guards**, merged → candidate: contact point slip ≤ 0.025 m/s on all scenes (nah2-ki 0.013 → 0.025, 4928-luft 0 → 0.025,
   nah-ki 0.03 → 0.006); legs crossed and arm in shirt within 0.1 points; leg sideways as in the second round (rises on five scenes by
   0.3–1.1 points, on 705 4.8 → 5.9 %), open for the owner with the clips.
+
+### Owner clips (T024)
+
+`data/work/natural-body-gaps/us1/clips/` (local: they show minors). Each clip is a 2×2 grid of the compare page: front and left on
+top, back and top below, quarter speed, two seconds of the scene; solid is the US1 candidate (third round), see-through the merged
+motion. The five feet are the deepest of the merged scenes read with the US1 readings (T019), not T005's: the new reading sees what the
+fix is about. My look, over several frames each:
+
+| Clip | Case (merged) | What I see |
+|---|---|---|
+| 01-4928-luft-own-1005 | foot turned out 136° at 34.2 s | A running step towards the travel: standing foot flat along the travel, swing knee bent about 90°, foot along the shin. The ghost faces against the travel there, one foot showing its sole to the camera. |
+| 02-705-own-9 | foot turned in 88° at 25.0 s (scene end) | The body turns about 90° on its standing foot over half a second, smoothly; the feet stay under the body. The ghost stands turned differently throughout. |
+| 03-nah2-ki-own-18 | foot turned in 56° at 5.7 s | Both feet point along the travel, from behind slightly turned out. The trunk leans back as if braking, in the ghost too (not US1). |
+| 04-wurf-ki-own-5 | foot turned out 42° at 6.7 s | Walks on evenly, feet under the body. The ghost turns away at 6.6–6.8 s and meets the candidate again at 7.1 s. |
+| 05-722-opponent-11 | foot turned out 39° at 22.3 s | A deep forward bend with a wide stance (tying a shoe or reaching down); candidate and ghost nearly one; the feet stand naturally. |
+| 06-722-own-15 | knee overstretched 15° at 12.6 s | The standing leg is straight without bending backwards from the side. From the front the knees stand crossed close together, in the ghost the same (not US1). |
+| 07-705-own-15 | hip line snapping 4417°/s at 19.7 s | The candidate runs forwards in an ordinary stride throughout; the ghost shows its back from 19.8 s on: merged it snapped round 180° and ran on turned away. |
+
+No foot in these clips points against its shin or the travel; I saw no snap. What I cannot judge at this size: the small foot turns of
+5–10° that the table's tolerance is about.

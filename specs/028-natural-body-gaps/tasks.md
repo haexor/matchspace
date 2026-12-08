@@ -139,23 +139,25 @@ before the implementation. Python and TypeScript share the fixture `tests/fixtur
 - [X] T019 [US1] Record the new readings on the unchanged merged scenes in `specs/028-natural-body-gaps/checks.md`:
   - `tools/range_residuals.py` and `check_motion` again on the merged scenes, with the new readings;
   - a table of old reading against new reading per scene, as the plan's open point asks.
-- [ ] T020 [US1] Build candidates `web/data/veo-szene-SCENE-us1` with the code of T012–T017, delegated as a long run:
+- [X] T020 [US1] Build candidates `web/data/veo-szene-SCENE-us1` with the code of T012–T017, delegated as a long run:
   - scenes: nah-ki, nah2-ki, wurf-ki, 705, 722 and 4928-luft;
   - the ghost is the merged motion;
   - `tools/motion_update.py` with the run arguments recorded in `specs/027-natural-body/checks.md`, and `--match-tracks` for 4928-*.
 
   Named `web/data/veo-szene-SCENE-028-us1`: `veo-szene-nah-ki-us1` still holds 027's US1 candidate.
-- [ ] T021 [US1] Measure the candidates and record them in `specs/028-natural-body-gaps/checks.md`:
+- [X] T021 [US1] Measure the candidates and record them in `specs/028-natural-body-gaps/checks.md`:
   - `tools/range_residuals.py`, `tools/check_motion.py` and `tools/motion_report.py --previous`;
   - against SC-001 and the no-worse guards of SC-008: contact slip, legs crossed, arm in shirt, leg sideways and the 026 overlap measure.
 - [ ] T022 [US1] Run the viewer's figure check (`tools/viewer_shot.py --penetration`) on the candidates of nah-ki, nah2-ki, 722 and 4928-luft. Record the joint range share (SC-002) in `specs/028-natural-body-gaps/checks.md`.
 - [ ] T023 [US1] Run the fidelity report on nah-ki and 722 candidates against the merged scenes (delegated, 20–28 min each). Record SC-008's "at most 2 % worse" in `specs/028-natural-body-gaps/checks.md`.
-- [ ] T024 [US1] Render owner clips under `data/work/natural-body-gaps/us1/`:
+- [X] T024 [US1] Render owner clips under `data/work/natural-body-gaps/us1/`:
   - the five worst feet of T005 and one overstretched knee;
   - front, left, back and top, quarter speed, ghost = merged motion;
   - outside the devShell with `--headed --prime`.
 
   Watch each clip yourself over several frames and index them in `specs/028-natural-body-gaps/checks.md` with your own look.
+
+  Done with the five deepest feet of the merged scenes read with the US1 readings (T019) instead of T005's, plus one facing snap.
 - [ ] T025 [US1] Open the US1 pull request:
   - branch `028-us1-feet`;
   - push via the haexor token;
