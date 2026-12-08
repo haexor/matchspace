@@ -593,3 +593,25 @@ Own look at 4928-luft after the renaming (follow camera, 20 s): own-1005 (shirt 
 in their team's kit, with their scene labels, among complete figures; no figure is missing or doubled.
 
 Tests: Python `unittest discover` passes (with `tests/test_entity_align.py`), code checks pass.
+
+## Camera angles of the compare page (T024a)
+
+The compare page takes `view=front|left|right|back|top` (bar: "Camera"): the camera stands around the figure relative to its direction
+of travel from the first to the last frame of the range (at least 1 m), else to where its head looks in the first frame; `free` keeps
+the old camera. Clips record each angle with `viewer_shot.py SCENE OUT.mp4 --page compare --query "player=…&from=…&to=…&view=…" --clip`.
+Recorded on the NVIDIA GPU (`--headed --prime`, outside the devShell): about 55 s per clip, against 10–15 min with the devShell's software
+rendering at load 12–15 (whose clips also carry the "view runs slowly" hint).
+
+Owner clips: four cases × four angles (front, left, back, top), the merged 027 motion solid, the motion before 027 (`motion.previous/`)
+as the ghost, quarter speed, local under `data/work/natural-body/angles/` (they show minors; `sheet-*.png` four frames per angle).
+
+| Clip | Scene | Player, seconds | Case | Own look |
+|---|---|---|---|---|
+| 01 | nah-ki | own-6, 1.3–3.7 | a typical running step (US1 clip 03) | front shows face and chest, back the number 6; accelerating with a forward lean; around 3.3 s the body stands turned against the direction of travel for a moment (below) |
+| 02 | 705 | opponent-42, 13.9–16.3 | the owner's "zombie" (US2 clip 11) | a natural jog seen from the left: elbows near 90° swinging in front of the body, heel of the swing leg high behind, stance leg slightly bent, trunk upright; the ghost holds its arms behind the body |
+| 03 | nah2-ki | opponent-66, 9.2–11.6 | feet turned in (US1 clip 07) | the angles fit; the player turns in place, so the side views show front and back in turn |
+| 04 | 4928-luft | own-1009, 31.0–33.4 | the longest crouch (US1 clip 12) | turning with a deep lunge (one knee near the ground), then bent over with crossing legs |
+
+Body turned against the direction of travel (found with clip 01; local script): in the demo scene, running players (above 2 m/s over
+0.4 s) face against their travel (hips' forward direction more than 120° from the travel) in 6 of 1113 player-frames (0.5 %), all
+own-6 around 3.3 s; before 027 in 2 of 1112 (0.2 %). Rare, but clearly visible; a case for the follow-up feature.

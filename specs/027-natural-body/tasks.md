@@ -151,11 +151,13 @@ scenes and on the 023 US2 motion set aside.
   (about 20 %) and the crouch show up as broken rules; the 14 older rules report three violations there and none on the 018 motion.
 - [X] T024 [US1] From T022 and T023, fill the R8 decision in `specs/027-natural-body/research.md`: which gait measures fail where, and
   which US3 candidate follows. Amend Phase 5 below to match.
-- [ ] T024a [US1] Create the US1 owner clips from the worst and most typical measured cases (quickstart §4), with before/after, slow
+- [X] T024a [US1] Create the US1 owner clips from the worst and most typical measured cases (quickstart §4), with before/after, slow
   motion and several camera angles; keep footage under `data/work/`. Thirteen single-angle clips under `data/work/natural-body/us1/`,
   listed in `checks.md` ("Owner clips"); the demo's before/after uses a local scene copy with the 023 US2 motion and the 018 motion as
   the ghost. The compare page has one 3D view next to the original video and no camera choice, so T024a remains open until it can export
   multiple angles; add a camera parameter before recording the remaining angles in US2.
+  Done after the rebuild: the compare page takes `view=front|left|right|back|top`; four cases from four angles each on the merged
+  motion with the motion before 027 as the ghost, under `data/work/natural-body/angles/` (`checks.md`, "Camera angles").
 - [X] T025 [US1] Commit, push and open the US1 PR (numbers only, no images of minors); the owner judges before US2. PR #76.
 - [X] T025a [US1] Have the owner review the US1 numbers and clips and accept the measurement story before starting US2. Accepted on
   2026-12-06 after looking at the clips; the owner saw three faults no rule caught (T025b).
