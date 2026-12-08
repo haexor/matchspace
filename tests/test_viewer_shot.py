@@ -64,6 +64,14 @@ def _result(*figures, failed_chunks=()):
             "failedChunks": list(failed_chunks), "figures": list(figures)}
 
 
+class ConsoleProblemTest(unittest.TestCase):
+    def test_errors_fail_the_shot_but_not_the_missing_favicon(self):
+        self.assertTrue(vs.console_problem("error", {"url": "http://127.0.0.1:1/_nuxt/a.js"}))
+        self.assertTrue(vs.console_problem("error", None))
+        self.assertFalse(vs.console_problem("error", {"url": "http://127.0.0.1:1/favicon.ico"}))
+        self.assertFalse(vs.console_problem("warning", {"url": "http://127.0.0.1:1/_nuxt/a.js"}))
+
+
 class PenetrationTest(unittest.TestCase):
     def test_query_turns_the_check_on_and_keeps_further_parameters(self):
         self.assertEqual(vs.penetration_query(), "check=1&fx=0")
