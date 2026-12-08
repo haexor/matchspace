@@ -4,8 +4,11 @@
 Keys are "joint.direction.side" ("ankle.dorsiflexion.l") or "joint.direction" for spine and neck. Every direction is the positive part of
 its signed angle: a knee bent 30° gives knee.flexion 30 and knee.extension 0. An angle that is undefined in a frame is NaN there:
 
-- the hip's turn and the foot's turn need the knee bent at least BENT degrees; the foot's turn also needs the foot across the shank
+- the hip's turn needs the knee bent at least BENT degrees;
+- the foot's turn is read at every knee bend (feature 028, research R1): against the hips' forward plane while the knee is nearly
+  straight (up to PLANE_FROM), against the knee's bending plane from PLANE_FULL, blended between; it needs the foot across the shank
   (FOOT_ACROSS), not folded along it;
+- the knee's overstretch is the shank in front of the thigh in the hips' forward plane (028 R2), its flexion the whole bend otherwise;
 - the shoulder's turn needs the elbow bent at least BENT degrees;
 - the shoulder's sagittal, frontal and horizontal angles each need the arm to lie near their plane (ARM_PLANE);
 - missing joints (NaN) give NaN.
@@ -29,6 +32,8 @@ from synth_poses import I  # noqa: E402
 BENT = 20.0         # degrees: below this a bending plane is too uncertain for a turn
 ARM_PLANE = 0.7     # |component| of the upper arm out of a plane above which that plane's angle is not read
 FOOT_ACROSS = 0.5   # the foot's part square to the shank below which its turn is not read (a foot folded along the shin)
+PLANE_FROM = 10.0   # degrees of knee bend up to which the foot's turn is read against the hips' forward plane (028 R1) ...
+PLANE_FULL = 30.0   # ... and from which against the knee's own bending plane, blended between
 DEG = 180 / np.pi
 
 
@@ -100,8 +105,12 @@ def _leg(j, side, up, left, fwd, out):
     twist = np.arctan2(_dot(perp, a), _dot(perp, n)) * DEG
     bend = _angle(t, sk)
     forward = np.abs(twist) > 90
-    out[f"knee.flexion.{side}"] = np.where(np.isnan(bend), np.nan, np.where(forward, 0.0, bend))
-    out[f"knee.extension.{side}"] = np.where(np.isnan(bend), np.nan, np.where(forward, bend, 0.0))
+    # overstretch: the shank in front of the thigh in the hips' forward plane, turned with the thigh (a: the hips' left square to it;
+    # 028 R2); a sideways part of a nearly straight knee is not it
+    sag = np.arctan2(_dot(np.cross(t, sk), a), _dot(t, sk)) * DEG
+    over = sag < 0
+    out[f"knee.flexion.{side}"] = np.where(np.isnan(bend), np.nan, np.where(over, 0.0, bend))
+    out[f"knee.extension.{side}"] = np.where(np.isnan(bend), np.nan, np.where(over, -sag, 0.0))
     bent = (bend >= BENT) & ~forward
     rot = np.where(bent, sign * twist, np.nan)         # + internal: the shank swings outward when the thigh turns in
     out[f"hip.internalRotation.{side}"] = _pos(rot)
@@ -116,12 +125,16 @@ def _leg(j, side, up, left, fwd, out):
     inv = sign * np.arcsin(np.clip(_dot(s, m), -1, 1)) * DEG
     out[f"ankle.inversion.{side}"] = _pos(inv)
     out[f"ankle.eversion.{side}"] = _pos(-inv)
-    # the foot's turn against the knee's bending plane: the shin's front lies in the plane, square to the shank
-    front = _unit(t - _dot(t, sk)[..., None] * sk)
-    nk = _unit(np.cross(t, sk))                         # points to the body's left for a knee bending normally
+    # the foot's turn against the leg's front (028 R1): the knee's bending plane (the shin's front, square to the shank) from PLANE_FULL
+    # degrees of knee bend, the hips' forward plane up to PLANE_FROM, blended between; an overstretched knee has no plane of its own
+    w = np.where(over, 0.0, np.clip((np.nan_to_num(bend) - PLANE_FROM) / (PLANE_FULL - PLANE_FROM), 0, 1))[..., None]
+    knee_front = np.nan_to_num(_unit(t - _dot(t, sk)[..., None] * sk))   # undefined for a straight knee, where w is 0
+    hips_front = _unit(np.cross(_flat(left, s), s))    # the hips' forward turned with the leg's swing (a raised leg's front points up)
+    front = _unit((1 - w) * hips_front + w * knee_front)
+    lateral = np.cross(s, front)                        # points to the body's left for a knee bending normally
     fp = _flat(f, s)
     across = np.linalg.norm(fp, axis=-1) >= FOOT_ACROSS
-    turn = np.where(bent & across, sign * np.arctan2(_dot(fp, nk), _dot(fp, front)) * DEG, np.nan)
+    turn = np.where(across, sign * np.arctan2(_dot(fp, lateral), _dot(fp, front)) * DEG, np.nan)
     out[f"ankle.footTurnOut.{side}"] = _pos(turn)
     out[f"ankle.footTurnIn.{side}"] = _pos(-turn)
 

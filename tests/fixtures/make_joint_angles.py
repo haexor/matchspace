@@ -32,8 +32,10 @@ def out(name, p, expected, violations=()):
 poses = []
 zero_l = {f"{j}.{s}": 0 for j in ["hip.flexion","hip.extension","hip.abduction","hip.adduction","knee.flexion","knee.extension","ankle.dorsiflexion",
          "ankle.plantarflexion","ankle.inversion","ankle.eversion","shoulder.flexion","shoulder.extension","shoulder.abduction","elbow.flexion"] for s in "lr"}
-undef = {f"{j}.{s}": None for j in ["hip.internalRotation","hip.externalRotation","ankle.footTurnOut","ankle.footTurnIn","shoulder.internalRotation",
+undef = {f"{j}.{s}": None for j in ["hip.internalRotation","hip.externalRotation","shoulder.internalRotation",
          "shoulder.externalRotation","shoulder.horizontalAdduction"] for s in "lr"}
+# 028 R1: the foot's turn is read at every knee bend (against the hips' forward plane while the knee is nearly straight)
+undef.update({f"ankle.{d}.{s}": 0 for d in ("footTurnOut", "footTurnIn") for s in "lr"})
 poses.append(out("standing", standing(), {**zero_l, **undef, "spine.rotation": 0, "spine.lateralBend": 0, "neck.flexion": 0, "neck.extension": 0,
                                           "neck.lateralBend": 0, "neck.rotation": 0}))
 p = standing(); leg(p, "l", X, -Z, X)
@@ -88,8 +90,27 @@ p = standing(); arm(p, "l", rod(-Z, Y, 80), rod(-Z, Y, 80))
 poses.append(out("arm 80 behind", p, {"shoulder.extension.l": 80, "shoulder.flexion.l": 0}, [("shoulder.extension.l", 5)]))
 p = standing(); arm(p, "l", Y, Y)
 poses.append(out("arm out to the side", p, {"shoulder.abduction.l": 90, "shoulder.flexion.l": None, "shoulder.horizontalAdduction.l": 0}))
+# 028 T006: the foot's turn at every knee bend and the knee's overstretch against the hips' forward plane
+p = standing(); leg(p, "l", -Z, -Z, rod(X, Z, -20))
+poses.append(out("straight leg, foot turned in 20", p, {"ankle.footTurnIn.l": 20, "ankle.footTurnOut.l": 0, "knee.flexion.l": 0},
+                 [("ankle.footTurnIn.l", 10)]))
+p = standing(); leg(p, "l", -Z, -Z, rod(X, Z, 20))
+poses.append(out("straight leg, foot turned out 20", p, {"ankle.footTurnOut.l": 20, "ankle.footTurnIn.l": 0, "knee.flexion.l": 0}))
+for bend in (9, 19, 20, 21, 31):
+    shank = rod(-Z, Y, bend)                       # folded back in the hips' forward plane
+    p = standing(); leg(p, "l", -Z, shank, rod(rod(X, Y, bend), -shank, -15))
+    allowed = 10 + bend / 90 * 15                  # the table's footTurnIn by knee flexion: 10° straight, 25° at 90°
+    poses.append(out(f"knee bent {bend}, foot turned in 15", p, {"knee.flexion.l": bend, "ankle.footTurnIn.l": 15, "ankle.footTurnOut.l": 0,
+                                                                "ankle.dorsiflexion.l": 0},
+                     [("ankle.footTurnIn.l", round(15 - allowed, 2))] if 15 - allowed > 3 else []))
+p = standing(); leg(p, "l", -Z, rod(-Z, Y, -10), rod(X, Y, -10))
+poses.append(out("knee overstretched 10", p, {"knee.extension.l": 10, "knee.flexion.l": 0}, [("knee.extension.l", 5)]))
+shank = unit(np.array([math.tan(math.radians(2)), math.tan(math.radians(12)), -1.0]))
+p = standing(); leg(p, "l", -Z, shank, X)
+p["lToe"] = p["lHeel"] + 0.22*unit(X - np.dot(X, shank)*shank)
+poses.append(out("knee bent 12 sideways and 2 forward", p, {"knee.extension.l": 2, "knee.flexion.l": 0}))
 fix = {"note": "Poses of the 20-joint skeleton (x forward, y left, z up) built from known angles; expected: degrees, null = undefined. "
-       "Built by tests/fixtures/make_joint_angles.py (027 T006); shared by tests/test_joint_angles.py and web/app/lib/scene/joint-angles.test.ts.",
+       "Built by tests/fixtures/make_joint_angles.py (027 T006, 028 T006); shared by tests/test_joint_angles.py and web/app/lib/scene/joint-angles.test.ts.",
        "names": NAMES, "tolerance": 0.1, "poses": poses}
 open("tests/fixtures/joint-angles.json", "w").write(json.dumps(fix, indent=1) + "\n")
 print(len(poses))

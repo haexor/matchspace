@@ -2,8 +2,9 @@
 // as tools/joint_angles.py; tests/fixtures/joint-angles.json keeps both within 0.1°.
 //
 // Keys are "joint.direction.side" ("ankle.dorsiflexion.l") or "joint.direction" for spine and neck, in degrees, each the positive part
-// of its signed angle. NaN where undefined: the hip's and the foot's turn need the knee bent at least BENT degrees (the foot's turn also
-// the foot across the shank, not folded along it), the shoulder's turn the elbow; the shoulder's sagittal, frontal and horizontal angles need the arm near their plane; missing joints give NaN.
+// of its signed angle. NaN where undefined: the hip's turn needs the knee bent at least BENT degrees, the foot's turn the foot across the
+// shank, not folded along it (it is read at every knee bend: against the hips' forward plane up to PLANE_FROM, the knee's own plane from
+// PLANE_FULL, blended between; feature 028 R1), the shoulder's turn the elbow; the shoulder's sagittal, frontal and horizontal angles need the arm near their plane; missing joints give NaN.
 // Frames: trunk (up = pelvis → neck, left = the hip line square to up, forward = left × up) and chest (left = the shoulder line square to
 // the trunk's up, forward = left × up). Axes of the data: x forward, y left, z up; the formulas only use the body's own frames.
 
@@ -12,6 +13,8 @@ import type { JointIndex } from './body-model'
 export const BENT = 20
 const ARM_PLANE = 0.7
 const FOOT_ACROSS = 0.5
+const PLANE_FROM = 10
+const PLANE_FULL = 30
 const DEG = 180 / Math.PI
 
 type V = [number, number, number]
@@ -69,8 +72,11 @@ export function jointAngles(points: ArrayLike<number>, index: JointIndex, offset
     const twist = Math.atan2(dot(perp, a), dot(perp, n)) * DEG
     const bend = angle(t, sk)
     const forward = Math.abs(twist) > 90
-    out[`knee.flexion.${side}`] = Number.isNaN(bend) ? NaN : forward ? 0 : bend
-    out[`knee.extension.${side}`] = Number.isNaN(bend) ? NaN : forward ? bend : 0
+    // overstretch: the shank in front of the thigh in the hips' forward plane (028 R2)
+    const kneeSag = signed(t, sk, a)  // a: the hips' left square to the thigh
+    const over = kneeSag < 0
+    out[`knee.flexion.${side}`] = Number.isNaN(bend) ? NaN : over ? 0 : bend
+    out[`knee.extension.${side}`] = Number.isNaN(bend) ? NaN : over ? -kneeSag : 0
     const bent = bend >= BENT && !forward
     const rot = bent ? sign * twist : NaN
     out[`hip.internalRotation.${side}`] = pos(rot)
@@ -84,11 +90,14 @@ export function jointAngles(points: ArrayLike<number>, index: JointIndex, offset
     const inv = sign * Math.asin(clamp(dot(s, m))) * DEG
     out[`ankle.inversion.${side}`] = pos(inv)
     out[`ankle.eversion.${side}`] = pos(-inv)
-    const front = unit(sub(t, mul(sk, dot(t, sk))))
-    const nk = unit(cross(t, sk))
+    const plane = over || Number.isNaN(bend) ? 0 : Math.min(1, Math.max(0, (bend - PLANE_FROM) / (PLANE_FULL - PLANE_FROM)))
+    const kneeFront = plane > 0 ? unit(sub(t, mul(sk, dot(t, sk)))) : ([0, 0, 0] as V)
+    const hipsFront = unit(cross(flat(left, s), s))  // the hips' forward turned with the leg's swing
+    const front = unit(add(mul(hipsFront, 1 - plane), mul(kneeFront, plane)))
+    const lateral = cross(s, front)
     const fp = flat(f, s)
     const across = Math.hypot(fp[0], fp[1], fp[2]) >= FOOT_ACROSS
-    const turn = bent && across ? sign * Math.atan2(dot(fp, nk), dot(fp, front)) * DEG : NaN
+    const turn = across ? sign * Math.atan2(dot(fp, lateral), dot(fp, front)) * DEG : NaN
     out[`ankle.footTurnOut.${side}`] = pos(turn)
     out[`ankle.footTurnIn.${side}`] = pos(-turn)
     // arm
