@@ -20,7 +20,10 @@ from scipy.linalg import LinAlgError, cho_solve_banded, cholesky_banded, solve a
 
 import body_model
 import foot_planting
+import joint_angles
+import joint_ranges
 import pose_limits
+import range_projection
 from collision_terms import Window, closeness_weights, movable, segment_rows
 from scene_util import segments
 from synth_poses import I, NAMES, PARENT
@@ -32,6 +35,7 @@ MARGIN = 1.0            # s: a window reaches this far before and after its over
 ITERATIONS = 20         # Levenberg-Marquardt steps per solve at most
 SETTLED = 0.002         # m: a solve stops once no row lies more than this beyond its target and a step gains less than 1 %
 ROUNDS = 3              # solves per window: the limits may bring an overlap back, then it is solved again with more clearance
+_EXTENSION = next(e["max"] for e in pose_limits.TABLE["joints"] if (e["joint"], e["direction"]) == ("knee", "extension"))   # degrees
 LIMIT_ANGLE = 3 * pose_limits.DEG   # a joint limit intervenes when it turns a bone further than this (as pose_limits counts)
 WEIGHTS = {
     "overlap": 100.0,   # per m of overlap: far above everything else, the overlap goes
@@ -113,7 +117,43 @@ def planted(out, solved, base, stands):
         out[f, knee], out[f, ankle] = two_bone(out[f, hip], out[f, knee], solved[f, ankle], thigh, shin)
         for joint in (I[side + "Heel"], I[side + "Toe"]):
             out[f, joint] = out[f, ankle] + base[f, joint] - base[f, ankle]
+        out[f] = in_range(out[f], base[f], side)
     return out
+
+
+def in_range(joints, base, side):
+    """A replanted leg (feature 028 T016) within the range table, the ankle where it is: a knee overstretched beyond the table bends as
+    far forwards instead (mirrored to the front of the hip–ankle line, the hips' forward part only, so its lengths and the ankle stay),
+    and heel and toe of a foot beyond the table turn into it (as tools/range_projection.py turns them). Frames within the table stay
+    exactly as they were. joints, base (n, 20, 3)."""
+    out = joints.copy()
+    hip, knee, ankle, heel, toe = (I[side + n] for n in ("Hip", "Knee", "Ankle", "Heel", "Toe"))
+    over = np.nan_to_num(np.asarray(joint_angles.angles(out)[f"knee.extension.{side}"], float)) > _EXTENSION
+    if over.any():
+        f = np.flatnonzero(over)
+        up = _unit(out[f, I["neck"]] - out[f, I["pelvis"]])
+        fwd = np.cross(_unit(out[f, I["lHip"]] - out[f, I["rHip"]]), up)
+        line = _unit(out[f, ankle] - out[f, hip])
+        fwd = _unit(fwd - np.sum(fwd * line, axis=-1, keepdims=True) * line)
+        perp = out[f, knee] - out[f, hip]
+        perp = perp - np.sum(perp * line, axis=-1, keepdims=True) * line
+        out[f, knee] = out[f, knee] - 2 * np.minimum(np.sum(perp * fwd, axis=-1, keepdims=True), 0) * fwd
+    turn = np.zeros(len(out), bool)
+    for key, excess in joint_ranges.excess(joint_angles.angles(out), pose_limits.TABLE).items():
+        if key.startswith("ankle.") and key.endswith("." + side):
+            turn |= np.nan_to_num(np.asarray(excess, float)) > 0
+    if turn.any():
+        f = np.flatnonzero(turn)
+        kept = range_projection.project(pose_limits.directions_of(out[f]), pose_limits.TABLE)
+        heel_len = np.linalg.norm(base[f, heel] - base[f, ankle], axis=-1, keepdims=True)
+        toe_len = np.linalg.norm(base[f, toe] - base[f, heel], axis=-1, keepdims=True)
+        out[f, heel] = out[f, ankle] + kept[:, heel] * heel_len
+        out[f, toe] = out[f, heel] + kept[:, toe] * toe_len
+    return out
+
+
+def _unit(v):
+    return v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-12)
 
 
 def limit_hits(joints, lean):
