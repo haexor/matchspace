@@ -96,3 +96,21 @@ Player-frames beyond the tolerance, both sides together, largest excess in brack
   snap; the candidates (T021) show whether these cases go with it.
 - `check_motion` reports the same: "Joint range" is the table above; "Body turn" and "Bone spin" do not depend on the readings and are
   unchanged.
+
+### Candidates, first round (T020, T021)
+
+Built on 2026-12-08 with the code of eb1a398 (`web/data/veo-szene-SCENE-028-us1`; the ghost in `motion.previous/` is the merged motion;
+the merged scenes were checked unchanged by checksum). Measured with the readings of US1.
+
+| Scene | Joint range, merged (new reading) → candidate | Largest | Bone spin, before 027 / merged / candidate | Body turn, merged → candidate |
+|---|---|---|---|---|
+| nah-ki | 0.66 % → 0.20 % | 12° → 7° | 0 / 4 / 0 | 14 → 15 |
+| nah2-ki | 1.97 % → 1.11 % | 56° → 21° | 3 / 35 / 6 | 59 → 80 |
+| wurf-ki | 0.56 % → 0.16 % | 42° → 10° | 0 / 21 / 1 | 54 → 56 |
+| 705 | 0.68 % → 0.18 % | 88° → 11° | 1 / 55 / 11 | 70 → 160 |
+| 722 | 0.99 % → 0.46 % | 39° → 27° | 4 / 20 / 8 | 11 → 54 |
+| 4928-luft | 1.16 % → 0.63 % | 136° → 45° | 10 / 103 / 24 | 156 → 273 |
+
+"Body turn" (pelvis faster than 720°/s, player-frames) rose although its worst values fell from up to 4400°/s to mostly 800–1100°/s:
+the turn towards the travel was limited to 720°/s on its own, and a body read turning added its own rate on top. Fixed in 8c0d400 (the
+turned heading is limited, not the turn); the candidates are built again with it.
