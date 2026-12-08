@@ -111,7 +111,7 @@ the merged scenes were checked unchanged by checksum). Measured with the reading
 | 722 | 0.99 % → 0.46 % | 39° → 27° | 4 / 20 / 8 | 11 → 54 |
 | 4928-luft | 1.16 % → 0.63 % | 136° → 45° | 10 / 103 / 24 | 156 → 273 |
 
-"Body turn" (pelvis faster than 720°/s, player-frames) rose. Its worst values fell from up to 4400°/s to 900–1100°/s on nah-ki,
-wurf-ki and 722 (apart from one frame each of 2300–4000°/s on nah2-ki, 705 and 722), while 4928-luft keeps worst values of 2300–3600°/s:
-the turn towards the travel was limited to 720°/s on its own, and a body read turning added its own rate on top. Fixed in 8c0d400 (the
+"Body turn" (pelvis faster than 720°/s, player-frames) rose. Its worst values per player fell from up to 4400°/s: on the five smaller
+scenes they are 900–1100°/s, apart from one player each on nah2-ki (3981°/s), 705 (2290°/s) and 722 (2568°/s, as merged); 4928-luft
+keeps 2300–3600°/s. The rise has one cause: the turn towards the travel was limited to 720°/s on its own, and a body read turning added its own rate on top. Fixed in 8c0d400 (the
 turned heading is limited, not the turn); the candidates are built again with it.
