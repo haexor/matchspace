@@ -320,11 +320,12 @@ noise.
 
 ## Phase 7: Polish & Cross-Cutting Concerns
 
-- [ ] T054 Check that the demo scene shows only merged motion (FR-015), and set `veo-szene-nah-ki-body` from the 023-steps motion to the
+- [X] T054 Check that the demo scene shows only merged motion (FR-015), and set `veo-szene-nah-ki-body` from the 023-steps motion to the
   merged one.
-- [ ] T055 [P] Update `README.md` where it describes `pose_limits` and `check_motion`: the joint range table, the foot from the step
+- [X] T055 [P] Update `README.md` where it describes `pose_limits` and `check_motion`: the joint range table, the foot from the step
   phase and the new rules.
-- [ ] T056 [P] Run the quickstart end to end on the demo scene and fix whatever it no longer matches.
+- [X] T056 [P] Run the quickstart end to end on the demo scene and fix whatever it no longer matches. Steps 1, 2, 3 (without the
+  fidelity report) and 5 run on the rebuilt demo scene; the baseline now reads `motion.previous/`, and `--match-tracks` is described.
 
 ---
 
