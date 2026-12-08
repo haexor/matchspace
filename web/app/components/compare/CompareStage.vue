@@ -7,7 +7,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { playerOptions } from '~/lib/player/roster'
 import type { PlayerOption } from '~/lib/player/roster'
 import { makeGhost } from '~/lib/scene/ghost'
-import { compareCamera, figureHeading } from '~/lib/scene/compare-view'
+import { compareCamera, figureHeading, TRAVEL_FOR_HEADING } from '~/lib/scene/compare-view'
 import type { CompareView } from '~/lib/scene/compare-view'
 import { STUDIO, addStudioLights, studioFloor } from '~/lib/scene/studio'
 import { previousMotion } from '~/lib/scene/meta'
@@ -120,13 +120,24 @@ async function build({ renderer, scene, camera, onDispose }: Stage): Promise<Fra
     const travel = track.sample(option.entity, props.first, here) && track.sample(option.entity, props.last, there)
       ? { x: there.x - here.x, z: there.z - here.z }
       : null
-    const face = track.samplePose(option.slot, props.first, { x: 0, z: 0 }, joints)
+    const travelSetsHeading = travel !== null && Math.hypot(travel.x, travel.z) >= TRAVEL_FOR_HEADING
+    const faceReady = track.samplePose(option.slot, props.first, { x: 0, z: 0 }, joints)
+    const face = faceReady
       ? { x: joints[track.jointIndex.nose]!.x - joints[track.jointIndex.head]!.x, z: joints[track.jointIndex.nose]!.z - joints[track.jointIndex.head]!.z }
       : null
     const { position, target } = compareCamera(props.view, figureHeading(travel, face))
     camera.position.set(position.x, position.y, position.z)
     controls.target.set(target.x, target.y, target.z)
     controls.update()
+
+    if (!travelSetsHeading && !faceReady && track.poseState(props.first) === 'pending') {
+      const { id } = option
+      const { first, last, view } = props
+      const key = `${id}/${view}/${first}/${last}`
+      void track.loadPoses(props.first).then(() => {
+        if (placed === key && props.playerId === id && props.view === view && props.first === first && props.last === last) place(option)
+      })
+    }
   }
 
   /** Both poses at frame f, placed around the current figure's hips; the ghost keeps its own path (offset to the current one). */
@@ -164,8 +175,10 @@ async function build({ renderer, scene, camera, onDispose }: Stage): Promise<Fra
     if (option && shownId !== option.id) show(option)
     // again when the range arrives: the page learns it from `loaded` a tick after the first frames
     const placing = option ? `${option.id}/${props.view}/${props.first}/${props.last}` : null
-    if (option && placed !== placing) {
+    if (option && placed !== placing && props.view !== 'free') {
       place(option)
+      placed = placing
+    } else if (option && placed !== placing) {
       placed = placing
     }
     if (props.playing) {
