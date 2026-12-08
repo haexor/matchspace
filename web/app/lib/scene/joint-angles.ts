@@ -93,7 +93,8 @@ export function jointAngles(points: ArrayLike<number>, index: JointIndex, offset
     const plane = over || Number.isNaN(bend) ? 0 : Math.min(1, Math.max(0, (bend - PLANE_FROM) / (PLANE_FULL - PLANE_FROM)))
     const kneeFront = plane > 0 ? unit(sub(t, mul(sk, dot(t, sk)))) : ([0, 0, 0] as V)
     const hipsFront = unit(cross(flat(left, s), s))  // the hips' forward turned with the leg's swing
-    const front = unit(add(mul(hipsFront, 1 - plane), mul(kneeFront, plane)))
+    const blendedFront = unit(add(mul(hipsFront, 1 - plane), mul(kneeFront, plane)))
+    const front = plane >= 1 ? kneeFront : blendedFront
     const lateral = cross(s, front)
     const fp = flat(f, s)
     const across = Math.hypot(fp[0], fp[1], fp[2]) >= FOOT_ACROSS

@@ -31,7 +31,7 @@ done
 ```
 
 Expected on the merged scenes (2026-12-08):
-- beyond a range: 0.21–1.04 %, up to 65°;
+- beyond a range with the new readings: 0.56–1.97 %, up to 136°;
 - crouch: 5.1–12.4 %;
 - arms against legs: 75–90 %;
 - with the new rule: "Facing back" on nah-ki 0.5 %.
@@ -41,12 +41,21 @@ The numbers before each story go into `specs/028-natural-body-gaps/checks.md`.
 ## 3. Candidate build (US1–US4)
 
 Build each story's candidate into a copy of the scene, as in 027:
-- web/data/veo-szene-SCENE-us1, and so on for the other stories;
+- `web/data/veo-szene-SCENE-028-us1`, and so on (`-028-us2`, `-028-us3`, `-028-us4`) for the later stories;
 - the ghost is the merged motion;
 - tools/motion_update.py with the run arguments recorded in `specs/027-natural-body/checks.md`;
 - --match-tracks for 4928-*.
 
-Then run section 2 on the candidates.
+Run section 2 on the candidate paths. Change `story_suffix` to the story being checked:
+
+```bash
+story_suffix=028-us1 # use 028-us2, 028-us3 or 028-us4 for later stories
+for s in nah-ki nah2-ki wurf-ki 705 722 4928-luft; do
+  scene="web/data/veo-szene-$s-$story_suffix"
+  nix develop -c .venv/bin/python tools/check_motion.py "$scene" --listing 3 | sed -n '/Joint range/,$p'
+  nix develop -c .venv/bin/python tools/motion_report.py "$scene" --previous
+done
+```
 
 Expected per story:
 - **US1**: at most 0.5 % beyond a range, none more than 5° beyond (SC-001). "Bone spin" counts no more than before 027.
@@ -65,7 +74,8 @@ Expected per story:
 
 ```bash
 nix develop -c pnpm -C web generate
-.venv/bin/python tools/viewer_shot.py SCENE data/work/natural-body-gaps/check-SCENE.png --build web/.output/public --penetration --headed --prime
+.venv/bin/python tools/viewer_shot.py SCENE data/work/natural-body-gaps/check-SCENE.png --build web/.output/public \
+  --penetration data/work/natural-body-gaps/check-SCENE-penetration.json --headed --prime
 ```
 
 Expected:

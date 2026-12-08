@@ -44,6 +44,11 @@ class FootTurnEdgeTest(unittest.TestCase):
         self.assertAlmostEqual(float(got["ankle.footTurnIn.l"]), 20, delta=0.1)
         self.assertAlmostEqual(float(got["ankle.footTurnOut.l"]), 0, delta=0.1)
 
+    def test_a_full_knee_plane_does_not_depend_on_the_unused_hips_plane(self):
+        got = joint_angles.angles(pose("knee bent 90 across the shank, foot across"))
+        self.assertAlmostEqual(float(got["ankle.footTurnIn.l"]), 90, delta=0.1)
+        self.assertAlmostEqual(float(got["ankle.footTurnOut.l"]), 0, delta=0.1)
+
     def test_the_turn_has_no_step_between_neighbouring_knee_bends(self):
         bends = np.arange(0, 41)
         turn = np.array([float(joint_angles.angles(left_leg(b, hip_turn=20, foot_in=15))["ankle.footTurnIn.l"]) for b in bends])

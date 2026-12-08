@@ -250,7 +250,9 @@ def face_travel(d, pos, w, pace, fps):
     ok = np.isfinite(yaw)
     yaw = np.unwrap(np.interp(np.arange(T), np.flatnonzero(ok), yaw[ok])) if ok.any() else np.zeros(T)
     allow = np.maximum(BODY_TURN * DEG / fps, np.abs(np.diff(yaw, prepend=yaw[:1])))
-    change = (turn_rate(yaw + np.asarray(w, float) * fade * excess, allow) - yaw)[:, None]
+    editable = np.asarray(w, float) > 0
+    target = yaw + np.asarray(w, float) * fade * excess
+    change = (turn_rate(target, allow, fixed=~editable) - yaw)[:, None]
     z = np.tile([0.0, 0.0, 1.0], (T, 1))
     turn = np.abs(change) > 1e-9
     for k in range(d.shape[1]):
@@ -259,14 +261,18 @@ def face_travel(d, pos, w, pace, fps):
     return int((np.abs(change[:, 0]) > DEG).sum())
 
 
-def turn_rate(angle, step):
+def turn_rate(angle, step, fixed=None):
     """Angles (T,) radians changed by at most `step` per frame, following the input as closely as that allows (forward, then backward,
     so that a turn starts before the frame that asks for it as much as it ends after it). `step` is a number or (T,): the change allowed
-    from frame i − 1 to frame i."""
+    from frame i − 1 to frame i. `fixed` frames stay at their input angle and anchor adjacent editable frames."""
     out = np.array(angle, float)
     step = np.broadcast_to(np.asarray(step, float), out.shape)
+    fixed = np.zeros(out.shape, bool) if fixed is None else np.broadcast_to(np.asarray(fixed, bool), out.shape)
     for order in (range(1, len(out)), range(len(out) - 2, -1, -1)):
         for i in order:
+            if fixed[i]:
+                out[i] = angle[i]
+                continue
             j, k = (i - 1, i) if order.step == 1 else (i + 1, i + 1)
             out[i] = np.clip(out[i], out[j] - step[k], out[j] + step[k])
     return out

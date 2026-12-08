@@ -6,6 +6,9 @@ import numpy as np
 
 from tests.test_gait_shape import FPS, knee, walk
 import gait_shape as gs
+import foot_pose
+import pose_limits
+from synth_poses import I
 
 TURN = 1000.0       # degrees per second: foot_pose.TURN, half the motion check's "Bone spin" (2000°/s)
 
@@ -14,11 +17,14 @@ class LandingTest(unittest.TestCase):
     def test_a_shank_folded_through_the_swing_lands_without_spinning(self):
         d, pos = walk(seconds=4.0, speed=3.0, crouch=110.0)     # knees read folded back 110° all the time
         out, _ = gs.shape(d, pos, FPS, np.zeros(len(d)))
+        lengths = pose_limits.bone_lengths(1.75)
+        placed = foot_pose.place(pose_limits.build(out, lengths), pos, lengths, FPS)
         for side in "lr":
-            k = knee(out, side)
-            rate = np.abs(np.diff(k)) * FPS
+            shank = placed[:, I[side + "Knee"]] - placed[:, I[side + "Ankle"]]
+            shank /= np.maximum(np.linalg.norm(shank, axis=1, keepdims=True), 1e-12)
+            rate = np.degrees(np.arccos(np.clip(np.sum(shank[1:] * shank[:-1], axis=1), -1, 1))) * FPS
             with self.subTest(side=side):
-                self.assertLessEqual(np.nanmax(rate[FPS:-FPS]), TURN + 1e-6, np.round(k[FPS:2 * FPS]))
+                self.assertLessEqual(np.nanmax(rate), TURN + 1e-6, np.round(rate, 1))
 
     def test_the_stance_knee_is_still_brought_into_its_range(self):
         d, pos = walk(seconds=4.0, speed=3.0, crouch=110.0)

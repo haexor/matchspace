@@ -58,6 +58,13 @@ class ReplantedFootTest(unittest.TestCase):
         got = replant(base.copy(), base)
         np.testing.assert_allclose(got, base, atol=1e-9)
 
+    def test_the_foot_is_limited_against_the_leg_that_stays_in_the_result(self):
+        base = left_leg(40, hip_turn=70, foot_in=-50)
+        got = replant(base.copy(), base)
+        angles = joint_angles.angles(got)
+        self.assertLessEqual(one(angles["ankle.footTurnOut.l"]), allowed(angles, "ankle.footTurnOut") + 0.1)
+        self.assertLessEqual(one(angles["ankle.footTurnIn.l"]), allowed(angles, "ankle.footTurnIn") + 0.1)
+
 
 class ReplantedKneeTest(unittest.TestCase):
     def test_an_overstretched_standing_knee_bends_forwards_instead(self):
@@ -74,6 +81,28 @@ class ReplantedKneeTest(unittest.TestCase):
         np.testing.assert_allclose(got[I["lAnkle"]], ankle, atol=1e-9)
         for a, b in (("lHip", "lKnee"), ("lKnee", "lAnkle")):
             self.assertAlmostEqual(np.linalg.norm(got[I[b]] - got[I[a]]), np.linalg.norm(base[I[b]] - base[I[a]]), places=6)
+
+    def test_oblique_overstretch_uses_the_reader_plane_and_preserves_lengths(self):
+        base = left_leg(0)
+        hip = np.array([0.0, 0.0, 0.0])
+        knee = np.array([0.195224, 0.056487, -0.378942])
+        ankle = np.array([0.363046, 0.363046, -0.611875])
+        base[I["pelvis"]] = [0.0, 0.0, 0.0]
+        base[I["neck"]] = [0.0, 0.0, 1.0]
+        base[I["lHip"]] = hip
+        base[I["rHip"]] = [0.0, -1.0, 0.0]  # hips-left axis = +Y
+        base[I["lKnee"]], base[I["lAnkle"]] = knee, ankle
+        base[I["lHeel"]], base[I["lToe"]] = ankle + [0.0, 0.0, -0.07], ankle + [0.22, 0.0, 0.0]
+        before = base.copy()
+        got = cs.in_range(base[None], base[None], "l")[0]
+        angles = joint_angles.angles(got)
+        self.assertGreater(one(joint_angles.angles(before)["knee.extension.l"]), 5)
+        self.assertLessEqual(one(angles["knee.extension.l"]), 5.1)
+        np.testing.assert_allclose(got[I["lAnkle"]], ankle, atol=1e-9)
+        for a, b in (("lHip", "lKnee"), ("lKnee", "lAnkle")):
+            old_length = np.linalg.norm(before[I[b]] - before[I[a]])
+            new_length = np.linalg.norm(got[I[b]] - got[I[a]])
+            self.assertAlmostEqual(new_length, old_length, places=6)
 
 
 if __name__ == "__main__":
