@@ -171,8 +171,7 @@ readings of US1, against the merged scenes read the same way (T019).
   rotation and one foot 5° turned in. Running the range projection once more over the built poses removes these too.
 - **Bone spin**: still above before 027 on nah2-ki, wurf-ki, 705, 722 and 4928-luft; mostly forearms (705: 9 of 11, 4928-luft: 9 of 18,
   nah2-ki: 3 of 5), left for US3's arm phase.
-- **Body turn**: a few frames remain on 4928-luft (29, 10 players, up to 3489°/s), nah2-ki (8) and wurf-ki (4); most single frames were
-  there before (merged).
+- **Body turn**: a few frames remain on 4928-luft (29, 10 players, up to 3489°/s), nah2-ki (8) and wurf-ki (4).
 - **SC-008 guards**, merged → candidate: contact point slip ≤ 0.025 m/s on all scenes (nah2-ki 0.013 → 0.025, 4928-luft 0 → 0.025,
   nah-ki 0.03 → 0.006); legs crossed and arm in shirt within 0.1 points; leg sideways as in the second round (rises on five scenes by
   0.3–1.1 points, on 705 4.8 → 5.9 %), open for the owner with the clips.
