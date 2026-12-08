@@ -154,7 +154,8 @@ read) takes `--match-tracks`: the rebuilt entities are paired with the scene's b
 (`tools/entity_align.py`). The page `/compare?match=SCENE&player=ID&from=S&to=S&speed=0.25` plays one player with the previous
 motion as a see-through ghost next to the original video; `tools/viewer_shot.py SCENE data/work/…/clip.mp4 --page compare --query
 "player=ID&from=S&to=S" --clip` writes it as a clip (only under `data/work/`: it shows minors). `view=front|left|right|back|top` sets
-the camera around the figure, relative to its direction of travel over the range (or where its head looks when it stays on the spot). The pose chain trusts each body reading by
+the camera around the figure, relative to its direction of travel when first-to-last displacement is at least 1 m; below that
+threshold it uses the head direction in the first frame. The pose chain trusts each body reading by
 its quality (size in the image, occlusion, agreement with the neighbouring frames; `tools/motion_smoothing.py`), lets the pelvis tilt
 and the shoulders rise where the body model read the player, and takes quick sideways weight shifts into the path; running patterns
 without readings lean into curves and with the acceleration, but get no feint that was not measured. Numbers: `specs/018-natural-motion/checks.md`.
