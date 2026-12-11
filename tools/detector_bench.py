@@ -7,8 +7,9 @@ ball search (tools/veo_ball.py). The detection itself only runs here if a method
     detector_bench.py detect VIDEO OUTPUT.json --method sahi|rfdetr|rfdetr-whole [--weights W.pt] [--task person|ball]
                       [--tile 640] [--overlap 0.25] [--image-size 1280] [--threshold 0.2] [--rf RFDETRMedium] [--frames N]
         Person: output like veo_detect.py (then tools/veo_colors.py). Ball: raw hits for DETECTIONS.json.ballcands.json.
-    detector_bench.py measure DETECTIONS.json CAMERA.json VEO_DIR VEO_ALIGN.json START_S [--thresholds 0.2,0.3,0.4]
-        Tracking per confidence threshold, with coverage, purity and identity switches against Veo.
+    detector_bench.py measure DETECTIONS.json CAMERA.json VEO_DIR VEO_ALIGN.json START_S [--thresholds 0.2,0.3,0.4] [--tracker NAME]
+        Tracking per confidence threshold, with coverage, purity and identity switches against Veo. --tracker scores another
+        tracker (registered in known_trackers(), feature 029) by the same numbers; the default is the own tracker.
     detector_bench.py fuse A.json B.json OUTPUT.json [--single 0.5]
         Merge the person detections of two models before tracking.
     detector_bench.py ball-merge A.ball.npz B.ball.npz OUTPUT.npz [BASE_MATCH START_S]
@@ -100,14 +101,28 @@ def cmd_detect(a):
     print(f"{index} frames -> {a.output}")
 
 
+def known_trackers():
+    """Trackers `measure` can score by name. Candidate trackers (feature 029) register their adapter here; `own` is tools/track_players.py."""
+    import track_players
+    return {"own": track_players.track}
+
+
+def resolve_tracker(name, registry=None):
+    registry = known_trackers() if registry is None else registry
+    if name not in registry:
+        sys.exit(f"Unknown tracker '{name}'; known: {', '.join(sorted(registry))}")
+    return registry[name]
+
+
 def cmd_measure(a):
     import track_players
     import veo_camera
+    track = resolve_tracker(a.tracker)
     det = json.loads(Path(a.detections).read_text())
     cam = veo_camera.load(a.camera)
     for threshold in (float(t) for t in a.thresholds.split(",")):
         filtered = fusion.filter_by_confidence(det, threshold)
-        result = track_players.track(filtered, cam)
+        result = track(filtered, cam)
         print(f"Confidence >= {threshold}: {len(result)} tracks")
         track_players.compare_veo(result, filtered, a.veo_dir, a.veo_align, a.start)
 
@@ -148,6 +163,7 @@ def build_parser():
     m = sub.add_parser("measure")
     m.add_argument("detections"); m.add_argument("camera"); m.add_argument("veo_dir"); m.add_argument("veo_align"); m.add_argument("start")
     m.add_argument("--thresholds", default="0.2,0.3,0.4")
+    m.add_argument("--tracker", default="own", help="tracker to score by name (default: the own tracker, tools/track_players.py)")
     m.set_defaults(run=cmd_measure)
     f = sub.add_parser("fuse")
     f.add_argument("a"); f.add_argument("b"); f.add_argument("output")
