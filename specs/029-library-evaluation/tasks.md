@@ -65,42 +65,42 @@ description: "Task list for feature 029 library evaluation"
 
 ### Data and analysis
 
-- [ ] T013 [P] [US2] Evaluate `kloppy`: load the Metrica CSVs with kloppy in `data/work/eval/kloppy/`, compare positions, frame rate, coordinate frame and missing data with the output of `tools/convert_metrica.py` (read with `tools/track_file.py`); record in `specs/029-library-evaluation/records/kloppy.md`; also state whether an adapter from our track format to a kloppy dataset is possible without losing what downstream tools need
-- [ ] T014 [P] [US2] Evaluate `databallpy` in `records/databallpy.md`: run its distance, speed, acceleration and space measures on the same scene folders as `tools/game_analysis.py` and `tools/player_rating.py` (use `tools/track_file.py` output via a kloppy dataset if T013 allows) and compare numbers per player; judge behaviour on noisy video-derived paths
-- [ ] T015 [P] [US2] Evaluate `floodlight` in `records/floodlight.md` against the same measures as T014
-- [ ] T016 [P] [US2] Evaluate `mplsoccer` in `records/mplsoccer.md`: check whether any own plot exists (graphify query "heatmap pitch plot"); if none, feasibility record only (draw one player heatmap from a scene)
+- [X] T013 [P] [US2] Evaluate `kloppy`: load the Metrica CSVs with kloppy in `data/work/eval/kloppy/`, compare positions, frame rate, coordinate frame and missing data with the output of `tools/convert_metrica.py` (read with `tools/track_file.py`); record in `specs/029-library-evaluation/records/kloppy.md`; also state whether an adapter from our track format to a kloppy dataset is possible without losing what downstream tools need
+- [X] T014 [P] [US2] Evaluate `databallpy` in `records/databallpy.md`: run its distance, speed, acceleration and space measures on the same scene folders as `tools/game_analysis.py` and `tools/player_rating.py` (use `tools/track_file.py` output via a kloppy dataset if T013 allows) and compare numbers per player; judge behaviour on noisy video-derived paths
+- [X] T015 [P] [US2] Evaluate `floodlight` in `records/floodlight.md` against the same measures as T014
+- [X] T016 [P] [US2] Evaluate `mplsoccer` in `records/mplsoccer.md`: check whether any own plot exists (graphify query "heatmap pitch plot"); if none, feasibility record only (draw one player heatmap from a scene)
 
 ### Tracking
 
-- [ ] T017 [US2] Register the candidate trackers in `tools/detector_bench.py` as adapters that run in their environment (subprocess or import of a prepared path) and return tracks in the own result form; add one test case to `tests/test_detector_bench_tracker.py` for the adapter contract
-- [ ] T018 [P] [US2] Evaluate `roboflow-trackers` (ByteTrack, BoT-SORT, OC-SORT) on scenes 705 and 722 with `detector_bench.py measure --tracker ...` at the same thresholds as 2026-11-28; record coverage, purity, identity switches and run time in `records/roboflow-trackers.md`
-- [ ] T019 [P] [US2] Evaluate `gta-link` as a track-linking step after the own tracking and next to `tools/identity_link.py` on the same scenes (`jersey_eval.py` reference metrics); record in `records/gta-link.md`
-- [ ] T020 [P] [US2] Evaluate `pitch-space-nms` (suppression in metres on the ground plane, SynLoc rank 3) as a variant of `tools/detector_fusion.py` on the stored detections; record in `records/pitch-space-nms.md`
-- [ ] T021 [P] [US2] Evaluate `roboflow-sports-team` clustering on stored player crops against `tools/team_detect.py` on the scenes' known teams; record in `records/roboflow-sports-team.md`
+- [X] T017 [US2] Register the candidate trackers in `tools/detector_bench.py` as adapters that run in their environment (subprocess or import of a prepared path) and return tracks in the own result form; add one test case to `tests/test_detector_bench_tracker.py` for the adapter contract
+- [X] T018 [P] [US2] Evaluate `roboflow-trackers` (ByteTrack, BoT-SORT, OC-SORT) on scenes 705 and 722 with `detector_bench.py measure --tracker ...` at the same thresholds as 2026-11-28; record coverage, purity, identity switches and run time in `records/roboflow-trackers.md`
+- [X] T019 [P] [US2] Evaluate `gta-link` as a track-linking step after the own tracking and next to `tools/identity_link.py` on the same scenes (`jersey_eval.py` reference metrics); record in `records/gta-link.md`
+- [X] T020 [P] [US2] Evaluate `pitch-space-nms` (suppression in metres on the ground plane, SynLoc rank 3) as a variant of `tools/detector_fusion.py` on the stored detections; record in `records/pitch-space-nms.md`
+- [X] T021 [P] [US2] Evaluate `roboflow-sports-team` clustering on stored player crops against `tools/team_detect.py` on the scenes' known teams; record in `records/roboflow-sports-team.md`
 
 ### Calibration
 
-- [ ] T022 [P] [US2] Evaluate `tvcalib` on CPU: run it on the stored background images of the Veo panorama lenses and compare the resulting camera with `tools/veo_camera.py` using `tools/line_check.py` numbers; record in `records/tvcalib.md`; if it cannot run on CPU set the state to `blocked: needs card` and keep the row for group B
-- [ ] T023 [P] [US2] Same for `pnlcalib` in `records/pnlcalib.md`
+- [X] T022 [P] [US2] Evaluate `tvcalib` on CPU: run it on the stored background images of the Veo panorama lenses and compare the resulting camera with `tools/veo_camera.py` using `tools/line_check.py` numbers; record in `records/tvcalib.md`; if it cannot run on CPU set the state to `blocked: needs card` and keep the row for group B
+- [X] T023 [P] [US2] Same for `pnlcalib` in `records/pnlcalib.md`
 
 ### Body, physics and colour
 
-- [ ] T024 [P] [US2] Evaluate `anny` on CPU: fit the model to the stature and limb lengths of youth players from the stored poses and compare with the template reshaping of `tools/body_build.py` and `tools/body_girth.py` (stature, limb lengths, silhouette against `tools/fidelity_measure.py` masks where possible); record in `records/anny.md`
-- [ ] T025 [P] [US2] Evaluate `mhr-glb-export`: export one MHR body with the candidate exporter and diff against the own GLB export (joint names, skinning, size, loading in the viewer through `tools/viewer_shot.py`); record in `records/mhr-glb-export.md`
-- [ ] T026 [P] [US2] Evaluate `coal` against `tools/collision_terms.py` distance queries on the 15 corrected scenes: same distances within tolerance, run time, lines replaced; record in `records/coal.md`
-- [ ] T027 [P] [US2] Check `jolt-version`: installed `jolt-physics` 1.1.2 against the latest JoltPhysics.js release and which features it exposes (vertex radius, skinning constraints, double-sided faces); if a newer version exists test the cloth report (`web/app/lib/scene/cloth/cloth-report-run.ts`) in the throwaway worktree; record in `records/jolt-version.md`
-- [ ] T028 [P] [US2] Evaluate `colour-science` against the own colour maths in `tools/looks_calibrate.py` and `tools/skin_video.py` (same Lab and CIEDE2000 values on a set of colours; lines replaced); record in `records/colour-science.md`
+- [X] T024 [P] [US2] Evaluate `anny` on CPU: fit the model to the stature and limb lengths of youth players from the stored poses and compare with the template reshaping of `tools/body_build.py` and `tools/body_girth.py` (stature, limb lengths, silhouette against `tools/fidelity_measure.py` masks where possible); record in `records/anny.md`
+- [X] T025 [P] [US2] Evaluate `mhr-glb-export`: export one MHR body with the candidate exporter and diff against the own GLB export (joint names, skinning, size, loading in the viewer through `tools/viewer_shot.py`); record in `records/mhr-glb-export.md`
+- [X] T026 [P] [US2] Evaluate `coal` against `tools/collision_terms.py` distance queries on the 15 corrected scenes: same distances within tolerance, run time, lines replaced; record in `records/coal.md`
+- [X] T027 [P] [US2] Check `jolt-version`: installed `jolt-physics` 1.1.2 against the latest JoltPhysics.js release and which features it exposes (vertex radius, skinning constraints, double-sided faces); if a newer version exists test the cloth report (`web/app/lib/scene/cloth/cloth-report-run.ts`) in the throwaway worktree; record in `records/jolt-version.md`
+- [X] T028 [P] [US2] Evaluate `colour-science` against the own colour maths in `tools/looks_calibrate.py` and `tools/skin_video.py` (same Lab and CIEDE2000 values on a set of colours; lines replaced); record in `records/colour-science.md`
 
 ### Web and export (throwaway worktree `.worktrees/029-eval-web`, created from this branch, deleted at the end; see research R7)
 
-- [ ] T029 [US2] Create `.worktrees/029-eval-web` (`git worktree add .worktrees/029-eval-web -b 029-eval-web 029-library-evaluation`); in it establish the baseline: `pnpm -C web test`, `typecheck`, `lint`, and viewer images of scenes at fixed times with `tools/viewer_shot.py` (software GL is enough for correctness)
-- [ ] T030 [US2] Evaluate `three-r187` in the throwaway worktree on the WebGL renderer: upgrade, fix breakages, run the tests, take the same images, diff them against the baseline (frame by frame, list visible changes), count files with `onBeforeCompile` that needed changes; record in `records/three-r187.md` (frame time later, T044)
-- [ ] T031 [US2] Evaluate `pmndrs-postprocessing-n8ao` against `web/app/lib/scene/postfx.ts` in the throwaway worktree on top of the best three version from T030: same images, quality diff of ambient occlusion and edges, lines replaced; record in `records/pmndrs-postprocessing-n8ao.md`
-- [ ] T032 [P] [US2] Evaluate `gltf-transform` (meshopt, KTX2) on `web/models/player/` and a player texture atlas: size before and after, load check in the viewer; record in `records/gltf-transform.md`
-- [ ] T033 [P] [US2] Evaluate `polyhaven-hdri` overcast maps against the current sky (`web/app/lib/scene/` sky and `tools/light_estimate.py`): same scene, images side by side; record in `records/polyhaven-hdri.md`
-- [ ] T034 [P] [US2] Evaluate `export-frame-clock`: render a short clip with `tools/viewer_shot.py --clip` against a frame-clock plus FFmpeg route and a mediabunny route; check determinism (two runs give the same frames), speed, codec availability; record in `records/export-frame-clock.md`
-- [ ] T035 [P] [US2] Evaluate `spark-splat-stadium` as feasibility only (load a splat in a throwaway page next to the stadium); record in `records/spark-splat-stadium.md`
-- [ ] T036 [US2] Remove the throwaway worktree (`git worktree remove .worktrees/029-eval-web`, delete its branch) after T030 to T035 are recorded; verify `git diff main -- web/package.json web/pnpm-lock.yaml` on this branch is empty
+- [X] T029 [US2] Create `.worktrees/029-eval-web` (`git worktree add .worktrees/029-eval-web -b 029-eval-web 029-library-evaluation`); in it establish the baseline: `pnpm -C web test`, `typecheck`, `lint`, and viewer images of scenes at fixed times with `tools/viewer_shot.py` (software GL is enough for correctness)
+- [X] T030 [US2] Evaluate `three-r187` in the throwaway worktree on the WebGL renderer: upgrade, fix breakages, run the tests, take the same images, diff them against the baseline (frame by frame, list visible changes), count files with `onBeforeCompile` that needed changes; record in `records/three-r187.md` (frame time later, T044)
+- [X] T031 [US2] Evaluate `pmndrs-postprocessing-n8ao` against `web/app/lib/scene/postfx.ts` in the throwaway worktree on top of the best three version from T030: same images, quality diff of ambient occlusion and edges, lines replaced; record in `records/pmndrs-postprocessing-n8ao.md`
+- [X] T032 [P] [US2] Evaluate `gltf-transform` (meshopt, KTX2) on `web/models/player/` and a player texture atlas: size before and after, load check in the viewer; record in `records/gltf-transform.md`
+- [X] T033 [P] [US2] Evaluate `polyhaven-hdri` overcast maps against the current sky (`web/app/lib/scene/` sky and `tools/light_estimate.py`): same scene, images side by side; record in `records/polyhaven-hdri.md`
+- [X] T034 [P] [US2] Evaluate `export-frame-clock`: render a short clip with `tools/viewer_shot.py --clip` against a frame-clock plus FFmpeg route and a mediabunny route; check determinism (two runs give the same frames), speed, codec availability; record in `records/export-frame-clock.md`
+- [X] T035 [P] [US2] Evaluate `spark-splat-stadium` as feasibility only (load a splat in a throwaway page next to the stadium); record in `records/spark-splat-stadium.md`
+- [X] T036 [US2] Remove the throwaway worktree (`git worktree remove .worktrees/029-eval-web`, delete its branch) after T030 to T035 are recorded; verify `git diff main -- web/package.json web/pnpm-lock.yaml` on this branch is empty
 
 **Checkpoint**: group A decided or blocked with a reason.
 
@@ -112,8 +112,8 @@ description: "Task list for feature 029 library evaluation"
 
 **Independent test**: `tools/eval_register_check.py specs/029-library-evaluation` passes for every candidate that has a record, and `summary.md` has a row for each.
 
-- [ ] T037 [US5] Create `specs/029-library-evaluation/summary.md` with the decision table (id, own component, decision, one line of numeric evidence, dependencies added, licence, state) from the group A records, the licence ledger (winners only: licence read from the licence files, what it forbids, what to do or buy, cost) and the dependency count today (from `web/package.json`, `requirements-test.txt`, `flake.nix`, the per-tool environments named in the README) and after adopting all winners
-- [ ] T038 [US5] Run `tools/eval_register_check.py specs/029-library-evaluation`; fix until only open group B and C rows remain as `blocked`; commit records and summary (`docs(029): group A evaluation records and summary`)
+- [X] T037 [US5] Create `specs/029-library-evaluation/summary.md` with the decision table (id, own component, decision, one line of numeric evidence, dependencies added, licence, state) from the group A records, the licence ledger (winners only: licence read from the licence files, what it forbids, what to do or buy, cost) and the dependency count today (from `web/package.json`, `requirements-test.txt`, `flake.nix`, the per-tool environments named in the README) and after adopting all winners
+- [X] T038 [US5] Run `tools/eval_register_check.py specs/029-library-evaluation`; fix until only open group B and C rows remain as `blocked`; commit records and summary (`docs(029): group A evaluation records and summary`)
 
 ---
 
