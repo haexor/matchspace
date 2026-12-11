@@ -22,6 +22,7 @@ Licences: SAHI MIT, RF-DETR (sizes Nano to Large) Apache-2.0, Ultralytics weight
 """
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -101,10 +102,81 @@ def cmd_detect(a):
     print(f"{index} frames -> {a.output}")
 
 
+EVAL_ENV = Path(__file__).parent.parent / "data" / "work" / "eval"   # one environment per candidate (feature 029), never the project's
+TRACKER_RUNNER = """
+import json, sys
+import numpy as np
+import supervision as sv
+import trackers
+algorithm, params, src, dst = sys.argv[1], json.loads(sys.argv[2]), sys.argv[3], sys.argv[4]
+data = json.load(open(src))
+cls = {"bytetrack": trackers.ByteTrackTracker, "botsort": trackers.BoTSORTTracker, "ocsort": trackers.OCSORTTracker}[algorithm]
+if algorithm == "botsort":
+    params.setdefault("enable_cmc", False)      # the panorama camera does not move
+out = []
+for lens in data["lenses"]:                      # one tracker per lens: boxes are in image pixels
+    tracker, found = cls(frame_rate=data["fps"], **params), []
+    for f, boxes in enumerate(lens):
+        b = np.array(boxes, float).reshape(-1, 6)
+        d = sv.Detections(xyxy=b[:, :4], confidence=b[:, 4], class_id=np.zeros(len(b), int), data={"row": b[:, 5].astype(int)})
+        r = tracker.update(d)
+        found += [[f, int(row), int(i)] for row, i in zip(r.data["row"], r.tracker_id) if i >= 0]
+    out.append(found)
+json.dump(out, open(dst, "w"))
+"""
+
+
+def external_tracker(candidate, algorithm, **params):
+    """Adapter for a tracker that lives in its own environment (data/work/eval/CANDIDATE/venv): same call as track_players.track.
+    The candidate follows boxes in image pixels, one tracker per lens; it gets the boxes the own tracker would track (on the pitch, inner and
+    double boxes removed, track_players.detections), so only the association differs. The foot points of the followed boxes are already
+    on the ground in those rows, so the same compare_veo scores both. Tracks of the lenses stay separate (no hand-over at the lens edge)."""
+    def track(det, cam):
+        import json as _json
+        import subprocess
+        import tempfile
+        import track_players
+        python = EVAL_ENV / candidate / "venv" / "bin" / "python"
+        if not python.exists():
+            sys.exit(f"No environment for {candidate}: {python}")
+        rows = track_players.detections(det, cam)
+        lenses = [[[[*map(float, r[4:8]), float(det["frames"][f][lens][int(r[8])][4]), i] for i, r in enumerate(fr) if r[3] == li]
+                   for f, fr in enumerate(rows)] for li, lens in enumerate(("left", "right"))]
+        with tempfile.TemporaryDirectory() as tmp:
+            src, dst = Path(tmp, "in.json"), Path(tmp, "out.json")
+            src.write_text(_json.dumps({"fps": det["fps"], "lenses": lenses}))
+            subprocess.run([str(python), "-W", "ignore", "-c", TRACKER_RUNNER, algorithm, _json.dumps(params), str(src), str(dst)],
+                           check=True, env={**os.environ, "CUDA_VISIBLE_DEVICES": ""})
+            found = _json.loads(dst.read_text())
+        return tracks_from_rows(rows, found, det["fps"])
+    return track
+
+
+def tracks_from_rows(rows, found, fps, min_length_s=1.0):
+    """Own result form from followed boxes: found[lens] = [[frame, index of the row in that frame, track number], ...]."""
+    grouped = {}
+    for li, hits in enumerate(found):
+        for f, i, n in hits:
+            grouped.setdefault((li, n), {})[f] = rows[f][i]
+    out = []
+    for frames in grouped.values():
+        if (max(frames) - min(frames)) / fps >= min_length_s:
+            colours = [int(r[2]) for r in frames.values()]
+            out.append({"colour": max(set(colours), key=colours.count), "frames": frames})
+    return out
+
+
 def known_trackers():
-    """Trackers `measure` can score by name. Candidate trackers (feature 029) register their adapter here; `own` is tools/track_players.py."""
+    """Trackers `measure` can score by name. `own` is tools/track_players.py; the others are candidates of feature 029 (see their records)."""
     import track_players
-    return {"own": track_players.track}
+    return {"own": track_players.track,
+            "bytetrack": external_tracker("roboflow-trackers", "bytetrack"),
+            "botsort": external_tracker("roboflow-trackers", "botsort"),
+            "ocsort": external_tracker("roboflow-trackers", "ocsort"),
+            # variants with the confidence split at 0.3 (the default 0.6 / 0.7 leaves most boxes of a low-confidence detector as "low")
+            "bytetrack-tuned": external_tracker("roboflow-trackers", "bytetrack", track_activation_threshold=0.3, high_conf_det_threshold=0.3),
+            "botsort-tuned": external_tracker("roboflow-trackers", "botsort", track_activation_threshold=0.3, high_conf_det_threshold=0.3),
+            "ocsort-tuned": external_tracker("roboflow-trackers", "ocsort", lost_track_buffer=90, minimum_iou_threshold=0.1, high_conf_det_threshold=0.3)}
 
 
 def resolve_tracker(name, registry=None):
