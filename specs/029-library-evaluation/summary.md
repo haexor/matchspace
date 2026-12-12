@@ -83,6 +83,23 @@ Candidate parameters for the trackers were picked on the same two scenes, which 
 
 Decision for each: pending. Group C needs an approved spending limit (`records/README.md`) and a fixed clip set (T053); nothing has been spent.
 
+## Camera dependence of the verdicts
+
+All measurements used one capture setup: the Veo panorama camera (two stitched lenses, players 60-85 px tall, median 61 px on scene 705)
+and, for SoccerTrack v2, its own stitched panorama. Other cameras are planned, so a verdict is only as portable as the measure behind it.
+
+| Kind | Candidates | Reading |
+|---|---|---|
+| Independent of the camera | kloppy, databallpy, floodlight, mplsoccer, mhr-glb-export, coal, jolt-version, three-r187, pmndrs-postprocessing-n8ao, gltf-transform, spark-splat-stadium, export-frame-clock, colour-science, contourcraft, newton-cloth, protomotions, polyhaven-hdri (a rendering choice, checked against one video) | The verdict stands for any camera. |
+| Depends on the pitch view and player size | roboflow-trackers, gta-link, pitch-space-nms, synloc-keypoint, wasb-sbdt (ball size in pixels), rfdetr-seg, sam3-masks, parseq-jersey (digit height), roboflow-sports-team, soccertrack-v2, tvcalib, pnlcalib (they expect broadcast-like views and lost on our rectilinear renders of the panorama) | Re-measure on each new camera before keeping the verdict. A KEEP OWN here means "not better on the panorama". |
+| Depends on how many pixels a player has | human3r, wham, tram, gvhmr, prompthmr, sapiens2 (built for larger people, tested on 61 px players), seedvr2, real-esrgan, basicvsr (need far crops by design), insightface-id, codeformer, supir (faces are unreadable at panorama distance, AUC 0.594) | The likeliest to flip with closer cameras. Re-measure first when a camera puts players above about 150 px. |
+| Mostly independent, input quality matters | qwen-image-edit, flux2-klein, ic-light, marigold-iid, diffusionlight, anny, cleanmdm, physhmr | Re-check when the crops or the light estimate change. |
+
+How to carry this forward: the measures are scripts, not one-off numbers (`detector_bench.py`, `line_check.py`, `looks_eval.py`, `motion_report.py`,
+`jersey_eval.py`, `photo_ai_bench.py`, `tools/eval_register_check.py`), and the candidate environments sit under `data/work/eval/<id>/`. A re-measure
+on a new camera reuses the same record format and the same thresholds, with the scene list swapped. The README already limits the detector
+ranking to the panorama for the same reason.
+
 ## Open and provisional
 
 - `polyhaven-hdri` is one scene and one moment: confirm on more before it becomes the default; the choice of image matters (`belfast_open_field` only reaches 16.43).
