@@ -20,7 +20,7 @@ What was prepared: `smplx-adapter/smplx_to_body.py` (shared with the GVHMR recor
 
 Attempted download of the missing files (2026-12-11 and 2026-12-12 morning; no account, no credentials, no mirrors):
 
-1. `gdown` on `checkpoint.ckpt` (id `1uQwMCkkqtyQIwuBeWwE83XcOlISKbTHB`): "Too many users have viewed or downloaded this file recently", no file bytes; repeated on 2026-12-12, same answer. `config.yaml` of the same folder came through, which shows the folder is reachable and only the large files are rate limited. A limit of the host, not an account wall.
+1. `gdown` on `checkpoint.ckpt` (id `1uQwMCkkqtyQIwuBeWwE83XcOlISKbTHB`): "Too many users have viewed or downloaded this file recently", no file bytes; repeated on 2026-12-12 morning and evening, same answer. `config.yaml` of the same folder came through, which shows the folder is reachable and only the large files are rate limited. A limit of the host, not an account wall.
 2. The BEDLAM2 video weights on `download.is.tue.mpg.de` need the Max Planck account, so they were not requested.
 3. Third-party copies of the weights exist on Hugging Face accounts; not used for the same reasons as in `gvhmr.md` (unverified pickles, redistribution against the licence, no-mirror rule).
 
