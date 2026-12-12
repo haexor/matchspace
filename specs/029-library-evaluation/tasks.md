@@ -164,9 +164,9 @@ description: "Task list for feature 029 library evaluation"
 ## Phase 8: Polish and cross-cutting
 
 - [X] T057 Update `specs/029-library-evaluation/summary.md` from all records (T037 again for groups B and C), including the final dependency count and the licence ledger re-read from the licence files of every winner
-- [ ] T058 Run `tools/eval_register_check.py specs/029-library-evaluation` and `python -m unittest` for the two new tests; run the quickstart steps 1 to 4
-- [ ] T059 Check `git diff main -- web/package.json web/pnpm-lock.yaml requirements-test.txt flake.nix flake.lock` is empty (SC-004)
-- [ ] T060 Add a short note to `README.md` ("Library evaluation, feature 029: results in `specs/029-library-evaluation/summary.md`") and update `tools/detector_bench.py`'s header with `--tracker`
+- [X] T058 Run `tools/eval_register_check.py specs/029-library-evaluation` and `python -m unittest` for the two new tests; run the quickstart steps 1 to 4
+- [X] T059 Check `git diff main -- web/package.json web/pnpm-lock.yaml requirements-test.txt flake.nix flake.lock` is empty (SC-004)
+- [X] T060 Add a short note to `README.md` ("Library evaluation, feature 029: results in `specs/029-library-evaluation/summary.md`") and update `tools/detector_bench.py`'s header with `--tracker`
 - [ ] T061 Open the pull request from `029-library-evaluation` (no squash merge; conventional commits; no agent mention in commits or the description)
 
 ---
