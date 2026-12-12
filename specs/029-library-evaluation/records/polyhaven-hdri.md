@@ -65,9 +65,9 @@ HDRI would match better was not tested; the second HDRI is clearly weaker, so th
 
 ## Decision
 
-ADOPT: with `autumn_hockey` the figures' colour difference to the video falls from 17.92 to 13.56 (score 26.84 to 28.14), beyond the report's
-tolerance on all colours, shirt and shorts, with the pitch unchanged, for 38 lines and one asset; adopt as an option per scene (the choice of
-image matters: `belfast_open_field` only reaches 16.43), confirm on more scenes and moments before it becomes the default.
+KEEP OWN: `autumn_hockey` improves the measured colour score on this one scene and moment, but the register requires a gain on at least two
+scenes and all viewer tests to pass. Neither condition is documented here, so the result does not yet meet class R. Re-measure a second
+scene and record the viewer-test results before reconsidering an optional per-scene HDRI; `belfast_open_field` only reaches 16.43.
 
 ## Licence
 

@@ -26,6 +26,13 @@ None. No mask was produced by this model.
 - Memory (the card was later released and is completely free, so memory is no longer the obstacle; the only blocker is access): the model has about 850 M parameters (the safetensors file is 3.4 GB in 32-bit, about 1.7 GB in fp16), so with the card shared at about 3 GB free it would have to run in fp16 with batch 1; the peak is unmeasured and could exceed 3 GB at the model's fixed input size, in which case the record becomes `BLOCKED: GPU memory occupied` with the measured peak.
 - Expected effort: one script of about 60 lines (stage 1, `Sam3Processor` with a text prompt, per-crop masks into the existing mask file format), then the existing scripts.
 
+## Reconstructing the local harness
+
+The ignored `stage2.py` consumes the collected crop pickles and mask files, applies the held-out colour measure, and writes JSON results;
+`compare_masks.py` compares candidate masks with the own masks by IoU and overlay. Rebuild them from this record's Method section and the
+shared crop paths in `records/rfdetr-seg.md`. The missing stage-1 runner must use the official gated checkpoint, prompt `person`, choose a
+mask with the same visible-body-spots rule, and write the existing mask-file schema. Do not fetch an ungated third-party copy.
+
 ## Migration cost
 
 Not measured. Indicative only: `tools/person_masks.py` is 60 lines and `ultralytics` is already a dependency for detection; SAM 3 would add `transformers` (recent version) and a 3.4 GB checkpoint, and replace the 125 MB `models/yolo11x-seg.pt`. Whether that is worth it depends on the measurement that was not possible.

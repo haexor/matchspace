@@ -8,7 +8,7 @@
 
 ## Question
 
-Own component: the whole own chain, detection (`tools/veo_detect.py`, YOLO11m), tracking (`tools/track_players.py`), team, goalkeeper and identity assignment (`tools/veo_colors.py`, `tools/own_scene.own_identities`). Deciding measure: identity, team and role scores on the panorama clip against the dataset's ground truth, noting its grid quantisation and interpolated ball. Threshold class F: it runs on our data and yields a result worth a follow-up feature (or becomes the standing external benchmark); otherwise keep own or not runnable.
+Own component: the whole own chain, detection (`tools/veo_detect.py`, YOLO11m), tracking (`tools/track_players.py`), team, goalkeeper and identity assignment (`tools/veo_colors.py`, `tools/own_scene.own_identities`). Deciding measure: identity, team and role scores on the panorama clip against the dataset's ground truth, noting its grid quantisation and interpolated ball. Threshold class F: a measured capability absent from the own code may qualify as a COMPLEMENT if its migration cost is worth the gain; a benchmark that only reports results does not. Otherwise KEEP OWN or NOT RUNNABLE.
 
 ## Method
 
@@ -50,7 +50,7 @@ A benchmark, not a replacement: nothing in the own code changes. To keep it as t
 
 ## Decision
 
-COMPLEMENT: as the standing external benchmark for identity, team and role (class F met: it runs on our data and gives a first external result worth a follow-up feature). The first result is poor and informative: detection covers 92 % of the annotated players, but the own chain gives 23 tracks per player (IDF1 0.25), team labels at chance (44 to 47 %) and 0 of 2 goalkeepers, because the colour table assumes saturated shirts of the home match and the camera model assumes Veo's lens. It replaces nothing: the dataset cannot judge metres or the ball (its pitch positions disagree with its own calibration by a median 5.4 m; the ball is interpolated). The follow-up it motivates is (a) a camera for stitched panoramas and (b) a kit-colour step without a fixed palette; re-run this record after either, on at least a second match (M7, M9 are the test matches).
+KEEP OWN: this run provides an external benchmark result, but the candidate does not improve the own chain under class F or FR-007, so it is not a COMPLEMENT decision. The first result is poor and informative: detection covers 92 % of the annotated players, but the own chain gives 23 tracks per player (IDF1 0.25), team labels at chance (44 to 47 %) and 0 of 2 goalkeepers, because the colour table assumes saturated shirts of the home match and the camera model assumes Veo's lens. It replaces nothing: the dataset cannot judge metres or the ball (its pitch positions disagree with its own calibration by a median 5.4 m; the ball is interpolated). The follow-up it motivates is (a) a camera for stitched panoramas and (b) a kit-colour step without a fixed palette; re-run this record after either, on at least a second match (M7, M9 are the test matches).
 
 ## Licence
 

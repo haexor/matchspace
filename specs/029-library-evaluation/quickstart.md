@@ -11,12 +11,13 @@ Validation guide. Details of the formats are in [data-model.md](data-model.md); 
 ## 1. Completeness check
 
 ```sh
-.venv/bin/python tools/eval_register_check.py specs/029-library-evaluation
+.venv/bin/python tools/eval_register_check.py specs/029-library-evaluation --final
 .venv/bin/python -m unittest tests.test_eval_register_check
 ```
 
-Expected: the check lists, per candidate, any missing threshold, record, decision or licence entry, and exits non-zero until the
-register, records and summary are complete. It also fails on any candidate marked as excluded for its licence.
+Expected: the check lists, per candidate, any missing threshold, record, decision or licence entry. With `--final`, pending work also
+causes a non-zero exit; omit `--final` when checking structural errors while evaluations remain open. It also fails on any candidate
+marked as excluded for its licence.
 
 ## 2. One cheap evaluation end to end (data converter)
 
@@ -27,6 +28,10 @@ register, records and summary are complete. It also fails on any candidate marke
 5. Re-run step 1 of this guide: the candidate's row now counts as decided.
 
 ## 3. Tracker comparison on the stored detections
+
+For `--tracker NAME`, first create `data/work/eval/roboflow-trackers/venv` and install the pinned tracker dependencies listed in
+[`records/roboflow-trackers.md`](records/roboflow-trackers.md). The adapter uses that environment and does not install packages into
+the project `.venv`.
 
 ```sh
 .venv/bin/python tools/detector_bench.py measure DETECTIONS.json CAMERA.json VEO_DIR VEO_ALIGN.json START_S --tracker own

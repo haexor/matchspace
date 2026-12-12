@@ -157,7 +157,7 @@ description: "Task list for feature 029 library evaluation"
 - [ ] T053 [US4] Choose a fixed set of 3 to 5 short close-up clips (list in `records/README.md`), render their depth, normal, segmentation and pose passes once
 - [ ] T054 [P] [US4] `cosmos-transfer`, `wan-vace`, `ltx-control` on the clip set on a rented card; record cost and run time per clip, fidelity against the video with `tools/fidelity_*.py`, side by side for the owner, invented detail; one record each
 - [ ] T055 [P] [US4] `seedvr2-hosted` on the same clips; record cost per clip
-- [ ] T056 [US4] If no limit has been approved, set these rows to `blocked: awaiting budget` and spend nothing
+- [X] T056 [US4] If no limit has been approved, set all six group C rows to `blocked: awaiting budget`, create one blocker record per candidate naming the blocker and unblock condition, and spend nothing
 
 ---
 
@@ -166,8 +166,13 @@ description: "Task list for feature 029 library evaluation"
 - [X] T057 Update `specs/029-library-evaluation/summary.md` from all records (T037 again for groups B and C), including the final dependency count and the licence ledger re-read from the licence files of every winner
 - [X] T058 Run `tools/eval_register_check.py specs/029-library-evaluation` and `python -m unittest` for the two new tests; run the quickstart steps 1 to 4
 - [X] T059 Check `git diff main -- web/package.json web/pnpm-lock.yaml requirements-test.txt flake.nix flake.lock` is empty (SC-004)
-- [X] T060 Add a short note to `README.md` ("Library evaluation, feature 029: results in `specs/029-library-evaluation/summary.md`") and update `tools/detector_bench.py`'s header with `--tracker`
+- [X] T060 Add a short note to `README.md` and update `tools/detector_bench.py`'s header with `--tracker`
 - [X] T061 Open the pull request from `029-library-evaluation` (no squash merge; conventional commits; no agent mention in commits or the description) (PR #103)
+- [ ] T062 [P] [US4] `light-a-video` on the fixed clips; measure relighting consistency over time against `tools/light_grade.py`, record the component licences and cost per clip
+- [ ] T063 [P] [US4] `hunyuan-video` on the fixed clips; measure fidelity and invented detail, record the territory restriction and cost per clip without excluding it from evaluation
+- [X] T064 [US2] Reassess earlier YOLO26, SAHI and RF-DETR measurements from the README, add one record per candidate, and do not repeat already measured variants
+- [ ] T065 [US2] Re-measure TVCalib with depth and across medians on matching spots, separately for both lenses, before deciding its class C result
+- [ ] T066 Refresh the summary and completeness check after the newly registered and re-opened evaluations are complete
 
 ---
 

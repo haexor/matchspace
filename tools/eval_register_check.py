@@ -3,8 +3,8 @@
 
 Reads `register.md`, `records/<id>.md` and `summary.md` of a spec folder (formats in specs/029-library-evaluation/data-model.md) and prints
 one line per problem. `ERROR` is a rule violation (empty threshold, a state that excludes a candidate for its licence, a decided
-candidate without a valid record, a candidate missing from the summary). `PENDING` is work not done yet (no record while the row is still
-`registered`, `measuring` or `blocked`). The exit code is 1 on any error; with --final pending lines count as errors.
+candidate without a valid record, a candidate missing from the summary). `PENDING` is an evaluation without a final decision, including a
+blocked candidate whose blocker is documented. The exit code is 1 on any error; with --final pending lines count as errors.
 
 Usage:
     .venv/bin/python tools/eval_register_check.py specs/029-library-evaluation [--final]
@@ -94,6 +94,8 @@ def check_record(ident, state, folder, problems, pending):
         problems.append(f"ERROR {ident}: state 'not runnable' needs a Decision of NOT RUNNABLE, record says {word}")
     if not section(text, "Licence"):
         problems.append(f"ERROR {ident}: record has no Licence text")
+    if state not in ("decided", "not runnable"):
+        pending.append(f"PENDING {ident}: evaluation remains open (state '{state}')")
 
 
 def check(folder, final=False):

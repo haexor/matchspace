@@ -9,6 +9,15 @@
   `uv pip install kloppy pandas polars`; pandas is needed for `to_df`, polars was installed for completeness and is not used)
 - Scripts used (git-ignored): `data/work/eval/kloppy/run.py`, `compare.py`, `adapter.py`, `convert_kloppy.py`, `convert_metrica_kloppy.py`
 
+## Reproducing the local harness
+
+The harness scripts remain in the ignored evaluation directory. From a fresh checkout, create the Python 3.12 environment and install
+`kloppy`, `pandas` and `polars` there. Reconstruct the scripts as follows: `run.py` loads both Metrica files with Kloppy and writes its
+dataframe; `convert_kloppy.py` normalizes the Kloppy dataset to the comparison schema; `convert_metrica_kloppy.py` runs the own converter
+through the same schema; `compare.py` reports field and position differences; `adapter.py` round-trips the own tracks to a Kloppy dataset.
+Run the two conversion paths on `data/raw/metrica/game1_Home.csv` and `game1_Away.csv`, then run `compare.py` on their outputs. The record's
+Method section describes the accepted fields and tolerances.
+
 ## Question
 
 Own component: `tools/convert_metrica.py` (Metrica sample CSV to `matchspace-track`). Deciding measure: positions, frame rate,
