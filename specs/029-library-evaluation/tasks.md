@@ -129,7 +129,7 @@ description: "Task list for feature 029 library evaluation"
 - [X] T040 [P] [US3] `synloc-keypoint`: pelvis and ground-point keypoints as foot point on scenes 705 and 722 against box foot points, scored with `tools/line_check.py` (depth and across errors); record in `records/synloc-keypoint.md`
 - [X] T041 [P] [US3] `wasb-sbdt` as ball candidate generator through `tools/detector_bench.py ball-merge` and `tools/ball_eval.py`; record in `records/wasb-sbdt.md`
 - [X] T042 [P] [US3] `parseq-jersey` recogniser against `tools/jersey_reader.py` with `tools/jersey_eval.py`; record in `records/parseq-jersey.md`
-- [ ] T043 [P] [US3] `soccertrack-v2` as external benchmark: run the own detection and tracking on its panorama video and score identity, team and role with its ground truth (noting its grid quantisation and interpolated ball); record in `records/soccertrack-v2.md` (open: soccertrack-v2 awaits dataset terms acceptance)
+- [X] T043 [P] [US3] `soccertrack-v2` as external benchmark: run the own detection and tracking on its panorama video and score identity, team and role with its ground truth (noting its grid quantisation and interpolated ball); record in `records/soccertrack-v2.md`
 - [X] T044 [US3] Frame time on the card (`tools/viewer_shot.py --prime --headed --no-vsync --windows 5`, as in the laptop notes): baseline viewer, `three-r187` and `pmndrs-postprocessing-n8ao` in a recreated throwaway worktree; fill the frame-time rows in `records/three-r187.md`, `records/pmndrs-postprocessing-n8ao.md`
 - [X] T045 [P] [US3] `tvcalib` and `pnlcalib` on the card if T022 or T023 were blocked; update their records
 

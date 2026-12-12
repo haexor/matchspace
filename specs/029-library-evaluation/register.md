@@ -62,7 +62,7 @@ two scenes. Ties are KEEP OWN.
 | synloc-keypoint | tracking | box foot point in tools/track_players.py | `line_check.py`, scenes 705, 722 | ground-position error with pelvis and ground keypoints | C | B | reference code no licence file | unknown | not runnable |
 | wasb-sbdt | ball | tools/veo_ball.py | `ball_eval.py`, `detector_bench.py ball-merge`, scenes 705, 722 | ball coverage, outliers, contacts found and invented | P | B | MIT | none | decided |
 | parseq-jersey | identity | tools/jersey_reader.py | `tools/jersey_eval.py` | numbers correct, wrong, unknown | P | B | Apache-2.0 | none | decided |
-| soccertrack-v2 | tracking | whole own tracking chain | its panorama video and ground truth (grid quantised, ball interpolated) | identity, team, role scores | F | B | data CC BY 4.0, code NOASSERTION | none for data, code unknown | blocked: awaiting dataset terms acceptance on Hugging Face |
+| soccertrack-v2 | tracking | whole own tracking chain | its panorama video and ground truth (grid quantised, ball interpolated) | identity, team, role scores | F | B | data CC BY 4.0, code NOASSERTION | none for data, code unknown | decided |
 | human3r | body | tools/veo_body.py (SAM 3D Body) | `motion_report.py`, `fidelity_*.py`, near and far players | joint-range violations, contact slip, planted share, fidelity | B | B | no licence stated (SMPL-X bound) | SMPL commercial licence via Meshcapade, price unknown | decided |
 | wham | body | tools/veo_body.py (SAM 3D Body) | same as human3r | same | B | B | MIT code, SMPL dependency | SMPL commercial licence, price unknown | decided |
 | tram | body | tools/veo_body.py (SAM 3D Body) | same as human3r | same | B | B | MIT code, SMPL dependency | SMPL commercial licence, price unknown | not runnable |

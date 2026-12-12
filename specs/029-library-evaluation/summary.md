@@ -6,8 +6,8 @@ candidate: `records/<id>.md`. Measurements ran on two scenes (705, 722) unless a
 loaded machine, so its timings are orders of magnitude only; frame time and the group B runs were taken on the free card under
 a shared lock. Licence was not a filter (FR-003).
 
-**Result: 55 candidates registered. Measured and decided: 2 ADOPT, 2 COMPLEMENT, 36 KEEP OWN. Not runnable: 6. Blocked on an owner step or an
-external file: 3 (sam3-masks, soccertrack-v2, physhmr). Group C: 6, awaiting budget.**
+**Result: 55 candidates registered. Measured and decided: 2 ADOPT, 3 COMPLEMENT, 36 KEEP OWN. Not runnable: 6. Blocked on an owner step or an
+external file: 2 (sam3-masks, physhmr). Group C: 6, awaiting budget.**
 Every candidate that could be run against our own code is a tie or a loss except the four above. No dependency has been added to the project by this feature.
 No dependency has been added to the project by this feature.
 
@@ -41,7 +41,7 @@ No dependency has been added to the project by this feature.
 | synloc-keypoint | box foot point in `track_players.py` | NOT RUNNABLE | models only after registration at research.spiideo.com; stand-in (hip keypoint + height prior) beats box point in 3 of 4 cases but is 1.41 m vs 0.35 m own on scene 722 lens 1, so class C fails; not the real model | 0 | Spiideo/mmpose Apache-2.0, data and weight terms unread | not runnable |
 | wasb-sbdt | `veo_ball.py` | KEEP OWN | alone worse than own chain; as gap filler adds +10 (705) / +45 (722) frames of which 25-56 % show the ball vs own 48 of 48; hurts 705 in every setting; one-reader eye check, no `ball_eval` reference | 0 beyond torch | code MIT, weight and data terms unknown | decided |
 | parseq-jersey | `jersey_reader.py` | KEEP OWN | crop level 20 % correct / 4.9 % wrong vs own 65 % / 3.7 %; per player 10 of 11 correct (1 wrong) vs 14 of 14; truth read by eye, own net partly trained on these scenes | torch | Apache-2.0 | decided |
-| soccertrack-v2 | whole own tracking chain | BLOCKED | data gated on Hugging Face (owner's terms acceptance pending); Drive mirror over quota; about 2 h once access exists, mostly a calibration reader | 0 | data CC BY 4.0, code MIT | blocked |
+| soccertrack-v2 | whole own tracking chain | COMPLEMENT (external benchmark, class F) | one validation match, 4 min: players covered 92.0 %, but IDF1 0.253, 23.5 own tracks per player (Veo scenes about 2.1), team right 46.9 % (chance 50 %), 0 of 2 goalkeepers; causes are a stand-in camera for the stitched panorama (1.9 m median leave-one-out) and the fixed hue palette against pale kits; ground position not scoreable (reference off by 5.4 m); one match is a thin basis | 0 (data CC BY 4.0, gated) | data CC BY 4.0, code MIT | decided |
 | human3r | `veo_body.py` | KEEP OWN | no group improves: 705 far planted jog 0.194 → 0.161, near 0.353 → 0.276; no person in 34 % of far crops; peak 4.96 GiB | torch stack | CC BY-NC-SA 4.0 (CUT3R) + NAVER non-commercial, needs SMPL-X | decided |
 | wham | `veo_body.py` | KEEP OWN | far planted jog 705 0.194 → 0.314 (64 % of gap) but tie on nah (0.339 → 0.341) and worse jitter and planted share on near players; far-only variant not tested | torch stack | MIT code, SMPL, AGPL YOLOv8 weights bundled | decided |
 | tram | `veo_body.py` | NOT RUNNABLE | VIMO checkpoint behind Google sign-in; nothing measured | torch stack | MIT code, SMPL | not runnable |
@@ -88,9 +88,10 @@ Decision for each: pending. Group C needs an approved spending limit (`records/R
 - `polyhaven-hdri` is one scene and one moment: confirm on more before it becomes the default; the choice of image matters (`belfast_open_field` only reaches 16.43).
 - `spark-splat-stadium` depends on `three-r187`.
 - Not testable on stored detections: the SynLoc form of pitch-space NMS (needs raw detector output and the SynLoc models).
-- Owner steps that unblock a measurement: accept the SAM licence for the Hugging Face account on this machine (`sam3-masks`, about 1 h), accept the SoccerTrack v2 terms on Hugging Face (`soccertrack-v2`, about 2 h); register at research.spiideo.com for the SynLoc models (`synloc-keypoint`).
+- Owner steps that unblock a measurement: accept the SAM licence for the Hugging Face account on this machine (`sam3-masks`, about 1 h), register at research.spiideo.com for the SynLoc models (`synloc-keypoint`).
 - Google Drive quota: `gvhmr`, `prompthmr`, `tram` weights can be retried later or downloaded in a browser; PromptHMR also needs the BEDLAM2 weights behind the MPG login. `physhmr` then needs the GVHMR and TRAM output.
-- Borderline readings to challenge: `wham` (far planted share gain on one scene with higher jitter; a far-players-only complement was not tested), `contourcraft` (the distance measure punishes any free drape; a hero-clip mode with a distance clamp is untried), `wasb-sbdt` (scaled tiles on scene 722, where the own chain finds a third of the frames), `rfdetr-seg` (masks barely move the colour measure), `pmndrs-postprocessing-n8ao` (speed against edge quality).
+- `soccertrack-v2` follow-ups named in its record: a fitted camera for stitched panoramas, a kit-colour step without a fixed palette, a second match (M7 or M9).
+- Borderline readings to challenge: `soccertrack-v2` (COMPLEMENT means standing yardstick, the weak scores come from the stand-in camera and the palette, not from detection); `wham` (far planted share gain on one scene with higher jitter; a far-players-only complement was not tested), `contourcraft` (the distance measure punishes any free drape; a hero-clip mode with a distance clamp is untried), `wasb-sbdt` (scaled tiles on scene 722, where the own chain finds a third of the frames), `rfdetr-seg` (masks barely move the colour measure), `pmndrs-postprocessing-n8ao` (speed against edge quality).
 - Weaknesses of the evidence: ball counts and jersey truth are one reader's eye check; `flux2-klein` and `qwen-image-edit` scores are own ratings, the paid judge did not run; the super-resolution trio ran on scene 705 with the 3B model only; IC-Light ran without a cut-out; `fidelity_*.py` renders were not run for the body candidates.
 
 ## Licence ledger (winners only)
