@@ -402,9 +402,9 @@ its own browser (`playwright install chromium`) and the graphics of the machine.
   many false hits. Two scenes with 18 players each: differences of one to two points are noise, and the ranking
   applies only to the panorama; measure again with the individual cameras.
 - Library evaluation, feature 029: results in `specs/029-library-evaluation/summary.md` (register, one record per candidate, decision table).
-  55 external libraries, models and tools were measured against the own code first; licence was recorded, not a filter. Result: three r187,
-  an optional Poly Haven HDRI, glTF-Transform and a Spark splat stadium are worth a follow-up feature; SoccerTrack v2 is the standing external
-  benchmark; everything else stays own. `detector_bench.py measure --tracker NAME` scores another tracker (ByteTrack, BoT-SORT, OC-SORT) by the
+  58 candidates were tracked; earlier detector measurements are reused, and licence is recorded, not a filter. One measured
+  COMPLEMENT remains (Spark splat stadium); three r187, Poly Haven HDRI, glTF-Transform and SoccerTrack v2 stay KEEP OWN under the registered
+  criteria. `detector_bench.py measure --tracker NAME` scores another tracker (ByteTrack, BoT-SORT, OC-SORT) by the
   same numbers. Nothing was added to the project dependencies.
 - Check licences before passing anything on: Ultralytics YOLO (people and ball, `veo_detect.py`, `veo_ball.py`)
   is under AGPL-3.0; anyone who passes the tool on or offers it as a service must disclose the source code.

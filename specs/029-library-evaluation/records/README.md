@@ -18,3 +18,6 @@ checkpoint hashes go into the record's `## Candidate` section.
 | Earlier detector and tracker numbers | `README.md`, section "Detector comparison" (2026-11-28, scenes 705 and 722, noise one to two points) |
 
 Spending limit for rented cards or paid services (group C): none approved. Nothing is spent until the owner sets one here.
+
+When no spending limit is approved, keep a blocker record for every group C candidate. Each record names the blocker and the specific
+condition that would unblock it; do not treat the territory restriction on `hunyuan-video` as a reason to omit its measurement.

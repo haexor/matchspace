@@ -193,9 +193,10 @@ dependency count and the licence column, and the licence ledger lists every winn
 - **FR-006**: Every evaluation record MUST state: what was measured, on which scenes and players, own result against candidate result,
   the pinned candidate version, the effort of migrating (files changed, tests to adapt) and the dependency cost (packages added, size,
   memory), and a decision (adopt, complement, keep own) with the reason.
-- **FR-007**: A decision for "adopt" or "complement" MUST require a measured improvement over the own code that exceeds the register's
-  threshold and a migration cost the record judges worth it. When the own code is equal or better, or the difference is within noise,
-  the decision MUST be "keep own".
+- **FR-007**: An ADOPT decision MUST require a measured improvement over the own code that exceeds the register's threshold and a migration
+  cost the record judges worth it. A COMPLEMENT decision MUST require either that improvement or a measured capability absent from the own
+  code that is worth its migration cost. A benchmark that only reports results is not such a capability. When the own code is equal or
+  better, or the difference is within noise, the decision MUST be KEEP OWN.
 - **FR-008**: A candidate that cannot be run MUST get a record with the reason and what was tried, never a silent omission.
 - **FR-009**: Veo data, provider data or other metadata MUST NOT serve as ground truth in any measurement; where used, it is a second
   opinion and the record says so.

@@ -6,18 +6,22 @@ candidate: `records/<id>.md`. Measurements ran on two scenes (705, 722) unless a
 loaded machine, so its timings are orders of magnitude only; frame time and the group B runs were taken on the free card under
 a shared lock. Licence was not a filter (FR-003).
 
-**Result: 55 candidates registered. Measured and decided: 2 ADOPT, 3 COMPLEMENT, 36 KEEP OWN. Not runnable: 6. Blocked on an owner step or an
-external file: 2 (sam3-masks, physhmr). Group C: 6, awaiting budget.**
-Every candidate that could be run against our own code is a tie or a loss except the four above. No dependency has been added to the project by this feature.
-No dependency has been added to the project by this feature.
+**Result: 58 candidates registered. Measured and decided: 0 ADOPT, 1 COMPLEMENT, 42 KEEP OWN. Not runnable: 6. Blocked on an owner step or an
+external file: 2 (sam3-masks, physhmr). Group C: 6, awaiting budget. TVCalib is measuring because its available results do not match the
+registered class C metric.**
+No dependency has been added to the project by this feature. The single COMPLEMENT is the Spark feasibility result, a measured capability
+absent from the viewer; all other measured candidates remain KEEP OWN under their registered thresholds.
 
 ## Decision table
 
 | id | own component | decision | evidence | deps added if adopted | licence | state |
 |---|---|---|---|---|---|---|
-| three-r187 | web viewer on three 0.170 | ADOPT | 575 tests pass, 1 shader patch + 3 API fixes; pixels shift by mean 0.3-0.5/255; frame time on the card 13.46 → 13.26 ms (-1.5 %, 35 and 25 windows) | 0 (version bump) | MIT | decided |
-| polyhaven-hdri | current sky/environment light | ADOPT (option per scene) | figure colour ΔE to video 17.92 → 13.56 (shirt 12.20 → 9.70, shorts 24.25 → 15.12), one scene, one moment | 0 (one CC0 asset, 38 lines) | CC0 | decided |
-| gltf-transform | shipped GLBs | COMPLEMENT | meshopt: figure GLBs 42.77 → 25.29 MB (-40.9 %), renders at noise floor after a 34-line de-interleave on load | 1 dev tool | MIT (meshoptimizer MIT, ktx-tools Apache-2.0) | decided |
+| yolo26 | person detection | KEEP OWN | coverage and switches improve, but purity drops 2 points on scene 722, beyond class P's allowance | isolated model environment | AGPL-3.0 weights | decided |
+| sahi-tiles | person detection | KEEP OWN | identity switches 7→1 and 7→2; class P passes, but inference is 7× slower | isolated environment | SAHI MIT; YOLO weights AGPL-3.0 | decided |
+| rfdetr-detection | person detection | KEEP OWN | fewer switches, but more tracks per player and an extra model environment | isolated model environment | Apache-2.0 | decided |
+| three-r187 | web viewer on three 0.170 | KEEP OWN | frame time 13.46→13.26 ms is within run spread; small shading change was not judged better; Spark is future work | version bump | MIT | decided |
+| polyhaven-hdri | current sky/environment light | KEEP OWN | figure colour ΔE 17.92→13.56 on one scene and one moment; class R requires two scenes and passing viewer tests | one CC0 asset, 38 lines | CC0 | decided |
+| gltf-transform | shipped GLBs | KEEP OWN | meshopt shrinks GLBs 42.77→25.29 MB, but the working route adds 59 lines and a build step, contrary to class S | 1 dev tool | MIT (meshoptimizer MIT, ktx-tools Apache-2.0) | decided |
 | spark-splat-stadium | `stadium.js` | COMPLEMENT | renders with correct depth next to our stadium, but only on three ≥ 0.180; no multi-view capture to train a splat | 1 (needs three-r187) | MIT | decided |
 | pmndrs-postprocessing-n8ao | GTAO/SMAA composer | KEEP OWN | AO half drops in (−20/+10 lines) but loses MSAA edges (4.2 % pixels > 8 levels); AA half needs a composer rewrite; frame time 10.30 vs 13.46 ms (-23.5 %), of which about 7 points are the dropped MSAA target; trade-off call, not a frame-time loss | 2 | Zlib; n8ao file CC0, package.json ISC | decided |
 | export-frame-clock | `viewer_shot.py --clip` | KEEP OWN | no route gives identical frames; own differs ≤ 1 level on ~1 % pixels, fake clock up to 252, mediabunny up to 123 | 0-1 | mediabunny MPL-2.0 | decided |
@@ -25,7 +29,7 @@ No dependency has been added to the project by this feature.
 | gta-link | `identity_link.py` | KEEP OWN | wrongly assigned time 5.1-5.4 vs 4.2 % (705), 14.9-18.6 vs 11.2 % (722); merges up to 3.2 % across teams | torch + OSNet | MIT | decided |
 | pitch-space-nms | `detector_fusion.py` | KEEP OWN | within noise at 0.3/0.6/1.0 m on stored boxes; real SynLoc form needs raw detector output | 0 | n/a (method) | decided |
 | roboflow-sports-team | `veo_colors.py` team assignment | KEEP OWN | SigLIP 87.2/94.1 % vs own 88.9/91.4 %; 2 of 20 runs collapse to 51-58 %; no referee class; 71 packages, 813 MB | 71 | MIT (SigLIP Apache-2.0, not re-read) | decided |
-| tvcalib | `veo_camera.py`, `line_check.py` | KEEP OWN | no usable camera: median error 23-33 m vs own 0.41 m (383 spots) | torch stack | MIT code; submodule/checkpoint licence unstated | decided |
+| tvcalib | `veo_camera.py`, `line_check.py` | PENDING | existing Euclidean medians use different in-view spots and do not report the registered per-lens depth/across medians | torch stack | MIT code; submodule/checkpoint licence unstated | measuring |
 | pnlcalib | `veo_camera.py`, `line_check.py` | KEEP OWN | 3-6 of 40 views solve; best 0.75 m (own 0.32 m), unstable 0.75-6.6 m | torch stack | GPL-2.0+ code, CC BY 4.0 weights | decided |
 | kloppy | `convert_metrica.py` | KEEP OWN | positions equal within 1 cm on 3.28 M samples; saves ~35 lines for 13 packages / 510 MB | 13 | BSD-3 | decided |
 | databallpy | `game_analysis.py`, `player_rating.py` | KEEP OWN | distance −0.11 %; max acceleration 0/23 match (3-7.5× ours); numpy pin conflict | many | MIT | decided |
@@ -41,7 +45,7 @@ No dependency has been added to the project by this feature.
 | synloc-keypoint | box foot point in `track_players.py` | NOT RUNNABLE | models only after registration at research.spiideo.com; stand-in (hip keypoint + height prior) beats box point in 3 of 4 cases but is 1.41 m vs 0.35 m own on scene 722 lens 1, so class C fails; not the real model | 0 | Spiideo/mmpose Apache-2.0, data and weight terms unread | not runnable |
 | wasb-sbdt | `veo_ball.py` | KEEP OWN | alone worse than own chain; as gap filler adds +10 (705) / +45 (722) frames of which 25-56 % show the ball vs own 48 of 48; hurts 705 in every setting; one-reader eye check, no `ball_eval` reference | 0 beyond torch | code MIT, weight and data terms unknown | decided |
 | parseq-jersey | `jersey_reader.py` | KEEP OWN | crop level 20 % correct / 4.9 % wrong vs own 65 % / 3.7 %; per player 10 of 11 correct (1 wrong) vs 14 of 14; truth read by eye, own net partly trained on these scenes | torch | Apache-2.0 | decided |
-| soccertrack-v2 | whole own tracking chain | COMPLEMENT (external benchmark, class F) | one validation match, 4 min: players covered 92.0 %, but IDF1 0.253, 23.5 own tracks per player (Veo scenes about 2.1), team right 46.9 % (chance 50 %), 0 of 2 goalkeepers; causes are a stand-in camera for the stitched panorama (1.9 m median leave-one-out) and the fixed hue palette against pale kits; ground position not scoreable (reference off by 5.4 m); one match is a thin basis | 0 (data CC BY 4.0, gated) | data CC BY 4.0, code MIT | decided |
+| soccertrack-v2 | whole own tracking chain | KEEP OWN | one validation match gives an external comparison, not a measured improvement over the own chain; IDF1 0.253, 23.5 tracks/player, team right 46.9 %, 0 of 2 goalkeepers | 0 (data CC BY 4.0, gated) | data CC BY 4.0, code MIT | decided |
 | human3r | `veo_body.py` | KEEP OWN | no group improves: 705 far planted jog 0.194 → 0.161, near 0.353 → 0.276; no person in 34 % of far crops; peak 4.96 GiB | torch stack | CC BY-NC-SA 4.0 (CUT3R) + NAVER non-commercial, needs SMPL-X | decided |
 | wham | `veo_body.py` | KEEP OWN | far planted jog 705 0.194 → 0.314 (64 % of gap) but tie on nah (0.339 → 0.341) and worse jitter and planted share on near players; far-only variant not tested | torch stack | MIT code, SMPL, AGPL YOLOv8 weights bundled | decided |
 | tram | `veo_body.py` | NOT RUNNABLE | VIMO checkpoint behind Google sign-in; nothing measured | torch stack | MIT code, SMPL | not runnable |
@@ -78,7 +82,7 @@ Candidate parameters for the trackers were picked on the same two scenes, which 
 | wan-vace | fidelity of the rendered clip | C | Apache-2.0 | blocked: awaiting budget |
 | ltx-control | fidelity of the rendered clip | C | free under USD 10M revenue | blocked: awaiting budget |
 | light-a-video | tools/light_grade.py | C | Apache-2.0 code on IC-Light and a video backbone | blocked: awaiting budget |
-| hunyuan-video | fidelity of the rendered clip | C | licence excludes EU, UK and South Korea | blocked: awaiting budget |
+| hunyuan-video | fidelity of the rendered clip | C | licence excludes EU, UK and South Korea; recorded, not a filter | blocked: awaiting budget |
 | seedvr2-hosted | tools/looks_eval.py, hero clips | C | Apache-2.0 | blocked: awaiting budget |
 
 Decision for each: pending. Group C needs an approved spending limit (`records/README.md`) and a fixed clip set (T053); nothing has been spent.
@@ -102,13 +106,14 @@ ranking to the panorama for the same reason.
 
 ## Open and provisional
 
-- `polyhaven-hdri` is one scene and one moment: confirm on more before it becomes the default; the choice of image matters (`belfast_open_field` only reaches 16.43).
+- `polyhaven-hdri` remains KEEP OWN because its one-scene, one-moment result does not meet the two-scene gate or document all viewer tests; the choice of image matters (`belfast_open_field` only reaches 16.43).
+- `tvcalib` remains measuring until its depth and across medians use the same in-view spots for candidate and own camera on both lenses.
 - `spark-splat-stadium` depends on `three-r187`.
 - Not testable on stored detections: the SynLoc form of pitch-space NMS (needs raw detector output and the SynLoc models).
 - Owner steps that unblock a measurement: accept the SAM licence for the Hugging Face account on this machine (`sam3-masks`, about 1 h), register at research.spiideo.com for the SynLoc models (`synloc-keypoint`).
 - Google Drive quota: `gvhmr`, `prompthmr`, `tram` weights can be retried later or downloaded in a browser; PromptHMR also needs the BEDLAM2 weights behind the MPG login. `physhmr` then needs the GVHMR and TRAM output.
 - `soccertrack-v2` follow-ups named in its record: a fitted camera for stitched panoramas, a kit-colour step without a fixed palette, a second match (M7 or M9).
-- Borderline readings to challenge: `soccertrack-v2` (COMPLEMENT means standing yardstick, the weak scores come from the stand-in camera and the palette, not from detection); `wham` (far planted share gain on one scene with higher jitter; a far-players-only complement was not tested), `contourcraft` (the distance measure punishes any free drape; a hero-clip mode with a distance clamp is untried), `wasb-sbdt` (scaled tiles on scene 722, where the own chain finds a third of the frames), `rfdetr-seg` (masks barely move the colour measure), `pmndrs-postprocessing-n8ao` (speed against edge quality).
+- Borderline readings to challenge: `soccertrack-v2` (external benchmark only; it does not qualify as a COMPLEMENT under FR-007); `wham` (far planted share gain on one scene with higher jitter; a far-players-only complement was not tested), `contourcraft` (the distance measure punishes any free drape; a hero-clip mode with a distance clamp is untried), `wasb-sbdt` (scaled tiles on scene 722, where the own chain finds a third of the frames), `rfdetr-seg` (masks barely move the colour measure), `pmndrs-postprocessing-n8ao` (speed against edge quality).
 - Weaknesses of the evidence: ball counts and jersey truth are one reader's eye check; `flux2-klein` and `qwen-image-edit` scores are own ratings, the paid judge did not run; the super-resolution trio ran on scene 705 with the 3B model only; IC-Light ran without a cut-out; `fidelity_*.py` renders were not run for the body candidates.
 
 ## Licence ledger (winners only)
@@ -117,15 +122,12 @@ Licences below were read from licence files by the evaluators; nothing here forb
 
 | winner | licence | what to do | cost |
 |---|---|---|---|
-| three 0.187 | MIT | keep notice | none |
-| @gltf-transform, meshoptimizer | MIT; ktx-tools Apache-2.0 | keep notices | none |
 | Spark 2.4.0 | MIT | keep notice | none |
-| Poly Haven HDRI | CC0 (licence page; the download has no LICENSE file) | none; note the source | none |
 
 Re-read the licence files of every winner again before an adoption feature merges (T057).
 
 ## Dependency count
 
 - Today: `web/package.json` has 21 dependencies and 6 devDependencies; `requirements-test.txt` pins 6 entries; each tool environment of the README comes on top.
-- After adopting every winner: +1 devDependency (gltf-transform CLI), +1 dependency if Spark is taken up; three is a version bump; the HDRI is an asset. So at most 29 npm entries, 0 new Python packages.
+- After adopting the sole measured COMPLEMENT, Spark: +1 dependency if it is taken up. No project dependency is added by this evaluation.
 - Candidates tested and rejected would have added: 2 + ~29 (trackers), 71 (team assignment), 13 (kloppy), 9 (coal), plus torch environments for the calibration and body candidates.

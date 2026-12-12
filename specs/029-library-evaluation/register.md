@@ -11,8 +11,9 @@ two scenes. Ties are KEEP OWN.
 ## Threshold classes
 
 - **P** perception (tracking, identity, ball, jersey, team): coverage and purity at least +3 points on both scenes, or at least 30 %
-  fewer identity switches, and no other of these measures worse by more than 1 point. For jersey numbers: correct numbers at least +5
-  points with wrong numbers not higher.
+  fewer identity switches, and no other of these measures worse by more than 1 point. For team assignment, accuracy must improve by at
+  least 3 points on both scenes, with goalkeeper and referee handling no worse. For jersey numbers: correct numbers at least +5 points
+  with wrong numbers not higher.
 - **C** calibration and ground position: median ground-position error (`tools/line_check.py`, depth and across) at least 20 % lower
   than the own value, on both lenses.
 - **M** masks and textures: colour deviation on held-out frames (`tools/looks_eval.py`) at least 10 % lower, or equal with fewer own
@@ -29,13 +30,16 @@ two scenes. Ties are KEEP OWN.
   game, or at least +10 % judge score at no more than 1.5 times the cost; invented detail flagged and counts against.
 - **X** hero clips (rented card): the owner prefers it in a side-by-side viewing and the fidelity measures are not worse; cost and run
   time per clip are recorded for the decision.
-- **F** feasibility or benchmark role: it runs on our data and yields a result worth a follow-up feature (or becomes the standing
-  external benchmark); otherwise keep own / not runnable.
+- **F** feasibility: a measured capability absent from the own code may qualify as a COMPLEMENT if its migration cost is worth the gain;
+  a benchmark that only reports results does not. Otherwise KEEP OWN or NOT RUNNABLE.
 
 ## Register
 
 | id | area | own | baseline | measure | threshold | group | licence | licence_cost | state |
 |---|---|---|---|---|---|---|---|---|---|
+| yolo26 | detection | tools/detector_bench.py, README.md “Detector comparison” (2026-11-28) | scenes 705 and 722; thresholds 0.3; YOLO26m and YOLO26x | coverage, purity, identity switches; untried variants only | P | A | Ultralytics AGPL-3.0 weights | none | decided |
+| sahi-tiles | detection | tools/detector_bench.py, README.md “Detector comparison” (2026-11-28) | scenes 705 and 722; SAHI + YOLO11m | coverage, purity, identity switches and run time; untried tile settings only | P | A | Apache-2.0 code; YOLO weights AGPL-3.0 | none | decided |
+| rfdetr-detection | detection | tools/detector_bench.py, README.md “Detector comparison” (2026-11-28) | scenes 705 and 722; RF-DETR tiled and whole-lens, sizes tested there | coverage, purity, identity switches and tracks per player; untried variants only | P | A | Apache-2.0 code and weights | none | decided |
 | kloppy | data | tools/convert_metrica.py | Metrica sample (`data/raw/metrica/`) | positions, frame rate, frame, gaps vs own conversion; adapter feasibility | S | A | BSD-3 | none | decided |
 | databallpy | data | tools/game_analysis.py, tools/player_rating.py | scene folders of scenes 705, 722 | per-player distance, speed, acceleration vs own; behaviour on noisy paths | S | A | MIT | none | decided |
 | floodlight | data | tools/game_analysis.py, tools/player_rating.py | scene folders of scenes 705, 722 | same measures as databallpy | S | A | MIT | none | decided |
@@ -44,7 +48,7 @@ two scenes. Ties are KEEP OWN.
 | gta-link | identity | tools/identity_link.py | `tools/jersey_eval.py` reference metrics, scenes 705, 722 | identities per person, wrongly assigned time, switches at least 1 s | P | A | MIT | none | decided |
 | pitch-space-nms | tracking | tools/detector_fusion.py | `detector_bench.py measure`, scenes 705, 722 | coverage, purity, switches with suppression in metres on the ground plane | P | A | idea only (SynLoc rank 3); reference code has no licence file | none | decided |
 | roboflow-sports-team | tracking | tools/team_detect.py | stored player crops of scenes 705, 722 with known teams | team accuracy, goalkeeper and referee handling | P | A | MIT | none | decided |
-| tvcalib | calibration | tools/veo_camera.py, tools/line_check.py | stored background images of the panorama lenses | ground-position error by `line_check.py` | C | A | MIT | none | decided |
+| tvcalib | calibration | tools/veo_camera.py, tools/line_check.py | stored background images of the panorama lenses | depth and across medians on the same spots, per lens | C | A | MIT | none | measuring |
 | pnlcalib | calibration | tools/veo_camera.py, tools/line_check.py | stored background images of the panorama lenses | ground-position error by `line_check.py` | C | A | GPL-2.0+ code (API: NOASSERTION), weights CC BY 4.0 | unknown: copyleft, would run as separate process; no purchase route known | decided |
 | anny | body | tools/body_build.py, tools/body_girth.py, tools/template_build.py | stature and limb lengths of youth players from stored poses | stature, limb lengths, silhouette fit vs template reshaping | B | A | Apache-2.0 (smplx topology is an optional download, non-commercial) | none | decided |
 | mhr-glb-export | body | own GLB export of the figure | one MHR body | joint names, skinning, size, loads in viewer | S | A | Apache-2.0 | none | decided |
@@ -53,7 +57,7 @@ two scenes. Ties are KEEP OWN.
 | three-r187 | rendering | web viewer on three 0.170.0 (WebGLRenderer) | viewer tests, images of fixed scene times | tests pass, visible changes, files with `onBeforeCompile` needing change | R | A | MIT | none | decided |
 | pmndrs-postprocessing-n8ao | rendering | web/app/lib/scene/postfx.ts | same images as three-r187 | ambient occlusion and edge quality, lines replaced | R | A | permissive (Zlib/MIT, verify) | none | decided |
 | gltf-transform | rendering | shipped GLB and texture atlases (`web/models/`) | sizes and load check | size before and after, loads in viewer | S | A | MIT | none | decided |
-| polyhaven-hdri | rendering | current sky and environment lighting | one scene, images side by side | match to the video lighting (fidelity colour measure) | R | A | CC0 | none | decided |
+| polyhaven-hdri | rendering | current sky and environment lighting | at least two scenes, images side by side | match to the video lighting (fidelity colour measure); all viewer tests pass | R | A | CC0 | none | decided |
 | export-frame-clock | export | tools/viewer_shot.py --clip | one short clip | determinism of two runs, speed, codec availability (FFmpeg route, mediabunny route) | E | A | FFmpeg LGPL/GPL by build, mediabunny MPL-2.0 | none | decided |
 | spark-splat-stadium | rendering | web/app/lib/scene/stadium.js | one splat in a throwaway page | feasibility next to the stadium | F | A | MIT | none | decided |
 | colour-science | image | tools/looks_calibrate.py, tools/skin_video.py | a set of colours (Lab, CIEDE2000) | same values within 0.01 dE, lines replaced | S | A | BSD-3 | none | decided |
@@ -89,5 +93,5 @@ two scenes. Ties are KEEP OWN.
 | wan-vace | hero-clip | fidelity of the rendered clip | fixed clip set | same | X | C | Apache-2.0 | rented card cost per clip | blocked: awaiting budget |
 | ltx-control | hero-clip | fidelity of the rendered clip | fixed clip set | same | X | C | free under USD 10M revenue | none now; paid above revenue limit | blocked: awaiting budget |
 | light-a-video | hero-clip | tools/light_grade.py | fixed clip set | relighting consistency over time | X | C | Apache-2.0 code on IC-Light and a video backbone | licences of the parts apply | blocked: awaiting budget |
-| hunyuan-video | hero-clip | fidelity of the rendered clip | fixed clip set | same | X | C | licence excludes EU, UK and South Korea | cannot be licensed for our territory; measured for reference only | blocked: awaiting budget |
+| hunyuan-video | hero-clip | fidelity of the rendered clip | fixed clip set | same | X | C | licence excludes EU, UK and South Korea | unknown; territory restriction recorded, not an evaluation filter | blocked: awaiting budget |
 | seedvr2-hosted | image-ai | tools/looks_eval.py, hero clips | fixed clip set | restoration quality, cost per clip | X | C | Apache-2.0 | hosted price per megapixel | blocked: awaiting budget |

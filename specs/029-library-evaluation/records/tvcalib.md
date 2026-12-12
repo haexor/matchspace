@@ -94,11 +94,11 @@ own lens model would still be needed to make the input views, so `tools/veo_came
 
 ## Decision
 
-KEEP OWN: no setting comes near the class C threshold. 40 virtual views, two pitch sizes: no image under 1 m, one under 5 m
-(3.2 m with an implausible 99 m high camera), median 23 to 33 m; returned cameras are 17 to 342 m away and up to 113 m high against 37 m
-and 5.5 m; the lowest-loss pick is 14 to 17 m off; raw lens images: 9.7 to 31 m on lens 1, NaN with lens distortion on lens 0. The
-library's strength (lens distortion k1, k2) does not cover this lens (rational distortion with k1 about 0.8, vertical compression below
-row 608). Not blocked: it runs on CPU.
+BLOCKED: the existing table uses Euclidean medians on spots visible in each candidate view, while class C requires depth and across medians
+on matching spots for both the candidate and own camera, separately for both lenses. These results cannot establish the registered
+threshold. Re-run the comparison with the same in-view spots and report both components per lens before deciding; the current large errors
+and implausible camera positions remain diagnostic evidence, not a class C verdict. The library runs on CPU, so this is a measurement gap,
+not an access or hardware blocker.
 
 ## Licence
 

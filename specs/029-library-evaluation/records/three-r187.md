@@ -116,10 +116,9 @@ Both are above 60 fps with no cap (75 fps). Visually the four builds' same frame
 
 ## Decision
 
-ADOPT: the upgrade costs one adapted shader patch and three typed API fixes with all 575 tests passing and a small, uniform shading
-change (mean 0.3-0.5 of 255), the frame time on the NVIDIA card is unchanged (13.26 ms against 13.46 ms mean, -1.5 % with 5 and 7 runs,
-spread 0.15-0.21 ms; the register limit is +10 %), and it unlocks Spark. The frame-time measurement does not change the verdict; it removes
-the proviso of the earlier version (a slower frame time would have turned this into KEEP OWN, and it is not slower).
+KEEP OWN: the registered class R gate requires a quality gain judged better by the owner or maintenance saved. The measured frame-time
+difference is within run-to-run spread, and the small shading change was not judged better; unlocking Spark is a future conditional
+benefit, not a measured improvement in this evaluation. Reassess in a follow-up if the maintenance saving or Spark integration is measured.
 
 ## Licence
 

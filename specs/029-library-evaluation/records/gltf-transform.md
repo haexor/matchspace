@@ -86,10 +86,11 @@ Findings behind the failures:
 
 ## Decision
 
-COMPLEMENT: meshopt in filter mode cuts the six figure files from 42.77 MB to 25.29 MB (-40.9 %) and the template renders at the noise floor
-once vertex buffers are de-interleaved on load, so it is worth a follow-up feature; the default quantizing route, gltfpack and KTX2 on the
-template do not load without further code changes, and KTX2 gives no file saving (webp is smaller), only GPU memory (75.5 to 12.6 MB per
-template, estimated).
+KEEP OWN: meshopt in filter mode cuts the six figure files from 42.77 MB to 25.29 MB (-40.9 %), but class S requires equivalent output
+with fewer own lines or removed special cases. The working route adds 59 lines across five files and a build step, so it does not meet
+the registered rule. Reassess if a size-saving criterion is approved before a future evaluation; the default quantizing route, gltfpack
+and KTX2 on the template do not load without further code changes, and KTX2 gives no file saving (webp is smaller), only GPU memory
+(75.5 to 12.6 MB per template, estimated).
 
 ## Licence
 

@@ -144,7 +144,7 @@ def external_tracker(candidate, algorithm, **params):
                    for f, fr in enumerate(rows)] for li, lens in enumerate(("left", "right"))]
         with tempfile.TemporaryDirectory() as tmp:
             src, dst = Path(tmp, "in.json"), Path(tmp, "out.json")
-            src.write_text(_json.dumps({"fps": det["fps"], "lenses": lenses}))
+            atomic_write.write_text(src, _json.dumps({"fps": det["fps"], "lenses": lenses}))
             subprocess.run([str(python), "-W", "ignore", "-c", TRACKER_RUNNER, algorithm, _json.dumps(params), str(src), str(dst)],
                            check=True, env={**os.environ, "CUDA_VISIBLE_DEVICES": ""})
             found = _json.loads(dst.read_text())

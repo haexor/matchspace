@@ -50,7 +50,13 @@ Not measured. If it ever won, the cost would be that of WHAM's (a second environ
 NOT RUNNABLE. Blocker: the TRAM/VIMO checkpoint `vimo_checkpoint.pth.tar` is on a Google Drive file that now requires a Google sign-in (HTTP 302
 to `accounts.google.com/ServiceLogin`; gdown: "Cannot retrieve the public link of the file"). The SMPL neutral model is available and would have
 been sufficient. To finish: the owner (or the TRAM authors, issue tracker of the repository) provides `vimo_checkpoint.pth.tar`; then the same harness as for
-WHAM applies (`data/work/eval/wham/`), about two hours of work. No statement about better or worse than the own pipeline is made.
+  WHAM applies (`data/work/eval/wham/`), about two hours of work. No statement about better or worse than the own pipeline is made.
+
+## Reconstructing the local harness
+
+No TRAM-specific runner was created because the required checkpoint could not be obtained. If it becomes available, create an isolated
+environment under `data/work/eval/tram/`, adapt the path-derived player-box input and SMPL-to-MHR70 output conversion from the WHAM
+evaluation harness under `data/work/eval/wham/`, and run the existing `motion_report.py` and fidelity measures named in this record.
 
 ## Licence
 
