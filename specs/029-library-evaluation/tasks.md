@@ -125,26 +125,26 @@ description: "Task list for feature 029 library evaluation"
 
 ### Perception
 
-- [ ] T039 [P] [US3] `sam3-masks` and `rfdetr-seg` against `tools/person_masks.py` with `tools/looks_eval.py measure --masks` and the fidelity mask matching; records in `records/sam3-masks.md`, `records/rfdetr-seg.md`
-- [ ] T040 [P] [US3] `synloc-keypoint`: pelvis and ground-point keypoints as foot point on scenes 705 and 722 against box foot points, scored with `tools/line_check.py` (depth and across errors); record in `records/synloc-keypoint.md`
-- [ ] T041 [P] [US3] `wasb-sbdt` as ball candidate generator through `tools/detector_bench.py ball-merge` and `tools/ball_eval.py`; record in `records/wasb-sbdt.md`
-- [ ] T042 [P] [US3] `parseq-jersey` recogniser against `tools/jersey_reader.py` with `tools/jersey_eval.py`; record in `records/parseq-jersey.md`
-- [ ] T043 [P] [US3] `soccertrack-v2` as external benchmark: run the own detection and tracking on its panorama video and score identity, team and role with its ground truth (noting its grid quantisation and interpolated ball); record in `records/soccertrack-v2.md`
-- [ ] T044 [US3] Frame time on the card (`tools/viewer_shot.py --prime --headed --no-vsync --windows 5`, as in the laptop notes): baseline viewer, `three-r187` and `pmndrs-postprocessing-n8ao` in a recreated throwaway worktree; fill the frame-time rows in `records/three-r187.md`, `records/pmndrs-postprocessing-n8ao.md`
-- [ ] T045 [P] [US3] `tvcalib` and `pnlcalib` on the card if T022 or T023 were blocked; update their records
+- [ ] T039 [P] [US3] `sam3-masks` and `rfdetr-seg` against `tools/person_masks.py` with `tools/looks_eval.py measure --masks` and the fidelity mask matching; records in `records/sam3-masks.md`, `records/rfdetr-seg.md` (open: sam3-masks awaits Hugging Face access (rfdetr-seg done))
+- [X] T040 [P] [US3] `synloc-keypoint`: pelvis and ground-point keypoints as foot point on scenes 705 and 722 against box foot points, scored with `tools/line_check.py` (depth and across errors); record in `records/synloc-keypoint.md`
+- [X] T041 [P] [US3] `wasb-sbdt` as ball candidate generator through `tools/detector_bench.py ball-merge` and `tools/ball_eval.py`; record in `records/wasb-sbdt.md`
+- [X] T042 [P] [US3] `parseq-jersey` recogniser against `tools/jersey_reader.py` with `tools/jersey_eval.py`; record in `records/parseq-jersey.md`
+- [ ] T043 [P] [US3] `soccertrack-v2` as external benchmark: run the own detection and tracking on its panorama video and score identity, team and role with its ground truth (noting its grid quantisation and interpolated ball); record in `records/soccertrack-v2.md` (open: soccertrack-v2 awaits dataset terms acceptance)
+- [X] T044 [US3] Frame time on the card (`tools/viewer_shot.py --prime --headed --no-vsync --windows 5`, as in the laptop notes): baseline viewer, `three-r187` and `pmndrs-postprocessing-n8ao` in a recreated throwaway worktree; fill the frame-time rows in `records/three-r187.md`, `records/pmndrs-postprocessing-n8ao.md`
+- [X] T045 [P] [US3] `tvcalib` and `pnlcalib` on the card if T022 or T023 were blocked; update their records
 
 ### Body and motion
 
-- [ ] T046 [P] [US3] World-grounded pose alternatives `human3r`, `wham`, `tram`, `gvhmr`, `prompthmr`, `sapiens2` on the same close and far players as the SAM 3D Body pipeline; measure with `tools/motion_report.py` (joint-range violations, contact slip, planted share), `tools/fidelity_*.py`, split by player distance; one record each in `records/<id>.md`
-- [ ] T047 [P] [US3] Motion refinement `cleanmdm`, `physhmr`, `protomotions` against `tools/foot_planting.py`, `foot_pose.py`, `gait_*.py` on the scenes the 027 and 028 reports use (`tools/gait_report.py`, `tools/nature_report.py`); one record each
-- [ ] T048 [P] [US3] Cloth `contourcraft` and `newton-cloth` against `tools/template_cloth.py` and the browser cloth on `web/app/lib/scene/cloth/` using the cloth report (`cloth-report-run.ts`); one record each
+- [X] T046 [P] [US3] World-grounded pose alternatives `human3r`, `wham`, `tram`, `gvhmr`, `prompthmr`, `sapiens2` on the same close and far players as the SAM 3D Body pipeline; measure with `tools/motion_report.py` (joint-range violations, contact slip, planted share), `tools/fidelity_*.py`, split by player distance; one record each in `records/<id>.md`
+- [ ] T047 [P] [US3] Motion refinement `cleanmdm`, `physhmr`, `protomotions` against `tools/foot_planting.py`, `foot_pose.py`, `gait_*.py` on the scenes the 027 and 028 reports use (`tools/gait_report.py`, `tools/nature_report.py`); one record each (open: physhmr needs GVHMR and TRAM output (cleanmdm, protomotions done))
+- [X] T048 [P] [US3] Cloth `contourcraft` and `newton-cloth` against `tools/template_cloth.py` and the browser cloth on `web/app/lib/scene/cloth/` using the cloth report (`cloth-report-run.ts`); one record each
 
 ### Image AI
 
-- [ ] T049 [P] [US3] `qwen-image-edit` and `flux2-klein` in `tools/photo_ai_bench.py` (`prepare`, `run`, `judge`, `costs`) on the existing cases against the present winner; records with quality and cost per game; flag invented detail separately
-- [ ] T050 [P] [US3] `seedvr2`, `real-esrgan`, `basicvsr` on far crops with `tools/looks_eval.py` held-out frame measure; records; flag invented detail
-- [ ] T051 [P] [US3] `ic-light`, `marigold-iid`, `diffusionlight` against `tools/light_estimate.py` and `tools/light_grade.py` with the fidelity colour measure (`tools/fidelity_measure.py`); records
-- [ ] T052 [P] [US3] `insightface-id`, `codeformer`, `supir` as measured comparisons against the `tools/face_*.py` results (identity kept, invented features, cost); records; note the privacy side (faces of minors) in each
+- [X] T049 [P] [US3] `qwen-image-edit` and `flux2-klein` in `tools/photo_ai_bench.py` (`prepare`, `run`, `judge`, `costs`) on the existing cases against the present winner; records with quality and cost per game; flag invented detail separately
+- [X] T050 [P] [US3] `seedvr2`, `real-esrgan`, `basicvsr` on far crops with `tools/looks_eval.py` held-out frame measure; records; flag invented detail
+- [X] T051 [P] [US3] `ic-light`, `marigold-iid`, `diffusionlight` against `tools/light_estimate.py` and `tools/light_grade.py` with the fidelity colour measure (`tools/fidelity_measure.py`); records
+- [X] T052 [P] [US3] `insightface-id`, `codeformer`, `supir` as measured comparisons against the `tools/face_*.py` results (identity kept, invented features, cost); records; note the privacy side (faces of minors) in each
 
 **Checkpoint**: group B decided, blocked or not runnable with reasons.
 
@@ -163,7 +163,7 @@ description: "Task list for feature 029 library evaluation"
 
 ## Phase 8: Polish and cross-cutting
 
-- [ ] T057 Update `specs/029-library-evaluation/summary.md` from all records (T037 again for groups B and C), including the final dependency count and the licence ledger re-read from the licence files of every winner
+- [X] T057 Update `specs/029-library-evaluation/summary.md` from all records (T037 again for groups B and C), including the final dependency count and the licence ledger re-read from the licence files of every winner
 - [ ] T058 Run `tools/eval_register_check.py specs/029-library-evaluation` and `python -m unittest` for the two new tests; run the quickstart steps 1 to 4
 - [ ] T059 Check `git diff main -- web/package.json web/pnpm-lock.yaml requirements-test.txt flake.nix flake.lock` is empty (SC-004)
 - [ ] T060 Add a short note to `README.md` ("Library evaluation, feature 029: results in `specs/029-library-evaluation/summary.md`") and update `tools/detector_bench.py`'s header with `--tracker`

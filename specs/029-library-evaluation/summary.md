@@ -1,22 +1,25 @@
 # Evaluation summary
 
-Status: group A (no graphics card) evaluated on 2026-12-11. Group B (card) and group C (rented card, paid) are still open
-(rows `blocked` in `register.md`). Method, thresholds and noise floor: `register.md`; evidence per candidate: `records/<id>.md`.
-Measurements ran on two scenes (705, 722) unless a record says otherwise; the machine was heavily loaded, so timings are
-orders of magnitude only. Licence was not a filter (FR-003).
+Status: groups A (no card) and B (card) evaluated on 2026-12-11 and 2026-12-12; group C (rented card, paid) is open because no
+spending limit is approved (rows `blocked: awaiting budget`). Method, thresholds and noise floor: `register.md`; evidence per
+candidate: `records/<id>.md`. Measurements ran on two scenes (705, 722) unless a record says otherwise. Group A ran on a heavily
+loaded machine, so its timings are orders of magnitude only; frame time and the group B runs were taken on the free card under
+a shared lock. Licence was not a filter (FR-003).
 
-**Result so far: 21 group A candidates, 2 ADOPT, 2 COMPLEMENT, 17 KEEP OWN; two ADOPT/KEEP OWN verdicts are provisional until frame time is measured on the card.**
+**Result: 55 candidates registered. Measured and decided: 2 ADOPT, 2 COMPLEMENT, 36 KEEP OWN. Not runnable: 6. Blocked on an owner step or an
+external file: 3 (sam3-masks, soccertrack-v2, physhmr). Group C: 6, awaiting budget.**
+Every candidate that could be run against our own code is a tie or a loss except the four above. No dependency has been added to the project by this feature.
 No dependency has been added to the project by this feature.
 
 ## Decision table
 
 | id | own component | decision | evidence | deps added if adopted | licence | state |
 |---|---|---|---|---|---|---|
-| three-r187 | web viewer on three 0.170 | ADOPT (provisional) | 575 tests pass, 1 shader patch + 3 API fixes; pixels shift by mean 0.3-0.5/255; frame time open | 0 (version bump) | MIT | measuring |
+| three-r187 | web viewer on three 0.170 | ADOPT | 575 tests pass, 1 shader patch + 3 API fixes; pixels shift by mean 0.3-0.5/255; frame time on the card 13.46 → 13.26 ms (-1.5 %, 35 and 25 windows) | 0 (version bump) | MIT | decided |
 | polyhaven-hdri | current sky/environment light | ADOPT (option per scene) | figure colour ΔE to video 17.92 → 13.56 (shirt 12.20 → 9.70, shorts 24.25 → 15.12), one scene, one moment | 0 (one CC0 asset, 38 lines) | CC0 | decided |
 | gltf-transform | shipped GLBs | COMPLEMENT | meshopt: figure GLBs 42.77 → 25.29 MB (-40.9 %), renders at noise floor after a 34-line de-interleave on load | 1 dev tool | MIT (meshoptimizer MIT, ktx-tools Apache-2.0) | decided |
 | spark-splat-stadium | `stadium.js` | COMPLEMENT | renders with correct depth next to our stadium, but only on three ≥ 0.180; no multi-view capture to train a splat | 1 (needs three-r187) | MIT | decided |
-| pmndrs-postprocessing-n8ao | GTAO/SMAA composer | KEEP OWN (provisional) | AO half drops in (−20/+10 lines) but loses MSAA edges (4.2 % pixels > 8 levels); AA half needs a composer rewrite; frame time open | 2 | Zlib; n8ao file CC0, package.json ISC | measuring |
+| pmndrs-postprocessing-n8ao | GTAO/SMAA composer | KEEP OWN | AO half drops in (−20/+10 lines) but loses MSAA edges (4.2 % pixels > 8 levels); AA half needs a composer rewrite; frame time 10.30 vs 13.46 ms (-23.5 %), of which about 7 points are the dropped MSAA target; trade-off call, not a frame-time loss | 2 | Zlib; n8ao file CC0, package.json ISC | decided |
 | export-frame-clock | `viewer_shot.py --clip` | KEEP OWN | no route gives identical frames; own differs ≤ 1 level on ~1 % pixels, fake clock up to 252, mediabunny up to 123 | 0-1 | mediabunny MPL-2.0 | decided |
 | roboflow-trackers | `track_players.py` | KEEP OWN | defaults lose 1-3 points coverage (OC-SORT 12-14); best tuned BoT-SORT: 3.3 tracks/player vs 2.1, ties with own after `stitch()` (8, 7 vs 8, 10 switches) | 2 + ~29 | Apache-2.0 | decided |
 | gta-link | `identity_link.py` | KEEP OWN | wrongly assigned time 5.1-5.4 vs 4.2 % (705), 14.9-18.6 vs 11.2 % (722); merges up to 3.2 % across teams | torch + OSNet | MIT | decided |
@@ -33,46 +36,44 @@ No dependency has been added to the project by this feature.
 | coal | `collision_terms.py` | KEEP OWN | capsule distances equal to 2.6e-13 m on 9,327 pairs, 4.5× slower, tapered garment segments not expressible | 9 packages / 311 MB | BSD-3 | decided |
 | colour-science | looks calibration | KEEP OWN | CIEDE2000 bit-identical, ~41 lines replaceable for 94 MB; Lab comes from cv2 and cv2 stays | 94 MB | BSD-3 | decided |
 | jolt-version | web cloth on jolt-physics 1.1.2 | KEEP OWN | 1.1.2 (2026-11-21) is already the newest release | 0 | MIT | decided |
+| rfdetr-seg | `person_masks.py` | KEEP OWN | held-out colour deviation 14.429 vs 14.433 (near, 19 players), 21.555 vs 21.556 (far, 8); needs 10 %; no mask vs own mask differs 0.07 %; faster (24-33 vs 52-76 ms per crop), 61 packages / 5.8 GB env | 61 | Apache-2.0 (own YOLO weights AGPL-3.0) | decided |
+| sam3-masks | `person_masks.py`, `looks_*.py` | BLOCKED | `facebook/sam3` is gated with manual approval by Meta; the account on this machine gets 403; nothing measured | torch stack | SAM License (not read, visible after access) | blocked |
+| synloc-keypoint | box foot point in `track_players.py` | NOT RUNNABLE | models only after registration at research.spiideo.com; stand-in (hip keypoint + height prior) beats box point in 3 of 4 cases but is 1.41 m vs 0.35 m own on scene 722 lens 1, so class C fails; not the real model | 0 | Spiideo/mmpose Apache-2.0, data and weight terms unread | not runnable |
+| wasb-sbdt | `veo_ball.py` | KEEP OWN | alone worse than own chain; as gap filler adds +10 (705) / +45 (722) frames of which 25-56 % show the ball vs own 48 of 48; hurts 705 in every setting; one-reader eye check, no `ball_eval` reference | 0 beyond torch | code MIT, weight and data terms unknown | decided |
+| parseq-jersey | `jersey_reader.py` | KEEP OWN | crop level 20 % correct / 4.9 % wrong vs own 65 % / 3.7 %; per player 10 of 11 correct (1 wrong) vs 14 of 14; truth read by eye, own net partly trained on these scenes | torch | Apache-2.0 | decided |
+| soccertrack-v2 | whole own tracking chain | BLOCKED | data gated on Hugging Face (owner's terms acceptance pending); Drive mirror over quota; about 2 h once access exists, mostly a calibration reader | 0 | data CC BY 4.0, code MIT | blocked |
+| human3r | `veo_body.py` | KEEP OWN | no group improves: 705 far planted jog 0.194 → 0.161, near 0.353 → 0.276; no person in 34 % of far crops; peak 4.96 GiB | torch stack | CC BY-NC-SA 4.0 (CUT3R) + NAVER non-commercial, needs SMPL-X | decided |
+| wham | `veo_body.py` | KEEP OWN | far planted jog 705 0.194 → 0.314 (64 % of gap) but tie on nah (0.339 → 0.341) and worse jitter and planted share on near players; far-only variant not tested | torch stack | MIT code, SMPL, AGPL YOLOv8 weights bundled | decided |
+| tram | `veo_body.py` | NOT RUNNABLE | VIMO checkpoint behind Google sign-in; nothing measured | torch stack | MIT code, SMPL | not runnable |
+| gvhmr | `veo_body.py` | NOT RUNNABLE | three checkpoints refused by Drive quota on three attempts; environment and driver prepared (about 1-2 h once files arrive) | torch stack | Zhejiang University non-commercial, SMPL-X | not runnable |
+| prompthmr | `veo_body.py` | NOT RUNNABLE | Drive quota on the checkpoint, BEDLAM2 weights behind the MPG login; no environment built (about 3 h) | torch stack, conda | Meshcapade non-commercial | not runnable |
+| sapiens2 | keypoints, `person_masks.py` | KEEP OWN | 2D only (no 3D, no SMPL), far 0.0135 vs 0.0146 body heights (SAM) at 20× compute (727 vs 35.6 ms); masks 21.586 vs 21.557, merge neighbours | torch stack, 15 GB | Meta sapiens2-license (use restrictions on identification and biometrics) | decided |
+| cleanmdm | foot planting, gait | NOT RUNNABLE | paper without code or weights (searched again 2026-12-12); own numbers on 12 scenes recorded | n/a | none | not runnable |
+| physhmr | foot planting, gait | BLOCKED | needs GVHMR and TRAM output as input; shipped smoke test not run; environment and checkpoints ready; expected KEEP OWN (argued from protomotions) | Isaac Gym, py3.8 env | no licence file; Isaac Gym proprietary; SMPL | blocked |
+| protomotions | foot planting, gait | KEEP OWN | 35 runs on our poses, 1 completed; where walkers survived joint-range excess 24-32 % vs 0-0.3 %; 2.5 s wall per clip-second; shipped pack 10/10 at 4.4 cm | 1.7 GB venv | Apache-2.0 code, NVIDIA Open Model License weights | decided |
+| contourcraft | `template_cloth.py` (offline) | KEEP OWN | hem 14.6 cm p95 from bound place vs 1.6 cm; stretch up to 65.9 % vs 14.8 %; 130-150× the cost; better only on shirt-inside-body and loose drape; a distance-clamped hero mode is the untried idea | torch stack | MIT code, weights and data unstated, SMPL-derived | decided |
+| newton-cloth | `template_cloth.py` (offline) | KEEP OWN | VBD garment 9.0 m from player, stretch 665-2024 %, XPBD exploded; about 800× cost; our setup in the time box, not a limit of the tool | warp env | Apache-2.0 | decided |
+| qwen-image-edit | `photo_ai.py` | KEEP OWN | own rating 72.5 vs Sunburst 90.3; 106-150 s per image (Q4_K_S, Lightning 4-step); text wrong on 4 of 4 back views; full-precision hosted model not measured | torch stack | Apache-2.0 | decided |
+| flux2-klein | `photo_ai.py` | KEEP OWN | own rating 73.7 vs 90.3 (stored judge); about 10 s per image, $0; club text misspelled on all back views; 5 of 6 cases give the same boy; realism better than Sunburst; paid judge not run | torch stack | Apache-2.0 (4B) | decided |
+| seedvr2 | far-crop textures | KEEP OWN | held-out colour deviation +6.7 % worse (needs -10 %); invents face and printed marks; 3B Q4 only, scene 705 | torch stack | Apache-2.0 | decided |
+| real-esrgan | far-crop textures | KEEP OWN | +0.4 to +2.6 %, no gain | torch | BSD-3 | decided |
+| basicvsr | far-crop textures | KEEP OWN | -0.2 % mean (noise), faithful 43 dB, no gain; saw 4× the frames | torch | Apache-2.0 | decided |
+| ic-light | `light_grade.py` | KEEP OWN | CIEDE2000 28.7-30.7 vs the video; repaints the crop (kit turns grey); run without cut-out | torch stack | repo Apache-2.0, weights unclear | decided |
+| marigold-iid | `light_grade.py` | KEEP OWN | albedo spread 5.9 / 17.6 / 12.4 vs raw 3.6 / 10.0 / 8.5, 5.7-14.3 ΔE from video colour | torch | OpenRAIL++-M | decided |
+| diffusionlight | `light_estimate.py` | KEEP OWN | agrees with own estimate (overcast), own pitch ΔE already 2.63 vs threshold 3.0; one scene; 7.5 GiB peak | torch | MIT, SDXL OpenRAIL++-M | decided |
+| insightface-id | `face_*.py` | KEEP OWN | identity not recoverable from far crops (same-scene AUC 0.594); generators not run | onnx stack | code MIT, models non-commercial | decided |
+| codeformer | `face_*.py` | KEEP OWN | identity AUC 0.594 → 0.494, sharpness ×100, face drifts from the patch | torch | S-Lab non-commercial | decided |
+| supir | `face_*.py` | NOT RUNNABLE | needs at least 12 GB (plus 16 GB captioner) vs 8 GB card; not attempted | torch stack | non-commercial | not runnable |
 
 Reading notes: one scene or two scenes with 3-11 events cannot carry more than "not clearly better"; every KEEP OWN row
 above is a tie or a loss against the thresholds in `register.md`, never a proof that the candidate is bad elsewhere.
 Calibration candidates were given rectilinear views rendered with our own lens model, which favours them; they still lost.
 Candidate parameters for the trackers were picked on the same two scenes, which also favours them.
 
-## Not yet measured (group B and C)
+## Not yet measured (group C)
 
 | id | own component | group | licence | state |
 |---|---|---|---|---|
-| sam3-masks | tools/person_masks.py, tools/looks_*.py | B | Meta SAM License (commercial allowed, restrictions, gated) | blocked: needs card |
-| rfdetr-seg | tools/person_masks.py | B | Apache-2.0 | blocked: needs card |
-| synloc-keypoint | box foot point in tools/track_players.py | B | reference code no licence file | blocked: needs card |
-| wasb-sbdt | tools/veo_ball.py | B | MIT | blocked: needs card |
-| parseq-jersey | tools/jersey_reader.py | B | Apache-2.0 | blocked: needs card |
-| soccertrack-v2 | whole own tracking chain | B | data CC BY 4.0, code NOASSERTION | blocked: needs card |
-| human3r | tools/veo_body.py (SAM 3D Body) | B | no licence stated (SMPL-X bound) | blocked: needs card |
-| wham | tools/veo_body.py (SAM 3D Body) | B | MIT code, SMPL dependency | blocked: needs card |
-| tram | tools/veo_body.py (SAM 3D Body) | B | MIT code, SMPL dependency | blocked: needs card |
-| gvhmr | tools/veo_body.py (SAM 3D Body) | B | non-commercial (Zhejiang University), SMPL | blocked: needs card |
-| prompthmr | tools/veo_body.py (SAM 3D Body) | B | non-commercial (Meshcapade) | blocked: needs card |
-| sapiens2 | tools/person_masks.py, keypoints | B | Sapiens2 licence (text not read) | blocked: needs card |
-| cleanmdm | tools/foot_planting.py, tools/foot_pose.py, tools/gait_*.py | B | not verified | blocked: needs card |
-| physhmr | tools/foot_planting.py, tools/foot_pose.py, tools/gait_*.py | B | no licence file | blocked: needs card |
-| protomotions | tools/foot_planting.py, tools/foot_pose.py, tools/gait_*.py | B | Apache-2.0 (SMPL notices) | blocked: needs card |
-| contourcraft | tools/template_cloth.py | B | MIT, SMPL dependency | blocked: needs card |
-| newton-cloth | tools/template_cloth.py | B | Apache-2.0 | blocked: needs card |
-| qwen-image-edit | tools/photo_ai.py (present winner) | B | Apache-2.0 | blocked: needs card |
-| flux2-klein | tools/photo_ai.py (present winner) | B | Apache-2.0 (4B), non-commercial (9B) | blocked: needs card |
-| seedvr2 | tools/looks_eval.py far-crop textures | B | Apache-2.0 | blocked: needs card |
-| real-esrgan | tools/looks_eval.py far-crop textures | B | BSD-3 | blocked: needs card |
-| basicvsr | tools/looks_eval.py far-crop textures | B | Apache-2.0 | blocked: needs card |
-| ic-light | tools/light_estimate.py, tools/light_grade.py | B | repo Apache-2.0, weights licence inconsistent, v2 non-commercial | blocked: needs card |
-| marigold-iid | tools/light_grade.py | B | CreativeML Open RAIL++-M | blocked: needs card |
-| diffusionlight | tools/light_estimate.py | B | MIT | blocked: needs card |
-| insightface-id | tools/face_*.py | B | non-commercial weights (InsightFace; InstantID, PuLID, IP-Adapter-FaceID) | blocked: needs card |
-| codeformer | tools/face_*.py | B | S-Lab non-commercial | blocked: needs card |
-| supir | tools/face_*.py, far crops | B | non-commercial | blocked: needs card |
-| three-r187-frame-time | web viewer on three 0.170.0 | B | MIT | blocked: needs card |
-| postprocessing-frame-time | web/app/lib/scene/postfx.ts | B | permissive (verify) | blocked: needs card |
 | cosmos-transfer | fidelity of the rendered clip | C | NVIDIA Open Model License (commercial allowed, notices) | blocked: awaiting budget |
 | wan-vace | fidelity of the rendered clip | C | Apache-2.0 | blocked: awaiting budget |
 | ltx-control | fidelity of the rendered clip | C | free under USD 10M revenue | blocked: awaiting budget |
@@ -80,14 +81,17 @@ Candidate parameters for the trackers were picked on the same two scenes, which 
 | hunyuan-video | fidelity of the rendered clip | C | licence excludes EU, UK and South Korea | blocked: awaiting budget |
 | seedvr2-hosted | tools/looks_eval.py, hero clips | C | Apache-2.0 | blocked: awaiting budget |
 
-Decision for each: pending (no record yet).
+Decision for each: pending. Group C needs an approved spending limit (`records/README.md`) and a fixed clip set (T053); nothing has been spent.
 
 ## Open and provisional
 
-- `three-r187-frame-time`, `postprocessing-frame-time`: need the card (group B). A slower frame time turns three-r187 into KEEP OWN; a cheaper N8AO could change the AO verdict.
 - `polyhaven-hdri` is one scene and one moment: confirm on more before it becomes the default; the choice of image matters (`belfast_open_field` only reaches 16.43).
 - `spark-splat-stadium` depends on `three-r187`.
-- Not testable on stored detections: the SynLoc form of pitch-space NMS (needs raw detector output on the card).
+- Not testable on stored detections: the SynLoc form of pitch-space NMS (needs raw detector output and the SynLoc models).
+- Owner steps that unblock a measurement: accept the SAM licence for the Hugging Face account on this machine (`sam3-masks`, about 1 h), accept the SoccerTrack v2 terms on Hugging Face (`soccertrack-v2`, about 2 h); register at research.spiideo.com for the SynLoc models (`synloc-keypoint`).
+- Google Drive quota: `gvhmr`, `prompthmr`, `tram` weights can be retried later or downloaded in a browser; PromptHMR also needs the BEDLAM2 weights behind the MPG login. `physhmr` then needs the GVHMR and TRAM output.
+- Borderline readings to challenge: `wham` (far planted share gain on one scene with higher jitter; a far-players-only complement was not tested), `contourcraft` (the distance measure punishes any free drape; a hero-clip mode with a distance clamp is untried), `wasb-sbdt` (scaled tiles on scene 722, where the own chain finds a third of the frames), `rfdetr-seg` (masks barely move the colour measure), `pmndrs-postprocessing-n8ao` (speed against edge quality).
+- Weaknesses of the evidence: ball counts and jersey truth are one reader's eye check; `flux2-klein` and `qwen-image-edit` scores are own ratings, the paid judge did not run; the super-resolution trio ran on scene 705 with the 3B model only; IC-Light ran without a cut-out; `fidelity_*.py` renders were not run for the body candidates.
 
 ## Licence ledger (winners only)
 
