@@ -109,6 +109,7 @@ ranking to the panorama for the same reason.
 - `polyhaven-hdri` remains KEEP OWN because its one-scene, one-moment result does not meet the two-scene gate or document all viewer tests; the choice of image matters (`belfast_open_field` only reaches 16.43).
 - `tvcalib` remains measuring until its depth and across medians use the same in-view spots for candidate and own camera on both lenses.
 - `spark-splat-stadium` depends on `three-r187`.
+- Feature 030 moved the viewer to three 0.187.0 (`specs/030-three-r187-upgrade/look-decision.md`): the owner judged the look blind and saw no systematic preference; the bloom blur of 0.170 was kept. `spark-splat-stadium` can now be taken up as its own feature.
 - Not testable on stored detections: the SynLoc form of pitch-space NMS (needs raw detector output and the SynLoc models).
 - Owner steps that unblock a measurement: accept the SAM licence for the Hugging Face account on this machine (`sam3-masks`, about 1 h), register at research.spiideo.com for the SynLoc models (`synloc-keypoint`).
 - Google Drive quota: `gvhmr`, `prompthmr`, `tram` weights can be retried later or downloaded in a browser; PromptHMR also needs the BEDLAM2 weights behind the MPG login. `physhmr` then needs the GVHMR and TRAM output.
