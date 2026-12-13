@@ -21,6 +21,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[2]
 WORK = ROOT / "data" / "work" / "blind-030"
 BASE = "cloth=0&film.grain=0"
+NEW_BUILD = "new"
 SIZE = ("--width", "1200", "--height", "800")
 # (name, change, scene, seconds, player, zoom, quality, extra query). Standard is the level the viewer opens with; the close-ups of skin and
 # fabric also run at high, where the physical shading is at its fullest.
@@ -50,14 +51,23 @@ IMAGES_R2 = [
     ("r2-g", "occlusion", "veo-szene-722", 12.0, "own-6", 4, "standard", ""),
     ("r2-h", "occlusion", "veo-szene-722", 18.0, "own-9", 2, "standard", ""),
 ]
-CONTROLS = ("light-a", "edges-a", "r2-a", "r2-e")        # rendered a second time on the old build: two renderings of identical content
+# Round 3 (T020): after the bloom blur was restored, pairs with bright pitch lines (the new side is the build `new-bloom`).
+IMAGES_R3 = [
+    ("r3-a", "other", "veo-szene-nah-ki", 8.0, "own-6", 3, "standard", ""),
+    ("r3-b", "other", "veo-szene-nah-ki", 2.0, "own-6", 3, "standard", ""),
+    ("r3-c", "other", "veo-szene-nah-ki", 4.0, "own-6", 2, "standard", ""),
+    ("r3-d", "other", "veo-szene-722", 1.0, "own-6", 3, "standard", ""),
+    ("r3-e", "other", "veo-szene-722", 12.0, "own-6", 3, "standard", ""),
+    ("r3-f", "other", "veo-szene-722", 18.0, "own-9", 2, "standard", ""),
+]
+CONTROLS = ("r3-a", "r3-e", "light-a", "edges-a", "r2-a", "r2-e")        # rendered a second time on the old build: two renderings of identical content
 CLIPS = [("clip-a", "shadow", "veo-szene-nah-ki", "from=3&to=4&speed=0.25"), ("clip-b", "edges", "veo-szene-nah-ki", "from=6&to=7&speed=0.25")]
 
 
 def shoot(build: str, scene: str, out: Path, query: str, *, time=None, player=None, zoom=0, clip=False) -> None:
     env = {k: v for k, v in os.environ.items() if k not in ("PLAYWRIGHT_BROWSERS_PATH", "PLAYWRIGHT_GL_LIBRARY_PATH")}
     cmd = [str(ROOT / ".venv/bin/python"), str(ROOT / "tools/viewer_shot.py"), scene, str(out), *SIZE, "--no-ui", "--prime", "--headed",
-           "--build", str(WORK / "builds" / build), "--query", query]
+           "--build", str(WORK / "builds" / (NEW_BUILD if build == "new" else build)), "--query", query]
     if clip:
         cmd += ["--page", "compare", "--clip"]
     else:
@@ -76,11 +86,13 @@ def difference(a: Path, b: Path) -> dict:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--only", choices=("image", "clip"))
-    ap.add_argument("--round", type=int, choices=(1, 2), default=1, help="2: the occlusion re-judgement into data/work/blind-030-r2/")
+    ap.add_argument("--round", type=int, choices=(1, 2, 3), default=1, help="2: the occlusion re-judgement (data/work/blind-030-r2/), 3: pairs with pitch lines against the restored bloom blur (blind-030-r3/)")
     args = ap.parse_args()
     only = args.only
-    images, clips = (IMAGES, CLIPS) if args.round == 1 else (IMAGES_R2, [])
-    work = WORK if args.round == 1 else WORK.with_name("blind-030-r2")
+    images, clips = {1: (IMAGES, CLIPS), 2: (IMAGES_R2, []), 3: (IMAGES_R3, [])}[args.round]
+    work = WORK if args.round == 1 else WORK.with_name(f"blind-030-r{args.round}")
+    global NEW_BUILD
+    NEW_BUILD = "new-bloom" if args.round == 3 else "new"
     out = work / "renders"
     out.mkdir(parents=True, exist_ok=True)
     manifest, numbers = [], {}

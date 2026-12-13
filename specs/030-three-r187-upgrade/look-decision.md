@@ -49,3 +49,15 @@ No systematic preference. Looking at the pair judged "old better" afterwards (2.
 the white pitch lines (near touch line, centre line), not ambient occlusion. Cause found in the three.js source: `UnrealBloomPass` doubled its blur kernel sizes
 (`[3, 5, 7, 9, 11]` in 0.170.0, `[6, 10, 14, 18, 22]` in 0.187.0), so bloom spreads wider. The pair judged "old better" in round 1 (0.26 %) is a distance shot with the same
 lines. The decision on whether to restore the narrower glow is open (see the pull request description).
+
+## Outcome
+
+After round 2 the owner said they saw hardly any difference and did not mind which look ships. The shipped state keeps the 0.170 bloom blur (own code in
+`web/app/lib/scene/bloom-blur.ts`, option `bloomBlur`, default `legacy`, `three` selects the r187 blur) because it keeps the approved look and was already
+built and tested; the rest of r187's look ships as is. No third blind round was run.
+
+- Frame time on the NVIDIA card with the restored blur, interleaved runs (3 old, 3 new): 13.03 ms old, 12.80 ms new (-1.8 %), threshold +10 %.
+  (An earlier series with the first build gave 16.83 / 16.73 ms; the absolute level differs between series, the ratio does not.)
+- Dependencies: no new direct dependency; `three` and `@types/three` 0.170.0 to 0.187.0. In the lock file `@types/three` brings the types-only packages
+  `@dimforge/rapier3d-compat` 0.12.0 and `meshoptimizer` 1.1.1 (was 0.18.1) and drops `@webgpu/types`.
+- Checks: 585 tests, typecheck, lint, static generation pass; console clean on both reference scenes.

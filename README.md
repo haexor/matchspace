@@ -402,6 +402,7 @@ its own browser (`playwright install chromium`) and the graphics of the machine.
   many false hits. Two scenes with 18 players each: differences of one to two points are noise, and the ranking
   applies only to the panorama; measure again with the individual cameras.
 - Library evaluation, feature 029: results in `specs/029-library-evaluation/summary.md` (register, one record per candidate, decision table).
+- three r187 upgrade, feature 030: viewer on three 0.187.0, look judged blind by the owner (`specs/030-three-r187-upgrade/look-decision.md`).
   58 candidates were tracked; earlier detector measurements are reused, and licence is recorded, not a filter. One measured
   COMPLEMENT remains (Spark splat stadium); three r187, Poly Haven HDRI, glTF-Transform and SoccerTrack v2 stay KEEP OWN under the registered
   criteria. `detector_bench.py measure --tracker NAME` scores another tracker (ByteTrack, BoT-SORT, OC-SORT) by the

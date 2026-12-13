@@ -46,17 +46,17 @@ conventional commits, no agent mention.
 - [x] T016 [US2] Collect the numbers into `data/work/blind-030/numbers.json` without reading them aloud: fidelity colour difference (`fidelity_report.py --against baseline` on the new build), changed-pixel shares, console warnings, frame time (T018 may add to it)
 - [x] T017 [US2] Build the blind set (`blind_compare.py build`), check by hand that no name, text or metadata shows the side, and hand `data/work/blind-030/blind/index.html` to the owner with no description of the pairs
 - [x] T018 [P] [US4] Frame time: interleaved old and new builds on the NVIDIA card, `--prime --headed --no-vsync --windows 5`, three rounds, machine free, 029's method; add to `numbers.json` (not to be read aloud before the reveal)
-- [ ] T019 [US2] After the owner returns `verdicts.json`: run `blind_compare.py reveal`, write `look-decision.md` (verdicts per change translated through the key, then the numbers, then the controls; no images) in this folder, and tell the owner the result
-- [ ] T020 [US2] For every change the owner prefers in the old rendering: restore it with a global, switchable adjustment (constitution VII and X), rebuild only those pairs and run a second blind round (T015 to T019 for the changed pairs)
+- [x] T019 [US2] After the owner returns `verdicts.json`: run `blind_compare.py reveal`, write `look-decision.md` (verdicts per change translated through the key, then the numbers, then the controls; no images) in this folder, and tell the owner the result
+- [x] T020 [US2] For every change the owner prefers in the old rendering: restore it with a global, switchable adjustment (constitution VII and X), rebuild only those pairs and run a second blind round (T015 to T019 for the changed pairs)
 
 ## Phase 6: User Story 4 - frame time and dependencies stay as they are (P2)
 
-- [ ] T021 [US4] Check the frame-time numbers against the threshold (new within +10 % of old) after the reveal; check `git diff main -- web/package.json web/pnpm-lock.yaml requirements-test.txt flake.nix flake.lock` holds only the two three lines and their lock entries; record both in `look-decision.md`
+- [x] T021 [US4] Check the frame-time numbers against the threshold (new within +10 % of old) after the reveal; check `git diff main -- web/package.json web/pnpm-lock.yaml requirements-test.txt flake.nix flake.lock` holds only the two three lines and their lock entries; record both in `look-decision.md`
 
 ## Phase 7: Polish
 
-- [ ] T022 Run the full checks once more (`pnpm test`, `typecheck`, `lint`, `generate`, `python -m unittest tests.test_blind_compare`); no absolute `/home/...` path and no image in the commit
-- [ ] T023 Add a line to `specs/029-library-evaluation/summary.md` or the README noting that feature 030 adopted three r187 and that Spark can now be taken up (follow-up feature)
+- [x] T022 Run the full checks once more (`pnpm test`, `typecheck`, `lint`, `generate`, `python -m unittest tests.test_blind_compare`); no absolute `/home/...` path and no image in the commit
+- [x] T023 Add a line to `specs/029-library-evaluation/summary.md` or the README noting that feature 030 adopted three r187 and that Spark can now be taken up (follow-up feature)
 - [ ] T024 Push the branch and open the pull request from `030-three-r187-upgrade` to `main` (no squash, conventional commits, no agent mention); the description lists the owner's verdicts per change (words only, no images)
 
 ## Dependencies
