@@ -177,5 +177,42 @@ class RevealTest(Fixture):
         self.assertEqual(bc.main(["reveal", str(out), str(self.verdicts(key, {"p01": "maybe"}))]), 1)
 
 
+class ServeTest(Fixture):
+    def start(self):
+        import functools
+        import http.server
+        import threading
+        out = self.build()
+        handler = type("H", (bc.SaveHandler,), {"verdicts_file": out / "verdicts.json"})
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(handler, directory=str(out / "blind")))
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.shutdown)
+        return out, f"http://127.0.0.1:{server.server_address[1]}"
+
+    def post(self, url, body: bytes):
+        import urllib.request
+        import urllib.error
+        try:
+            return urllib.request.urlopen(urllib.request.Request(url, data=body, method="POST", headers={"Content-Type": "application/json"})).status
+        except urllib.error.HTTPError as err:
+            return err.code
+
+    def test_page_is_served_and_verdicts_are_saved_as_given(self):
+        import urllib.request
+        out, base = self.start()
+        self.assertIn(b"Comparison", urllib.request.urlopen(base + "/index.html").read())
+        self.assertEqual(json.loads(urllib.request.urlopen(base + "/state").read()), {"verdicts": []})
+        self.assertEqual(self.post(base + "/verdicts", json.dumps({"verdicts": [{"id": "p01", "answer": "a"}, {"id": "p02", "answer": "none"}]}).encode()), 200)
+        saved = json.loads((out / "verdicts.json").read_text())["verdicts"]
+        self.assertEqual([(v["id"], v["answer"]) for v in saved], [("p01", "a"), ("p02", "none")])
+        self.assertEqual(json.loads(urllib.request.urlopen(base + "/state").read()), {"verdicts": saved})
+
+    def test_malformed_or_unknown_answers_are_not_saved(self):
+        out, base = self.start()
+        self.assertEqual(self.post(base + "/verdicts", b"{"), 400)
+        self.assertEqual(self.post(base + "/verdicts", json.dumps({"verdicts": [{"id": "p01", "answer": "maybe"}]}).encode()), 200)
+        self.assertEqual(json.loads((out / "verdicts.json").read_text())["verdicts"], [])
+
+
 if __name__ == "__main__":
     unittest.main()
