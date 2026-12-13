@@ -11,6 +11,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js'
 import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js'
 import { BokehPass } from 'three/addons/postprocessing/BokehPass.js'
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
+import { useLegacyBloomBlur } from './bloom-blur'
 import { GRAIN_SHADER, SOFTNESS_SHADER, VIGNETTE_SHADER, softnessTexels } from './camera-look'
 import type { CameraLook, LookParts } from './camera-look'
 
@@ -29,6 +30,8 @@ export interface PostfxOptions {
   /** Passes of the camera look (match view, a level that offers it); `dof` also needs a level with depth of field. */
   film?: boolean
   dof?: boolean
+  /** The glow's blur: the one of three.js 0.170 (default, the look approved in features 021/022 and kept in 030) or the one three.js has now (`three`). */
+  bloomBlur?: 'legacy' | 'three'
 }
 
 export type PassName = 'render' | 'ao' | 'dof' | 'bloom' | 'output' | 'grade' | 'smaa' | 'softness' | 'grain' | 'vignette'
@@ -205,6 +208,7 @@ type FilmPassName = 'dof' | 'bloom' | 'softness' | 'grain' | 'vignette'
 function createFilmPasses(scene: THREE.Scene, camera: THREE.PerspectiveCamera, size: THREE.Vector2, ratio: number, options: PostfxOptions) {
   const dof = options.film && options.dof ? new BokehPass(scene, camera, { focus: 40, aperture: 0, maxblur: 0 }) : null
   const bloom = options.film ? new UnrealBloomPass(new THREE.Vector2(size.x * ratio, size.y * ratio), 0, 0, 1) : null
+  if (bloom && options.bloomBlur !== 'three') useLegacyBloomBlur(bloom)
   const across = new ShaderPass(SOFTNESS_SHADER), down = new ShaderPass(SOFTNESS_SHADER)
   const grain = new ShaderPass(GRAIN_SHADER), vignette = new ShaderPass(VIGNETTE_SHADER)
   const all = [dof, bloom, across, down, grain, vignette].filter((p) => p !== null)
