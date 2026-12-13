@@ -3,15 +3,18 @@
 
 Usage (in the devShell, from the repository root):
     python tools/blind_compare.py build MANIFEST.json OUTPUT_DIR [--seed N]
+    python tools/blind_compare.py serve OUTPUT_DIR [--port 8030]
     python tools/blind_compare.py reveal OUTPUT_DIR VERDICTS.json [--numbers NUMBERS.json]
 
 `build` reads a manifest {"pairs": [{"change", "kind": "image"|"clip", "old", "new", "control"?}]} and writes OUTPUT_DIR/blind/ (index.html and neutral,
 metadata-free files pNN-a / pNN-b, pairs in random order, the new rendering on side A about half the time) and OUTPUT_DIR/key.json (outside blind/).
 A control pair holds two renderings of the same old build. `reveal` joins the exported verdicts with the key and, only then, reads the numbers file:
-it writes OUTPUT_DIR/reveal.md. Exit 2: malformed manifest; exit 1: refused reveal (a pair without a verdict). Everything shows minors: keep it
+it writes OUTPUT_DIR/reveal.md. `serve` shows the page on 127.0.0.1 and saves the verdicts to OUTPUT_DIR/verdicts.json as they are given (the page also exports a file). Exit 2: malformed manifest; exit 1: refused reveal (a pair without a verdict). Everything shows minors: keep it
 under data/work/ (git-ignored). Contract: specs/030-three-r187-upgrade/contracts/blind-compare.md. Tests: tests/test_blind_compare.py.
 """
 import argparse
+import functools
+import http.server
 import json
 from pathlib import Path
 import random
@@ -142,6 +145,47 @@ def reveal(out: Path, verdicts_path: Path, numbers_path=None) -> str:
     return text
 
 
+class SaveHandler(http.server.SimpleHTTPRequestHandler):
+    """Serves blind/ and keeps the page's verdicts in OUTPUT_DIR/verdicts.json (POST /verdicts, GET /state); nothing is cached."""
+    verdicts_file = Path("verdicts.json")
+
+    def end_headers(self):
+        self.send_header("Cache-Control", "no-store")
+        super().end_headers()
+
+    def reply(self, body: bytes, status=200):
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        if self.path == "/state":
+            return self.reply(self.verdicts_file.read_bytes() if self.verdicts_file.exists() else b'{"verdicts": []}')
+        super().do_GET()
+
+    def do_POST(self):
+        try:
+            data = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))))
+            rows = [{"id": str(v["id"]), "answer": v["answer"], "note": str(v.get("note", ""))} for v in data["verdicts"] if v["answer"] in ANSWERS]
+        except (ValueError, KeyError, TypeError):
+            return self.reply(b'{"error": "bad request"}', 400)
+        self.verdicts_file.write_text(json.dumps({"verdicts": rows}, indent=1))
+        self.reply(b'{"ok": true}')
+
+    def log_message(self, *args):
+        pass
+
+
+def serve(out: Path, port: int) -> None:
+    """Local server for the judging page on 127.0.0.1 only; the verdicts arrive in OUTPUT_DIR/verdicts.json while the owner judges."""
+    handler = type("Handler", (SaveHandler,), {"verdicts_file": out / "verdicts.json"})
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", port), functools.partial(handler, directory=str(out / "blind")))
+    print(f"http://127.0.0.1:{port}/index.html (verdicts -> {out / 'verdicts.json'}; Ctrl+C ends)")
+    server.serve_forever()
+
+
 def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = ap.add_subparsers(dest="command", required=True)
@@ -149,6 +193,9 @@ def build_parser() -> argparse.ArgumentParser:
     b.add_argument("manifest", type=Path)
     b.add_argument("output", type=Path)
     b.add_argument("--seed", type=int)
+    sv = sub.add_parser("serve")
+    sv.add_argument("output", type=Path)
+    sv.add_argument("--port", type=int, default=8030)
     r = sub.add_parser("reveal")
     r.add_argument("output", type=Path)
     r.add_argument("verdicts", type=Path)
@@ -162,6 +209,8 @@ def main(argv=None) -> int:
         if a.command == "build":
             key = build(a.manifest, a.output, a.seed)
             print(f"{len(key['pairs'])} pairs -> {a.output / 'blind' / 'index.html'} (key: {a.output / 'key.json'})")
+        elif a.command == "serve":
+            serve(a.output, a.port)
         else:
             print(reveal(a.output, a.verdicts, a.numbers))
     except ManifestError as err:
@@ -207,6 +256,10 @@ const PAIRS = __PAIRS__;
 const KEY = 'blind-verdicts';
 const store = JSON.parse(localStorage.getItem(KEY) || '{}');
 let i = 0;
+const rows = () => PAIRS.map((p) => store[p.id]).filter(Boolean);
+function save() {   // with the local server the verdicts also land in a file; without it the page still works and exports
+  fetch('/verdicts', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({verdicts: rows()})}).catch(() => {});
+}
 const el = (k, s) => { const e = document.createElement(k === 'clip' ? 'video' : 'img'); e.src = s; if (k === 'clip') Object.assign(e, {loop: true, autoplay: true, muted: true}); return e; };
 function show() {
   const p = PAIRS[i], main = document.getElementById('main');
@@ -229,6 +282,7 @@ for (const r of document.querySelectorAll('#choice input')) r.onchange = () => {
   store[PAIRS[i].id] = {id: PAIRS[i].id, answer: r.value, note: ''};
   localStorage.setItem(KEY, JSON.stringify(store));
   document.getElementById('done').textContent = `${Object.keys(store).length} of ${PAIRS.length} judged`;
+  save();
 };
 document.getElementById('prev').onclick = () => { i--; show(); };
 document.getElementById('next').onclick = () => { i++; show(); };
@@ -236,10 +290,11 @@ document.getElementById('zoom').onclick = (e) => e.currentTarget.classList.remov
 document.getElementById('export').onclick = () => {
   const open = PAIRS.length - Object.keys(store).length;
   if (open && !confirm(`${open} pairs have no verdict yet. Export anyway?`)) return;
-  const blob = new Blob([JSON.stringify({verdicts: PAIRS.map((p) => store[p.id]).filter(Boolean)}, null, 1)], {type: 'application/json'});
+  const blob = new Blob([JSON.stringify({verdicts: rows()}, null, 1)], {type: 'application/json'});
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'verdicts.json'; a.click();
 };
 show();
+if (Object.keys(store).length) save();
 </script></body></html>
 """
 
