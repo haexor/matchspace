@@ -39,7 +39,18 @@ IMAGES = [
     ("occl-b", "occlusion", "veo-szene-722", 1.0, "own-6", 3, "standard", ""),
     ("low-a", "other", "veo-szene-nah-ki", 3.2, "own-6", 6, "low", ""),
 ]
-CONTROLS = ("light-a", "edges-a")        # rendered a second time on the old build: two renderings of identical content
+# Round 2 (T020): the occlusion preference of round 1 re-judged on more distance shots, same method, two controls.
+IMAGES_R2 = [
+    ("r2-a", "occlusion", "veo-szene-nah-ki", 8.0, "own-6", 3, "standard", ""),
+    ("r2-b", "occlusion", "veo-szene-nah-ki", 2.0, "own-6", 3, "standard", ""),
+    ("r2-c", "occlusion", "veo-szene-nah-ki", 5.5, "own-6", 4, "standard", ""),
+    ("r2-d", "occlusion", "veo-szene-nah-ki", 9.0, "own-6", 2, "standard", ""),
+    ("r2-e", "occlusion", "veo-szene-722", 1.0, "own-6", 3, "standard", ""),
+    ("r2-f", "occlusion", "veo-szene-722", 5.0, "own-9", 3, "standard", ""),
+    ("r2-g", "occlusion", "veo-szene-722", 12.0, "own-6", 4, "standard", ""),
+    ("r2-h", "occlusion", "veo-szene-722", 18.0, "own-9", 2, "standard", ""),
+]
+CONTROLS = ("light-a", "edges-a", "r2-a", "r2-e")        # rendered a second time on the old build: two renderings of identical content
 CLIPS = [("clip-a", "shadow", "veo-szene-nah-ki", "from=3&to=4&speed=0.25"), ("clip-b", "edges", "veo-szene-nah-ki", "from=6&to=7&speed=0.25")]
 
 
@@ -65,11 +76,15 @@ def difference(a: Path, b: Path) -> dict:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--only", choices=("image", "clip"))
-    only = ap.parse_args().only
-    out = WORK / "renders"
+    ap.add_argument("--round", type=int, choices=(1, 2), default=1, help="2: the occlusion re-judgement into data/work/blind-030-r2/")
+    args = ap.parse_args()
+    only = args.only
+    images, clips = (IMAGES, CLIPS) if args.round == 1 else (IMAGES_R2, [])
+    work = WORK if args.round == 1 else WORK.with_name("blind-030-r2")
+    out = work / "renders"
     out.mkdir(parents=True, exist_ok=True)
     manifest, numbers = [], {}
-    for name, change, scene, t, player, zoom, quality, extra in IMAGES if only != "clip" else []:
+    for name, change, scene, t, player, zoom, quality, extra in images if only != "clip" else []:
         query = f"quality={quality}&{BASE}" + (f"&{extra}" if extra else "")
         paths = {side: out / f"{name}-{side}.png" for side in ("old", "new")}
         for side, path in paths.items():                  # interleaved per shot, so slow drift of the machine hits both builds alike
@@ -81,15 +96,15 @@ def main() -> None:
             shoot("old", scene, again, query, time=t, player=player, zoom=zoom)
             manifest.append({"change": change, "kind": "image", "old": str(paths["old"]), "new": str(again), "control": True})
             numbers[f"{name}-control"] = {"change": change, **difference(paths["old"], again)}
-    for name, change, scene, query in CLIPS if only != "image" else []:
+    for name, change, scene, query in clips if only != "image" else []:
         paths = {side: out / f"{name}-{side}.mp4" for side in ("old", "new")}
         for side, path in paths.items():
             shoot(side, scene, path, f"quality=standard&{BASE}&{query}", clip=True)
         manifest.append({"change": change, "kind": "clip", "old": str(paths["old"]), "new": str(paths["new"])})
     suffix = "" if only is None else f"-{only}"
-    (WORK / f"manifest{suffix}.json").write_text(json.dumps({"pairs": manifest}, indent=1))
-    (WORK / f"numbers{suffix}.json").write_text(json.dumps(numbers, indent=1))
-    print(f"{len(manifest)} pairs written to {WORK / f'manifest{suffix}.json'}")
+    (work / f"manifest{suffix}.json").write_text(json.dumps({"pairs": manifest}, indent=1))
+    (work / f"numbers{suffix}.json").write_text(json.dumps(numbers, indent=1))
+    print(f"{len(manifest)} pairs written to {work / f'manifest{suffix}.json'}")
 
 
 if __name__ == "__main__":
