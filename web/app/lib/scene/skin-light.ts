@@ -80,7 +80,8 @@ export function addThickness(mesh: THREE.SkinnedMesh): void {
   g.setAttribute('skinThickness', new THREE.BufferAttribute(thicknessWeights(position, skinIndex, skinWeight, bones.map((b) => b.name), headBind), 1))
 }
 
-const DIFFUSE_LINE = 'reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );'
+// The line of three.js r187 that adds the direct diffuse light (energy conserving: the specular share F is taken off). A new three.js must be looked at here.
+const DIFFUSE_LINE = 'reflectedLight.directDiffuse += irradiance * diffuseBRDF * ( 1.0 - F );'
 const v3 = (v: THREE.Vector3) => `vec3(${v.x.toFixed(3)}, ${v.y.toFixed(3)}, ${v.z.toFixed(3)})`
 
 /** The physical lighting chunk with the skin's direct diffuse: wrapped per channel, plus the back light through thin parts. */
@@ -91,10 +92,10 @@ export function skinLightChunk(chunk: string = THREE.ShaderChunk.lights_physical
       float skinNl = dot( geometryNormal, directLight.direction );
       vec3 skinWrap = ${v3(SKIN_WRAP)};
       vec3 skinDiffuse = max( vec3( skinNl ) + skinWrap, 0.0 ) / ( ( 1.0 + skinWrap ) * ( 1.0 + skinWrap ) );
-      reflectedLight.directDiffuse += skinDiffuse * directLight.color * BRDF_Lambert( material.diffuseColor );
+      reflectedLight.directDiffuse += skinDiffuse * directLight.color * BRDF_Lambert( material.diffuseContribution ) * ( 1.0 - F );
       vec3 skinH = normalize( directLight.direction + geometryNormal * ${t.distortion.toFixed(3)} );
       float skinBack = pow( saturate( dot( geometryViewDir, -skinH ) ), ${t.power.toFixed(1)} ) * ${t.scale.toFixed(3)} * vSkinThickness;
-      reflectedLight.directDiffuse += skinBack * directLight.color * material.diffuseColor * vec3(${t.colour.r.toFixed(3)}, ${t.colour.g.toFixed(3)}, ${t.colour.b.toFixed(3)});
+      reflectedLight.directDiffuse += skinBack * directLight.color * material.diffuseContribution * vec3(${t.colour.r.toFixed(3)}, ${t.colour.g.toFixed(3)}, ${t.colour.b.toFixed(3)});
     }`)
 }
 

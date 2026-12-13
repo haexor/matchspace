@@ -51,14 +51,31 @@ describe('transmission', () => {
 })
 
 describe('skinLightChunk', () => {
+  const DIRECT_DIFFUSE = 'reflectedLight.directDiffuse += irradiance * diffuseBRDF * ( 1.0 - F );'
+
   it('replaces the direct diffuse of three.js once', () => {
     const chunk = skinLightChunk()
     expect(chunk).toContain('skinWrap')
     expect(chunk).toContain('vSkinThickness')
-    expect(chunk).not.toContain('reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );')
+    expect(chunk).not.toContain(DIRECT_DIFFUSE)
+    expect(chunk.split('skinWrap = ').length).toBe(2)
+  })
+
+  it('keeps the energy balance of three.js: the specular share is taken off the wrapped diffuse', () => {
+    expect(skinLightChunk()).toContain('BRDF_Lambert( material.diffuseContribution ) * ( 1.0 - F )')
+  })
+
+  it('tints the back light with the diffuse contribution of the material', () => {
+    const back = skinLightChunk().split('\n').find((line) => line.includes('+= skinBack'))
+    expect(back).toContain('material.diffuseContribution')
+    expect(back).not.toContain('material.diffuseColor')
   })
 
   it('refuses a chunk without the line it replaces (a three.js update must be looked at)', () => {
     expect(() => skinLightChunk('void main() {}')).toThrow(/changed/)
+  })
+
+  it('refuses the direct diffuse line of three.js 0.170 (it is not the line this patch knows)', () => {
+    expect(() => skinLightChunk('reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );')).toThrow(/changed/)
   })
 })
