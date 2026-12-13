@@ -181,25 +181,26 @@ header{display:flex;justify-content:space-between;align-items:center;padding:10p
 main{display:flex;gap:8px;padding:8px 12px}
 figure{margin:0;flex:1;min-width:0;text-align:center;cursor:zoom-in}
 figcaption{padding:4px;font-weight:600}
-img,video{width:100%;height:auto;display:block}
-.choice{display:flex;gap:12px;justify-content:center;padding:10px}
+img,video{width:100%;height:calc(100vh - 190px);object-fit:contain;display:block}
+footer{position:fixed;left:0;right:0;bottom:0;background:#222;padding:8px 0;border-top:1px solid #444}
+.choice{display:flex;gap:12px;justify-content:center;padding:4px}
 .choice label{padding:12px 26px;border:2px solid #555;border-radius:8px;cursor:pointer;user-select:none}
 .choice input{display:none}
 .choice label:has(input:checked){background:#2d6cdf;border-color:#2d6cdf;color:#fff}
-nav{display:flex;gap:12px;justify-content:center;padding-bottom:16px}
+nav{display:flex;gap:12px;justify-content:center;padding-top:6px}
 button{font:inherit;padding:8px 18px;border-radius:6px;border:1px solid #666;background:#2c2c2c;color:#eee;cursor:pointer}
 #zoom{position:fixed;inset:0;background:#000;display:none;overflow:auto;z-index:5;cursor:zoom-out}
 #zoom.on{display:block}
-#zoom img,#zoom video{width:auto;max-width:none}
+#zoom img,#zoom video{width:auto;height:auto;max-width:none;object-fit:none}
 </style></head><body>
 <header><span id="pos"></span><span id="done"></span><button id="export">Export verdicts</button></header>
 <main id="main"></main>
-<div class="choice" id="choice">
+<footer><div class="choice" id="choice">
 <label><input type="radio" name="v" value="a">A is better</label>
 <label><input type="radio" name="v" value="none">No difference</label>
 <label><input type="radio" name="v" value="b">B is better</label>
 </div>
-<nav><button id="prev">Back</button><button id="next">Next</button></nav>
+<nav><button id="prev">Back</button><button id="next">Next</button></nav></footer>
 <div id="zoom"></div>
 <script>
 const PAIRS = __PAIRS__;
