@@ -15,6 +15,13 @@ by reading the r187 shadow source in the installed package, then let the owner j
 Rationale: what the fallback looks like in r187 is not known without reading the source; the owner's blind verdict decides, not a guess.
 Alternatives considered: keep the removed constant (rejected: it warns and silently falls back).
 
+Source read (three 0.187.0, `renderers/webgl/WebGLShadowMap.js`, `shaders/ShaderChunk/shadowmap_pars_fragment.glsl.js`): `PCFSoftShadowMap` is deprecated since r186; the shadow map sets the type to `PCFShadowMap` with a warning.
+`PCFShadowMap` now compares in hardware (depth texture with compare function, linear filter) and takes 5 samples on a Vogel disk whose radius is `shadow.radius` texels (default 1), rotated per pixel by interleaved gradient noise
+(static per pixel, not per frame). `VSMShadowMap` is a variance map without a noise pattern, but needs every receiver to cast and can bleed light. The project sets no `shadow.radius`, so the match viewer's shadows move from the old
+soft filter to this one; squad, player and compare already used `PCFShadowMap` and change with the version as well.
+Decision for the first build: `PCFShadowMap` (the same as the fallback the 029 measurement used and the same as three of the four stages already pass). The owner's blind verdict on shadow pairs decides whether it stays;
+if the old shadow edge is preferred, the global re-tune candidates are a larger `shadow.radius` on the sun and `VSMShadowMap`.
+
 ## R3. How the blind comparison is built
 
 Decision: a local tool, `tools/blind_compare.py`, takes a manifest of pairs (old file, new file, change name, kind) and writes: neutral numbered files (`p01-a.png`, `p01-b.png`, clips as `.mp4`) re-encoded so

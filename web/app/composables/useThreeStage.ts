@@ -93,7 +93,7 @@ export function useThreeStage(
     r.toneMapping = THREE.NeutralToneMapping
     r.toneMappingExposure = options.toneMappingExposure ?? 1
     r.shadowMap.enabled = true
-    r.shadowMap.type = options.shadowType ?? THREE.PCFSoftShadowMap
+    r.shadowMap.type = options.shadowType ?? THREE.PCFShadowMap      // r187 removed PCFSoftShadowMap (it fell back to this with a console warning)
     Object.assign(r.domElement.style, { position: 'absolute', inset: '0' })
     gpu.value = gpuName(r.getContext())
     document.documentElement.dataset.gpu = gpu.value            // tools/viewer_shot.py --frame-time
