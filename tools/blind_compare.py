@@ -176,56 +176,68 @@ def main(argv=None) -> int:
 PAGE = """<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>Comparison</title>
 <style>
-body{margin:0;background:#111;color:#ddd;font:15px system-ui,sans-serif}
-header{padding:8px 14px;display:flex;gap:16px;align-items:center;background:#1b1b1b;position:sticky;top:0}
-main{display:flex;gap:6px;padding:6px;justify-content:center}
-figure{margin:0;flex:1;max-width:50%;text-align:center}
-img,video{width:100%;height:auto;image-rendering:auto;display:block}
-.solo{position:fixed;inset:60px 0 0;background:#111;display:none;z-index:3;overflow:auto}
-.solo.on{display:block}
-button,textarea{font:inherit}
-b.v{color:#9ad}
+body{margin:0;background:#161616;color:#e4e4e4;font:16px system-ui,sans-serif}
+header{display:flex;justify-content:space-between;align-items:center;padding:10px 18px;background:#222}
+main{display:flex;gap:8px;padding:8px 12px}
+figure{margin:0;flex:1;min-width:0;text-align:center;cursor:zoom-in}
+figcaption{padding:4px;font-weight:600}
+img,video{width:100%;height:auto;display:block}
+.choice{display:flex;gap:12px;justify-content:center;padding:10px}
+.choice label{padding:12px 26px;border:2px solid #555;border-radius:8px;cursor:pointer;user-select:none}
+.choice input{display:none}
+.choice label:has(input:checked){background:#2d6cdf;border-color:#2d6cdf;color:#fff}
+nav{display:flex;gap:12px;justify-content:center;padding-bottom:16px}
+button{font:inherit;padding:8px 18px;border-radius:6px;border:1px solid #666;background:#2c2c2c;color:#eee;cursor:pointer}
+#zoom{position:fixed;inset:0;background:#000;display:none;overflow:auto;z-index:5;cursor:zoom-out}
+#zoom.on{display:block}
+#zoom img,#zoom video{width:auto;max-width:none}
 </style></head><body>
-<header><span id="pos"></span><span>1 = A better, 2 = B better, 0 = no difference, T = flip A/B in place, arrows = move, E = export</span>
-<span id="verdict"></span><input id="note" placeholder="note (optional)" size="30"><button id="export">Export verdicts</button></header>
-<main id="main"></main><div class="solo" id="solo"></div>
+<header><span id="pos"></span><span id="done"></span><button id="export">Export verdicts</button></header>
+<main id="main"></main>
+<div class="choice" id="choice">
+<label><input type="radio" name="v" value="a">A is better</label>
+<label><input type="radio" name="v" value="none">No difference</label>
+<label><input type="radio" name="v" value="b">B is better</label>
+</div>
+<nav><button id="prev">Back</button><button id="next">Next</button></nav>
+<div id="zoom"></div>
 <script>
 const PAIRS = __PAIRS__;
 const KEY = 'blind-verdicts';
 const store = JSON.parse(localStorage.getItem(KEY) || '{}');
-let i = 0, flip = false;
+let i = 0;
 const el = (k, s) => { const e = document.createElement(k === 'clip' ? 'video' : 'img'); e.src = s; if (k === 'clip') Object.assign(e, {loop: true, autoplay: true, muted: true}); return e; };
 function show() {
-  const p = PAIRS[i], main = document.getElementById('main'), solo = document.getElementById('solo');
-  main.replaceChildren(); solo.replaceChildren(); solo.classList.toggle('on', flip);
-  for (const side of ['a', 'b']) { const f = document.createElement('figure'); f.append(el(p.kind, p[side]), side.toUpperCase()); main.append(f); }
-  if (flip) { solo.append(el(p.kind, p[flip === 'b' ? 'b' : 'a'])); }
+  const p = PAIRS[i], main = document.getElementById('main');
+  main.replaceChildren();
+  for (const side of ['a', 'b']) {
+    const f = document.createElement('figure'), c = document.createElement('figcaption');
+    c.textContent = side.toUpperCase();
+    f.append(el(p.kind, p[side]), c);
+    f.onclick = () => { const z = document.getElementById('zoom'); z.replaceChildren(el(p.kind, p[side])); z.classList.add('on'); };
+    main.append(f);
+  }
   const v = store[p.id];
-  document.getElementById('pos').textContent = `${i + 1} / ${PAIRS.length}, judged ${Object.keys(store).length}`;
-  document.getElementById('verdict').innerHTML = v ? `<b class="v">${v.answer.toUpperCase()}</b>` : '';
-  document.getElementById('note').value = v ? v.note : '';
+  for (const r of document.querySelectorAll('#choice input')) r.checked = Boolean(v) && r.value === v.answer;
+  document.getElementById('pos').textContent = `Pair ${i + 1} of ${PAIRS.length}`;
+  document.getElementById('done').textContent = `${Object.keys(store).length} of ${PAIRS.length} judged`;
+  document.getElementById('prev').disabled = i === 0;
+  document.getElementById('next').disabled = i === PAIRS.length - 1;
 }
-function set(answer) {
-  const p = PAIRS[i];
-  store[p.id] = {id: p.id, answer, note: document.getElementById('note').value};
+for (const r of document.querySelectorAll('#choice input')) r.onchange = () => {
+  store[PAIRS[i].id] = {id: PAIRS[i].id, answer: r.value, note: ''};
   localStorage.setItem(KEY, JSON.stringify(store));
-  if (i < PAIRS.length - 1) i++;
-  show();
-}
-function exportVerdicts() {
+  document.getElementById('done').textContent = `${Object.keys(store).length} of ${PAIRS.length} judged`;
+};
+document.getElementById('prev').onclick = () => { i--; show(); };
+document.getElementById('next').onclick = () => { i++; show(); };
+document.getElementById('zoom').onclick = (e) => e.currentTarget.classList.remove('on');
+document.getElementById('export').onclick = () => {
+  const open = PAIRS.length - Object.keys(store).length;
+  if (open && !confirm(`${open} pairs have no verdict yet. Export anyway?`)) return;
   const blob = new Blob([JSON.stringify({verdicts: PAIRS.map((p) => store[p.id]).filter(Boolean)}, null, 1)], {type: 'application/json'});
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'verdicts.json'; a.click();
-}
-document.getElementById('export').onclick = exportVerdicts;
-document.addEventListener('keydown', (e) => {
-  if (e.target.id === 'note') return;
-  if (e.key === '1') set('a'); else if (e.key === '2') set('b'); else if (e.key === '0') set('none');
-  else if (e.key === 't' || e.key === 'T') { flip = flip === 'b' ? 'a' : flip === 'a' ? 'b' : 'b'; show(); }
-  else if (e.key === 'Escape') { flip = false; show(); }
-  else if (e.key === 'ArrowRight' && i < PAIRS.length - 1) { i++; flip = false; show(); }
-  else if (e.key === 'ArrowLeft' && i > 0) { i--; flip = false; show(); }
-  else if (e.key === 'e' || e.key === 'E') exportVerdicts();
-});
+};
 show();
 </script></body></html>
 """
