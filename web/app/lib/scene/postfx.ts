@@ -99,6 +99,26 @@ export function occludes(object: { isMesh?: boolean, isSprite?: boolean, materia
   return materials.every((m) => m && !m.transparent && !(m.alphaTest && m.alphaTest > 0))
 }
 
+/** What the occlusion pass of three.js reads and replaces (r187 keeps them private): the method that hides what its normal and depth pass must not draw,
+ * and the list it restores from. */
+interface AoInternals { _overrideVisibility: () => void, _visibilityCache: THREE.Object3D[] }
+
+/** The occlusion pass draws its normal and depth image from solid meshes only (`occludes`): points, lines, sprites, hair cards and labels are hidden for
+ * that one pass and shown again by the pass itself. Throws when a new three.js no longer has the two members this hooks into. */
+export function limitAoToSolids(pass: GTAOPass, scene: THREE.Object3D): void {
+  const internals = pass as unknown as AoInternals
+  if (typeof internals._overrideVisibility !== 'function' || !Array.isArray(internals._visibilityCache)) throw new Error('postfx: the occlusion pass of three.js changed')
+  internals._overrideVisibility = () => {
+    scene.traverse((object) => {
+      const drawn = object as THREE.Object3D & { isMesh?: boolean, isSprite?: boolean, isPoints?: boolean, isLine?: boolean, material?: unknown }
+      // only drawn objects are hidden: hiding a group would hide the solid meshes in it as well
+      if (!object.visible || !(drawn.isMesh || drawn.isSprite || drawn.isPoints || drawn.isLine) || occludes(drawn)) return
+      object.visible = false
+      internals._visibilityCache.push(object)
+    })
+  }
+}
+
 /**
  * The colour to clear with so that the background looks as without post-processing. Drawn directly, the renderer clears with the background
  * colour as it is; the composer clears its linear target and its OutputPass then maps the tones of the background as well. The neutral tone
@@ -139,21 +159,12 @@ export function createPostfx(renderer: THREE.WebGLRenderer, scene: THREE.Scene, 
       pass.blendIntensity = options.aoIntensity
       // the occlusion at a reduced resolution; the composer sets every pass to the full size
       pass.setSize = (width: number, height: number) => GTAOPass.prototype.setSize.call(pass, Math.max(1, Math.round(width * options.aoScale)), Math.max(1, Math.round(height * options.aoScale)))
-      // its normal and depth pass draws only solid meshes (occludes)
-      const visibility = (pass as unknown as { _visibilityCache: Map<THREE.Object3D, boolean> })._visibilityCache
-      pass.overrideVisibility = () => {
-        scene.traverse((object) => {
-          visibility.set(object, object.visible)
-          const drawn = object as THREE.Object3D & { isMesh?: boolean, isSprite?: boolean, isPoints?: boolean, isLine?: boolean, material?: unknown }
-          // only drawn objects are hidden: hiding a group would hide the solid meshes in it as well
-          if ((drawn.isMesh || drawn.isSprite || drawn.isPoints || drawn.isLine) && !occludes(drawn)) object.visible = false
-        })
-      }
+      limitAoToSolids(pass, scene)
       ao = pass
       composer.addPass(pass)
     } else if (name === 'output') composer.addPass(new OutputPass())
     else if (name === 'grade') composer.addPass(gradePass)
-    else if (name === 'smaa') composer.addPass(new SMAAPass(size.x * ratio, size.y * ratio))
+    else if (name === 'smaa') composer.addPass(new SMAAPass())
     else for (const pass of film.passes[name]) composer.addPass(pass)
   }
   const shown = new THREE.Color()      // the background drawn in place of the real one (reused every frame)
