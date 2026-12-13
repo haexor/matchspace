@@ -35,3 +35,17 @@ Controls (two renderings of the same old build): one reported as no difference, 
 13 of 15 pairs: no difference seen, so the new look ships for these changes. One pair each way, and one of the two controls was reported as a difference
 between identical content, so single verdicts are within the owner's own noise. The one preference for the old look is on the occlusion change
 (ambient occlusion in a distance shot).
+
+## Round 2: occlusion re-judged (2026-12-13)
+
+8 more distance shots (both scenes, different times and players, standard quality) and 2 controls, judged blind the same way.
+
+| | New better | Old better | No difference |
+|---|---|---|---|
+| 8 pairs | 1 | 1 | 6 |
+| 2 controls | | | 2 (both as no difference) |
+
+No systematic preference. Looking at the pair judged "old better" afterwards (2.0 % of pixels changed, the largest of all pairs): the difference is a wider glow around
+the white pitch lines (near touch line, centre line), not ambient occlusion. Cause found in the three.js source: `UnrealBloomPass` doubled its blur kernel sizes
+(`[3, 5, 7, 9, 11]` in 0.170.0, `[6, 10, 14, 18, 22]` in 0.187.0), so bloom spreads wider. The pair judged "old better" in round 1 (0.26 %) is a distance shot with the same
+lines. The decision on whether to restore the narrower glow is open (see the pull request description).
