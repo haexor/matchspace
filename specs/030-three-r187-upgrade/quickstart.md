@@ -12,7 +12,7 @@ Expected: all pass, at least 575 tests, no console warning about removed or depr
 ## 2. Builds, shots, numbers (do not read the numbers yet)
 
 Build `main` and this branch into two folders, then render the same scene, time, camera and zoom with each (`viewer_shot.py --build OLD|NEW`, grain and cloth off for stills; `--clip` for clips) and
-run `fidelity_report.py` against the old baseline. Write the numbers into `data/work/blind-030/numbers.json` without opening it.
+run `fidelity_report.py` against the old baseline. Leave the Nix devShell before running these measurement commands. Write the numbers into `data/work/blind-030/numbers.json` without opening it.
 
 ## 3. Blind set
 

@@ -33,5 +33,5 @@
 
 - This is a library upgrade, so the version numbers (three 0.170.0 to 0.187.0) and the named shader and post-processing parts are the subject, not a leak. The success
   criteria themselves are stated as what the owner sees (pixels changed, console warnings, frame time, colour difference to the video).
-- The one real decision (accept the new lighting look or restore the old one) is a user story with a default (keep the approved old look unless the numbers favour the
-  new one), so no clarification marker is needed.
+- The owner chooses whether to keep the new look or restore the old one. If the owner sees no difference, the new look ships; the fidelity measure may veto it only when
+  it exceeds measurement noise and the owner has not chosen to accept that worsening.
