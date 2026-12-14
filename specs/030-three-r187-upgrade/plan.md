@@ -45,12 +45,15 @@ which side is better before the verdict (FR-013)
 
 **Extended**
 - `web/app/lib/scene/skin-light.ts` (115 lines): new text match for the direct-diffuse line and the transmission term; `skin-light.test.ts` gains the new-text case. Callers: the materials that use `skinLightChunk()`; no other caller.
+- `web/app/lib/scene/bloom-blur.ts` and `bloom-blur.test.ts`: optional restoration of the r170 blur kernel, defaulting to the legacy look and switchable to the r187 kernel. The existing `postfx.ts` bloom setup is extended to use this option.
 - `web/app/lib/scene/postfx.ts` (248 lines): the AO visibility hook, `SMAAPass` construction and `setSize` typing; `postfx.test.ts` follows. Callers: `useThreeStage.ts` only.
 - `web/app/composables/useThreeStage.ts` (168 lines): the default shadow type at line 96 (`PCFSoftShadowMap`, removed in r187); the three stage components that pass `PCFShadowMap` (`CompareStage`, `PlayerStage`, `SquadStage`) are unchanged.
 - `web/package.json` and `web/pnpm-lock.yaml`: two version numbers and their lock entries.
 
 **New**
 - `tools/blind_compare.py` with `tests/test_blind_compare.py`: builds and reveals the blind set. Candidates looked at: `tools/photo_ai_bench.py` (owner stars on image cases) and the web `compare.vue` page (video against render, one scene); neither hides the source of an image, randomises sides, includes control pairs, or keeps a key apart, and extending `photo_ai_bench.py` would load an unrelated 1,000-line tool. A new small tool is the smaller change. It lives in its own file and imports nothing from the benches.
+- `specs/030-three-r187-upgrade/render_pairs.py`: one-off renderer for this feature's manifest. Candidates considered: `tools/viewer_shot.py` (single-shot CLI) and `tools/photo_ai_bench.py` (unrelated star-rating workflow); neither builds this feature's paired, multi-scene manifest directly, so the small script stays beside the feature docs.
+- `specs/030-three-r187-upgrade/frame_time.py`: one-off interleaved old/new benchmark for this feature. Candidate considered: `tools/viewer_shot.py --frame-time`, which measures one build at a time; the feature-specific wrapper alternates builds and records the comparable rounds, so it stays beside the feature docs.
 
 ## Constitution Check
 

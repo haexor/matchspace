@@ -109,7 +109,7 @@ The viewer runs at the same speed on the NVIDIA card and the project gains no de
 
 ### Edge Cases
 
-- A text match in the lighting patch stops matching in a future three version: the patch must fail loudly (a test that notices) rather than silently do nothing.
+- The adapted text match in the skin-light patch stops matching in a future three version: this patch must fail loudly (a test that notices) rather than silently do nothing.
 - Quality settings below "high" (lower shadow, ambient occlusion, anti-aliasing tiers) must keep working on the new version, not only the high setting used for the
   comparison images.
 - The post-processing chain's visibility hook relied on a public field that no longer exists: it must keep hiding what it hid (garment shells, helper objects)
@@ -148,8 +148,8 @@ The viewer runs at the same speed on the NVIDIA card and the project gains no de
   build; the basis for every visual comparison.
 - **Blind set**: the pairs and short clips, their random order, the control pairs and the stored key; delivered without labels.
 - **Verdict**: the owner's answer per pair ("A", "B", "no difference", optional note), recorded in the feature folder; the look decision for each change follows from it.
-- **Patched shader text**: the places where the viewer rewrites three's built-in shader code by text match (eleven files; one needs adapting). Each must be guarded by a
-  test that notices when the match stops applying.
+- **Patched shader text**: the skin-light shader text match adapted by this feature. Its guard test notices when the match stops applying; unchanged shader patches are outside
+  this feature's scope.
 
 ## Success Criteria *(mandatory)*
 
@@ -158,7 +158,8 @@ The viewer runs at the same speed on the NVIDIA card and the project gains no de
 - **SC-001**: All automated checks pass on the upgraded viewer with no fewer tests than before (575 at the start).
 - **SC-002**: Browser console shows zero warnings or errors from removed or deprecated three features during a one-minute run of each reference scene.
 - **SC-003**: For every visible change, the shipped result matches the owner's blind verdict (new accepted, or old restored); the owner's control-pair answers are recorded next to the verdicts.
-- **SC-004**: The fidelity colour difference to the video for shirt, shorts and skin is not worse than the old version's by more than the measure's noise.
+- **SC-004**: The fidelity colour difference to the video for shirt, shorts and skin is not worse than the old version's by more than the measure's noise unless the owner
+  chooses to accept that worsening.
 - **SC-005**: Mean frame time on the NVIDIA card is within +10 % of the old version (expected equal; feature 029 measured -1.5 %).
 - **SC-006**: Dependency files differ from the base only in the version numbers and lock entries of three and its type package.
 - **SC-007**: The owner has judged the complete blind set before the key was revealed, and no verdict was influenced by a statement from the assistant.

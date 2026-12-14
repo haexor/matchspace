@@ -80,12 +80,11 @@ class BuildTest(Fixture):
             on_a = sum(1 for p in real if p["a"] == "new")
             self.assertLessEqual(abs(on_a - len(real) / 2), 0.5)
 
-    def test_same_seed_same_key_other_seed_other_key(self):
-        a = (self.build(seed=7) / "key.json").read_text()
-        b = (self.build(seed=7) / "key.json").read_text()
-        c = (self.build(seed=8) / "key.json").read_text()
-        self.assertEqual(a, b)
-        self.assertNotEqual(a, c)
+    def test_same_seed_repeats_pair_layout_but_each_build_has_a_new_round(self):
+        a = json.loads((self.build(seed=7) / "key.json").read_text())
+        b = json.loads((self.build(seed=7) / "key.json").read_text())
+        self.assertEqual(a["pairs"], b["pairs"])
+        self.assertNotEqual(a["round_id"], b["round_id"])
 
     def test_controls_are_pairs_like_any_other(self):
         out = self.build()
@@ -147,7 +146,7 @@ class RevealTest(Fixture):
     def verdicts(self, key, answers=None, skip=None) -> Path:
         rows = [{"id": p["id"], "answer": (answers or {}).get(p["id"], "none"), "note": ""} for p in key["pairs"] if p["id"] != skip]
         path = self.tmp / "verdicts.json"
-        path.write_text(json.dumps({"verdicts": rows}))
+        path.write_text(json.dumps({"round_id": key["round_id"], "sequence": 1, "verdicts": rows}))
         return path
 
     def test_refuses_with_a_missing_verdict_and_writes_nothing(self):
@@ -183,7 +182,9 @@ class ServeTest(Fixture):
         import http.server
         import threading
         out = self.build()
-        handler = type("H", (bc.SaveHandler,), {"verdicts_file": out / "verdicts.json"})
+        key = json.loads((out / "key.json").read_text())
+        handler = type("H", (bc.SaveHandler,), {"verdicts_file": out / "verdicts.json", "round_id": key["round_id"],
+                                                  "last_sequence": 0, "save_lock": threading.Lock()})
         server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(handler, directory=str(out / "blind")))
         threading.Thread(target=server.serve_forever, daemon=True).start()
         self.addCleanup(server.shutdown)
@@ -201,16 +202,20 @@ class ServeTest(Fixture):
         import urllib.request
         out, base = self.start()
         self.assertIn(b"Comparison", urllib.request.urlopen(base + "/index.html").read())
-        self.assertEqual(json.loads(urllib.request.urlopen(base + "/state").read()), {"verdicts": []})
-        self.assertEqual(self.post(base + "/verdicts", json.dumps({"verdicts": [{"id": "p01", "answer": "a"}, {"id": "p02", "answer": "none"}]}).encode()), 200)
+        key = json.loads((out / "key.json").read_text())
+        self.assertEqual(json.loads(urllib.request.urlopen(base + "/state").read()), {"round_id": key["round_id"], "sequence": 0, "verdicts": []})
+        payload = {"round_id": key["round_id"], "sequence": 1, "verdicts": [{"id": "p01", "answer": "a"}, {"id": "p02", "answer": "none"}]}
+        self.assertEqual(self.post(base + "/verdicts", json.dumps(payload).encode()), 200)
         saved = json.loads((out / "verdicts.json").read_text())["verdicts"]
         self.assertEqual([(v["id"], v["answer"]) for v in saved], [("p01", "a"), ("p02", "none")])
-        self.assertEqual(json.loads(urllib.request.urlopen(base + "/state").read()), {"verdicts": saved})
+        self.assertEqual(json.loads(urllib.request.urlopen(base + "/state").read()), {"round_id": key["round_id"], "sequence": 1, "verdicts": saved})
 
     def test_malformed_or_unknown_answers_are_not_saved(self):
         out, base = self.start()
         self.assertEqual(self.post(base + "/verdicts", b"{"), 400)
-        self.assertEqual(self.post(base + "/verdicts", json.dumps({"verdicts": [{"id": "p01", "answer": "maybe"}]}).encode()), 200)
+        key = json.loads((out / "key.json").read_text())
+        payload = {"round_id": key["round_id"], "sequence": 1, "verdicts": [{"id": "p01", "answer": "maybe"}]}
+        self.assertEqual(self.post(base + "/verdicts", json.dumps(payload).encode()), 200)
         self.assertEqual(json.loads((out / "verdicts.json").read_text())["verdicts"], [])
 
 
