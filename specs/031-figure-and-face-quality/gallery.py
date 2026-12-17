@@ -24,15 +24,17 @@ SCENES = {
     "veo-szene-nah-ki": (3.2, 80, ["own-15", "own-6", "own-1003", "own-1008", "opponent-1001", "opponent-7", "opponent-1004", "opponent-1008"]),
     "veo-szene-722": (8.0, 200, ["own-6", "own-9", "own-1", "own-2", "opponent-5", "opponent-7", "opponent-17"]),
 }
+PAGE_CROP = [0, 96, 1200, 704]   # the player page has a toolbar of 96 px on top of the 1200x800 picture
 SHORT = {"veo-szene-nah-ki": "nahki", "veo-szene-722": "p722"}
-# distance: (label, kind of shot, quality, zoom steps or camera of the player page "height,distance,turn")
+# distance: (label, kind of shot, quality, zoom steps or camera of the player page "height,distance,turn"; the camera looks at the point at `height`,
+# the head centre of the youth figure is at about 1.3 m)
 DISTANCES = {
     "D0": ("wide, moving", "follow", "standard", 0),
     "D1": ("broadcast, moving", "follow", "standard", 6),
     "D2": ("close, moving", "follow", "high", 12),
-    "D2n": ("close, neutral pose, whole body", "page", "high", "1.0,3.2,0"),
-    "D3": ("face, front", "page", "high", "1.62,0.75,0"),
-    "D3q": ("face, three-quarter", "page", "high", "1.62,0.75,35"),
+    "D2n": ("close, neutral pose, whole body", "page", "high", "0.85,3.6,0"),
+    "D3": ("face, front", "page", "high", "1.32,0.5,0"),
+    "D3q": ("face, three-quarter", "page", "high", "1.32,0.5,35"),
 }
 
 
@@ -48,7 +50,7 @@ def build_shots(scenes=None) -> list:
                 if kind == "follow":
                     shot.update(time=seconds, zoom=how)
                 else:
-                    shot.update(page="player", query=f"cam={how}&turn=0&tpose=1&frame={frame}")
+                    shot.update(page="player", query=f"cam={how}&turn=0&tpose=1&frame={frame}", crop=PAGE_CROP)
                 shots.append(shot)
     return shots
 

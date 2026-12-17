@@ -37,7 +37,8 @@ class GalleryShots(unittest.TestCase):
         for s in self.shots:
             if s["distance"].startswith("D3"):
                 self.assertEqual(s["page"], "player")
-                self.assertIn("cam=1.62,0.75,", s["query"])
+                self.assertIn("cam=1.32,0.5,", s["query"])
+                self.assertEqual(s["crop"], [0, 96, 1200, 704])
             if s["distance"] in ("D0", "D1", "D2"):
                 self.assertNotIn("page", s)
 
