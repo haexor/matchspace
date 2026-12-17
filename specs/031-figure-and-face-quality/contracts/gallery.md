@@ -3,18 +3,18 @@
 ## `specs/031-figure-and-face-quality/gallery.py`
 
 ```
-.venv/bin/python specs/031-figure-and-face-quality/gallery.py --build <build folder> [--only distance D0|D1|D2|D3] [--scene SCENE]
+.venv/bin/python specs/031-figure-and-face-quality/gallery.py --build <build folder> [--only D0|D1|D2|D2n|D3|D3q] [--scene SCENE] [--gpu intel|nvidia]
 ```
-Run outside `nix develop` for the NVIDIA card (feature 030 note). Reads its shot list (the constant `SHOTS`), renders every shot with `tools/viewer_shot.py` through `tools/blind_pairs.render_shot`, writes images
+Run outside `nix develop` (feature 030 note). `--gpu intel` (default) uses the integrated GPU, about 20 s per shot; `nvidia` uses PRIME offload and needs the card free. Distances: D0 wide, D1 broadcast, D2 close (moving, match viewer following one player at zoom 0, 6, 12), D2n close neutral pose, D3 face front, D3q face three-quarter (player page). Reads its shot list (the constant `SHOTS`), renders every shot with `tools/viewer_shot.py` through `tools/blind_pairs.render_shot`, writes images
 to `data/work/figure-face-031/gallery/<id>.png` and `gallery.json` (shot id, file, measured pixel heights, console state). Exit 0 when all shots rendered with content; exit 1 when one is blank or the console
 shows a problem (the shot is listed); exit 2 for a malformed shot list. Never writes inside the repository tree other than `gallery.json`'s sibling folder under `data/work/`.
 
 ## `tools/blind_pairs.py`
 
 ```
-.venv/bin/python tools/blind_pairs.py --old <build> --new <build> --shots <shots.json> --out data/work/<round> [--only image|clip] [--controls N]
+.venv/bin/python tools/blind_pairs.py --old <build> --new <build> --shots <shots.json> --out data/work/<round> [--only image|clip] [--gpu intel|nvidia] [--base QUERY]
 ```
-Renders each shot with both builds (and N control shots with the old build twice), writes `renders/`, `manifest.json` (input of `tools/blind_compare.py build`) and `numbers.json` (changed-pixel share, mean
+Renders each shot with both builds (a shot with `"control": true` also gets a second render of the old build as a control pair; a shot with `"page": "player"|"squad"` shoots that page with its camera in `"query"`; a page that fails once is tried once more), writes `renders/`, `manifest.json` (input of `tools/blind_compare.py build`) and `numbers.json` (changed-pixel share, mean
 difference; opened only by `reveal`). Same exit codes as `blind_compare.py` build (0 ok, 1 refusal, 2 malformed input). Feature 030's `render_pairs.py` calls it and must produce the same files as before.
 
 ## `tools/frame_time_pair.py`

@@ -152,6 +152,16 @@ class BlindPairs(unittest.TestCase):
             self.write([{"name": "x", "change": "eyes", "scene": "s", **bad}])
             self.assertEqual(self.run_tool()[0], 2)
 
+    def test_a_crop_cuts_the_picture_and_a_bad_crop_is_refused(self):
+        self.write([shot("a", crop=[2, 4, 20, 10])])
+        code, _, _ = self.run_tool()
+        self.assertEqual(code, 0)
+        pairs = json.loads((self.out / "manifest.json").read_text())["pairs"]
+        self.assertEqual(cv2.imread(pairs[0]["old"]).shape[:2], (10, 20))
+        for bad in ([1, 2, 3], [0, 0, -1, 5], "x"):
+            self.write([shot("a", crop=bad)])
+            self.assertEqual(self.run_tool()[0], 2)
+
     def test_only_selects_images_or_clips(self):
         self.write([shot("a"), {"name": "c", "change": "hair", "kind": "clip", "scene": "veo-szene-nah-ki"}])
         _, _, viewer = self.run_tool("--only", "image")

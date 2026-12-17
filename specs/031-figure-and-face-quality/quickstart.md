@@ -3,7 +3,7 @@
 Prerequisites: the repository checked out in its worktree, `nix develop` for node and pnpm, `.venv` for the Python tools, the main checkout's `web/data` and `web/models` (the worktree links or copies them,
 as in feature 030: a private copy of the two reference scenes so baselines do not touch the owner's), the NVIDIA card for stills.
 
-1. Checks (in `nix develop`): `pnpm test`, `pnpm typecheck`, `pnpm lint`, `pnpm generate` in `web/`; `.venv/bin/python -m unittest discover tests`. Expected: all green, test count not lower than at the start.
+1. Checks (in `nix develop`): `pnpm test`, `pnpm typecheck`, `pnpm lint`, `pnpm generate` in `web/`; `.venv/bin/python -m unittest discover -s tests -t .`. Expected: all green, test count not lower than at the start.
 2. Start build: `pnpm generate` in `web/`, copy `web/.output/public` to `data/work/figure-face-031/builds/start`.
 3. Gallery (outside `nix develop`):
    `env -u PLAYWRIGHT_BROWSERS_PATH -u PLAYWRIGHT_GL_LIBRARY_PATH .venv/bin/python specs/031-figure-and-face-quality/gallery.py --build data/work/figure-face-031/builds/start --prime --headed`

@@ -5,7 +5,8 @@ Usage (from the repository root, outside `nix develop`):
     .venv/bin/python tools/blind_pairs.py --old BUILD --new BUILD --shots SHOTS.json --out DIR [--only image|clip] [--gpu intel|nvidia]
 
 SHOTS.json: {"shots": [{"name", "change" (lower-case slug), "scene", "kind": "image"|"clip" (default image), "time", "player", "zoom", "page" (player|squad: the page of one figure or
-the squad instead of the match viewer; then the frame and camera are in "query"), "quality" (default standard), "query" (extra viewer parameters), "control": true (renders the old build a second time as a control pair)}]}. A build is a copy of
+the squad instead of the match viewer; then the frame and camera are in "query"), "crop": [x, y, width, height] (cut out of an image shot, for example
+without the page's toolbar), "quality" (default standard), "query" (extra viewer parameters), "control": true (renders the old build a second time as a control pair)}]}. A build is a copy of
 web/.output/public. Writes DIR/renders/*.png|mp4, DIR/manifest.json (input of `blind_compare.py build`) and DIR/numbers.json (changed-pixel share and mean
 difference per pair). The numbers are written and never printed: they stay unread until the owner has judged every pair. Old and new are rendered in turn for
 every shot so that slow drift of the machine hits both alike. `--gpu intel` (default) runs the browser on the integrated GPU, `nvidia` uses PRIME offload
@@ -60,6 +61,8 @@ def read_shots(path: Path) -> list:
             raise ShotsError(f"shot {i}: page must be one of {', '.join(sorted(PAGES))}")
         if s.get("kind", "image") == "image" and not s.get("page") and not (s.get("player") and s.get("time") is not None):
             raise ShotsError(f"shot {i}: an image shot of the match viewer needs player and time")
+        if s.get("crop") is not None and (not isinstance(s["crop"], list) or len(s["crop"]) != 4 or not all(isinstance(v, int) and v >= 0 for v in s["crop"])):
+            raise ShotsError(f"shot {i}: crop is [x, y, width, height] in whole pixels")
         if s.get("page") and not s.get("player"):
             raise ShotsError(f"shot {i}: a shot of the {s['page']} page needs a player")
     return shots
@@ -95,7 +98,11 @@ def render_shot(build, shot: dict, out: Path, *, gpu: str = "intel", size=SIZE, 
         raise RenderError(f"{shot['name']} ({build}): exit {done.returncode} {done.stdout[-200:]} {done.stderr[-200:]}")
     if out.suffix == ".png":
         image = cv2.imread(str(out))
-        if image is None or float(image.std()) < 2.0:
+        if image is not None and shot.get("crop"):             # the page's toolbar stays out of the picture
+            x, y, w, h = shot["crop"]
+            image = image[y:y + h, x:x + w]
+            cv2.imwrite(str(out), image)
+        if image is None or image.size == 0 or float(image.std()) < 2.0:
             raise RenderError(f"{shot['name']} ({build}): the picture is blank")
     return out
 
