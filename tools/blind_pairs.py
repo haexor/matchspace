@@ -4,8 +4,8 @@
 Usage (from the repository root, outside `nix develop`):
     .venv/bin/python tools/blind_pairs.py --old BUILD --new BUILD --shots SHOTS.json --out DIR [--only image|clip] [--gpu intel|nvidia]
 
-SHOTS.json: {"shots": [{"name", "change" (lower-case slug), "scene", "kind": "image"|"clip" (default image), "time", "player", "zoom", "quality"
-(default standard), "query" (extra viewer parameters), "control": true (renders the old build a second time as a control pair)}]}. A build is a copy of
+SHOTS.json: {"shots": [{"name", "change" (lower-case slug), "scene", "kind": "image"|"clip" (default image), "time", "player", "zoom", "page" (player|squad: the page of one figure or
+the squad instead of the match viewer; then the frame and camera are in "query"), "quality" (default standard), "query" (extra viewer parameters), "control": true (renders the old build a second time as a control pair)}]}. A build is a copy of
 web/.output/public. Writes DIR/renders/*.png|mp4, DIR/manifest.json (input of `blind_compare.py build`) and DIR/numbers.json (changed-pixel share and mean
 difference per pair). The numbers are written and never printed: they stay unread until the owner has judged every pair. Old and new are rendered in turn for
 every shot so that slow drift of the machine hits both alike. `--gpu intel` (default) runs the browser on the integrated GPU, `nvidia` uses PRIME offload
@@ -28,6 +28,8 @@ BASE_QUERY = "cloth=0&film.grain=0"
 SIZE = (1200, 800)
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}")
 CHANGE = re.compile(r"[a-z][a-z0-9-]{0,31}")
+ATTEMPTS = 2
+PAGES = {"player", "squad"}   # pages that show one figure or the squad without the pitch (the shot gives the frame and camera in its query)
 
 
 class ShotsError(Exception):
@@ -54,8 +56,12 @@ def read_shots(path: Path) -> list:
         if s["name"] in seen:
             raise ShotsError(f"shot {i}: the name {s['name']} is used twice")
         seen.add(s["name"])
-        if s.get("kind", "image") == "image" and not (s.get("player") and s.get("time") is not None):
-            raise ShotsError(f"shot {i}: an image shot needs player and time")
+        if s.get("page") is not None and (not isinstance(s["page"], str) or s["page"] not in PAGES):
+            raise ShotsError(f"shot {i}: page must be one of {', '.join(sorted(PAGES))}")
+        if s.get("kind", "image") == "image" and not s.get("page") and not (s.get("player") and s.get("time") is not None):
+            raise ShotsError(f"shot {i}: an image shot of the match viewer needs player and time")
+        if s.get("page") and not s.get("player"):
+            raise ShotsError(f"shot {i}: a shot of the {s['page']} page needs a player")
     return shots
 
 
@@ -67,6 +73,8 @@ def viewer_command(build: str, shot: dict, out: Path, *, gpu: str = "intel", siz
         cmd.append("--prime")
     if shot.get("kind", "image") == "clip":
         return cmd + ["--page", "compare", "--clip"]
+    if shot.get("page"):
+        return cmd + ["--page", shot["page"], "--player", shot["player"]]
     return cmd + ["--time", str(shot["time"]), "--player", shot["player"], "--mode", "follow", "--zoom", str(shot.get("zoom", 0))]
 
 
@@ -78,8 +86,12 @@ def render_shot(build, shot: dict, out: Path, *, gpu: str = "intel", size=SIZE, 
     """Renders one shot of one build into `out`; raises RenderError when the browser fails or the picture is blank."""
     env = {k: v for k, v in os.environ.items() if k not in ("PLAYWRIGHT_BROWSERS_PATH", "PLAYWRIGHT_GL_LIBRARY_PATH")}
     out.parent.mkdir(parents=True, exist_ok=True)
-    done = run_viewer(viewer_command(build, shot, out, gpu=gpu, size=size, base=base), env, ROOT)
-    if done.returncode != 0 or not out.exists():
+    for attempt in range(ATTEMPTS):       # a page can fail to load once for reasons of the machine (network change, a busy host): one more try
+        out.unlink(missing_ok=True)
+        done = run_viewer(viewer_command(build, shot, out, gpu=gpu, size=size, base=base), env, ROOT)
+        if done.returncode == 0 and out.exists():
+            break
+    else:
         raise RenderError(f"{shot['name']} ({build}): exit {done.returncode} {done.stdout[-200:]} {done.stderr[-200:]}")
     if out.suffix == ".png":
         image = cv2.imread(str(out))

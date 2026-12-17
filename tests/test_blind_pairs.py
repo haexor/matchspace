@@ -109,6 +109,18 @@ class BlindPairs(unittest.TestCase):
         _, _, nvidia = self.run_tool("--gpu", "nvidia")
         self.assertIn("--prime", nvidia.commands[0])
 
+    def test_a_page_that_fails_once_is_tried_again(self):
+        self.write([shot("a")])
+        good = FakeViewer()
+        calls = []
+
+        def flaky(cmd, env, cwd):
+            calls.append(cmd)
+            return mock.Mock(returncode=1, stdout="", stderr="net::ERR_NETWORK_CHANGED") if len(calls) == 1 else good(cmd, env, cwd)
+        code, _, _ = self.run_tool(viewer=flaky)
+        self.assertEqual(code, 0)
+        self.assertEqual(len(calls), 3)           # old: the failed try and its repeat, new: one render
+
     def test_a_blank_render_exits_with_1(self):
         self.write([shot("a")])
         self.new = self.tmp / "blank"
@@ -126,6 +138,19 @@ class BlindPairs(unittest.TestCase):
                     json.dumps({"shots": [shot("a"), shot("a")]})):
             self.shots.write_text(bad)
             self.assertEqual(self.run_tool()[0], 2, bad)
+
+    def test_a_page_shot_shoots_the_player_page_with_its_camera_in_the_query(self):
+        self.write([{"name": "face", "change": "eyes", "scene": "veo-szene-nah-ki", "page": "player", "player": "own-6", "query": "cam=1.6,0.6,0&turn=0&frame=80"}])
+        code, _, viewer = self.run_tool()
+        self.assertEqual(code, 0)
+        cmd = viewer.commands[0]
+        self.assertEqual(cmd[cmd.index("--page") + 1], "player")
+        self.assertEqual(cmd[cmd.index("--player") + 1], "own-6")
+        self.assertIn("cam=1.6,0.6,0&turn=0&frame=80", cmd[cmd.index("--query") + 1])
+        self.assertNotIn("--time", cmd)
+        for bad in ({"page": "player"}, {"page": "nowhere", "player": "own-6"}):
+            self.write([{"name": "x", "change": "eyes", "scene": "s", **bad}])
+            self.assertEqual(self.run_tool()[0], 2)
 
     def test_only_selects_images_or_clips(self):
         self.write([shot("a"), {"name": "c", "change": "hair", "kind": "clip", "scene": "veo-szene-nah-ki"}])
