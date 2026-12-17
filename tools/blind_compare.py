@@ -19,6 +19,7 @@ import json
 import os
 from pathlib import Path
 import random
+import re
 import subprocess
 import sys
 import tempfile
@@ -27,7 +28,7 @@ import uuid
 
 import cv2
 
-CHANGES = {"full", "lighting", "shadow", "edges", "occlusion", "other"}
+CHANGE_NAME = re.compile(r"[a-z][a-z0-9-]{0,31}")   # what the change is called in the reveal (feature 031: any slug, e.g. "eyes", "skin")
 ANSWERS = {"a", "b", "none"}
 
 
@@ -65,10 +66,10 @@ def read_manifest(path: Path) -> list:
         raise ManifestError("the manifest has no pairs")
     for i, p in enumerate(pairs):
         if (not isinstance(p, dict) or not isinstance(p.get("kind"), str) or p["kind"] not in ("image", "clip")
-                or not isinstance(p.get("change"), str) or p["change"] not in CHANGES
+                or not isinstance(p.get("change"), str) or not CHANGE_NAME.fullmatch(p["change"])
                 or not isinstance(p.get("old"), str) or not p["old"]
                 or not isinstance(p.get("new"), str) or not p["new"]):
-            raise ManifestError(f"pair {i}: needs kind (image|clip), change ({'|'.join(sorted(CHANGES))}), old and new")
+            raise ManifestError(f"pair {i}: needs kind (image|clip), change (a lower-case slug), old and new")
         for side in ("old", "new"):
             if not Path(p[side]).is_file():
                 raise ManifestError(f"pair {i}: {p[side]} does not exist")

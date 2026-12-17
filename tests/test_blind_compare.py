@@ -121,6 +121,18 @@ class BuildTest(Fixture):
         bad.write_text("{")
         self.assertEqual(bc.main(["build", str(bad), str(self.tmp / "o")]), 2)
 
+    def test_change_names_are_slugs(self):
+        path = self.manifest(count=1, controls=0)
+        data = json.loads(path.read_text())
+        data["pairs"][0]["change"] = "eyes-wet"                       # feature 031: any lower-case slug names a change
+        path.write_text(json.dumps(data))
+        self.assertEqual(len(bc.read_manifest(path)), 1)
+        for bad in ("Eyes", "eyes wet", "", "../x", "a" * 40):
+            data["pairs"][0]["change"] = bad
+            path.write_text(json.dumps(data))
+            with self.assertRaises(bc.ManifestError):
+                bc.read_manifest(path)
+
     def test_build_has_no_numbers_option(self):
         with self.assertRaises(SystemExit):
             bc.build_parser().parse_args(["build", "m.json", "o", "--numbers", "n.json"])
