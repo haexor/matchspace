@@ -11,9 +11,9 @@ export const BROW_TO_SKIN = 0.12 // eyebrows: the hair colour this far towards t
 // Brows of a player with an AI face image (031 S04, weakness W12): the image carries its own brows as one wide dark smear over the whole
 // forehead side (a monobrow); the template brows are drawn instead, and the image above the eyes (its coordinate FACE_BROW_FROM..TO, the image
 // is stored on its side: its x runs from the forehead down) is lifted to at least this share of its skin colour, 0 = unchanged
-const FACE_BROW_LIFT = 0.9, FACE_BROW_FROM = 0.215, FACE_BROW_TO = 0.235
+const FACE_BROW_LIFT = 0.9, FACE_BROW_FROM = 0.2, FACE_BROW_TO = 0.29
 // and its alpha, which steps from 0 to 1 within a few pixels at the forehead edge (a dark seam), rises from FACE_FADE_FROM instead
-const FACE_FADE_FROM = 0.16
+const FACE_FADE_FROM = 0.16, FACE_FADE_TO = 0.235
 // and its brows softer than the others (S04 round: too smooth, marked, artificial): lighter, and the strands of the texture stay translucent
 const BROW_SOFT_TO_SKIN = 0.15, BROW_SOFT_ALPHA = 1.8
 const BROW_ALPHA = 2.2 // the strands of the eyebrow texture are thin and faint once blended: their alpha times this
@@ -82,7 +82,7 @@ export function withFace(material: THREE.Material, face: AvatarFace, faces: Face
         if (faceOn > 0.5 && faceUv.x > 0.0 && faceUv.x < 1.0 && faceUv.y > 0.0 && faceUv.y < 1.0) {
           vec4 faceColour = texture2D(faceMap, faceUv);
           float browZone = (1.0 - smoothstep(${FACE_BROW_FROM.toFixed(3)}, ${FACE_BROW_TO.toFixed(3)}, faceUv.x)) * step(0.0001, faceBrowLift);
-          faceColour.a *= mix(1.0, smoothstep(${FACE_FADE_FROM.toFixed(3)}, ${FACE_BROW_TO.toFixed(3)}, faceUv.x), step(0.0001, faceBrowLift));
+          faceColour.a *= mix(1.0, smoothstep(${FACE_FADE_FROM.toFixed(3)}, ${FACE_FADE_TO.toFixed(3)}, faceUv.x), step(0.0001, faceBrowLift));
           faceColour.rgb = mix(faceColour.rgb, max(faceColour.rgb, faceSkin * faceBrowLift), browZone);
           diffuseColor.rgb = mix(diffuseColor.rgb, faceSkinShift(faceColour.rgb), faceColour.a);
         }
