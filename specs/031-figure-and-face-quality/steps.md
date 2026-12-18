@@ -1,0 +1,12 @@
+# Steps of feature 031
+
+## S01 Softer edge of the face image (weakness W01) - dropped
+
+- Answers: W01 (hard edge of the face patch). Switch: `FACE_EDGE_BLUR` in `web/app/lib/scene/template-materials.ts`, value 0 is the previous look.
+- What it did: the alpha of the face image is averaged over a 5 x 5 grid of neighbouring taps and only lowered by it, so the hard rise at the forehead side of the face image becomes a ramp. A first try that faded the alpha at the border of the face rectangle changed almost nothing (the hard edge is inside the rectangle) and was replaced before the round.
+- Gates before the round: web tests 591 pass, typecheck and lint clean. Fidelity colour and frame time were not run, because the round came first and the step was dropped.
+- Blind round: 15 pairs (11 real pairs over D3 x 5 players, D3q x 3, D2 x 3 on players with a face image; 2 controls with one more old render each; build `s01-face-edge`).
+- Owner's verdicts: "no difference" in all 13 real pairs; both controls "no difference".
+- Numbers, read after the verdicts: changed-pixel share above 24 levels 0.002 % to 0.17 % per real pair, the controls 0.003 % to 0.014 %: the change is in the picture but too small to see.
+- Decision: dropped (rule of research R5: new better in more than half of the pairs; here in none). Code reverted, record kept.
+- What it taught (owner's notes on the pairs): the owner looks at the whole face, not at the edge. Seen and named: eyes look creepy (W03), the neck looks like a bull's neck (new W11), the eyebrows are not recognisable and the whole forehead is dark, like one brow (new W12, together with W06), a slight green cast in the face (W05), and in the moving D2 shots a posture "like a T-rex" (arms held bent in front of the chest; a pose matter, out of this feature's scope, written down in "Left open").

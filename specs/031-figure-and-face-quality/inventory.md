@@ -130,11 +130,24 @@ Effort: S under a day, M a few days, L open-ended. Gain: how many of the distanc
 - Gain: medium at D0, where faces cannot show anything; effort S to M. Careful: global colour grade is allowed (constitution VII), the fidelity colour measure must not get worse.
 - Owner mark: pending.
 
+### W11 Neck is too thick (added after round S01)
+- Owner's words in the S01 round: "Stiernacken" (bull neck), seen at D3 and D3q.
+- Cause: not yet looked at; the neck is part of the body mesh of the template and the garment collar sits over it. To be checked in the mesh and the shirt collar before a step is designed.
+- Owner mark: seen (S01 notes on pairs p02 and p06).
+
+### W12 Forehead reads as one dark brow (added after round S01)
+- Owner's words: the eyebrows are not recognisable, the whole forehead is dark, it looks like a monobrow; D3.
+- Cause (hypothesis): the AI face image carries a dark band over the brows and the template brows are dropped for face-image players (`Eyebrows` is removed when a face exists), so no brow shape separates from the shadow band. Related to W06 and W05. Place: `template.ts` (brows drop), face image.
+- Owner mark: seen (pairs p02, p04, p05).
+
+Owner marks from the S01 round (notes, not a full marking): W03 eyes: seen ("gruselig"); W05: seen as a slight green cast in the face; W01 hard edge: not named by the owner, and softening it was not seen at all (S01 dropped).
+
 ## Ranking (working order: the proposal, accepted by the owner's "mach das"; replaced if marks arrive)
 
 Order by gain over effort, ties to faces (research R4), before any mark:
-1. W01 face patch edge together with W05 tone mismatch (S to M, close-up, the most visible "mask" effect on 18 players).
-2. W03 eyes (S to M, the feature 022 plan exists).
+1. W03 eyes, now first because the owner named them unprompted (S to M, the feature 022 plan exists); then W12 forehead/brow band with W06 and W05 green cast.
+2. W11 neck (cause still to be found).
+(W01 edge softening: tried as S01, dropped, not seen.)
 3. W02 skin surface (M, wide effect on faces).
 4. W04 hair (M).
 5. W08 clothing and W10 figure against the pitch (M, wide effect at D0 to D2).
@@ -147,3 +160,7 @@ Order by gain over effort, ties to faces (research R4), before any mark:
 - Chest print, sponsor logos, shirt wear: 5 to 15 px in the video; at most a colour and a darkness match (W08, W10).
 - Individual face and build for players without a face image: not supplied by the video; open for a closer or second camera. No AI up-scaling (closed dead end).
 - This judgement holds for the Veo panorama only; with another camera the supply per player changes and the measurements need repeating.
+
+## Left open (outside this feature's scope)
+
+- Posture "like a T-rex" in moving shots (arms bent in front of the chest), named by the owner in the S01 round: a pose matter (pose estimation is out of scope here); to be checked against the 027 and 028 body work and raised as its own item.
