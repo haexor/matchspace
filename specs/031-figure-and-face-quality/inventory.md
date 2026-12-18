@@ -1,6 +1,6 @@
 # Inventory: what looks wrong on the players (feature 031)
 
-Status: written 2026-12-18 from my own reading of the gallery. Every weakness below is **my observation offered for the owner to confirm**; it makes no claim of quality. The column "Owner mark" is empty until the owner has looked (seen / not seen / seen but different, in the owner's words).
+Status: written 2026-12-18 from my own reading of the gallery. Owner reply 2026-12-18 to the list and the proposed ranking: "mach das" (go ahead). No per-weakness marks were given, so every "Owner mark" stays pending and the proposed ranking below is used as the working order; the blind rounds are what decide each step. Every weakness below is **my observation offered for the owner to confirm**; it makes no claim of quality. The column "Owner mark" is empty until the owner has looked (seen / not seen / seen but different, in the owner's words).
 
 ## Method
 
@@ -130,7 +130,7 @@ Effort: S under a day, M a few days, L open-ended. Gain: how many of the distanc
 - Gain: medium at D0, where faces cannot show anything; effort S to M. Careful: global colour grade is allowed (constitution VII), the fidelity colour measure must not get worse.
 - Owner mark: pending.
 
-## Ranking (proposal, to be replaced by the owner's order once marked)
+## Ranking (working order: the proposal, accepted by the owner's "mach das"; replaced if marks arrive)
 
 Order by gain over effort, ties to faces (research R4), before any mark:
 1. W01 face patch edge together with W05 tone mismatch (S to M, close-up, the most visible "mask" effect on 18 players).
