@@ -15,9 +15,6 @@ const HAIR_CORE = 0.85, HAIR_EDGE = 0.02
 // Eyes: the brown eye texture of MakeHuman has a red-brown iris and a pinkish white with veins; the iris gets this colour (sRGB), keeping its
 // pattern, the white is desaturated by EYE_WHITE
 const IRIS = new THREE.Color(0x4a2f1c), EYE_WHITE = 0.85
-// Face edge (031 S01, weakness W01): the face image is cut off at the border of its rectangle with its alpha still high at the cheeks; the
-// alpha fades to zero over this share of the rectangle (0 = the cut as before)
-export const FACE_EDGE_FEATHER = 0.12
 
 /** The glTF materials of the template are standard materials (the exporter writes nothing else). */
 export type StandardMesh = THREE.SkinnedMesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>
@@ -51,8 +48,8 @@ export function meanColour(texture: THREE.Texture | null | undefined, minAlpha =
  * without a measured tone it stays as it is. Until it has loaded the skin shows alone. The texture comes from the stage's `faces`
  * (face.ts), which dispose it with the stage; after that a late image is not attached.
  */
-export function withFace(material: THREE.Material, face: AvatarFace, faces: FaceTextures, feather = FACE_EDGE_FEATHER): void {
-  const uniforms = { faceFeather: { value: feather }, faceMap: { value: null as THREE.Texture | null }, faceRect: { value: face.rect }, faceOn: { value: 0 },
+export function withFace(material: THREE.Material, face: AvatarFace, faces: FaceTextures): void {
+  const uniforms = { faceMap: { value: null as THREE.Texture | null }, faceRect: { value: face.rect }, faceOn: { value: 0 },
     faceSkin: { value: new THREE.Vector3(...(face.skin ?? new THREE.Color(1, 1, 1)).toArray()) }, faceShift: { value: faceShift(face.target, face.skin) } }
   faces.get(face.url).then((texture) => {
     if (!texture) return // the stage closed while the image loaded
@@ -62,15 +59,13 @@ export function withFace(material: THREE.Material, face: AvatarFace, faces: Face
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms)
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\nuniform sampler2D faceMap;\nuniform vec4 faceRect;\nuniform float faceOn;\nuniform float faceFeather;${FACE_SHIFT_GLSL}`)
+      .replace('#include <common>', `#include <common>\nuniform sampler2D faceMap;\nuniform vec4 faceRect;\nuniform float faceOn;${FACE_SHIFT_GLSL}`)
       .replace('#include <map_fragment>', `#include <map_fragment>
         #ifdef USE_MAP
         vec2 faceUv = (vMapUv - faceRect.xy) / (faceRect.zw - faceRect.xy);
         if (faceOn > 0.5 && faceUv.x > 0.0 && faceUv.x < 1.0 && faceUv.y > 0.0 && faceUv.y < 1.0) {
           vec4 faceColour = texture2D(faceMap, faceUv);
-          vec2 faceEdge = min(faceUv, 1.0 - faceUv);
-          float faceFade = faceFeather > 0.0 ? smoothstep(0.0, faceFeather, min(faceEdge.x, faceEdge.y)) : 1.0;
-          diffuseColor.rgb = mix(diffuseColor.rgb, faceSkinShift(faceColour.rgb), faceColour.a * faceFade);
+          diffuseColor.rgb = mix(diffuseColor.rgb, faceSkinShift(faceColour.rgb), faceColour.a);
         }
         #endif`)
   }
