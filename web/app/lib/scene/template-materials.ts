@@ -15,6 +15,12 @@ const HAIR_CORE = 0.85, HAIR_EDGE = 0.02
 // Eyes: the brown eye texture of MakeHuman has a red-brown iris and a pinkish white with veins; the iris gets this colour (sRGB), keeping its
 // pattern, the white is desaturated by EYE_WHITE
 const IRIS = new THREE.Color(0x4a2f1c), EYE_WHITE = 0.85
+// Wet eyes (031 S02, weakness W03; only with the physical shading): the white of the eye is a warm off-white (it was grey-blue in the shade of the
+// brow), the border of the iris is darkened (limbal ring), and a clear coat on top gives the wet highlight
+const SCLERA = new THREE.Color(0xe6dcd0), LIMBAL = 0.55
+const SCLERA_GLOW = 0.5 // the white lies deep in the socket in the shade of the brow: light it from itself by this share of its colour
+const CATCH = 0.9 // a catchlight of this strength, small, upper left in view space
+const COAT = { clearcoat: 1, clearcoatRoughness: 0.05, roughness: 0.3 }
 
 /** The glTF materials of the template are standard materials (the exporter writes nothing else). */
 export type StandardMesh = THREE.SkinnedMesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>
@@ -72,22 +78,35 @@ export function withFace(material: THREE.Material, face: AvatarFace, faces: Face
   material.customProgramCacheKey = () => 'matchspace-template-face'
 }
 
-/** Eyes: opaque (exported as blended, the inside of the eye socket showed through), iris recoloured, white desaturated. */
-export function eyeMaterial(material: THREE.Material, iris = IRIS): void {
+/**
+ * Eyes: opaque (exported as blended, the inside of the eye socket showed through), iris recoloured, white desaturated. `wet` (physical shading
+ * only): warm white, limbal ring and a clear coat, which needs a physical material; the material to use is returned.
+ */
+export function eyeMaterial(material: THREE.MeshStandardMaterial, iris = IRIS, wet = false): THREE.MeshStandardMaterial {
   Object.assign(material, { transparent: false, depthWrite: true, alphaTest: 0 })
+  const eye = wet ? Object.assign(new THREE.MeshPhysicalMaterial({ map: material.map, color: material.color.clone() }), COAT, { metalness: 0 }) : material
   const lum = 0.2126 * iris.r + 0.7152 * iris.g + 0.0722 * iris.b
-  material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, { uIris: { value: iris.clone().multiplyScalar(1 / Math.max(lum, 1e-3)) }, uWhite: { value: EYE_WHITE } })
+  eye.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, { uIris: { value: iris.clone().multiplyScalar(1 / Math.max(lum, 1e-3)) }, uWhite: { value: EYE_WHITE },
+      uSclera: { value: SCLERA }, uGlow: { value: SCLERA_GLOW }, uCatch: { value: CATCH }, uLimbal: { value: wet ? LIMBAL : 0 } })
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform vec3 uIris;\nuniform float uWhite;')
+      .replace('#include <common>', '#include <common>\nuniform vec3 uIris;\nuniform float uWhite;\nuniform vec3 uSclera;\nuniform float uGlow;\nuniform float uCatch;\nuniform float uLimbal;')
       .replace('#include <map_fragment>', `#include <map_fragment>
         float eyeLum = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
         float eyeSat = max(max(diffuseColor.r, diffuseColor.g), diffuseColor.b) - min(min(diffuseColor.r, diffuseColor.g), diffuseColor.b);
         float irisMask = smoothstep(0.04, 0.12, eyeSat) * (1.0 - smoothstep(0.25, 0.45, eyeLum));
         vec3 white = mix(diffuseColor.rgb, vec3(eyeLum), uWhite);
-        diffuseColor.rgb = mix(white, uIris * eyeLum, irisMask);`)
+        if (uLimbal > 0.0) white = mix(white, uSclera * clamp(eyeLum / 0.5, 0.75, 1.0), smoothstep(0.2, 0.45, eyeLum));
+        vec3 irisColour = uIris * eyeLum * (1.0 - uLimbal * 4.0 * irisMask * (1.0 - irisMask));
+        diffuseColor.rgb = mix(white, irisColour, irisMask);`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        if (uLimbal > 0.0) {
+          totalEmissiveRadiance += diffuseColor.rgb * (1.0 - irisMask) * smoothstep(0.2, 0.45, eyeLum) * uGlow;
+          totalEmissiveRadiance += vec3(uCatch * smoothstep(0.988, 0.996, dot(normalize(normal), normalize(vec3(-0.17, 0.06, 0.98)))));
+        }`)
   }
-  material.customProgramCacheKey = () => 'matchspace-template-eyes'
+  eye.customProgramCacheKey = () => (wet ? 'matchspace-template-eyes-wet' : 'matchspace-template-eyes')
+  return eye
 }
 
 /**
@@ -112,7 +131,7 @@ export function tint(material: THREE.MeshStandardMaterial, target: THREE.Color |
  * The materials a preset's meshes get once, shared by every figure of the preset: skin and garments opaque, eyebrows blended, hair cards and
  * eyelashes cut out with alpha to coverage, eyes as eyeMaterial.
  */
-export function prepareMaterials(meshes: Record<string, StandardMesh>, body: StandardMesh): void {
+export function prepareMaterials(meshes: Record<string, StandardMesh>, body: StandardMesh, physical = false): void {
   for (const m of Object.values(meshes)) {
     const material = m.material
     if (m === body || m.name.startsWith('Garment_')) {
@@ -129,7 +148,7 @@ export function prepareMaterials(meshes: Record<string, StandardMesh>, body: Sta
       material.side = THREE.DoubleSide
     }
   }
-  if (meshes.Eyes) eyeMaterial(meshes.Eyes.material)
+  if (meshes.Eyes) meshes.Eyes.material = eyeMaterial(meshes.Eyes.material, IRIS, physical)
 }
 
 /** The eyebrows of a figure in the hair colour a little towards the skin (without a hair colour they keep their texture). */

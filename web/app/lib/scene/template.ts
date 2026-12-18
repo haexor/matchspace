@@ -155,7 +155,7 @@ async function loadPreset(name: string, url: string, physical: boolean, { useShe
   const body = meshes.Body
   if (!body) throw new Error(`${url}: no Body mesh`)
   const shared = new Set<THREE.Material>(Object.values(meshes).map((m) => m.material)) // every figure of this preset uses them
-  prepareMaterials(meshes, body)
+  prepareMaterials(meshes, body, physical)
   if (physical) addCreases(meshes) // bend-driven creases of the garments (creases.ts), on the shared geometries once per preset
   const driver = poseDriver(template)
   // the trunk as shirt and shorts draw it, to keep forearms and hands out of it (027 US4)
