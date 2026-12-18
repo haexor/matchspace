@@ -142,6 +142,9 @@ Effort: S under a day, M a few days, L open-ended. Gain: how many of the distanc
 
 Owner marks from the S01 round (notes, not a full marking): W03 eyes: seen ("gruselig"); W05: seen as a slight green cast in the face; W01 hard edge: not named by the owner, and softening it was not seen at all (S01 dropped).
 
+### W13 Gaze looks slightly cross-eyed on one player (added after S02b)
+- Owner's words: one player "looks as if squinting"; seen in one pair of the S02b round (a close-up). Cause not yet looked at (eye mesh orientation per figure, standard face morph). Owner mark: seen once.
+
 ## Ranking (working order: the proposal, accepted by the owner's "mach das"; replaced if marks arrive)
 
 Order by gain over effort, ties to faces (research R4), before any mark:
