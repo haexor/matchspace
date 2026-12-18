@@ -63,4 +63,24 @@ describe('template materials (moved out of template.ts, feature 031)', () => {
     expect(numberOnShirt(material, null, new THREE.Vector4(), [])).toBe(material)
     expect(material.onBeforeCompile.toString()).toBe(new THREE.MeshStandardMaterial().onBeforeCompile.toString())
   })
+
+  it('wet eyes (031 S02): a clear coat material with a warm white and a limbal ring; without the physical shading the eyes stay as before', () => {
+    const plain = mesh('Eyes'), wet = mesh('Eyes'), body = mesh('Body')
+    prepareMaterials({ Body: body, Eyes: plain }, body)
+    prepareMaterials({ Body: body, Eyes: wet }, body, true)
+    expect(plain.material.type).toBe('MeshStandardMaterial')
+    expect(plain.material.customProgramCacheKey()).toBe('matchspace-template-eyes')
+    expect(wet.material.type).toBe('MeshPhysicalMaterial')
+    const coat = wet.material as THREE.MeshPhysicalMaterial
+    expect(coat.clearcoat).toBe(1)
+    expect(coat.clearcoatRoughness).toBeLessThanOrEqual(0.1)
+    expect(coat.transparent).toBe(false)
+    const shader = { uniforms: {} as Record<string, { value: unknown }>, vertexShader: '', fragmentShader: '#include <common>\n#include <map_fragment>' }
+    wet.material.onBeforeCompile(shader as never, {} as never)
+    expect(shader.uniforms.uLimbal!.value).toBeGreaterThan(0)
+    expect(shader.fragmentShader).toContain('uSclera')
+    const old = { uniforms: {} as Record<string, { value: unknown }>, vertexShader: '', fragmentShader: '#include <common>\n#include <map_fragment>' }
+    plain.material.onBeforeCompile(old as never, {} as never)
+    expect(old.uniforms.uLimbal!.value).toBe(0)
+  })
 })
