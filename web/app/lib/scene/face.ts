@@ -117,15 +117,18 @@ export function faceShift(target: THREE.Color | null | undefined, skin: THREE.Co
 
 /**
  * GLSL: `faceSkinShift(colour)` scales a face pixel by `faceShift` as far as it is of the face's skin colour: by the distance of its
- * chromaticity (rgb / sum) to the skin's, full below 0.06, none above 0.2, so the whites of the eyes and the teeth keep their colour and
+ * chromaticity (rgb / sum) to the skin's, full below FACE_SKIN_NEAR, none above FACE_SKIN_FAR, so the whites of the eyes and the teeth keep their colour and
  * the lips follow only in part. Uniforms `faceSkin` (linear) and `faceShift`.
  */
+// Distance of chromaticity to the face's skin below which a pixel is skin (031 S03: the pale patches of cheeks and forehead lie at 0.1 to 0.2 and were
+// shifted only in part, which left light blotches on dark skin; before: 0.06 and 0.2)
+export const FACE_SKIN_NEAR = 0.10, FACE_SKIN_FAR = 0.28
 export const FACE_SHIFT_GLSL = `
 uniform vec3 faceSkin;
 uniform vec3 faceShift;
 vec3 faceSkinShift(vec3 colour) {
   vec3 c = colour / max(colour.r + colour.g + colour.b, 1e-4);
   vec3 s = faceSkin / max(faceSkin.r + faceSkin.g + faceSkin.b, 1e-4);
-  float skinLike = 1.0 - smoothstep(0.06, 0.2, length(c - s));
+  float skinLike = 1.0 - smoothstep(${FACE_SKIN_NEAR.toFixed(2)}, ${FACE_SKIN_FAR.toFixed(2)}, length(c - s));
   return colour * mix(vec3(1.0), faceShift, skinLike);
 }`
