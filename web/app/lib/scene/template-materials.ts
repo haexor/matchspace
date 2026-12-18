@@ -18,6 +18,8 @@ const IRIS = new THREE.Color(0x4a2f1c), EYE_WHITE = 0.85
 // Wet eyes (031 S02, weakness W03; only with the physical shading): the white of the eye is a warm off-white (it was grey-blue in the shade of the
 // brow), the border of the iris is darkened (limbal ring), and a clear coat on top gives the wet highlight
 const SCLERA = new THREE.Color(0xe6dcd0), LIMBAL = 0.55
+const IRIS_LIFT = 5.5 // the iris of the texture is dark red-brown, the pupil black: both times this, the pupil darker still, so they differ
+const IRIS_GLOW = 0.5 // and the iris lit by this share of its colour like the white
 const SCLERA_GLOW = 0.5 // the white lies deep in the socket in the shade of the brow: light it from itself by this share of its colour
 const CATCH = 0.9 // a catchlight of this strength, small, upper left in view space
 const COAT = { clearcoat: 1, clearcoatRoughness: 0.05, roughness: 0.3 }
@@ -88,20 +90,21 @@ export function eyeMaterial(material: THREE.MeshStandardMaterial, iris = IRIS, w
   const lum = 0.2126 * iris.r + 0.7152 * iris.g + 0.0722 * iris.b
   eye.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, { uIris: { value: iris.clone().multiplyScalar(1 / Math.max(lum, 1e-3)) }, uWhite: { value: EYE_WHITE },
-      uSclera: { value: SCLERA }, uGlow: { value: SCLERA_GLOW }, uCatch: { value: CATCH }, uLimbal: { value: wet ? LIMBAL : 0 } })
+      uSclera: { value: SCLERA }, uGlow: { value: SCLERA_GLOW }, uIrisGlow: { value: IRIS_GLOW }, uLift: { value: wet ? IRIS_LIFT : 1 }, uCatch: { value: CATCH }, uLimbal: { value: wet ? LIMBAL : 0 } })
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform vec3 uIris;\nuniform float uWhite;\nuniform vec3 uSclera;\nuniform float uGlow;\nuniform float uCatch;\nuniform float uLimbal;')
+      .replace('#include <common>', '#include <common>\nuniform vec3 uIris;\nuniform float uWhite;\nuniform vec3 uSclera;\nuniform float uGlow;\nuniform float uIrisGlow;\nuniform float uLift;\nuniform float uCatch;\nuniform float uLimbal;')
       .replace('#include <map_fragment>', `#include <map_fragment>
         float eyeLum = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
         float eyeSat = max(max(diffuseColor.r, diffuseColor.g), diffuseColor.b) - min(min(diffuseColor.r, diffuseColor.g), diffuseColor.b);
         float irisMask = smoothstep(0.04, 0.12, eyeSat) * (1.0 - smoothstep(0.25, 0.45, eyeLum));
         vec3 white = mix(diffuseColor.rgb, vec3(eyeLum), uWhite);
         if (uLimbal > 0.0) white = mix(white, uSclera * clamp(eyeLum / 0.5, 0.75, 1.0), smoothstep(0.2, 0.45, eyeLum));
-        vec3 irisColour = uIris * eyeLum * (1.0 - uLimbal * 4.0 * irisMask * (1.0 - irisMask));
+        float pupil = uLimbal > 0.0 ? mix(0.25, 1.0, smoothstep(0.012, 0.03, eyeLum)) : 1.0;
+        vec3 irisColour = uIris * eyeLum * uLift * pupil * (1.0 - uLimbal * 4.0 * irisMask * (1.0 - irisMask));
         diffuseColor.rgb = mix(white, irisColour, irisMask);`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         if (uLimbal > 0.0) {
-          totalEmissiveRadiance += diffuseColor.rgb * (1.0 - irisMask) * smoothstep(0.2, 0.45, eyeLum) * uGlow;
+          totalEmissiveRadiance += diffuseColor.rgb * ((1.0 - irisMask) * smoothstep(0.2, 0.45, eyeLum) * uGlow + irisMask * uIrisGlow);
           totalEmissiveRadiance += vec3(uCatch * smoothstep(0.988, 0.996, dot(normalize(normal), normalize(vec3(-0.17, 0.06, 0.98)))));
         }`)
   }
