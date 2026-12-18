@@ -28,3 +28,11 @@
 - Round: 13 pairs, old = S02, new = S02b, close-ups only, 2 controls.
 - Owner's verdicts: new better in 6 of 13 real pairs, "no difference" in 7, old better in none; both controls "no difference". Remark: "a little better, but not clearly; one has to look very closely". Notes on the pairs: one player looks as if squinting and has very short eyebrows; eyebrows partly too dark (belongs to W06/W12).
 - Decision: the rule (more than half) is not met, but no pair went the other way and the owner asked for darker-eyed players to be lifted; kept as part of S02, to be said openly to the owner. The eyes are done for now; the squint (a gaze direction of the eye mesh) is added to the list as W13.
+
+## S03 Pale skin of the face image shifted to the measured tone (weakness W05) - dropped
+
+- Answers: W05 (patchy tone on dark skin). Switch: `FACE_SKIN_NEAR` and `FACE_SKIN_FAR` in `web/app/lib/scene/face.ts` (0.06 and 0.2 are the old values). The tone shift of the face image reached only pixels close to the face's skin chromaticity; pale patches on cheeks, forehead and nose bridge lie farther away and were darkened only in part, which left light blotches on dark skin. The range was widened to 0.10 and 0.28 (whites of the eyes, at about 0.33, stay out).
+- Gates before the round: web tests pass, typecheck and lint clean; fidelity colour and frame time not run (the step was dropped).
+- Blind round: 17 pairs (15 real: seven players with a measured skin tone, front face x 7, 35 degrees x 3, follow view x 3 plus the two control shots; 2 controls), build `s03-skin-tone`.
+- Owner's verdicts: new better in 1 of 15 real pairs, "no difference" in 14, old better in none; controls "no difference". Notes: two pairs showed a player from behind ("one sees no eyes from behind, what is this picture for?").
+- Decision: dropped by the rule of R5; code reverted. What it taught: the blotches show in the probe at full size but do not carry the owner's judgement; and the follow-view pairs must show the face (a front or three-quarter view), never the back: the shot list for follow views now picks players facing the camera.
