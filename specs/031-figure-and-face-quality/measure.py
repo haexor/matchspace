@@ -97,6 +97,19 @@ def video_texture(scene: str) -> dict:
             "players": len(looks.get("players", {})), "imageSize": [int(image.shape[1]), int(image.shape[0])] if image is not None else None}
 
 
+def video_boxes(scene: str) -> dict:
+    """Height in pixels of the detection boxes in the video's lens pictures (the real pixel supply per player), from the fidelity inputs of the scene."""
+    inputs = ROOT / "web" / "data" / scene / "fidelity" / "inputs.json"
+    if not inputs.exists():
+        return {}
+    detections = json.loads((ROOT / json.loads(inputs.read_text())["detections"]).read_text())
+    heights = [b[3] - b[1] for f in detections["frames"] for lens in ("left", "right") for b in f.get(lens, []) if b[4] >= 0.5 and b[5] in (0, 1)]
+    if not heights:
+        return {}
+    q = np.percentile(heights, [10, 50, 90])
+    return {"lensSize": detections.get("lensSize"), "boxes": len(heights), "heightPx": {"p10": round(float(q[0]), 1), "median": round(float(q[1]), 1), "p90": round(float(q[2]), 1)}}
+
+
 def tables(result: dict) -> str:
     lines = [f"### Figure `{result['figure']['file']}` ({result['figure']['bytes'] / 1e6:.1f} MB)", "",
              "| Mesh | Vertices | Triangles | Material | Blend | Maps (px) |", "|------|---------:|----------:|----------|-------|-----------|"]
@@ -108,7 +121,7 @@ def tables(result: dict) -> str:
     lines += ["", f"Total {total_v} vertices, {total_t} triangles in {len(result['figure']['meshes'])} meshes.", ""]
     for scene, data in result["scenes"].items():
         sizes = data["faces"]
-        lines += [f"### Scene `{scene}`", "", f"Video texture: {data['videoTexture']}", ""]
+        lines += [f"### Scene `{scene}`", "", f"Video texture: {data['videoTexture']}", "", f"Detection boxes in the video: {data['videoBoxes'] or 'none found'}", ""]
         if sizes:
             pixel = sorted({tuple(v["size"]) for v in sizes.values()})
             lines += [f"Face images: {len(sizes)} players, sizes {pixel}.", ""]
@@ -125,7 +138,7 @@ def main(argv=None) -> int:
     args = ap.parse_args(argv)
     scenes = args.scene or ["veo-szene-nah-ki", "veo-szene-722"]
     result = {"figure": figure(ROOT / "web" / "models" / "player" / f"{args.preset}.glb"),
-              "scenes": {s: {"faces": faces(s), "videoTexture": video_texture(s)} for s in scenes}}
+              "scenes": {s: {"faces": faces(s), "videoTexture": video_texture(s), "videoBoxes": video_boxes(s)} for s in scenes}}
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     Path(args.out).write_text(json.dumps(result, indent=1))
     print(tables(result))
