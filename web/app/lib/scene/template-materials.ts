@@ -77,7 +77,7 @@ export function withFace(material: THREE.Material, face: AvatarFace, faces: Face
         vec2 faceUv = (vMapUv - faceRect.xy) / (faceRect.zw - faceRect.xy);
         if (faceOn > 0.5 && faceUv.x > 0.0 && faceUv.x < 1.0 && faceUv.y > 0.0 && faceUv.y < 1.0) {
           vec4 faceColour = texture2D(faceMap, faceUv);
-          float browZone = (1.0 - smoothstep(${FACE_BROW_FROM.toFixed(3)}, ${FACE_BROW_TO.toFixed(3)}, faceUv.x)) * step(0.0001, faceBrowLift);
+          float browZone = (1.0 - smoothstep(${FACE_BROW_FROM.toFixed(3)}, ${FACE_BROW_TO.toFixed(3)}, faceUv.x)) * step(0.0001, faceBrowLift) * smoothstep(0.3, 0.9, faceColour.a);
           faceColour.rgb = mix(faceColour.rgb, max(faceColour.rgb, faceSkin * faceBrowLift), browZone);
           diffuseColor.rgb = mix(diffuseColor.rgb, faceSkinShift(faceColour.rgb), faceColour.a);
         }
