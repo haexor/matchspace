@@ -44,7 +44,7 @@
 - [x] T018 [US1] Privacy and path check before committing: nothing under `data/` is staged, no image file under `specs/031-figure-and-face-quality/`, `git grep -n "/home/" -- specs/031-figure-and-face-quality tools web/app` finds nothing; commit `inventory.md` and `measure.py`
 - [x] T019 [US1] Hand the owner the contact sheets (local paths) and `inventory.md`; ask for the mark per weakness (seen / not seen / seen but different, in the owner's words) and for any weakness not on the list; do not rank or characterise anything beyond what is written in the inventory
 - [x] T020 [US1] Write the owner's marks into `inventory.md`, build the Ranking from them (research R4: gain over effort, ties to faces), state in the Ranking which weaknesses depend on the video resolution at D0 (R8), tell the owner the resulting order and ask for the go-ahead for Phase 4 and 5
-- [x] T021 [US1] **Stop point.** Open the pull request for Phases 1 to 3 (branch `031-figure-and-face-quality` to `main`, no squash, conventional commits, no agent mention; description: tools, split, inventory result in words, no images) through the `haexor` account; after the owner's go-ahead, append the step loop below once per confirmed weakness
+- [ ] T021 [US1] **Stop point.** Open the pull request for Phases 1 to 3 (branch `031-figure-and-face-quality` to `main`, no squash, conventional commits, no agent mention; description: tools, split, inventory result in words, no images) through the `haexor` account; after the owner's go-ahead, append the step loop below once per confirmed weakness
 
 ## Phases 4 and 5: User Stories 2 (faces, P1) and 3 (figures, P2) - the step loop
 
