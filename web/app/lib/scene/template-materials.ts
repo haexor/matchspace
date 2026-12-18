@@ -15,7 +15,7 @@ const FACE_BROW_LIFT = 0.9, FACE_BROW_FROM = 0.215, FACE_BROW_TO = 0.235
 // and its alpha, which steps from 0 to 1 within a few pixels at the forehead edge (a dark seam), rises from FACE_FADE_FROM instead
 const FACE_FADE_FROM = 0.16
 // and its brows softer than the others (S04 round: too smooth, marked, artificial): lighter, and the strands of the texture stay translucent
-const BROW_SOFT_TO_SKIN = 0.3, BROW_SOFT_ALPHA = 1.3
+const BROW_SOFT_TO_SKIN = 0.15, BROW_SOFT_ALPHA = 1.8
 const BROW_ALPHA = 2.2 // the strands of the eyebrow texture are thin and faint once blended: their alpha times this
 // Hair in two passes: the dense core (alpha above HAIR_CORE) opaque with depth, then the thin strand ends and the hairline blended over it
 // (alpha from HAIR_EDGE up), so the hair does not end in a hard cut-out edge
