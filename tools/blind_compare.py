@@ -158,7 +158,7 @@ def reveal(out: Path, verdicts_path: Path, numbers_path=None) -> str:
         else:
             text = "new better" if p[v["answer"]] == "new" else "old better"
         group = (p["change"], p.get("distance", "unlabelled"))
-        label = f"{p.get('name', p['id'])} ({p['id']}): {text}"
+        label = f"{p['name']} ({p['id']}): {text}" if p.get("name") else f"{p['id']}: {text}"
         changes.setdefault(group, []).append(f"- {label}" + (f" (note: {v['note']})" if v.get("note") else ""))
     lines = ["# Reveal", "", "## Verdicts per change and distance"]
     for change, distance in sorted(changes):

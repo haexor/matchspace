@@ -194,10 +194,11 @@ def print_summary(report: dict):
 
 def run(a) -> int:
     started = time.time()
+    against = getattr(a, "against", "previous")
     folder = ROOT / "web" / "data" / a.scene
     if not (folder / "meta.json").exists():
         raise InputError(f"no scene {folder}")
-    if a.against == "baseline" and not a.set_baseline and not (folder / "fidelity" / "baseline.json").exists():
+    if against == "baseline" and not a.set_baseline and not (folder / "fidelity" / "baseline.json").exists():
         raise InputError(f"no fidelity baseline for {a.scene}; create it with --set-baseline before comparing")
     inputs = resolve_inputs(folder, a.camera, a.video, a.detections)
     newer = stale_build(ROOT / "web")
@@ -255,9 +256,9 @@ def run(a) -> int:
               "cameraCheck": {"lineMedianPx": fs.rnd(float(np.median(checked))) if checked else None},
               **report, "circularity": CIRCULARITY}
     report["summary"]["origins"] = {k: fs.rnd(v) for k, v in provenance.shares(meta).items()}
-    ref, ref_file = reference_report(folder, a.against)
+    ref, ref_file = reference_report(folder, against)
     if ref is not None:
-        report["comparison"] = fs.compare_reports(report, ref, a.against, "report.json" if shift and a.against == "previous" else ref_file)
+        report["comparison"] = fs.compare_reports(report, ref, against, "report.json" if shift and against == "previous" else ref_file)
     report["run"] = {"started": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
                      "seconds": round(time.time() - started), "renderer": renderer}
     out = write_report(folder, report, bool(shift), a.set_baseline, a.force)
