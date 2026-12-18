@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import * as THREE from 'three'
-import { eyebrowMaterial, FACE_EDGE_FEATHER, hairLayers, numberOnShirt, prepareMaterials, tint, withFace } from './template-materials'
+import { eyebrowMaterial, FACE_EDGE_BLUR, hairLayers, numberOnShirt, prepareMaterials, tint, withFace } from './template-materials'
 import type { StandardMesh } from './template-materials'
 
 function mesh(name: string, material = new THREE.MeshStandardMaterial()): StandardMesh {
@@ -64,7 +64,7 @@ describe('template materials (moved out of template.ts, feature 031)', () => {
     expect(material.onBeforeCompile.toString()).toBe(new THREE.MeshStandardMaterial().onBeforeCompile.toString())
   })
 
-  it('the face fades out at the border of its rectangle, and feather 0 keeps the cut of before (031 S01)', () => {
+  it('the face edge is averaged over neighbouring taps, and blur 0 keeps the cut of before (031 S01)', () => {
     const compile = (feather?: number) => {
       const material = new THREE.MeshStandardMaterial()
       const face = { url: 'f.png', rect: [0.1, 0.1, 0.5, 0.5], target: null, skin: null } as unknown as Parameters<typeof withFace>[1]
@@ -74,9 +74,9 @@ describe('template materials (moved out of template.ts, feature 031)', () => {
       return shader
     }
     const on = compile(), off = compile(0)
-    expect(on.uniforms.faceFeather!.value).toBe(FACE_EDGE_FEATHER)
-    expect(off.uniforms.faceFeather!.value).toBe(0)
-    expect(on.fragmentShader).toContain('smoothstep(0.0, faceFeather')
-    expect(on.fragmentShader).toContain('faceColour.a * faceFade')
+    expect(on.uniforms.faceBlur!.value).toBe(FACE_EDGE_BLUR)
+    expect(off.uniforms.faceBlur!.value).toBe(0)
+    expect(on.fragmentShader).toContain('for (int i = -2; i <= 2; i++)')
+    expect(on.fragmentShader).toContain('faceAlpha = min(faceColour.a, faceAlpha / 25.0)')
   })
 })
