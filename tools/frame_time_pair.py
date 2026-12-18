@@ -5,7 +5,7 @@ Usage (from the repository root, outside `nix develop`, machine and card free):
     .venv/bin/python tools/frame_time_pair.py --old BUILD --new BUILD --scene SCENE --out FILE.json [--rounds 3] [--windows 5] [--player own-6] [--zoom 12]
 
 Method of feature 029: tools/viewer_shot.py --frame-time --prime --headed --no-vsync --windows N (median of the windows after the first), 1280x800,
-quality=high, no grain, no cloth. The builds alternate (old, new, old, new, ...). Every run goes to the JSON file (build, ms, gpu, load before and after,
+quality=standard by default (or --quality high), no grain, no cloth. The builds alternate (old, new, old, new, ...). Every run goes to the JSON file (build, ms, gpu, load before and after,
 exit status, time); the screen shows only how many runs there are and whether all are valid, never the means, so that no number is read before a verdict
 (a run before a blind round is a gate, the means are read afterwards). Pass the same build twice to learn the noise of the measure. Exit 1: a run failed.
 A file lock serialises GPU use with the other tools (data/work/eval/gpu.lock). Tests: tests/test_frame_time_pair.py.
@@ -20,7 +20,7 @@ import sys
 import time
 
 ROOT = Path(__file__).resolve().parents[1]
-QUERY = "quality=high&film.grain=0&cloth=0"
+QUERY = "film.grain=0&cloth=0"
 
 
 def run_viewer(cmd: list, env: dict, cwd: Path):
@@ -31,12 +31,12 @@ def run_once(label: str, build: str, args, shot_png: Path) -> dict:
     env = {k: v for k, v in os.environ.items() if k not in ("PLAYWRIGHT_BROWSERS_PATH", "PLAYWRIGHT_GL_LIBRARY_PATH")}
     cmd = ["flock", str(ROOT / "data/work/eval/gpu.lock"), str(ROOT / ".venv/bin/python"), str(ROOT / "tools/viewer_shot.py"), args.scene, str(shot_png),
            "--time", str(args.time), "--player", args.player, "--mode", "follow", "--zoom", str(args.zoom), "--no-ui", "--width", "1280", "--height", "800",
-           "--prime", "--headed", "--no-vsync", "--frame-time", "--windows", str(args.windows), "--build", build, "--query", QUERY]
+           "--prime", "--headed", "--no-vsync", "--frame-time", "--windows", str(args.windows), "--build", build, "--query", f"quality={args.quality}&{QUERY}"]
     load = os.getloadavg()[0]
     done = run_viewer(cmd, env, ROOT)
     match = re.search(r"frame time: ([0-9.]+) ms .* on (.*)", done.stdout)
     return {"build": label, "ms": float(match.group(1)) if match else None, "gpu": match.group(2) if match else None, "loadBefore": load,
-            "loadAfter": os.getloadavg()[0], "exit": done.returncode, "time": time.strftime("%H:%M:%S")}
+            "loadAfter": os.getloadavg()[0], "exit": done.returncode, "stderr": done.stderr[-500:], "time": time.strftime("%H:%M:%S")}
 
 
 def main(argv=None) -> int:
@@ -47,10 +47,16 @@ def main(argv=None) -> int:
     ap.add_argument("--out", required=True)
     ap.add_argument("--rounds", type=int, default=3)
     ap.add_argument("--windows", type=int, default=5)
+    ap.add_argument("--quality", choices=("standard", "high", "low"), default="standard")
     ap.add_argument("--player", default="own-6")
     ap.add_argument("--zoom", type=int, default=12)
     ap.add_argument("--time", type=float, default=3.2)
     args = ap.parse_args(argv)
+    if args.rounds < 1:
+        ap.error("--rounds must be at least 1")
+    if args.windows < 5:
+        ap.error("--windows must be at least 5")
+    (ROOT / "data/work/eval").mkdir(parents=True, exist_ok=True)
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     shot_png = out.with_suffix(".png")

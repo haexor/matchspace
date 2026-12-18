@@ -17,14 +17,15 @@ Alternatives considered: copy `render_pairs.py` into this feature (rejected in t
 
 ## R3. Viewing distances of the gallery
 
-Decision: four fixed distances, each recorded with the measured pixel height of the player and of the head so every later statement says where it holds:
-- **D0 video lens**: the viewer from the real camera position (`fidelity_camera`), the picture next to the video crop. Panorama scene about 61 px per player, close scene 85 to 140 px (feature 009/029 notes).
-- **D1 broadcast**: the match viewer's default follow camera.
-- **D2 close**: waist up, the viewer zoomed in (`--zoom`), for the squad and player story.
-- **D3 face**: the player page at face distance (`--page player`, `--scale 3`), the face filling the frame; used for faces only.
+Decision: six fixed gallery shot types (D0, D1, D2, D2n, D3, D3q), each to be recorded with measured player and head pixel heights so every later statement says where it holds:
+- **D0 wide**: the match viewer follow camera at zoom 0.
+- **D1 broadcast**: the match viewer follow camera at zoom 6.
+- **D2 close**: the match viewer follow camera at zoom 12 and high quality.
+- **D2n close neutral**: the player page in a neutral T-pose, whole body.
+- **D3 face front** and **D3q face three-quarter**: the player page at face distance; used for faces only.
 Players: about 8 per scene, chosen to cover both teams, light and dark skin, hair colours, a goalkeeper and a player with long sleeves; standing (the squad page, T-pose neutral) and moving (the compare/match view over a short range).
 Rationale: the owner sees the replay at D0/D1 mostly and judges faces at D2/D3; one finding can differ by distance (spec FR-014), so the distance is part of every record.
-Alternatives considered: one distance for everything (rejected: at 61 px most face detail is invisible, so a face step would be mis-ranked).
+Alternatives considered: one distance for everything (rejected: face detail is not visible at the wide view, so a face step would be mis-ranked).
 
 ## R4. How the inventory finds and ranks weaknesses
 
@@ -53,7 +54,7 @@ Alternatives considered: a fixed percentage such as 70 % (not chosen: with 8 to 
 
 ## R6. The final comparison
 
-Decision: after the last step, build the start build (frozen in Phase 0) against the end build on a fresh shot list: stills at D1 and D2 and D3 for faces, and 3 to 5 clips of moving players, each with controls. The owner's verdicts decide
+Decision: after the last step, build the start build (frozen in Phase 0) against the end build on a fresh shot list: panorama stills at D0, stills at D1 and D2, D3 for faces, and 3 to 5 clips of moving players, each with controls. The owner's verdicts decide
 whether the feature met its goal (spec SC-002); the record states the result either way.
 Rationale: steps can interact, and motion shows shimmer that a still hides (spec User Story 4).
 

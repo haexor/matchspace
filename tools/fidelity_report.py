@@ -197,6 +197,8 @@ def run(a) -> int:
     folder = ROOT / "web" / "data" / a.scene
     if not (folder / "meta.json").exists():
         raise InputError(f"no scene {folder}")
+    if a.against == "baseline" and not a.set_baseline and not (folder / "fidelity" / "baseline.json").exists():
+        raise InputError(f"no fidelity baseline for {a.scene}; create it with --set-baseline before comparing")
     inputs = resolve_inputs(folder, a.camera, a.video, a.detections)
     newer = stale_build(ROOT / "web")
     if newer:

@@ -15,6 +15,7 @@ Contract: specs/031-figure-and-face-quality/contracts/gallery.md. Tests: tests/t
 """
 import argparse
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -52,19 +53,43 @@ def read_shots(path: Path) -> list:
     for i, s in enumerate(shots):
         if (not isinstance(s, dict) or not isinstance(s.get("name"), str) or not NAME.fullmatch(s["name"])
                 or not isinstance(s.get("change"), str) or not CHANGE.fullmatch(s["change"]) or not isinstance(s.get("scene"), str)
-                or s.get("kind", "image") not in ("image", "clip")):
+                or not s["scene"].strip() or s.get("kind", "image") not in ("image", "clip")):
             raise ShotsError(f"shot {i}: needs name, change (a lower-case slug), scene and kind image|clip")
         if s["name"] in seen:
             raise ShotsError(f"shot {i}: the name {s['name']} is used twice")
         seen.add(s["name"])
         if s.get("page") is not None and (not isinstance(s["page"], str) or s["page"] not in PAGES):
             raise ShotsError(f"shot {i}: page must be one of {', '.join(sorted(PAGES))}")
-        if s.get("kind", "image") == "image" and not s.get("page") and not (s.get("player") and s.get("time") is not None):
+        if s.get("page") and (not isinstance(s.get("player"), str) or not s["player"].strip()):
+            raise ShotsError(f"shot {i}: a shot of the {s['page']} page needs a nonempty player id")
+        if s.get("kind", "image") == "image" and not s.get("page") and (
+            not isinstance(s.get("player"), str) or not s["player"].strip() or s.get("time") is None
+        ):
             raise ShotsError(f"shot {i}: an image shot of the match viewer needs player and time")
-        if s.get("crop") is not None and (not isinstance(s["crop"], list) or len(s["crop"]) != 4 or not all(isinstance(v, int) and v >= 0 for v in s["crop"])):
+        if s.get("time") is not None and (
+            not isinstance(s["time"], (int, float)) or isinstance(s["time"], bool) or not math.isfinite(s["time"])
+        ):
+            raise ShotsError(f"shot {i}: time must be a finite number of seconds")
+        if s.get("zoom") is not None and (not isinstance(s["zoom"], int) or isinstance(s["zoom"], bool) or s["zoom"] < 0):
+            raise ShotsError(f"shot {i}: zoom must be a nonnegative whole number")
+        if s.get("quality") is not None and s["quality"] not in ("standard", "high", "low"):
+            raise ShotsError(f"shot {i}: quality must be standard, high or low")
+        if s.get("query") is not None and not isinstance(s["query"], str):
+            raise ShotsError(f"shot {i}: query must be a string")
+        if s.get("control") is not None and not isinstance(s["control"], bool):
+            raise ShotsError(f"shot {i}: control must be a boolean")
+        if s.get("crop") is not None and (
+            not isinstance(s["crop"], list) or len(s["crop"]) != 4
+            or not all(isinstance(v, int) and not isinstance(v, bool) and v >= 0 for v in s["crop"])
+            or s["crop"][2] == 0 or s["crop"][3] == 0
+        ):
             raise ShotsError(f"shot {i}: crop is [x, y, width, height] in whole pixels")
-        if s.get("page") and not s.get("player"):
-            raise ShotsError(f"shot {i}: a shot of the {s['page']} page needs a player")
+        if s.get("distance") is not None and (not isinstance(s["distance"], str) or not s["distance"].strip()):
+            raise ShotsError(f"shot {i}: distance must be a nonempty string")
+    metric_keys = [s["name"] for s in shots if s.get("kind", "image") == "image"]
+    metric_keys += [f"{s['name']}-control" for s in shots if s.get("kind", "image") == "image" and s.get("control")]
+    if len(metric_keys) != len(set(metric_keys)):
+        raise ShotsError("image shot names and generated control metric keys must be unique")
     return shots
 
 
@@ -101,6 +126,8 @@ def render_shot(build, shot: dict, out: Path, *, gpu: str = "intel", size=SIZE, 
         if image is not None and shot.get("crop"):             # the page's toolbar stays out of the picture
             x, y, w, h = shot["crop"]
             image = image[y:y + h, x:x + w]
+            if image.size == 0:
+                raise RenderError(f"{shot['name']} ({build}): the crop is outside the picture")
             cv2.imwrite(str(out), image)
         if image is None or image.size == 0 or float(image.std()) < 2.0:
             raise RenderError(f"{shot['name']} ({build}): the picture is blank")
@@ -115,6 +142,7 @@ def difference(a: Path, b: Path) -> dict:
 
 def render_pairs(old, new, shots: list, out: Path, *, only=None, gpu: str = "intel", size=SIZE, base: str = BASE_QUERY) -> tuple:
     renders = out / "renders"
+    renders.mkdir(parents=True, exist_ok=True)
     manifest, numbers = [], {}
     for s in shots:
         kind = s.get("kind", "image")
@@ -124,13 +152,17 @@ def render_pairs(old, new, shots: list, out: Path, *, only=None, gpu: str = "int
         paths = {side: renders / f"{s['name']}-{side}.{ext}" for side in ("old", "new")}
         for side, build in (("old", old), ("new", new)):
             render_shot(build, s, paths[side], gpu=gpu, size=size, base=base)
-        manifest.append({"change": s["change"], "kind": kind, "old": str(paths["old"]), "new": str(paths["new"])})
+        pair = {"name": s["name"], "change": s["change"], "kind": kind, "old": str(paths["old"]), "new": str(paths["new"])}
+        if s.get("distance") is not None:
+            pair["distance"] = s["distance"]
+        manifest.append(pair)
         if kind == "image":
             numbers[s["name"]] = {"change": s["change"], **difference(paths["old"], paths["new"])}
         if s.get("control"):
             again = renders / f"{s['name']}-old2.{ext}"
             render_shot(old, s, again, gpu=gpu, size=size, base=base)
-            manifest.append({"change": s["change"], "kind": kind, "old": str(paths["old"]), "new": str(again), "control": True})
+            control_pair = {**pair, "new": str(again), "control": True}
+            manifest.append(control_pair)
             if kind == "image":
                 numbers[f"{s['name']}-control"] = {"change": s["change"], **difference(paths["old"], again)}
     return manifest, numbers

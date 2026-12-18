@@ -11,7 +11,7 @@ plan is built as four stages with a stop for the owner after the first:
 
 1. **Prepare** (small, no visible change): split the 500-line `template.ts` so material work has room, draw the pair loop and the interleaved frame-time run out of feature 030 into `tools/`, and measure the
    baselines (fidelity colour, frame time) of the start state.
-2. **Inventory** (the first deliverable, mergeable alone): a locally stored gallery of current players at four fixed viewing distances, standing and moving, and a written, ranked list of weaknesses with
+2. **Inventory** (the first deliverable, mergeable alone): a locally stored gallery of current players at six fixed shot types (D0, D1, D2, D2n, D3, D3q), standing and moving, and a written, ranked list of weaknesses with
    cause and place of cause. The owner marks each weakness seen / not seen / different; that fixes the order of stage 3.
 3. **Steps**: one small switchable improvement per confirmed weakness, highest visible gain first; each is judged by the owner in a blind round with controls (`tools/blind_compare.py`), ships only on the
    verdict, and is checked against fidelity colour, frame time, pose/contact checks and the unit tests.
@@ -35,12 +35,12 @@ fidelity `tools/fidelity_report.py --against baseline`
 
 **Project Type**: web application plus Python tools (existing layout)
 
-**Performance Goals**: frame time on the NVIDIA card with the default setting within +10 % of the start of the feature (baseline about 13 ms, high quality); a step above that ships only as a switchable effect off by default
+**Performance Goals**: frame time on the NVIDIA card at the default `standard` quality within +10 % of the start of the feature; a step above that ships only as a switchable effect off by default
 
 **Constraints**: every file at most 500 lines; no new dependency; no paid call and no rented card without an approved limit; face images and renders of possible minors never leave the machine and never enter git;
 nothing is said about which side of a pair is better before the verdict; poses stay possible and complete; every effect is switchable (constitution X); English in code and docs, i18n for any user text
 
-**Scale/Scope**: inventory gallery: 4 distances × about 8 players (both teams, light and dark skin, several hair colours, a goalkeeper) × standing/moving, from two scenes (`veo-szene-nah-ki` with face images for
+**Scale/Scope**: inventory gallery: 6 shot types × about 8 players (both teams, light and dark skin, several hair colours, a goalkeeper) × standing/moving, from two scenes (`veo-szene-nah-ki` with face images for
 19 players, `veo-szene-722` the panorama scene with standard faces only). Each step: 8 to 12 real pairs plus 2 controls. Expected 5 to 8 steps; the plan fixes the loop, not the number
 
 ## Reuse
@@ -134,7 +134,7 @@ Details and reasons are in [research.md](research.md). The decisions the tasks f
 - **Phase 0 Prepare** (no visible change, small commits): split `template.ts` below 400 lines (R1); move the pair loop to `tools/blind_pairs.py` and the interleaved frame-time run to `tools/frame_time_pair.py` with
   030's scripts calling them (R2); freeze the start state as a build named `start` under `data/work/figure-face-031/builds/start`; set the fidelity baseline from it on a private copy of the two scenes (as in 030, so the
   owner's baseline in the main checkout is untouched); measure the start frame time.
-- **Phase 1 Inventory**: gallery shots of four distances (R3) through `gallery.py`; contact sheets kept locally; measurements per distance (pixel height of the player and head, face map size, mesh sizes, texture
+- **Phase 1 Inventory**: gallery shots of six shot types (R3) through `gallery.py`; contact sheets kept locally; measurements per distance (pixel height of the player and head, face map size, mesh sizes, texture
   sizes) written to `inventory.md`; ranked weaknesses with cause, place of cause, expected gain, effort and the judging method (R4). A short check against the video (render next to the video crop through
   `tools/look_compare.py`) shows what the video itself can supply at each distance. The owner confirms or corrects; the confirmed list is part of `inventory.md`. **Stop**: PR for the inventory, nothing visible changed.
 - **Phase 2 Steps** (repeated per confirmed weakness, order from the owner's marks): build step → unit tests → gates (fidelity, frame time, pose/contact, console) → blind round (R5) → verdict → ship or drop or
@@ -144,7 +144,7 @@ Details and reasons are in [research.md](research.md). The decisions the tasks f
 ### Scoping rules the tasks must carry
 
 - Decisions at each stop belong to the owner: the confirmed inventory, each verdict, any threshold change. The assistant does not decide visible quality and does not comment on a pair before its verdict.
-- Results are labelled per camera and distance; a pair at the panorama distance is never counted for the close distance, or the other way round.
+- Results are labelled per scene and viewing distance; a pair at the wide view is never counted for the close view, or the other way round.
 - Rendering is not bit-exact between runs (030: 0.17 % of pixels); controls are always real second renders, never copies.
 - Rebuilding template figures (Blender, Nix) is a long run: delegated to a subagent, the owner is told before it starts if the machine is needed (GPU or CPU load).
 

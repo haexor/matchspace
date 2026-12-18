@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""The gallery of the inventory (feature 031, tasks T013 and T014): current players at four viewing distances, rendered from one build.
+"""The gallery of the inventory (feature 031, tasks T013 and T014): current players at six shot types, rendered from one build.
 
 Usage (from the repository root, outside `nix develop`):
-    .venv/bin/python specs/031-figure-and-face-quality/gallery.py --build data/work/figure-face-031/builds/start [--only D0|D1|D2|D3] [--scene SCENE] [--gpu intel|nvidia]
+    .venv/bin/python specs/031-figure-and-face-quality/gallery.py --build data/work/figure-face-031/builds/start [--only D0|D1|D2|D2n|D3|D3q] [--scene SCENE] [--gpu intel|nvidia]
 
-Distances (research R3): D0 wide, D1 broadcast, D2 close (the match viewer following one moving player at zoom 0, 6 and 12 wheel steps), D2n the same
-distance on the player page (neutral T-pose, whole body, studio light), D3 face (player page, camera at head height, front and three-quarter view).
-Writes data/work/figure-face-031/gallery/<id>.png, gallery.json (shot id, file, scene, player, distance, pose) and one contact sheet per scene and distance.
+Distances (research R3): D0 wide, D1 broadcast, D2 close (the match viewer following one moving player at zoom 0, 6 and 12 wheel steps), D2n the player page
+(neutral T-pose, whole body, studio light), D3 face front and D3q face three-quarter view. Writes data/work/figure-face-031/gallery/<id>.png, gallery.json
+(shot id, file, scene, player, distance, pose and pending pixel-height fields) and one contact sheet per scene and distance.
 The pictures show minors: they stay under data/work/ (git-ignored). Exit 1: a shot failed or is blank; exit 2: malformed shot list.
 Contract: specs/031-figure-and-face-quality/contracts/gallery.md. Test: tests/test_gallery_shots.py.
 """
@@ -102,19 +102,26 @@ def main(argv=None) -> int:
     shots = [s for s in build_shots([args.scene] if args.scene else None) if not args.only or s["distance"] == args.only]
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
+    build = str(Path(args.build).resolve())
+    meta = out / "gallery.json"
+    previous = json.loads(meta.read_text()) if meta.exists() else None
+    previous_build = str(Path(previous["build"]).resolve()) if previous and previous.get("build") else None
+    if previous and previous_build != build:
+        print(f"gallery: {meta} belongs to a different build; use a separate output directory", file=sys.stderr)
+        return 2
     rendered, failed = [], []
     for s in shots:
         try:
             bp.render_shot(args.build, s, out / f"{s['name']}.png", gpu=args.gpu)
-            rendered.append(s)
+            rendered.append({**s, "file": f"{s['name']}.png", "playerHeightPx": None, "headHeightPx": None,
+                             "measurementStatus": "pending", "console": "clean"})
         except bp.RenderError as err:
             failed.append(f"{s['name']}: {err}")
             print(f"gallery: {err}", file=sys.stderr)
-    existing = []
-    meta = out / "gallery.json"
-    if meta.exists():
-        existing = [e for e in json.loads(meta.read_text())["shots"] if e["name"] not in {s["name"] for s in rendered} and (out / f"{e['name']}.png").exists()]
-    meta.write_text(json.dumps({"build": str(args.build), "shots": existing + rendered, "failed": failed}, indent=1))
+    attempted = {s["name"] for s in shots}
+    existing = [] if previous is None else [e for e in previous["shots"]
+        if e["name"] not in attempted and (out / e.get("file", f"{e['name']}.png")).exists()]
+    meta.write_text(json.dumps({"build": build, "shots": existing + rendered, "failed": failed}, indent=1))
     sheets = contact_sheets(existing + rendered, out)
     print(f"{len(rendered)} of {len(shots)} shots rendered, {len(sheets)} contact sheets, {len(failed)} failed -> {out}")
     return 1 if failed else 0

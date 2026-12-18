@@ -75,6 +75,10 @@ def read_manifest(path: Path) -> list:
                 raise ManifestError(f"pair {i}: {p[side]} does not exist")
         if size_of(Path(p["old"]), p["kind"]) != size_of(Path(p["new"]), p["kind"]):
             raise ManifestError(f"pair {i}: the two sides differ in size")
+        if p.get("name") is not None and (not isinstance(p["name"], str) or not p["name"]):
+            raise ManifestError(f"pair {i}: name must be a nonempty string")
+        if p.get("distance") is not None and (not isinstance(p["distance"], str) or not p["distance"]):
+            raise ManifestError(f"pair {i}: distance must be a nonempty string")
     return pairs
 
 
@@ -117,8 +121,12 @@ def build(manifest: Path, out: Path, seed=None) -> dict:
         write_neutral(Path(a_src), folder / f"{pid}-a{ext}", p["kind"])
         write_neutral(Path(b_src), folder / f"{pid}-b{ext}", p["kind"])
         control = bool(p.get("control"))
-        key["pairs"].append({"id": pid, "a": "old" if control or not new_on_a[i] else "new", "b": "old" if control or new_on_a[i] else "new",
-                             "change": p["change"], "control": control})
+        entry = {"id": pid, "a": "old" if control or not new_on_a[i] else "new", "b": "old" if control or new_on_a[i] else "new",
+                 "change": p["change"], "control": control}
+        for field in ("name", "distance"):
+            if p.get(field) is not None:
+                entry[field] = p[field]
+        key["pairs"].append(entry)
         shown.append({"id": pid, "kind": p["kind"], "a": f"{pid}-a{ext}", "b": f"{pid}-b{ext}"})
     (folder / "index.html").write_text(PAGE.replace("__PAIRS__", json.dumps(shown)).replace("__ROUND_ID__", round_id))
     (out / "key.json").write_text(json.dumps(key, indent=1))
@@ -149,10 +157,12 @@ def reveal(out: Path, verdicts_path: Path, numbers_path=None) -> str:
             text = "no difference"
         else:
             text = "new better" if p[v["answer"]] == "new" else "old better"
-        changes.setdefault(p["change"], []).append(f"- {p['id']}: {text}" + (f" (note: {v['note']})" if v.get("note") else ""))
-    lines = ["# Reveal", "", "## Verdicts per change"]
-    for change in sorted(changes):
-        lines += ["", f"### {change}", *changes[change]]
+        group = (p["change"], p.get("distance", "unlabelled"))
+        label = f"{p.get('name', p['id'])} ({p['id']}): {text}"
+        changes.setdefault(group, []).append(f"- {label}" + (f" (note: {v['note']})" if v.get("note") else ""))
+    lines = ["# Reveal", "", "## Verdicts per change and distance"]
+    for change, distance in sorted(changes):
+        lines += ["", f"### {change} · {distance}", *changes[(change, distance)]]
     if numbers_path:
         lines += ["", "## Numbers", "", "```json", json.dumps(json.loads(Path(numbers_path).read_text()), indent=1), "```"]
     lines += ["", "## Control answers", *controls]

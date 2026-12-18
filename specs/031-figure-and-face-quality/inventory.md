@@ -33,7 +33,7 @@ Per-player appearance in the viewer:
 | nah-ki | 512 px (4096×1536 sheet, 19 players) | 18 players | 330×509 px |
 | 722 | 128 px (1024×384 sheet, 18 players) | none | none |
 
-Size of a player in the render, read from the pictures (1200×800 frame, ±10 %):
+Visual estimates from the gallery pictures, not per-shot pixel measurements (1200×800 frame, approximately ±10 %):
 
 | Distance | Player height | Head height |
 |----------|--------------:|------------:|
@@ -42,6 +42,8 @@ Size of a player in the render, read from the pictures (1200×800 frame, ±10 %)
 | D2 | about 590 px | about 95 px |
 | D2n | about 580 px | about 85 px |
 | D3 | head fills the frame | face (brows to chin) about 450 px |
+
+Per-shot player and head pixel heights are still unmeasured. `gallery.json` marks these fields as pending; do not use the estimates above as measured gate data.
 
 ## What the video can supply
 
@@ -63,7 +65,7 @@ Effort: S under a day, M a few days, L open-ended. Gain: how many of the distanc
 ### W01 Face patch has a visible edge
 - Seen in: `g-nahki-own-6-D3`, `g-nahki-own-1003-D3q`, `g-nahki-opponent-1001-D3`, `g-nahki-own-15-D3`, contact sheet nah-ki D3 and D3q. Distances: D2, D3, D3q. Players with an AI face image only (not 722, not `own-1008`, `opponent-1004`, `opponent-1008`).
 - What: a rectangular patch with a hard edge at the forehead below the hair and at the cheeks, different in tone and sharpness from the skin around it; ears and neck keep the base skin tone.
-- Cause: the warped AI face is blended over the base skin map with a hard mask edge and no tone match. Place: `web/app/lib/scene/template-materials.ts` (`withFace`).
+- Cause: the warped AI face is blended over the base skin map with a feathered mask (`tools/face_atlas.py`, `FEATHER = 0.08`). A visible rectangular edge remains in the gallery; its source is not established yet. The skin tone shift depends on `skinVideo` and is absent when no measured video tone is available. Place: `web/app/lib/scene/template-materials.ts` (`withFace`), `web/app/lib/scene/looks.js` and `web/app/lib/scene/face.ts`.
 - Gain: high at close distances; effort S to M. Judged: blind pairs at D2 and D3 on the 18 players with a face image.
 - Owner mark: pending.
 
@@ -91,7 +93,7 @@ Effort: S under a day, M a few days, L open-ended. Gain: how many of the distanc
 ### W05 Skin tone differs between face, ears and neck
 - Seen in: `g-nahki-own-6-D3`, `g-nahki-opponent-1001-D3`, `g-nahki-own-1003-D3q`. Distances: D2, D3.
 - What: face lighter or more yellow than the pale ears and neck, so the face looks like a mask.
-- Cause: skin tone per player is applied from the video to the base skin; the AI face keeps its own colours (constitution VII allows only the per-player tone from the video). Related to W01.
+- Cause: skin tone per player is shifted from the video when `skinVideo` is available; the AI face keeps its source colours when no measured tone is available. The overlap between the 18 face-image players and the 7 players with `skinVideo` needs to be identified before planning a tone adjustment. Related to W01.
 - Gain: medium; effort S. Judged together with W01.
 - Owner mark: pending.
 
