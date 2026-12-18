@@ -36,3 +36,14 @@
 - Blind round: 17 pairs (15 real: seven players with a measured skin tone, front face x 7, 35 degrees x 3, follow view x 3 plus the two control shots; 2 controls), build `s03-skin-tone`.
 - Owner's verdicts: new better in 1 of 15 real pairs, "no difference" in 14, old better in none; controls "no difference". Notes: two pairs showed a player from behind ("one sees no eyes from behind, what is this picture for?").
 - Decision: dropped by the rule of R5; code reverted. What it taught: the blotches show in the probe at full size but do not carry the owner's judgement; and the follow-view pairs must show the face (a front or three-quarter view), never the back: the shot list for follow views now picks players facing the camera.
+
+## S04 Brows and forehead of face-image players (weaknesses W12, W06) - shipped after two reworks
+
+- Answers: W12 (the forehead reads as one dark brow) and, for face-image players, W06 (brows). Owner's decision (way A, 2026-12-18): the template brows are drawn over the AI face, and the AI image is changed at one place only, over the eyes. Files: `web/app/lib/scene/template-materials.ts` (`withFace`, `eyebrowMaterial`, constants `FACE_BROW_*`, `FACE_FADE_*`, `BROW_SOFT_*`), `template.ts` (the `Eyebrows` mesh is no longer dropped when a face image exists), a test in `template-materials.test.ts`. Switch: `FACE_BROW_LIFT = 0` leaves the image as it was; the soft brows are used only for face-image players.
+- Cause found: the image carries its own brows as one wide dark smear over the whole forehead side, and its top edge steps from alpha 0 to 1 within a few pixels with a dark fringe, which gave the seam.
+- What it does: over the brow zone the image is lifted to at least 0.9 of its skin colour (tapering out over the eyes), its alpha rises over a wider range at the forehead edge, and the template brows are drawn lighter (15 % towards the skin) and more translucent (alpha factor 1.8 instead of 2.2).
+- Gates before the rounds: web tests 592 pass, typecheck and lint clean. Fidelity colour and frame time not run (NVIDIA busy).
+- Round 1 (old = S02b, 16 real pairs of 18, build `s04c`): new better in 11, no difference in 5, old better in none, controls "no difference": met R5. Notes: the forehead still carries a dark line/edge; the brows are too smooth, marked, artificial; one face "like a zombie" in skin tone (W05).
+- Round 2 (old = round 1 version, build `s04e`, forehead alpha fade and softer brows): new better in 12 of 16, no difference in 4, old better in none, controls fine. Notes: transition from forehead to the rest of the face too hard; one pair "brows far too short" (W06, shape of the template brows).
+- Round 3 (old = round 2 version, build `s04f`, lift tapering out over the eyes): new better in 11 of 16, no difference in 5, old better in none, controls fine; no remarks.
+- Decision: ships. Open from it: brow shape (too short on some players) and the greenish shade around the eyes, W05.
