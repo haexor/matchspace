@@ -10,3 +10,19 @@
 - Numbers, read after the verdicts: changed-pixel share above 24 levels 0.002 % to 0.17 % per real pair, the controls 0.003 % to 0.014 %: the change is in the picture but too small to see.
 - Decision: dropped (rule of research R5: new better in more than half of the pairs; here in none). Code reverted, record kept.
 - What it taught (owner's notes on the pairs): the owner looks at the whole face, not at the edge. Seen and named: eyes look creepy (W03), the neck looks like a bull's neck (new W11), the eyebrows are not recognisable and the whole forehead is dark, like one brow (new W12, together with W06), a slight green cast in the face (W05), and in the moving D2 shots a posture "like a T-rex" (arms held bent in front of the chest; a pose matter, out of this feature's scope, written down in "Left open").
+
+## S02 Wet eyes (weakness W03) - shipped, reworked in S02b
+
+- Answers: W03 (eyes look creepy, flat, dark). Switch: only with the physical shading (`fx`, quality standard and high); low quality keeps the old eyes. Files: `web/app/lib/scene/template-materials.ts` (`eyeMaterial`, `prepareMaterials`), tests in `template-materials.test.ts`.
+- What it does: the eye material becomes a physical material with a clear coat; the white of the eye is a warm off-white lit from itself (it lay grey-blue in the shade of the brow), the border of the iris is darkened (limbal ring), and a small catchlight sits upper left in view space.
+- Gates before the round: web tests 591 pass, typecheck and lint clean. Fidelity colour and frame time not yet run (see Left open).
+- Blind round: 18 pairs (16 real: D3 x 6 players, D3q x 3, D3 of scene 722 x 2, D2 and whole body x 4 ... ; 2 controls), build `s02-eyes`. No clips: the eyes show only close up, and the clip page shows the whole scene.
+- Owner's verdicts: new better in 13 of 16 real pairs, "no difference" in 3 (the distant ones: "aus der Entfernung ist kein Unterschied zu erkennen"), old better in none; both controls "no difference". Rule R5 met: ships.
+- Owner's remark on the pairs: better, but still much too dark, "only black eyes", pupil and iris cannot be told apart.
+- Numbers, read after the verdicts: changed-pixel share per real pair 0.003 % to 0.17 % (the eyes are a few hundred pixels of the picture).
+- Decision: ships as the base; reworked as S02b because of the remark.
+
+## S02b Iris and pupil apart (weakness W03) - blind round pending
+
+- What changed against S02: the texture's iris (dark red-brown) and pupil (black) are both lifted 5.5 times in the brown tone, the pupil darker still, and the iris is lit from itself by half of its colour like the white.
+- Round: 13 pairs, old = S02, new = S02b, close-ups only, 2 controls.
