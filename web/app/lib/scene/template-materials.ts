@@ -8,6 +8,10 @@ import type { AvatarFace } from './template'
 
 const SKIN_SAMPLE = 64 // the mean colour of a texture is measured on an image this many pixels wide
 export const BROW_TO_SKIN = 0.12 // eyebrows: the hair colour this far towards the skin (fine blended strands, a little lighter than the hair)
+// Brows of a player with an AI face image (031 S04, weakness W12): the image carries its own brows as one wide dark smear over the whole
+// forehead side (a monobrow); the template brows are drawn instead, and the image above the eyes (its coordinate FACE_BROW_FROM..TO, the image
+// is stored on its side: its x runs from the forehead down) is lifted to at least this share of its skin colour, 0 = unchanged
+const FACE_BROW_LIFT = 0.9, FACE_BROW_FROM = 0.215, FACE_BROW_TO = 0.235
 const BROW_ALPHA = 2.2 // the strands of the eyebrow texture are thin and faint once blended: their alpha times this
 // Hair in two passes: the dense core (alpha above HAIR_CORE) opaque with depth, then the thin strand ends and the hairline blended over it
 // (alpha from HAIR_EDGE up), so the hair does not end in a hard cut-out edge
@@ -58,7 +62,7 @@ export function meanColour(texture: THREE.Texture | null | undefined, minAlpha =
  */
 export function withFace(material: THREE.Material, face: AvatarFace, faces: FaceTextures): void {
   const uniforms = { faceMap: { value: null as THREE.Texture | null }, faceRect: { value: face.rect }, faceOn: { value: 0 },
-    faceSkin: { value: new THREE.Vector3(...(face.skin ?? new THREE.Color(1, 1, 1)).toArray()) }, faceShift: { value: faceShift(face.target, face.skin) } }
+    faceSkin: { value: new THREE.Vector3(...(face.skin ?? new THREE.Color(1, 1, 1)).toArray()) }, faceShift: { value: faceShift(face.target, face.skin) }, faceBrowLift: { value: FACE_BROW_LIFT } }
   faces.get(face.url).then((texture) => {
     if (!texture) return // the stage closed while the image loaded
     uniforms.faceMap.value = texture
@@ -67,12 +71,14 @@ export function withFace(material: THREE.Material, face: AvatarFace, faces: Face
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms)
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\nuniform sampler2D faceMap;\nuniform vec4 faceRect;\nuniform float faceOn;${FACE_SHIFT_GLSL}`)
+      .replace('#include <common>', `#include <common>\nuniform sampler2D faceMap;\nuniform vec4 faceRect;\nuniform float faceOn;\nuniform float faceBrowLift;${FACE_SHIFT_GLSL}`)
       .replace('#include <map_fragment>', `#include <map_fragment>
         #ifdef USE_MAP
         vec2 faceUv = (vMapUv - faceRect.xy) / (faceRect.zw - faceRect.xy);
         if (faceOn > 0.5 && faceUv.x > 0.0 && faceUv.x < 1.0 && faceUv.y > 0.0 && faceUv.y < 1.0) {
           vec4 faceColour = texture2D(faceMap, faceUv);
+          float browZone = (1.0 - smoothstep(${FACE_BROW_FROM.toFixed(3)}, ${FACE_BROW_TO.toFixed(3)}, faceUv.x)) * step(0.0001, faceBrowLift);
+          faceColour.rgb = mix(faceColour.rgb, max(faceColour.rgb, faceSkin * faceBrowLift), browZone);
           diffuseColor.rgb = mix(diffuseColor.rgb, faceSkinShift(faceColour.rgb), faceColour.a);
         }
         #endif`)

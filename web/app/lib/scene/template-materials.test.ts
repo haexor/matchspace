@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import * as THREE from 'three'
-import { eyebrowMaterial, hairLayers, numberOnShirt, prepareMaterials, tint } from './template-materials'
+import { eyebrowMaterial, hairLayers, numberOnShirt, prepareMaterials, tint, withFace } from './template-materials'
+import type { FaceTextures } from './face'
+import type { AvatarFace } from './template'
 import type { StandardMesh } from './template-materials'
 
 function mesh(name: string, material = new THREE.MeshStandardMaterial()): StandardMesh {
@@ -82,5 +84,16 @@ describe('template materials (moved out of template.ts, feature 031)', () => {
     const old = { uniforms: {} as Record<string, { value: unknown }>, vertexShader: '', fragmentShader: '#include <common>\n#include <map_fragment>' }
     plain.material.onBeforeCompile(old as never, {} as never)
     expect(old.uniforms.uLimbal!.value).toBe(0)
+  })
+
+  it('the face image is lifted over the eyes to the skin colour, so the template brows are the only brows', () => {
+    const material = new THREE.MeshStandardMaterial()
+    const faces: FaceTextures = { get: () => new Promise(() => {}), settled: async () => {}, dispose: () => {} }
+    withFace(material, { url: 'x.png', rect: [0, 0, 1, 1], skin: new THREE.Color(0.5, 0.4, 0.3) } as unknown as AvatarFace, faces)
+    const shader = { uniforms: {} as Record<string, { value: unknown }>, fragmentShader: '#include <common>\n#include <map_fragment>' }
+    material.onBeforeCompile(shader as never, null as never)
+    expect(shader.uniforms.faceBrowLift!.value).toBeGreaterThan(0)
+    expect(shader.fragmentShader).toContain('browZone')
+    expect(shader.fragmentShader).toContain('uniform float faceBrowLift')
   })
 })
