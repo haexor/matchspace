@@ -5,8 +5,8 @@
 ```
 .venv/bin/python specs/031-figure-and-face-quality/gallery.py --build <build folder> [--only D0|D1|D2|D2n|D3|D3q] [--scene SCENE] [--gpu intel|nvidia]
 ```
-Run outside `nix develop` (feature 030 note). `--gpu intel` (default) uses the integrated GPU, about 20 s per shot; `nvidia` uses PRIME offload and needs the card free. Distances: D0 wide, D1 broadcast, D2 close (moving, match viewer following one player at zoom 0, 6, 12), D2n close neutral pose, D3 face front, D3q face three-quarter (player page). Reads its shot list (the constant `SHOTS`), renders every shot with `tools/viewer_shot.py` through `tools/blind_pairs.render_shot`, writes images
-to `data/work/figure-face-031/gallery/<id>.png` and `gallery.json` (shot id, file, measured pixel heights, console state). Exit 0 when all shots rendered with content; exit 1 when one is blank or the console
+Run outside `nix develop` (feature 030 note). `--gpu intel` (default) uses the integrated GPU, about 20 s per shot; `nvidia` uses PRIME offload and needs the card free. Distances: D0 wide (follow camera zoom 0), D1 broadcast (zoom 6), D2 close (zoom 12), D2n close neutral pose, D3 face front, D3q face three-quarter (player page). Reads its shot list (built by `build_shots`), renders every shot with `tools/viewer_shot.py` through `tools/blind_pairs.render_shot`, writes images
+to `data/work/figure-face-031/gallery/<id>.png` and `gallery.json` (shot id, file, console state, and player/head pixel-height fields explicitly marked pending until measured). A partial rerun preserves entries not attempted in that run and removes failed attempts. It refuses to merge a different build into an existing gallery. Exit 0 when all shots rendered with content; exit 1 when one is blank or the console
 shows a problem (the shot is listed); exit 2 for a malformed shot list. Never writes inside the repository tree other than `gallery.json`'s sibling folder under `data/work/`.
 
 ## `tools/blind_pairs.py`

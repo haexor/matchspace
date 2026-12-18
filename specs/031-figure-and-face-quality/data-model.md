@@ -3,11 +3,11 @@
 No stored data of the product changes. The feature's own records:
 
 ## Gallery shot
-`id` (`g-<scene>-<player>-<distance>-<pose>`), `scene`, `player`, `distance` (D0 video lens, D1 broadcast, D2 close, D3 face), `pose` (standing | moving), `time` or `range`, `quality` (high | standard | low),
+`id` (`g-<scene>-<player>-<distance>-<pose>`), `scene`, `player`, `distance` (D0 wide, D1 broadcast, D2 close, D2n neutral whole body, D3 face front, D3q face three-quarter), `pose` (standing | moving), `time` or `range`, `quality` (high | standard | low),
 `query` (extra viewer parameters), `pixels` (measured player height and head height in the render), `file` (under `data/work/figure-face-031/gallery/`, never in git). Shots come only from the shot list in `gallery.py`.
 
 ## Weakness
-`id` (`W<nn>`), `title`, `seen_in` (gallery shot ids), `distances` (which of D0..D3 it shows at), `cause` and `place_of_cause` (video resolution | figure | texture | light | render), `expected_gain`
+`id` (`W<nn>`), `title`, `seen_in` (gallery shot ids), `distances` (which of D0, D1, D2, D2n, D3 and D3q it shows at), `cause` and `place_of_cause` (video resolution | figure | texture | light | render), `expected_gain`
 (low | medium | high), `effort` (low | medium | high), `judging` (blind verdict, never a number), `owner_mark` (seen | not seen | different, with the owner's words), `status` (open | step planned | fixed | dropped | left open),
 `rank`.
 
