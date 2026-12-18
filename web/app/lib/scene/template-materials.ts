@@ -12,6 +12,10 @@ export const BROW_TO_SKIN = 0.12 // eyebrows: the hair colour this far towards t
 // forehead side (a monobrow); the template brows are drawn instead, and the image above the eyes (its coordinate FACE_BROW_FROM..TO, the image
 // is stored on its side: its x runs from the forehead down) is lifted to at least this share of its skin colour, 0 = unchanged
 const FACE_BROW_LIFT = 0.9, FACE_BROW_FROM = 0.215, FACE_BROW_TO = 0.235
+// and its alpha, which steps from 0 to 1 within a few pixels at the forehead edge (a dark seam), rises from FACE_FADE_FROM instead
+const FACE_FADE_FROM = 0.16
+// and its brows softer than the others (S04 round: too smooth, marked, artificial): lighter, and the strands of the texture stay translucent
+const BROW_SOFT_TO_SKIN = 0.3, BROW_SOFT_ALPHA = 1.3
 const BROW_ALPHA = 2.2 // the strands of the eyebrow texture are thin and faint once blended: their alpha times this
 // Hair in two passes: the dense core (alpha above HAIR_CORE) opaque with depth, then the thin strand ends and the hairline blended over it
 // (alpha from HAIR_EDGE up), so the hair does not end in a hard cut-out edge
@@ -77,7 +81,8 @@ export function withFace(material: THREE.Material, face: AvatarFace, faces: Face
         vec2 faceUv = (vMapUv - faceRect.xy) / (faceRect.zw - faceRect.xy);
         if (faceOn > 0.5 && faceUv.x > 0.0 && faceUv.x < 1.0 && faceUv.y > 0.0 && faceUv.y < 1.0) {
           vec4 faceColour = texture2D(faceMap, faceUv);
-          float browZone = (1.0 - smoothstep(${FACE_BROW_FROM.toFixed(3)}, ${FACE_BROW_TO.toFixed(3)}, faceUv.x)) * step(0.0001, faceBrowLift) * smoothstep(0.3, 0.9, faceColour.a);
+          float browZone = (1.0 - smoothstep(${FACE_BROW_FROM.toFixed(3)}, ${FACE_BROW_TO.toFixed(3)}, faceUv.x)) * step(0.0001, faceBrowLift);
+          faceColour.a *= mix(1.0, smoothstep(${FACE_FADE_FROM.toFixed(3)}, ${FACE_BROW_TO.toFixed(3)}, faceUv.x), step(0.0001, faceBrowLift));
           faceColour.rgb = mix(faceColour.rgb, max(faceColour.rgb, faceSkin * faceBrowLift), browZone);
           diffuseColor.rgb = mix(diffuseColor.rgb, faceSkinShift(faceColour.rgb), faceColour.a);
         }
@@ -122,12 +127,12 @@ export function eyeMaterial(material: THREE.MeshStandardMaterial, iris = IRIS, w
  * Eyebrows in one colour: their texture is almost black strands on white transparent pixels, so a tint by ratio would blow the edges up to
  * white; only its alpha (the shape of the brows) is used.
  */
-function browColour(material: THREE.MeshStandardMaterial, colour: THREE.Color): void {
+function browColour(material: THREE.MeshStandardMaterial, colour: THREE.Color, alpha = BROW_ALPHA): void {
   material.color.copy(colour)
   material.onBeforeCompile = (shader) => {
-    shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', `#ifdef USE_MAP\n  diffuseColor.a *= min(1.0, texture2D(map, vMapUv).a * ${BROW_ALPHA.toFixed(2)});\n#endif`)
+    shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', `#ifdef USE_MAP\n  diffuseColor.a *= min(1.0, texture2D(map, vMapUv).a * ${alpha.toFixed(2)});\n#endif`)
   }
-  material.customProgramCacheKey = () => 'matchspace-template-brows'
+  material.customProgramCacheKey = () => `matchspace-template-brows-${alpha.toFixed(2)}`
 }
 
 /** material.color so that the material's texture of typical colour `mean` shows `target` (both linear). */
@@ -161,9 +166,9 @@ export function prepareMaterials(meshes: Record<string, StandardMesh>, body: Sta
 }
 
 /** The eyebrows of a figure in the hair colour a little towards the skin (without a hair colour they keep their texture). */
-export function eyebrowMaterial(mesh: StandardMesh, hair: THREE.Color | undefined, skin: THREE.Color): void {
+export function eyebrowMaterial(mesh: StandardMesh, hair: THREE.Color | undefined, skin: THREE.Color, soft = false): void {
   mesh.material = mesh.material.clone()
-  if (hair) browColour(mesh.material, hair.clone().lerp(skin, BROW_TO_SKIN))
+  if (hair) browColour(mesh.material, hair.clone().lerp(skin, soft ? BROW_SOFT_TO_SKIN : BROW_TO_SKIN), soft ? BROW_SOFT_ALPHA : BROW_ALPHA)
   mesh.castShadow = false
 }
 

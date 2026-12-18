@@ -252,7 +252,7 @@ async function loadPreset(name: string, url: string, physical: boolean, { useShe
         add.push([o.parent!, hairLayers(o, kit.hair, textureMean[o.name])])
       } else if (o.name === 'Eyebrows') {
         // also with a face image: its own brows are a smear over the forehead, the image is lifted there instead (withFace)
-        eyebrowMaterial(o, kit.hair, skin ?? skinMean!)
+        eyebrowMaterial(o, kit.hair, skin ?? skinMean!, Boolean(face))
       } else if (o.name === 'Body') {
         o.material = physical ? skinMaterial(o.material) : o.material.clone()
         tint(o.material, skin, skinMean)
