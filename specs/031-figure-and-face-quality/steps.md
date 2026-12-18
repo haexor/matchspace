@@ -16,13 +16,15 @@
 - Answers: W03 (eyes look creepy, flat, dark). Switch: only with the physical shading (`fx`, quality standard and high); low quality keeps the old eyes. Files: `web/app/lib/scene/template-materials.ts` (`eyeMaterial`, `prepareMaterials`), tests in `template-materials.test.ts`.
 - What it does: the eye material becomes a physical material with a clear coat; the white of the eye is a warm off-white lit from itself (it lay grey-blue in the shade of the brow), the border of the iris is darkened (limbal ring), and a small catchlight sits upper left in view space.
 - Gates before the round: web tests 591 pass, typecheck and lint clean. Fidelity colour and frame time not yet run (see Left open).
-- Blind round: 18 pairs (16 real: D3 x 6 players, D3q x 3, D3 of scene 722 x 2, D2 and whole body x 4 ... ; 2 controls), build `s02-eyes`. No clips: the eyes show only close up, and the clip page shows the whole scene.
+- Blind round: 18 pairs (16 real: face front x 7, face at 35 degrees x 3, scene 722 faces x 3, D2 and whole body x 3 (the two control shots count as real pairs too); plus 2 control pairs), build `s02-eyes`. No clips: the eyes show only close up, and the clip page shows the whole scene.
 - Owner's verdicts: new better in 13 of 16 real pairs, "no difference" in 3 (the distant ones: "aus der Entfernung ist kein Unterschied zu erkennen"), old better in none; both controls "no difference". Rule R5 met: ships.
 - Owner's remark on the pairs: better, but still much too dark, "only black eyes", pupil and iris cannot be told apart.
 - Numbers, read after the verdicts: changed-pixel share per real pair 0.003 % to 0.17 % (the eyes are a few hundred pixels of the picture).
 - Decision: ships as the base; reworked as S02b because of the remark.
 
-## S02b Iris and pupil apart (weakness W03) - blind round pending
+## S02b Iris and pupil apart (weakness W03) - below the rule, kept
 
 - What changed against S02: the texture's iris (dark red-brown) and pupil (black) are both lifted 5.5 times in the brown tone, the pupil darker still, and the iris is lit from itself by half of its colour like the white.
 - Round: 13 pairs, old = S02, new = S02b, close-ups only, 2 controls.
+- Owner's verdicts: new better in 6 of 13 real pairs, "no difference" in 7, old better in none; both controls "no difference". Remark: "a little better, but not clearly; one has to look very closely". Notes on the pairs: one player looks as if squinting and has very short eyebrows; eyebrows partly too dark (belongs to W06/W12).
+- Decision: the rule (more than half) is not met, but no pair went the other way and the owner asked for darker-eyed players to be lifted; kept as part of S02, to be said openly to the owner. The eyes are done for now; the squint (a gaze direction of the eye mesh) is added to the list as W13.
