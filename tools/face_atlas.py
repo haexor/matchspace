@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Face of each player from the image-AI front view (tools/photo_ai.py) on the template figure (tools/template_build.py): stage 2 of the face.
 
-    .venv/bin/python tools/face_atlas.py SCENE_DIR --ai-dir AI_DIR [--template web/models/player/template-youth-14-male.glb] [--debug DIR]
+    .venv/bin/python tools/face_atlas.py SCENE_DIR [--ai-dir AI_DIR] [--closeups CLOSEUPS.json] [--template ...glb] [--debug DIR]
 
 Template: its head is rasterised from the front (orthographic, skin texture and a simple light), MediaPipe Face Landmarker
 (models/face_landmarker.task) finds the 468 face points on it, and each point gets the texture coordinate of its pixel. Player: the head
@@ -10,6 +10,10 @@ every pixel of the face area of the skin texture to its place in the front view,
 averaging with the video). A mask limits it to the face: the face oval with a soft edge, fading out towards the hairline (the fringe of the
 view must not be painted on the forehead). Skin colour of the face (median of the cheeks), so that the viewer tints the rest of the skin
 to match the face.
+
+Broadcast scenes (feature 032, variant B): with --closeups the face of a player's owner-confirmed close-up link (the most frontal, large
+face of the linked sightings, tools/closeups.py) is the source instead of the image-AI view: the landmarker runs on the head crop, the
+same warp carries it onto the texture, source "closeup-video".
 
 Writes SCENE_DIR/faces/<player>.png (RGBA, the face area of the texture) and looks.face.<player> = { file, version (content hash of the
 image, the viewer asks for file?v=version), rect [u0, v0, u1, v1] (texture coordinates of the image), skin [r, g, b], landmarks,
@@ -272,6 +276,35 @@ def write_face_image(scene, player, png):
     return name, hashlib.sha256(png).hexdigest()[:12]
 
 
+def closeup_faces(closeups, scene):
+    """Close-up face crop per player of a scene (feature 032, variant B): from the owner-confirmed links of closeups.json
+    (tools/closeups.py, tools/closeup_link.py) the face of the linked sightings that is most frontal and large. Returns {player: path}."""
+    items = {i["id"]: i for i in closeups.get("items", [])}
+    out = {}
+    for link in closeups.get("links", []):
+        if link.get("scene") != scene or not link.get("confirmed"):
+            continue
+        faces = [items[i]["face"] for i in link.get("items", []) if i in items and items[i].get("face")]
+        if faces:
+            best = max(faces, key=lambda f: f["frontal"] * min(f["widthPx"] / 200, 1.0))
+            out[link["player"]] = best["crop"]
+    return out
+
+
+def crop_face(landmarker, image):
+    """Face points (468 × 2, pixels of the image) of a head crop from a close-up: the landmarker sees the crop at CROP px; no person
+    mask is needed, the crop holds only the head."""
+    h, w = image.shape[:2]
+    big = cv2.resize(image, (CROP, CROP), interpolation=cv2.INTER_CUBIC)
+    points = landmarks(landmarker, cv2.cvtColor(big, cv2.COLOR_BGR2RGB))
+    if points is None:
+        raise NoFace("no face found in the close-up")
+    points = points[:468] * np.float32([w / CROP, h / CROP])
+    if np.ptp(points[:, 0]) < MIN_FACE:
+        raise NoFace(f"face only {np.ptp(points[:, 0]):.0f} px wide")
+    return points
+
+
 def view_file(ai_dir, player):
     for name in ("front", "vorn"):
         path = Path(ai_dir) / player / f"{name}.png"
@@ -283,7 +316,9 @@ def view_file(ai_dir, player):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("scene")
-    ap.add_argument("--ai-dir", required=True, help="folder of tools/photo_ai.py (one folder of views per player)")
+    ap.add_argument("--ai-dir", help="folder of tools/photo_ai.py (one folder of views per player)")
+    ap.add_argument("--closeups", help="closeups.json of a broadcast video: the face of a confirmed close-up link is used as it is "
+                                        "(source closeup-video, variant B), before an image-AI view")
     ap.add_argument("--template", default=str(TEMPLATE))
     ap.add_argument("--debug", help="folder for the template rendering with its points and each player's face texture")
     a = ap.parse_args()
@@ -292,6 +327,9 @@ def main():
     players = meta.get("looks", {}).get("players", {})
     if not players:
         raise SystemExit(f"{scene / 'meta.json'}: no looks.players")
+    if not a.ai_dir and not a.closeups:
+        raise SystemExit("give --ai-dir, --closeups or both")
+    video_faces = closeup_faces(json.loads(Path(a.closeups).read_text()), scene.name) if a.closeups else {}
     landmarker = make_landmarker()
     dst_uv, size, render, render_points = template_face(a.template, landmarker)
     dst = dst_uv * np.array(size, np.float32)
@@ -302,15 +340,18 @@ def main():
         for x, y in render_points.astype(int):
             cv2.circle(vis, (x, y), 1, (0, 255, 0), -1)
         cv2.imwrite(str(debug / "template.png"), vis)
-    from person_masks import segmenter
-    seg = segmenter()
+    seg = None
+    if a.ai_dir:
+        from person_masks import segmenter
+        seg = segmenter()
     out_dir = scene / "faces"
     out_dir.mkdir(exist_ok=True)
     faces = {}
     for player in players:
-        path = view_file(a.ai_dir, player)
+        source = "closeup-video" if player in video_faces else "ai-front"
+        path = Path(video_faces[player]) if player in video_faces else view_file(a.ai_dir, player) if a.ai_dir else None
         if path is None:
-            faces[player] = {"file": None, "reason": "no image-AI front view"}
+            faces[player] = {"file": None, "reason": "no close-up face and no image-AI front view"}
             print(f"{player}: no front view")
             continue
         image = cv2.imread(str(path))
@@ -319,7 +360,7 @@ def main():
             print(f"{player}: unreadable front view")
             continue
         try:
-            points = player_face(landmarker, seg, image)
+            points = crop_face(landmarker, image) if source == "closeup-video" else player_face(landmarker, seg, image)
         except NoFace as err:
             faces[player] = {"file": None, "reason": str(err)}
             print(f"{player}: {err}")
@@ -330,7 +371,7 @@ def main():
         if debug:
             cv2.imwrite(str(debug / f"{player}.png"), rgba)
         faces[player] = {"file": name, "version": version, "rect": [x0 / size[0], y0 / size[1], x1 / size[0], y1 / size[1]], "skin": skin_colour(image, points),
-                         "landmarks": int((~np.isnan(dst).any(axis=1)).sum()), "source": "ai-front", "reason": None}
+                         "landmarks": int((~np.isnan(dst).any(axis=1)).sum()), "source": source, "reason": None}
         print(f"{player}: face {x1 - x0}×{y1 - y0} px of the texture, skin {faces[player]['skin']}")
     meta["looks"]["face"] = faces
     atomic_write.write_json(scene / "meta.json", meta, trailing_newline=True, indent=2, ensure_ascii=False)

@@ -44,6 +44,11 @@ class Gate(unittest.TestCase):
         self.assertIn("4 frontal frames", reason)
         self.assertEqual(fs.gate(meta(12, file=None), "own-6"), (True, "no individual face"))
 
+    def test_a_face_from_a_broadcast_close_up_is_enough_information(self):
+        m = meta(0)
+        m["looks"]["face"]["own-6"]["source"] = "closeup-video"
+        self.assertEqual(fs.gate(m, "own-6"), (False, "individual face"))
+
     def test_run_writes_face_and_origin(self):
         m = meta(4)
         out = fs.run(m, FACES)
