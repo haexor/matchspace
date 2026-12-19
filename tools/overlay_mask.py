@@ -1,13 +1,17 @@
 """Graphics on a broadcast picture (score bug, broadcaster logo): pixels that keep their colour while the camera moves and that are not
 pitch grass (feature 032). The mask is used to leave these pixels out of the pitch lines and the detections.
 """
+from pathlib import Path
+
 import cv2
 import numpy as np
 
 import pitch_lines
+import video_io
 
 STILL = 6.0           # grey levels: a pixel whose standard deviation over the shot stays below this does not move with the picture
 GROW = 4              # pixels added around every graphics region
+SAMPLES = 40          # frames read evenly over a clip for its mask
 
 
 def overlay_mask(frames):
@@ -20,3 +24,37 @@ def overlay_mask(frames):
     mask = still & (grass_share < 0.5)
     mask = cv2.morphologyEx(mask.astype(np.uint8), cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
     return cv2.dilate(mask, np.ones((2 * GROW + 1, 2 * GROW + 1), np.uint8)).astype(bool)
+
+
+def from_video(path, samples=SAMPLES):
+    """Graphics mask of a clip of one shot, from frames read evenly over it."""
+    cap = video_io.open_video(path)
+    n = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+    wanted, frames = set(np.linspace(0, max(n - 1, 0), min(samples, n)).round().astype(int).tolist()), []
+    for i in range(n):
+        ok, image = cap.read()
+        if not ok:
+            break
+        if i in wanted:
+            frames.append(image)
+    cap.release()
+    return overlay_mask(frames)
+
+
+def inside(mask, points):
+    """Per point (n, 2) in pixels: does it lie on the graphics? Points outside the picture do not."""
+    p = np.round(np.asarray(points, float).reshape(-1, 2)).astype(int)
+    ok = (p[:, 0] >= 0) & (p[:, 0] < mask.shape[1]) & (p[:, 1] >= 0) & (p[:, 1] < mask.shape[0])
+    out = np.zeros(len(p), bool)
+    out[ok] = mask[p[ok, 1], p[ok, 0]]
+    return out
+
+
+def save(path, mask):
+    cv2.imwrite(str(path), mask.astype(np.uint8) * 255)
+
+
+def load(path):
+    """The mask saved next to a detection file, or None."""
+    image = cv2.imread(str(path), cv2.IMREAD_GRAYSCALE) if path and Path(path).exists() else None
+    return None if image is None else image > 127

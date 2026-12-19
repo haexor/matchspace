@@ -34,6 +34,7 @@ import ball_gapfill  # noqa: E402
 import ball_look  # noqa: E402
 import track_file  # noqa: E402
 import frame_camera  # noqa: E402
+import overlay_mask  # noqa: E402
 import veo_camera  # noqa: E402
 import video_io  # noqa: E402
 from scene_util import segments  # noqa: E402
@@ -300,6 +301,9 @@ def main(video, det_path, camera_path, base_dir=None, start=None):
     def ground_of(f, c):
         return veo_camera.to_ground(frame_camera.at(cam, f), lenses[int(c[0])], [[c[1], c[2]]], RADIUS)[0][0]
     cands = [[c for c in cs if c[4] >= ball_look.MIN_WHITE] for cs in cands]   # false hits that do not look like a ball
+    graphics = overlay_mask.load(f"{det_path}.overlay.png")   # a broadcast clip: no ball on the score bug or the logo
+    if graphics is not None:
+        cands = [[c for c in cs if not overlay_mask.inside(graphics, [c[1:3]])[0]] for cs in cands]
     cands, dropped, static = split_static(cands, fps, ground_of if broadcast else None)
     if broadcast:   # the resting-ball and fixed-spot logic below works in pixels of a still camera
         dropped = [[] for _ in dropped]

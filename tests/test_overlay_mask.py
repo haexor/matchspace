@@ -41,3 +41,18 @@ class Mask(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Points(unittest.TestCase):
+    def test_points_on_the_graphics(self):
+        mask = overlay_mask.overlay_mask(panning())
+        self.assertEqual(overlay_mask.inside(mask, [[20, 12], [100, 90], [-5, 3], [500, 10]]).tolist(), [True, False, False, False])
+
+    def test_saved_mask_reads_back(self):
+        import tempfile
+        mask = overlay_mask.overlay_mask(panning())
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "det.json.overlay.png"
+            overlay_mask.save(path, mask)
+            np.testing.assert_array_equal(overlay_mask.load(path), mask)
+            self.assertIsNone(overlay_mask.load(Path(tmp) / "missing.png"))

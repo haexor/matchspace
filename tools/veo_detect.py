@@ -7,7 +7,8 @@ Usage:
 
 Output: for each processed frame the time in the clip and the boxes per lens (x1, y1, x2, y2, confidence) in pixels of the respective
 lens image. A broadcast clip gets "kind": "broadcast" and the one lens "main", and is detected in every frame whatever the rate: a scene frame
-is then also the video frame of the clip, which the camera per frame (tools/frame_camera.py) is indexed by.
+is then also the video frame of the clip, which the camera per frame (tools/frame_camera.py) is indexed by. Its graphics (score bug, logo;
+tools/overlay_mask.py) are saved as OUTPUT.overlay.png, and boxes whose centre lies on them are dropped.
 """
 import argparse
 import json
@@ -18,6 +19,7 @@ from ultralytics import YOLO
 
 import atomic_write
 import frame_camera
+import overlay_mask
 import video_io
 
 IMAGE_SIZE = {"panorama": 2048, "broadcast": 1280}   # detector input: a Veo lens image is 2048 wide, a broadcast frame 1280
@@ -49,8 +51,23 @@ def main(video, out, rate="1", camera=None):
     result = {"video": video, "fps": fps, "lensSize": [int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)), height], "frames": frames}
     if kind == "broadcast":
         result["kind"] = "broadcast"
+        drop_graphics(result, video, out)
     atomic_write.write_json(out, result)
     print(f"{len(frames)} frames -> {out}")
+
+
+def drop_graphics(det, video, out):
+    """Drops the boxes of a broadcast clip whose centre lies on its graphics; the mask goes to OUTPUT.overlay.png for the ball search."""
+    mask = overlay_mask.from_video(video)
+    overlay_mask.save(f"{out}.overlay.png", mask)
+    dropped = 0
+    for fr in det["frames"]:
+        boxes = fr[frame_camera.BROADCAST_LENS]
+        centres = [((b[0] + b[2]) / 2, (b[1] + b[3]) / 2) for b in boxes]
+        on = overlay_mask.inside(mask, centres) if boxes else []
+        fr[frame_camera.BROADCAST_LENS] = [b for b, o in zip(boxes, on) if not o]
+        dropped += int(sum(on))
+    print(f"graphics: {mask.mean():.1%} of the picture, {dropped} boxes on it dropped -> {out}.overlay.png")
 
 
 if __name__ == "__main__":
