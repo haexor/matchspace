@@ -54,7 +54,8 @@ Measured on the broadcast clips; none of the panorama's tuned values is taken ov
   - In long stretches without a ball find the ball runs straight from one find to the next instead of staying at the foot of the
     player who dribbles (at 4.4 s it lies several metres ahead of him). Only a ball in the hands (`tools/ball_carry.py`) follows a player
     today; a ball at the foot through a gap is a general gap, more visible here because the gaps are longer.
-  - The goalkeeper wears his team's outfield kit instead of his own colour.
+  - The goalkeeper wore his team's outfield kit: `tools/keeper_role.py` did not run on broadcast scenes (T006). Now it measures his own
+    kit from the clip (Denmark–Norway: ΔE 24.6 from the team's shirt, yellow as in the video) and the viewer shows it.
 
 ## US3 Close-ups (first pass, Denmark–Norway)
 
@@ -72,3 +73,14 @@ Data stays local (`data/work/broadcast/<m>/closeups.json`, crops in `closeups-cr
   - Fast replays smear the backs; the sharpest back becomes the crop.
 - Consequence: links stay proposals for the owner; the image-AI reading of the back crops is the second opinion for numbers and
   names (paid, only after the owner agrees to plan and cost).
+
+## US3 Close-ups (second pass, all three matches)
+
+- With the receipt-word filter and the sharpest back as the crop: Denmark–Norway 189 sightings in 17 shots (14 with a face, 11 with a number
+  or name), Real–Alavés 743 in 40 shots (53, 64), Atlético–Betis 662 in 57 shots (66, 30). On CPU 13–17 minutes per video.
+- A crop three pixels high stopped the text reader (it took the rows for colour channels); such strips are skipped.
+- Proposed links by team and number: Denmark–Norway 1, Real–Alavés 5, Atlético–Betis 0 (two numbers carried by several close-up persons:
+  ambiguous, not linked). Face and number rarely share a shot, and the scenes know a number for only some players, so most faces need the
+  owner's link by hand. The faces include referees, mascots and staff; the team of a close-up from its shirt colour is unreliable.
+- Image-AI candidates (`tools/broadcast_candidates.py`): on Denmark–Norway 21 players with at least one side, crops mostly 50–90 px high;
+  plan 56 views from crops and 12 generated from other views, about 1.30 USD at the measured 0.019 USD per image.
