@@ -33,6 +33,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 import atomic_write  # noqa: E402
 import frame_camera  # noqa: E402
 import veo_camera  # noqa: E402
+import veo_colors  # noqa: E402
 from veo_colors import RANGES  # noqa: E402
 import video_io  # noqa: E402
 
@@ -43,10 +44,12 @@ INPUT = (192, 256)    # width, height of the crop the network sees
 PADDING = 1.25        # margin around the box
 
 
-def torso_colour(image, kp):
+def torso_colour(image, kp, clusters=None):
     """Colour class of the shirt from the quadrilateral shoulders-hips; None if not determinable.
 
-    image: image (BGR), kp: (17, 3) keypoints in coordinates of this image."""
+    image: image (BGR), kp: (17, 3) keypoints in coordinates of this image. clusters: the colour clusters of the detections
+    (det["colourClusters"], tools/veo_colors.py --cluster, feature 032): then the class of the nearest cluster in Lab, as the boxes got
+    it (-1 when far from every cluster); without them the fixed hues of the home match."""
     if (kp[[5, 6, 11, 12], 2] < TORSO_CONF).any():
         return None
     quad = kp[[5, 6, 12, 11], :2]
@@ -58,9 +61,13 @@ def torso_colour(image, kp):
         return None
     mask = np.zeros(patch.shape[:2], np.uint8)
     cv2.fillConvexPoly(mask, cv2.convexHull((quad - [x0, y0]).astype(np.int32)), 1)
-    hsv = cv2.cvtColor(patch, cv2.COLOR_BGR2HSV)[mask > 0]
-    if len(hsv) < 12:
+    if (mask > 0).sum() < 12:
         return None
+    if clusters is not None:
+        lab = np.median(cv2.cvtColor(patch, cv2.COLOR_BGR2LAB)[mask > 0].astype(float), axis=0)
+        i, distance = veo_colors.nearest(np.asarray(clusters["centres"], float), lab)
+        return int(clusters["classes"][str(i)]) if distance <= veo_colors.FAR_FROM_CENTRE else -1
+    hsv = cv2.cvtColor(patch, cv2.COLOR_BGR2HSV)[mask > 0]
     vivid = hsv[(hsv[:, 1] > 110) & (hsv[:, 2] > 70)]
     share = {c: sum(((vivid[:, 0] >= lo) & (vivid[:, 0] <= hi)).sum() for lo, hi in rs) / len(hsv) for c, rs in RANGES.items()}
     best = max(share, key=share.get)
@@ -185,7 +192,7 @@ def main(video, det_path, camera_path=None, margin=2.0, model_dir=None, out_path
         for rows, _, _, _, image in pending:
             kp[rows] = found[a:a + len(rows)]
             for row, q in zip(rows, found[a:a + len(rows)]):
-                c = torso_colour(image, q)
+                c = torso_colour(image, q, det.get("colourClusters"))
                 colour[row] = -2 if c is None else c
             a += len(rows)
         done += len(found)

@@ -11,6 +11,29 @@ import veo_keypoints
 MODEL = Path(__file__).resolve().parent.parent / veo_keypoints.MODEL_DIR
 
 
+def shirt(bgr):
+    """An image with a shirt of colour bgr and keypoints whose shoulders and hips enclose it."""
+    import cv2
+    image = np.full((200, 200, 3), (40, 140, 50), np.uint8)
+    image[60:140, 60:140] = bgr
+    kp = np.zeros((17, 3), np.float32)
+    kp[[5, 6, 12, 11]] = [[70, 70, 1], [130, 70, 1], [130, 130, 1], [70, 130, 1]]
+    lab = cv2.cvtColor(np.uint8([[bgr]]), cv2.COLOR_BGR2LAB)[0, 0].astype(float)
+    return image, kp, lab
+
+
+class TorsoColourTest(unittest.TestCase):
+    def test_class_of_the_nearest_colour_cluster(self):
+        image, kp, lab = shirt((41, 52, 110))                       # dark red: the fixed home hues would call it red (0)
+        clusters = {"centres": [[230, 128, 128], lab.tolist()], "classes": {"0": 0, "1": 1}}
+        self.assertEqual(veo_keypoints.torso_colour(image, kp, clusters), 1)
+
+    def test_far_from_every_cluster_is_no_class(self):
+        image, kp, _ = shirt((0, 230, 255))
+        clusters = {"centres": [[230, 128, 128], [60, 150, 140]], "classes": {"0": 0, "1": 1}}
+        self.assertEqual(veo_keypoints.torso_colour(image, kp, clusters), -1)
+
+
 @unittest.skipUnless((MODEL / "config.json").exists(), "ViTPose weights not present")
 class CpuFallbackTest(unittest.TestCase):
     def test_runs_on_the_cpu_without_a_gpu(self):

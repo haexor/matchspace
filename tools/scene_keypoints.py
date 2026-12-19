@@ -205,7 +205,7 @@ def search_without_box(run, observed, smooth):
             # Only persons in the player's own shirt qualify, and only at the expected foot point, unless a
             # teammate is expected closer there. The reference point of wide boxes (lying) is the centre.
             all_kp = res.keypoints.data.cpu().numpy()
-            mine = [c for c in range(len(all_kp)) if kit.get(key, -1) < 0 or torso_colour(img, all_kp[c]) == kit[key]]
+            mine = [c for c in range(len(all_kp)) if kit.get(key, -1) < 0 or torso_colour(img, all_kp[c], run.det.get("colourClusters")) == kit[key]]
             li, u, v, stand_px = expect
             box = res.boxes.xyxy.cpu().numpy() / s + [x0, y0, x0, y0]
             wide = (box[:, 2] - box[:, 0]) > (box[:, 3] - box[:, 1])
