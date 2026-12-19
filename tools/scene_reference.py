@@ -33,7 +33,10 @@ LENS_W, LENS_H = veo_camera.LENS_SIZE
 
 def regions(meta, tracks, cam, margin, least=MIN_LENS_POINTS):
     """[(lens, x0, y0, width, height)] in lens pixels, one per lens that shows the scene (at least `least` sampled points of players and
-    ball), the lens with the most points first: fixed crops that contain every player and the ball seen in that lens."""
+    ball), the lens with the most points first: fixed crops that contain every player and the ball seen in that lens. A broadcast
+    camera follows the play, so its region is the whole frame."""
+    if frame_camera.is_broadcast(cam):
+        return [(0, 0, 0, *cam["lensSize"])]
     pts = {0: [], 1: []}
     for e in range(tracks.shape[1]):
         for f in range(0, len(tracks), 5):
@@ -101,10 +104,7 @@ def main():
     scene = Path(a.scene)
     meta, tracks = load_scene(scene)
     cam = veo_camera.load(a.camera)
-    if frame_camera.is_broadcast(cam):
-        lens, x0, y0, (w, h) = 0, 0, 0, cam["lensSize"]
-    else:
-        lens, x0, y0, w, h = region(meta, tracks, cam, a.margin)
+    lens, x0, y0, w, h = region(meta, tracks, cam, a.margin)
     out = scene / "original.mp4"
     render(a.video, out, lens, (x0, y0, w, h), meta["frames"], a.width, len(frame_camera.lens_names(cam)))
     meta["reference"] = {"file": out.name, "startFrame": 0, "fps": meta["fps"],

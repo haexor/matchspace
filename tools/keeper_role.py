@@ -159,14 +159,15 @@ def collect(folder, cam, clip, detections, every=2, model_loader=None) -> dict:
     frames = list(range(0, meta["frames"], every))
     cap = video_io.open_video(clip)
     colours = {p: {k: [] for k in PARTS} for p in ids}
+    clip_layout = fv.layout(cam)
     for k, (lens_index, *box) in enumerate(scene_reference.regions(meta, tracks, cam, body_girth.REGION_MARGIN)):
         cache = folder / "fidelity" / ("girth.npz" if k == 0 else f"girth-{veo_camera.LENSES[lens_index]}.npz")
-        video = body_girth.video_masks(clip, detections, lens_index, box, frames, ids, cache, model_loader)
+        video = body_girth.video_masks(clip, detections, lens_index, box, frames, ids, cache, model_loader, clip_layout)
         for f in frames:
             masks, assign, kp = video[f]
             if all(v is None for v in assign.values()):
                 continue
-            lab = fm.to_lab(fv.read_region(cap, fv.video_frames(f)[0], lens_index, box))
+            lab = fm.to_lab(fv.read_region(cap, fv.video_frames(f, clip_layout.fps)[0], lens_index, box, clip_layout.lenses))
             for p, mi in assign.items():
                 if mi is not None:
                     for part, c in part_colours(lab, masks[mi], kp[p]).items():
