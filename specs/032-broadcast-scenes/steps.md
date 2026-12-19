@@ -82,5 +82,10 @@ Data stays local (`data/work/broadcast/<m>/closeups.json`, crops in `closeups-cr
 - Proposed links by team and number: Denmark–Norway 1, Real–Alavés 5, Atlético–Betis 0 (two numbers carried by several close-up persons:
   ambiguous, not linked). Face and number rarely share a shot, and the scenes know a number for only some players, so most faces need the
   owner's link by hand. The faces include referees, mascots and staff; the team of a close-up from its shirt colour is unreliable.
-- Image-AI candidates (`tools/broadcast_candidates.py`): on Denmark–Norway 21 players with at least one side, crops mostly 50–90 px high;
-  plan 56 views from crops and 12 generated from other views, about 1.30 USD at the measured 0.019 USD per image.
+- Image-AI candidates (`tools/broadcast_candidates.py`): on Denmark–Norway 21 players with at least one side, crops mostly 50–90 px high.
+  Plan (no call made): Denmark–Norway 56 views from crops + 12 generated from other views, Real–Alavés 56 + 19, Atlético–Betis 55 + 5;
+  about 3.90 USD for all three at the measured 0.019 USD per image (upper estimate about 4.80 USD).
+- Goalkeepers: the measured own kit (`tools/keeper_role.py`) found one goalkeeper per clip. On Real–Alavés a striped shirt fell into a
+  mixed colour cluster in 55 % of its boxes and the track had become a goalkeeper of the other team; a track whose boxes show one team's
+  colour at least 25 % of the time now keeps that team (the real goalkeepers show it at most 1 %). Real–Alavés after the fix: 12 + 13
+  players, 1 goalkeeper, 1 referee; the player now links to his close-ups by number.
