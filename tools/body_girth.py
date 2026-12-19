@@ -111,6 +111,7 @@ def video_masks(clip, detections, lens_index, box, frames, ids, cache_path, mode
         arrays[f"m{f}"] = fv._pack(masks, shape)
         out[f] = (masks, fm.assign_masks(masks, kp), kp)
     if cached is None:
+        Path(cache_path).parent.mkdir(parents=True, exist_ok=True)   # a new scene has no fidelity/ folder yet
         atomic_write.save_npz(cache_path, fingerprint=np.array(fp), **arrays)
     return out
 
