@@ -107,6 +107,20 @@ class PlayerEntityTest(unittest.TestCase):
         self.assertTrue(set(e) <= {"id", "kind", "team", "number", "label", "role"})
 
 
+class MajorityColourTest(unittest.TestCase):
+    def row(self, colour):
+        return np.array([0.0, 0.0, colour, 0, 0, 0, 1, 1, 0])
+
+    def test_a_goalkeeper_with_a_few_team_coloured_boxes_stays_unknown(self):
+        frames = {f: self.row(-1) for f in range(30)} | {30: self.row(1), 31: self.row(1)}
+        self.assertEqual(own_scene.majority_colour(frames), -1)
+
+    def test_a_player_keeps_his_team(self):
+        frames = {f: self.row(1) for f in range(20)} | {f: self.row(-1) for f in range(20, 26)} | {26: None}
+        self.assertEqual(own_scene.majority_colour(frames), 1)
+        self.assertEqual(own_scene.majority_colour({}), -1)
+
+
 if __name__ == "__main__":
     unittest.main()
 
