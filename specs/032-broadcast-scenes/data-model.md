@@ -41,7 +41,7 @@ Grey image of the video size: 255 = graphics (static while the camera moves), us
 
 ## Close-up sighting (`closeups.json`, per video)
 
-`items[]`: `shot`, `frames` (range), `box`, `face` (box, landmarks present, frontal score), `back` (box), `number`, `numberConf`, `name`, `nameConf`, `shirtLab`, `team` (cluster of the scene), `crop` (local file). Links: `links[]` with `scene`, `player` (scene entity id), `items`, `confidence`, `confirmed` (owner).
+`items[]`: `id` (`<shot>-<person>`), `shot`, `kind`, `frames` (first and last sampled frame), `box` (largest), `sightings` (sampled frames), `face` (box, `frontal` score 0–1, `widthPx`, `frame`, `landmarks`, `crop`), `back` (box, `frame`, `crop`), `number`, `numberConf`, `name`, `nameConf` (weight share of the winning reading; empty below one half), `shirtLab`, `team` and `teamDistance` (nearest colour cluster of the scene), `crop` (`face`/`back`: local files in `<OUT>-crops/`). A number counts only where TrOCR and the digit network agree. Links: `links[]` with `scene`, `player` (scene entity id), `items`, `confidence`, `confirmed` (owner).
 
 ## Scene player (existing `meta.json` entities)
 

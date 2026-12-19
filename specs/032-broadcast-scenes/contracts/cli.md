@@ -8,7 +8,7 @@ New tools (`.venv/bin/python tools/…`):
 | `broadcast_camera.py VIDEO SHOTS.json START END OUT.json [--init own\|pnlcalib] [--overlay CHECK.mp4]` | video, shot list, scene frame range | broadcast camera file; optional line-overlay video (FR-007) |
 | `image_motion.py VIDEO START END OUT.npz` | video range | per frame pair homography, inlier count (used by broadcast_camera, also callable alone for checks) |
 | `own_match.py MATCH.json CAMERA.json OUT_DIR` (existing) | local match description, broadcast camera file | base match folder for the scene build; the pitch keeps `assumed` |
-| `closeups.py VIDEO SHOTS.json OUT.json` | video, shot list | close-up sightings with crops under the work folder |
+| `closeups.py VIDEO SHOTS.json OUT.json [--det SCENE.det.json] [--every 5] [--shots 6,33]` | video, shot list, scene detections with colour clusters | close-up sightings, best face and back crops in `<OUT>-crops/` (local) |
 | `closeup_link.py CLOSEUPS.json SCENE_DIR` | sightings, built scene | links written to closeups.json; proposed links listed for the owner |
 | `camera_path.py CAMERA.json SCENE_DIR` | camera file, scene | `camera-path.bin` and `meta.cameraPath` |
 
