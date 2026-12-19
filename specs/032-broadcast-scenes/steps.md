@@ -25,6 +25,37 @@ Numbers only: the broadcast frames, crops, faces and names stay local (`data/wor
   of single-frame positions. The first real run inferred every frame: the grid was too coarse for a zoomed view and the line threshold came from
   bright shirts and boards; fixed with a denser grid and a threshold taken over grass only.
 
+## US2 Scene chain on broadcast clips
+
+Measured on the broadcast clips; none of the panorama's tuned values is taken over without a check here.
+
+- Camera smoothing: the per-frame fit moved a still ground point by 6.6 cm from frame to frame; a Gaussian over pan, tilt, roll and
+  focal length (σ = 2 frames) brings it to 0.4 cm, at a line fit of 1.44 px median instead of 1.41.
+- Gliding (feet sliding over the grass): 66 % of player frames on Denmark–Norway, 56 % and 63 % on the other two, against 75 % on the panorama
+  with the same code: a general issue of the gait, not of this camera.
+- Shirt colours: kits are clustered per clip (6 to 8 groups); every cluster gets its class after a look at the cluster sheet. On Atlético–Betis a group
+  of small, blurred players whose torso crop is mostly grass mixes both teams at 6, 7 and 8 groups; with 8 it holds 10 % of the boxes and stays
+  unknown. A track takes the colour of most of its boxes; no bib filter on clustered kits (it took the shading of a kit for a bib).
+- Tracking: the duplicate rule merged two players running side by side and absorbed a track that had run on its own for 13 s; fixed (both must be
+  seen together in no more than half of their close frames, and the close frames must cover half the younger track's life). On the panorama this
+  recovers one lost player (21 → 22 tracks, boxes assigned 5945 → 6228).
+- Players: Denmark–Norway 24 tracks (11 + 12 incl. goalkeeper + referee), Real–Alavés 25 (11 + 13 + referee); at most 3 % of the boxes of any
+  colour class stay without a scene player on Denmark–Norway. 0 of 693 sampled player frames are without a pose.
+- Ball: the detector finds the ball in 10–18 % of the frames after cleaning. Spare balls on stands behind the goal line and at the corner flag
+  stay in view for less than the 2 s the fixed-spot rule needs (the camera pans away) and were taken for the match ball for up to 2 s at a time;
+  a still ball more than 0.5 m beyond the lines is now a spare ball, except inside the net (Denmark–Norway ends with a goal: the ball rests in
+  the net from 10 s on). A higher detector resolution (1920 and 2560 instead of 1280) found the ball at the foot no more often, gave more false
+  hits and took 2–5 times as long. The missing stretches are mostly crosses in the air in front of the stands.
+- Nearness gate of the viewer: the panorama's 80 px (player at the ball) would refuse all three clips (61–77 px). On sharp 720p frames the fitted
+  skeletons lay on the players at 61–62 px, so a broadcast clip counts as near from 60 px; below that nothing was checked.
+- Viewer, broadcast camera (Denmark–Norway at 1.0, 4.4, 7.6 and 10.6 s, beside the video frame): pitch lines, goal and box lie where the
+  video has them; both teams and the referee stand where the video shows them; at 7.6 s the cross (red player swinging, white player
+  blocking, ball between them) matches the video. Open:
+  - In long stretches without a ball find the ball runs straight from one find to the next instead of staying at the foot of the
+    player who dribbles (at 4.4 s it lies several metres ahead of him). Only a ball in the hands (`tools/ball_carry.py`) follows a player
+    today; a ball at the foot through a gap is a general gap, more visible here because the gaps are longer.
+  - The goalkeeper wears his team's outfield kit instead of his own colour.
+
 ## US3 Close-ups (first pass, Denmark–Norway)
 
 Data stays local (`data/work/broadcast/<m>/closeups.json`, crops in `closeups-crops/`); no names or faces here.
