@@ -5,7 +5,7 @@ Steps: graphics mask (tools/overlay_mask.py) and person boxes are left out of th
 grass around them count). The frame with the most line pixels near the start is found from a grid of camera positions, view targets
 and focal lengths (tools/broadcast_fit.py); from there every frame is followed with the position held. The shot's one position is the
 median of what well-lined frames give alone; then all frames are fitted again with it, smoothed towards their neighbours, and finally
-at the full image size. A frame with too few lines keeps the view its neighbours give and is marked inferred.
+at the full image size and smoothed over time (the fit noise of single frames would shake the ground under the players). A frame with too few lines keeps the view its neighbours give and is marked inferred.
 
 Usage:
     .venv/bin/python tools/broadcast_camera.py VIDEO SHOTS.json START END OUTPUT.json [--overlay CHECK.mp4] [--clip CLIP.mp4]
@@ -36,6 +36,7 @@ INIT_WINDOW = 25                  # frames at the start searched for the best-li
 POSITION_FRAMES = 15              # well-lined frames whose single-frame positions give the shot's position
 PRIOR = 300.0                     # pull towards the neighbours' mean view (pixels per radian at the working size)
 SMOOTH_PASSES = 2
+STEADY_SIGMA = 2.0                # frames: smoothing of the final views over time (σ 3 lets the line distance reach 3.9 px)
 MIN_LINE_PIXELS = 60              # fewer line pixels than this (at the working size): the frame keeps its neighbours' view
 INFERRED_PX = 6.0                 # median line distance above this (full size): the frame counts as inferred
 
@@ -131,14 +132,24 @@ def smooth(evs, points, position, views, full, passes=SMOOTH_PASSES):
     return views
 
 
+def steady(views, sigma=STEADY_SIGMA):
+    """The views smoothed over time (Gaussian, per parameter): a broadcast head pans smoothly, while each frame fitted alone carries
+    about a pixel of line-fit noise, which moves the ground under the picture by centimetres from frame to frame and lets every
+    player's feet slide. Measured on Denmark–Norway: ground jitter 6.6 -> 0.4 cm per frame, median line distance 1.41 -> 1.44 px."""
+    from scipy.ndimage import gaussian_filter1d
+    return list(gaussian_filter1d(np.asarray(views, float), sigma, axis=0, mode="nearest"))
+
+
 def final(masks, points, position, views, full):
-    """Fit at the full size and the line distance per frame (median of the projected samples to the nearest line, full-size pixels)."""
-    fit, inferred = [], []
-    for i, mask in enumerate(masks):
-        ev = evidence(mask, full)
-        weak = ev is None or len(ev.line_pixels) < MIN_LINE_PIXELS
-        if not weak:
+    """Fit at the full size, smoothed over time (steady), and the line distance per frame (median of the projected samples to the
+    nearest line, full-size pixels)."""
+    fit, inferred, evs = [], [], [evidence(mask, full) for mask in masks]
+    for i, ev in enumerate(evs):
+        if ev is not None and len(ev.line_pixels) >= MIN_LINE_PIXELS:
             views[i] = bf.refine_one([ev], points, position, views[i], full, prior=bf.neighbour_prior(views, i), prior_weight=PRIOR)[0]
+    views = steady(views)
+    for i, ev in enumerate(evs):
+        weak = ev is None or len(ev.line_pixels) < MIN_LINE_PIXELS
         terms = None if ev is None else pitch_lines.chamfer_terms(*bf.project(points, position, views[i], ev.size), ev)
         px = float(np.median(terms[0])) if terms is not None else float("nan")
         fit.append(px)
