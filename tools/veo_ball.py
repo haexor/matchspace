@@ -37,6 +37,7 @@ import frame_camera  # noqa: E402
 import overlay_mask  # noqa: E402
 import veo_camera  # noqa: E402
 import video_io  # noqa: E402
+from pitch_model import GOAL_W  # noqa: E402
 from scene_util import segments  # noqa: E402
 
 BALL_CLASS = 32
@@ -52,6 +53,10 @@ REST_LINK_M = 1.2        # m: the moving track must end or begin this close to t
 REST_GAP_S = 0.8         # s: longest pause between fixed hits that still counts as the same rest
 SRC_NONE, SRC_CHAIN, SRC_REST, SRC_LOCAL = 0, 1, 2, 3   # origin per frame in the output (source)
 PIECE_COST = 0.35        # base amount per piece: single hits below this confidence do not count on their own
+OFF_PITCH_M = 0.5        # m beyond the lines: a piece lying still out there is a spare ball on its stand (032)
+STILL_M = 1.0            # m: a piece whose hits all stay this close together has not moved
+STILL_HITS = 3           # hits a piece needs before it can be judged still
+GOAL_HALF_M, GOAL_DEPTH_M = GOAL_W / 2 + 0.5, 3.0  # m: inside the net a still ball after a goal is the match ball
 
 
 def detect(video, cam=None):
@@ -244,6 +249,19 @@ def _reach(frames, edge, fps):
     return last
 
 
+def spare_ball(piece, length, width):
+    """Whether a piece is a spare ball beside the pitch: at least STILL_HITS hits, all more than OFF_PITCH_M beyond
+    the lines, none farther than STILL_M from their middle. A broadcast camera keeps such a ball in view for less than
+    STATIC_S, so split_static does not catch it; a match ball in play does not lie still outside the lines, except in the net."""
+    if len(piece) < STILL_HITS:
+        return False
+    pts = np.array([it[1] for it in piece], float)
+    outside = (np.abs(pts[:, 0]) > length / 2 + OFF_PITCH_M) | (np.abs(pts[:, 1]) > width / 2 + OFF_PITCH_M)
+    in_goal = (np.abs(pts[:, 1]) <= GOAL_HALF_M) & (np.abs(pts[:, 0]) <= length / 2 + GOAL_DEPTH_M)
+    outside &= ~in_goal
+    return bool(outside.all() and np.linalg.norm(pts - np.median(pts, axis=0), axis=1).max() <= STILL_M)
+
+
 def tracklets(ground, fps):
     """Connects candidates over time into pieces that are a possible ball movement (at most MAX_SPEED,
     gaps up to LINK_GAP). Returns: list of pieces, each a list of (frame, position, confidence, lens, u, v)."""
@@ -320,6 +338,8 @@ def main(video, det_path, camera_path, base_dir=None, start=None):
     # (minus a base amount, so that single uncertain hits alone are not enough); between two pieces
     # the ball must be able to cover the distance at no more than MAX_SPEED.
     pieces = sorted(tracklets(ground, fps), key=lambda tr: tr[0][0])
+    if broadcast:   # still camera: split_static already removed these by their pixel
+        pieces = [tr for tr in pieces if not spare_ball(tr, L, W)]
     score = [sum(it[2] for it in tr) - PIECE_COST for tr in pieces]
     best, prev = list(score), [-1] * len(pieces)
     for j, tr in enumerate(pieces):
