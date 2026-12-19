@@ -36,6 +36,19 @@ class SplitStaticTest(unittest.TestCase):
         self.assertEqual(sum(len(k) for k in kept), 6)
 
 
+    def test_moving_camera_judges_the_spot_on_the_pitch(self):
+        # a broadcast camera follows the ball: it stays at one pixel but moves on the pitch, so it is no fixed spot
+        cands = hits(range(0, 150, 10))
+        moving = lambda f, c: np.array([0.1 * f, 0.0])   # noqa: E731
+        kept, _, count = vb.split_static(cands, FPS, ground_of=moving)
+        self.assertEqual(count, 0)
+        self.assertEqual(sum(len(k) for k in kept), 15)
+        # a spare ball lying still on the pitch while the camera pans over it is one
+        kept, dropped, count = vb.split_static(hits(range(0, 150, 10), u=100.0), FPS, ground_of=lambda f, c: np.array([30.0, 5.0]))
+        self.assertEqual(count, 1)
+        self.assertEqual(sum(len(d) for d in dropped), 15)
+
+
 class RestFillTest(unittest.TestCase):
     def run_fill(self, pos, dropped, at=(10.0, -20.0)):
         pix = np.full((len(pos), 3), np.nan)

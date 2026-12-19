@@ -61,7 +61,7 @@ description: "Task list for 032 practice scenes from broadcast footage"
 
 - [x] T018 [P] [US2] Base match folder: reuse `tools/own_match.py` with a local `match.json` and the broadcast camera file; `build_meta` keeps the pitch's `assumed` mark ("105 × 68 was used"); viewer standard pitch, no backdrop (`tests/test_own_match.py`). (Changed from a new `broadcast_base.py`.)
 - [x] T019 [P] [US2] Extend `tools/veo_colors.py` with `--cluster` (Lab clustering: two teams, goalkeepers, referee) and let `tools/own_scene.py` read teams from it; fixed hue classes stay the default (`tests/test_veo_colors.py`)
-- [ ] T020 [P] [US2] Change `split_static` in `tools/veo_ball.py` to judge stillness in pitch coordinates for a broadcast camera (`tests/test_veo_ball.py`)
+- [x] T020 [P] [US2] Change `split_static` in `tools/veo_ball.py` to judge stillness in pitch coordinates for a broadcast camera (`tests/test_veo_ball.py`)
 - [x] T021 [US2] Drop detections inside the graphics mask in `tools/veo_detect.py` and `tools/veo_ball.py` when a mask is given
 - [ ] T022 [US2] Build the Denmark–Norway scene with the no-Veo chain (detect, colours, keypoints, feet, ball, scene, SAM 3D Body, scene again, looks_clean, scene_reference) into `web/data/broadcast-den-nor-51` (subagent with exact commands; candidate folder)
 - [x] T023 [P] [US2] Test and implement `tools/camera_path.py`: `camera-path.bin` ("pos3-quat4-fovy1-f32", 8 float32 per scene frame) and `meta.cameraPath` (`tests/test_camera_path.py`: viewer-world conversion of a known camera)
