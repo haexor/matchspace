@@ -37,6 +37,18 @@ class Mask(unittest.TestCase):
         ignore[:, 90:110] = True
         self.assertFalse(pitch_lines.line_mask(turf_with_line(), ignore=ignore).any())
 
+    def test_faint_line_beside_a_bright_shirt_is_found_on_grass(self):
+        img = np.zeros((200, 400, 3), np.uint8)
+        img[:] = (40, 110, 40)
+        img[:, 99:102] = (75, 140, 75)          # faint line under floodlight: about 35 grey levels above the grass
+        img[60:120, 250:255] = 255              # a white shirt (thin, so the top-hat sees it), far brighter
+        ignore = np.zeros((200, 400), bool)
+        ignore[55:125, 245:267] = True          # its person box
+        self.assertFalse(pitch_lines.line_mask(img)[:, 99:102].any())
+        mask = pitch_lines.line_mask(img, ignore=ignore, on_grass=True)
+        self.assertTrue(mask[:, 99:102].any(axis=1).mean() > 0.9)
+        self.assertFalse(mask[55:125, 245:267].any())
+
     def test_no_lines_is_an_error(self):
         with self.assertRaises(pitch_lines.NoLines):
             pitch_lines.Evidence(np.zeros((50, 50), bool), 50)

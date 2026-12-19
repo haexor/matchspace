@@ -14,6 +14,7 @@ import pitch_model
 CLIP_PX = 30.0          # a sample further than this from any line pixel counts as this much
 LINE_SAMPLES = 400      # line pixels sampled for the side "line pixel -> nearest model sample"
 MIN_SEEN = 30           # fewer visible model samples than this: no verdict
+GRASS_FLOOR = 12.0      # grey levels: least top-hat brightness of a line on grass (faint lines under floodlight)
 
 
 class NoLines(RuntimeError):
@@ -28,18 +29,23 @@ def grass(image):
 
 def line_mask(image, ignore=None, on_grass=False):
     """Pixels that belong to white pitch lines: bright in every colour channel and thin (white top-hat). ignore: pixels to leave out
-    (graphics, stands); on_grass: keep only line pixels with grass around them (drops advertising boards, stands and graphics)."""
+    (graphics, players); on_grass: keep only line pixels with grass around them (drops advertising boards, stands and graphics), and take
+    the brightness threshold from those pixels alone, so that white shirts and bright boards do not raise it above faint lines under
+    floodlight."""
     white = image.min(axis=2) if image.ndim == 3 else image
     size = max(9, (image.shape[1] // 100) | 1)
     top = cv2.morphologyEx(white, cv2.MORPH_TOPHAT, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (size, size)))
-    limit = max(25.0, 0.4 * float(np.percentile(top, 99.8)))
-    mask = top > limit
+    allowed = np.ones(top.shape, bool)
     if on_grass and image.ndim == 3:
-        near = cv2.blur(grass(image).astype(np.float32), (3 * size, 3 * size)) > 0.4
-        mask &= near
+        allowed &= cv2.blur(grass(image).astype(np.float32), (3 * size, 3 * size)) > 0.4
     if ignore is not None:
-        mask &= ~ignore.astype(bool)
-    return mask
+        allowed &= ~ignore.astype(bool)
+    if on_grass or ignore is not None:
+        values = top[allowed]
+        limit = max(GRASS_FLOOR, 0.4 * float(np.percentile(values, 99.8))) if values.size else np.inf
+    else:
+        limit = max(25.0, 0.4 * float(np.percentile(top, 99.8)))
+    return (top > limit) & allowed
 
 
 def centre_line(mask):
