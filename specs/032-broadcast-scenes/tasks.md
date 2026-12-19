@@ -23,14 +23,16 @@ description: "Task list for 032 practice scenes from broadcast footage"
 
 ## Phase 2: Foundational (blocks all stories)
 
-- [ ] T002 [P] Test `tests/test_views.py`: `veo_camera.views` returns `[("left", top half), ("right", bottom half)]` for a Veo camera and `[("fNNNNN", whole image)]` for a broadcast camera; a broadcast lens projects a known pitch point to the expected pixel and `to_ground` inverts it
-- [ ] T003 Add `views(cam, frame)` and the `kind: "broadcast"` camera file (one lens per frame, identity map, `lensSize` from the file) to `tools/veo_camera.py`
-- [ ] T004 [P] Test and change `tools/video_io.py`: frame rate read from the video file, Veo constant `30000/1001` only as fallback (`tests/test_video_io.py`)
+- [x] T002 [P] Test `tests/test_views.py`: `frame_camera.views` returns `[("left", top half), ("right", bottom half)]` for a Veo camera and `[("main", whole image)]` for a broadcast camera; `frame_camera.at(cam, frame)` projects a known pitch point to the expected pixel and `to_ground` inverts it
+- [x] T003 Add `tools/frame_camera.py` (`at`, `views`, `lens_names`, `lens_height`; broadcast camera file with one view per frame, identity map) and the broadcast guard in `veo_camera._prepare` (veo_camera stays below 500 lines)
+- [x] T004 [P] Test and change `tools/video_io.py`: `frame_rate(path)` from the video file, Veo constant `30000/1001` only as fallback (`tests/test_video_io_rate.py`)
 - [ ] T005 Migrate the scene chain from the hard-coded lens halves to `views` and from `VIDEO_FPS` to the file rate: `tools/veo_detect.py`, `tools/veo_keypoints.py`, `tools/veo_feet.py`, `tools/veo_body.py`, `tools/veo_ball.py`, `tools/ball_motion.py`, `tools/ball_gapfill.py`, `tools/ball_output.py`, `tools/scene_boxes.py`, `tools/scene_keypoints.py`, `tools/scene_poses.py`, `tools/scene_reference.py`, `tools/scene_overlay.py`
 - [ ] T006 Migrate the measuring and looks tools to `views`: `tools/fidelity_video.py`, `tools/fidelity_camera.py`, `tools/face_video.py`, `tools/photo_candidates.py`, `tools/keeper_role.py`, `tools/player_samples.py`, `tools/body_girth.py`, `tools/team_text.py`
 - [ ] T007 Regression: rebuild the panorama scene `veo-szene-nah-ki` into a candidate folder and compare with the current one (tracks, poses, meta identical; FR-021); run the full pytest suite
 
 **Checkpoint**: the chain accepts a broadcast camera; panorama scenes unchanged.
+
+**Order (decided 2026-12-19)**: T005–T007 are only needed by US2; US1 (shots and camera) is done first because it is the uncertain part and the MVP.
 
 ## Phase 3: User Story 1 - Usable passages and the pitch in every frame (P1) 🎯 MVP
 

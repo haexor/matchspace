@@ -26,14 +26,14 @@ The existing camera format (`veo_camera.load`), with:
 | `pitch` | `length`, `width`, `assumed` (true when 105 × 68 was used) |
 | `position` | camera centre in pitch metres, one per shot |
 | `lensSize` | `[1280, 720]` |
-| `lenses.fNNNNN` | per scene frame: `R` (world → camera), `t` (0), `K` (fx, fy, cx, cy), `dist` (k1, 0…), `map` identity, `inferred` (true when carried over from image motion), `fitPx` (median distance of the projected lines to the line mask) |
+| `frames[]` | per frame of the scene clip: `R` (world → camera, 3 × 3), `K` (fx, fy, cx, cy), `dist` (k1, 0…), `inferred` (true when carried over from image motion), `fitPx` (median distance of the projected lines to the line mask) |
 | `firstFrame` | video frame of `f00000` |
 
-Validation: every scene frame has a lens; `position` equal for all lenses; focal length changes by at most 8 % between neighbouring frames (otherwise the frame is refitted or marked inferred).
+Validation: every scene frame has an entry; `position` equal for all lenses; focal length changes by at most 8 % between neighbouring frames (otherwise the frame is refitted or marked inferred).
 
 ## Detections (`det.json`)
 
-Unchanged format; each frame entry carries one key per lens returned by `views` (`left`/`right` for Veo, `fNNNNN` for broadcast). `lensSize` from the camera.
+Unchanged format; `kind: "broadcast"` for a broadcast clip, whose frame entries carry the one lens `main` (Veo: `left`/`right`). `lensSize` is the whole frame.
 
 ## Graphics mask (`overlay.png`, per shot)
 

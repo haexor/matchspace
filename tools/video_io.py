@@ -5,6 +5,15 @@ import cv2
 VIDEO_FPS = 30000 / 1001   # frame rate of the Veo videos (29.97 Hz)
 SCENE_FPS = 25             # frame rate of the scenes; scene_positions.OUT_FPS is the same number (video_io cannot import it: cycle via veo_camera)
 
+
+def frame_rate(path) -> float:
+    """Frame rate of the video file; the Veo rate when the file does not state a usable one."""
+    cap = open_video(path)
+    fps = cap.get(cv2.CAP_PROP_FPS)
+    cap.release()
+    return float(fps) if 1.0 <= fps <= 240.0 else VIDEO_FPS
+
+
 def open_video(path) -> cv2.VideoCapture:
     """The opened video; OSError if it cannot be read (wrong path, missing codec)."""
     cap = cv2.VideoCapture(str(path))

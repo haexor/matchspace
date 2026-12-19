@@ -85,8 +85,8 @@ Result: passes, with the one owner-accepted exception (VI). Re-checked after Pha
 
 **Extended**
 
-- `veo_camera` (`tools/veo_camera.py`): gains `views(cam, frame)` (Veo: two halves as today; broadcast: one lens per frame) and the `kind: "broadcast"` camera file with
-  identity map. Callers migrated to `views` (each keeps its behaviour for Veo): `veo_detect.py:26`, `veo_keypoints.py`, `veo_feet.py`, `veo_body.py:76`, `veo_ball.py:63`,
+- `veo_camera` (`tools/veo_camera.py`): `_prepare` leaves a `kind: "broadcast"` camera file as it is; the per-frame part lives in the new `tools/frame_camera.py`
+  (`at(cam, frame)` gives the camera of one frame with the single lens `main`, `views`, `lens_names`), because veo_camera is close to 500 lines. Callers migrated to `frame_camera` (each keeps its behaviour for Veo): `veo_detect.py:26`, `veo_keypoints.py`, `veo_feet.py`, `veo_body.py:76`, `veo_ball.py:63`,
   `ball_motion.py:25`, `ball_gapfill.py`, `scene_boxes.py`, `scene_keypoints.py`, `scene_poses.py:109`, `scene_reference.py:30/:78`, `scene_overlay.py:67`, `fidelity_video.py:62`,
   `fidelity_camera.py:93`, `face_video.py`, `photo_candidates.py`, `keeper_role.py`, `player_samples.py`, `body_girth.py`, `team_text.py:113`.
 - `video_io` (`tools/video_io.py:4`): frame rate read from the file; the Veo constant becomes the fallback. Callers using `VIDEO_FPS / SCENE_FPS`: `veo_body.py:76`,

@@ -36,8 +36,9 @@ picture (no stitched lenses, professional light). The plan puts its weight there
 ### R3 Camera model for a moving broadcast camera
 
 - **Decision**: a pinhole camera with one position per shot and, per frame, its own rotation and focal length; principal point at the image centre, one radial distortion
-  term per shot, no skew. In the camera file each frame is one **lens** (`f00000`, `f00001`, …) of the existing camera format (`R`, `t`, `K`, `dist`, `map`), with the identity
-  map. `veo_camera.project`, `rays` and `to_ground` then work unchanged for all 43 tools that call them.
+  term per shot, no skew. `frame_camera.at(cam, frame)` hands each frame to the existing camera maths as a camera with the single lens `main` (`R`, `t`, `K`, `dist`, identity `map`);
+  `veo_camera.project`, `rays` and `to_ground` then work unchanged for all 43 tools that call them. (First idea, one lens key per frame in the file and in det.json,
+  dropped on 2026-12-19: every detection tool would have needed the camera, and det.json would no longer have one lens key per lens.)
 - **Rationale**: a broadcast camera on a head turns about a nearly fixed point and zooms; fixing the position per shot removes the scale/depth ambiguity a single frame has
   and makes metres consistent across the shot. Re-using the lens slot avoids a second camera API (reuse rule).
 - **Alternatives**: a new frame-camera API with `project(cam, frame, …)` (touches every caller); a homography per frame (no height, no 3D ball, no body pose).
@@ -72,7 +73,7 @@ picture (no stitched lenses, professional light). The plan puts its weight there
 ### R7 Views of a frame (the one extension point of the chain)
 
 - **Decision**: `veo_camera.views(cam, frame)` returns the lenses of a frame with their crop rectangle in the video image: for Veo `[("left", top half), ("right", bottom half)]`,
-  for a broadcast camera `[("f00123", whole image)]`. Detections keep their per-lens keys in `det.json`. Every tool of the scene chain that today writes
+  for a broadcast camera `[("main", whole image)]`. Detections keep their per-lens keys in `det.json`. Every tool of the scene chain that today writes
   `image[:half], image[half:]` or loops over `veo_camera.LENSES` calls `views` instead; for Veo the result is identical.
 - **Rationale**: one small function instead of a fork of the chain; Veo scenes stay byte-identical (FR-021, checked by rebuilding one panorama scene).
 - **Tools touched** (from the reuse search): veo_detect, veo_keypoints, veo_feet, veo_body, veo_ball, ball_motion, ball_gapfill, scene_boxes, scene_keypoints, scene_poses,
