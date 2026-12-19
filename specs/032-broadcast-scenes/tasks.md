@@ -78,12 +78,12 @@ description: "Task list for 032 practice scenes from broadcast footage"
 
 **Independent test**: per linked player the 3D face next to the best close-up; the owner judges likeness.
 
-- [ ] T028 [P] [US3] Test and implement `tools/closeups.py`: persons, faces (MediaPipe face landmarker), backs, shirt number and back name (TrOCR; image-AI reading as second opinion), shirt colour in `closeup`/`replay` shots; crops into the work folder; `closeups.json` as in data-model.md (`tests/test_closeups.py` on synthetic crops)
-- [ ] T029 [P] [US3] Test and implement `tools/closeup_link.py`: link by team cluster and number, name must agree when both are read, ambiguous links not used, proposed links listed for the owner (`tests/test_closeup_link.py`: "same number, other team" is rejected)
+- [x] T028 [P] [US3] Test and implement `tools/closeups.py`: persons, faces (MediaPipe face landmarker), backs, shirt number and back name (TrOCR; image-AI reading as second opinion), shirt colour in `closeup`/`replay` shots; crops into the work folder; `closeups.json` as in data-model.md (`tests/test_closeups.py` on synthetic crops)
+- [x] T029 [P] [US3] Test and implement `tools/closeup_link.py`: link by team cluster and number, name must agree when both are read, ambiguous links not used, proposed links listed for the owner (`tests/test_closeup_link.py`: "same number, other team" is rejected)
 - [ ] T030 [US3] Extend `tools/jersey_identity.py` / `tools/identity_link.py` so numbers and names of linked close-ups enter the scene identities
 - [ ] T031 [US3] Extend `tools/photo_ai.py` to take close-up crops as reference images; run the plan with the dry-run option and show the owner views, players and cost; wait for agreement
 - [ ] T032 [US3] After agreement: paid image-AI run for the linked players of the three scenes; variant A through `looks_from_photo`, `face_atlas`, `hair_style`, `kit_sheet`, `skin_video`
-- [ ] T033 [P] [US3] Extend `tools/face_atlas.py` with source `video` (variant B: frontalised close-up face as texture) and `tools/face_standard.py` to accept close-up faces as enough video information; `looks.face.source` in meta (`tests/test_face_atlas.py`)
+- [x] T033 [P] [US3] Extend `tools/face_atlas.py` with source `video` (variant B: frontalised close-up face as texture) and `tools/face_standard.py` to accept close-up faces as enough video information; `looks.face.source` in meta (`tests/test_face_atlas.py`)
 - [ ] T034 [US3] Blind comparison A vs B with `blind_pairs.py`/`blind_compare.py` for several players per scene, after checking on a sample image that the difference is visible; the owner judges; keep the winner; record in `steps.md`
 - [ ] T035 [US3] Side-by-side likeness sheet per linked player (3D face next to close-up, local) for SC-006; the owner judges recognisability
 
