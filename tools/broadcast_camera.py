@@ -8,10 +8,11 @@ median of what well-lined frames give alone; then all frames are fitted again wi
 at the full image size. A frame with too few lines keeps the view its neighbours give and is marked inferred.
 
 Usage:
-    .venv/bin/python tools/broadcast_camera.py VIDEO SHOTS.json START END OUTPUT.json [--overlay CHECK.mp4]
+    .venv/bin/python tools/broadcast_camera.py VIDEO SHOTS.json START END OUTPUT.json [--overlay CHECK.mp4] [--clip CLIP.mp4]
 
 START and END are video frames (END exclusive) inside one main-camera shot of SHOTS.json (tools/shot_list.py). OUTPUT is a broadcast
 camera file (tools/frame_camera.py). The pitch is taken as 105 × 68 m and marked assumed. Prints the line fit per frame (SC-001 of 032).
+CLIP gets exactly the frames the camera was located in: the scene chain runs on it, its frame n has the camera of frames[n].
 Exit code 2 when the range crosses a cut.
 """
 import argparse
@@ -161,7 +162,7 @@ def draw(image, position, q, inferred, fit):
     return out
 
 
-def main(video, shots_path, start, end, out, overlay=None):
+def main(video, shots_path, start, end, out, overlay=None, clip=None):
     start, end = int(start), int(end)
     check_shot(shots_path, start, end)
     frames = read_range(video, start, end)
@@ -194,6 +195,9 @@ def main(video, shots_path, start, end, out, overlay=None):
     f = cam["fit"]
     print(f"{len(frames)} frames: median line distance {f['medianPx']:.2f} px, max {f['maxPx']:.2f} px, {100 * f['share3px']:.0f} % of frames <= 3 px, "
           f"{f['inferred']} inferred, {f['zoomJumps8pct']} zoom jumps > 8 % -> {out}")
+    if clip:
+        video_io.write_video(clip, frames, cam["fps"])
+        print(f"scene clip -> {clip}")
     if overlay:
         writer = cv2.VideoWriter(str(overlay), cv2.VideoWriter_fourcc(*"mp4v"), cam["fps"], tuple(size))
         for image, v, inf, px in zip(frames, views, inferred, fit):
@@ -210,5 +214,6 @@ if __name__ == "__main__":
     parser.add_argument("end", type=int)
     parser.add_argument("output")
     parser.add_argument("--overlay", help="video with the located pitch lines drawn over the picture")
+    parser.add_argument("--clip", help="the frames of the range as a video, for the scene chain")
     args = parser.parse_args()
-    main(args.video, args.shots, args.start, args.end, args.output, args.overlay)
+    main(args.video, args.shots, args.start, args.end, args.output, args.overlay, args.clip)
