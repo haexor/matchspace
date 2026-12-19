@@ -163,6 +163,12 @@ class BroadcastTest(unittest.TestCase):
             self.assertIn("do not invent digits or letters", back["prompt"])
             self.assertIn("adult professional", back["prompt"])
 
+    def test_goalkeeper_kit_when_described(self):
+        keeper = dict(TEAM, shirt="yellow")
+        self.assertEqual(photo_ai.kit_of({"own": TEAM, "own-gk": keeper}, {"team": "own", "kit": "own-gk"}), keeper)
+        self.assertEqual(photo_ai.kit_of({"own": TEAM}, {"team": "own", "kit": "own-gk"}), TEAM)
+        self.assertEqual(photo_ai.kit_of({"own": TEAM, "own-gk": keeper}, {"team": "own"}), TEAM)
+
     def test_panorama_prompt_is_unchanged(self):
         prompt = bench.prompt_for(case("front", "6"), TEAM)
         self.assertIn("youth football player", prompt)

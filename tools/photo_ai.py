@@ -62,6 +62,11 @@ def number_of(player):
     return digits if 0 < len(digits) <= 2 else "?"   # IDs from 1000 on are not shirt numbers
 
 
+def kit_of(teams, entry):
+    """The kit description of a candidate: a goalkeeper's own (entry "kit", e.g. own-gk) when teams.json has it, otherwise his team's."""
+    return teams.get(entry.get("kit")) or teams.get(entry["team"])
+
+
 def case_of(player, entry, view, cand_dir):
     """The facts of one job. A broadcast entry (tools/broadcast_candidates.py) may carry the number and back name read from its close-ups and
     a close-up face; a panorama entry gives only the number of the player ID."""
@@ -102,7 +107,7 @@ def jobs(cand_dir, teams, views, only, folder=None):
     for player, entry in index.items():
         if only and player not in only:
             continue
-        team = teams.get(entry["team"])
+        team = kit_of(teams, entry)
         for v in views:
             src = Path(cand_dir) / player / f"{v}.png"
             if v not in entry["views"] or not src.exists():
@@ -143,7 +148,7 @@ def fill_jobs(cand_dir, teams, views, only, folder, stage):
         have = {v for v in ALL_VIEWS if (Path(folder) / player / f"{v}.png").exists()}
         if not have:
             continue
-        team = teams.get(entry["team"])
+        team = kit_of(teams, entry)
         for v in views:
             if v in entry["views"] or v in have:
                 continue

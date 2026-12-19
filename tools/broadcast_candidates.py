@@ -195,6 +195,7 @@ def main(argv=None):
     ratio = det["fps"] / meta["fps"]
     players = dict(np.load(f"{a.detections}.players_own.npz"))
     teams = {e["id"]: e["team"] for e in meta["entities"] if e["kind"] == "player"}
+    keepers = {e["id"] for e in meta["entities"] if e.get("role") == "goalkeeper"}
     ids = [p for p in teams if f"{p}.kp" in players and (not a.players or p in a.players)]
     refs = closeup_refs(json.loads(Path(a.closeups).read_text()), scene.name) if a.closeups else {}
     people = [[b[:4] for b in det["frames"][min(int(round(f * ratio)), len(det["frames"]) - 1)].get("main", [])]
@@ -213,6 +214,8 @@ def main(argv=None):
     index = json.loads(index_path.read_text()) if a.players and index_path.exists() else {}
     for p in ids:
         entry = {"team": teams[p], "source": "broadcast", "views": {}}
+        if p in keepers:   # a goalkeeper's kit differs from his team's: teams.json may describe it as TEAM-gk (tools/photo_ai.py kit_of)
+            entry["kit"] = f"{teams[p]}-gk"
         folder = out / p
         for v in VIEWS:
             best = None
