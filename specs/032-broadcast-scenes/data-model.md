@@ -1,0 +1,56 @@
+# Data Model: Practice Scenes from Broadcast Footage (032)
+
+All files live in the git-ignored `data/work/broadcast/<match>/` (work) and `web/data/<scene>/` (viewer); none is committed. Formats are in [contracts/](contracts/).
+
+## Shot list (`shots.json`, per video)
+
+| Field | Meaning |
+|---|---|
+| `video` | path of the video, relative to the repository |
+| `fps`, `frames`, `size` | read from the file |
+| `shots[]` | `start`, `end` (frame, end exclusive), `startS`, `endS` (seconds), `kind` (`main`, `closeup`, `replay`, `other`), `cut` (`hard` or `soft` at its start), `green`, `personPx` (median height) |
+
+Rules: shots cover the video without gap or overlap; a scene (below) lies inside one shot of kind `main`.
+
+## Scene definition (`scenes.json`, per video)
+
+`name` (viewer folder, e.g. `broadcast-den-nor-51`), `start`, `end` (frames inside one main shot), `shot` (index). State: *defined* → *camera located* → *built* → *looks* → *measured*.
+
+## Broadcast camera (`camera.json`, per scene)
+
+The existing camera format (`veo_camera.load`), with:
+
+| Field | Meaning |
+|---|---|
+| `kind` | `"broadcast"` (absent = Veo panorama) |
+| `pitch` | `length`, `width`, `assumed` (true when 105 × 68 was used) |
+| `position` | camera centre in pitch metres, one per shot |
+| `lensSize` | `[1280, 720]` |
+| `lenses.fNNNNN` | per scene frame: `R` (world → camera), `t` (0), `K` (fx, fy, cx, cy), `dist` (k1, 0…), `map` identity, `inferred` (true when carried over from image motion), `fitPx` (median distance of the projected lines to the line mask) |
+| `firstFrame` | video frame of `f00000` |
+
+Validation: every scene frame has a lens; `position` equal for all lenses; focal length changes by at most 8 % between neighbouring frames (otherwise the frame is refitted or marked inferred).
+
+## Detections (`det.json`)
+
+Unchanged format; each frame entry carries one key per lens returned by `views` (`left`/`right` for Veo, `fNNNNN` for broadcast). `lensSize` from the camera.
+
+## Graphics mask (`overlay.png`, per shot)
+
+Grey image of the video size: 255 = graphics (static while the camera moves), used to drop detections and line pixels.
+
+## Close-up sighting (`closeups.json`, per video)
+
+`items[]`: `shot`, `frames` (range), `box`, `face` (box, landmarks present, frontal score), `back` (box), `number`, `numberConf`, `name`, `nameConf`, `shirtLab`, `team` (cluster of the scene), `crop` (local file). Links: `links[]` with `scene`, `player` (scene entity id), `items`, `confidence`, `confirmed` (owner).
+
+## Scene player (existing `meta.json` entities)
+
+Existing fields (`id`, `team`, `role`, `number`, `kit`, `looks`) plus `looks.face.source`: `"closeup-ai"`, `"closeup-video"` or `"standard"`, and `inferred` spans as today (`filled`).
+
+## Camera path (`web/data/<scene>/camera-path.bin` + `meta.cameraPath`)
+
+`meta.cameraPath = {file, frames, fps, format: "pos3-quat4-fovy1-f32"}`; per scene frame 8 float32: position x, y, z (viewer world), quaternion x, y, z, w, vertical field of view in degrees.
+
+## Scene report (`web/data/<scene>/fidelity/report.json`, existing)
+
+Adds `camera.fitPxMedian`, `camera.fitPxMax`, `camera.inferredShare`; existing coverage, overlap and colour measures; `compare` with the same measures of the best panorama scene.
