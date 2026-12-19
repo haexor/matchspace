@@ -31,6 +31,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
 import atomic_write  # noqa: E402
+import frame_camera  # noqa: E402
 import veo_camera  # noqa: E402
 from veo_colors import RANGES  # noqa: E402
 import video_io  # noqa: E402
@@ -166,8 +167,9 @@ def main(video, det_path, camera_path=None, margin=2.0, model_dir=None, out_path
     cam = veo_camera.load(camera_path) if camera_path else None
     estimate = Estimator(model_dir)
     cap = video_io.open_video(video)
-    index = np.zeros((len(frames), 2, 2), np.int64)
-    total = sum(len(fr[lens]) for fr in frames for lens in veo_camera.LENSES)
+    lenses = frame_camera.lens_names(det)
+    index = np.zeros((len(frames), len(lenses), 2), np.int64)
+    total = sum(len(fr[lens]) for fr in frames for lens in lenses)
     kp, colour = np.zeros((total, 17, 3), np.float32), np.full(total, -2, np.int8)
     pending, waiting, count, done, began = [], 0, 0, 0, time.time()   # pending: (rows in kp, crops, centre, size, image)
 
@@ -192,14 +194,13 @@ def main(video, det_path, camera_path=None, margin=2.0, model_dir=None, out_path
         if not ok:
             index[fi:] = count
             break
-        h = image.shape[0] // 2
-        for li, lens in enumerate(veo_camera.LENSES):
+        frame_cam = frame_camera.at(cam, fr["frame"]) if cam is not None else None
+        for li, (lens, lens_image) in enumerate(frame_camera.views(det, image)):
             boxes = np.array(fr[lens], float).reshape(-1, 6)[:, :4]
             index[fi, li] = (count, count + len(boxes))
-            rows = count + np.flatnonzero(on_pitch(cam, lens, boxes, margin))
+            rows = count + np.flatnonzero(on_pitch(frame_cam, lens, boxes, margin))
             count += len(boxes)
             if len(rows):
-                lens_image = image[li * h:(li + 1) * h]
                 centre, size = estimate.regions(boxes[rows - index[fi, li, 0]])
                 with torch.no_grad():
                     pending.append((rows, estimate.crops(torch.as_tensor(lens_image, device="cuda"), centre, size), centre, size, lens_image))

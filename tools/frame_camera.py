@@ -10,19 +10,22 @@ import numpy as np
 from scipy.spatial.transform import Rotation
 
 import veo_camera
+import video_io
 
 BROADCAST_LENS = "main"                          # the one lens of a broadcast frame (key in det.json, like "left"/"right" for Veo)
 IDENTITY_MAP = (0.0, 1.0, 0.0, 1.0, 1e9, 1.0)   # sensor = image: no offset, no scale, no kink row
+FRAME_KIND = "broadcast-frame"                   # kind of the camera of one broadcast frame, as at() returns it
 
 
 def is_broadcast(data):
     """True for a broadcast camera file or the detections of a broadcast clip."""
-    return data.get("kind") == "broadcast"
+    return isinstance(data, dict) and data.get("kind") == "broadcast"
 
 
 def lens_names(data):
-    """The lenses of one frame, from a camera or a detection file: the two halves of the Veo panorama, or the one broadcast view."""
-    return (BROADCAST_LENS,) if is_broadcast(data) else veo_camera.LENSES
+    """The lenses of one frame, from a camera, the camera of one frame (at) or a detection file: the two halves of the Veo panorama, or
+    the one broadcast view."""
+    return (BROADCAST_LENS,) if isinstance(data, dict) and data.get("kind") in ("broadcast", FRAME_KIND) else veo_camera.LENSES
 
 
 def views(data, image):
@@ -31,6 +34,13 @@ def views(data, image):
         return [(BROADCAST_LENS, image)]
     half = image.shape[0] // 2
     return [(veo_camera.LENSES[0], image[:half]), (veo_camera.LENSES[1], image[half:])]
+
+
+def lens_images(image, count):
+    """The lens images of a video frame that holds `count` lens images stacked (2: Veo panorama, 1: broadcast), e.g. the lens count of a
+    keypoint index."""
+    h = image.shape[0] // count
+    return [image[i * h:(i + 1) * h] for i in range(count)]
 
 
 def lens_height(data, image_height):
@@ -48,8 +58,32 @@ def at(cam, frame):
     cache = cam.setdefault("_at", {})
     if frame not in cache:
         f = cam["frames"][frame]
-        view = {"kind": "broadcast-frame", "pitch": cam["pitch"], "position": cam["position"], "lensSize": cam["lensSize"],
+        view = {"kind": FRAME_KIND, "pitch": cam["pitch"], "position": cam["position"], "lensSize": cam["lensSize"],
                 "rotation": Rotation.from_matrix(np.asarray(f["R"], float)).as_rotvec(),
                 "lenses": {BROADCAST_LENS: {"R": np.eye(3), "t": np.zeros(3), "K": f["K"], "dist": f["dist"], "map": IDENTITY_MAP}}}
         cache[frame] = veo_camera.prepare(view)
     return cache[frame]
+
+
+def of(cam, frame):
+    """cam itself, or for a function frame -> camera (a moving camera handed to code that works frame by frame) its camera of `frame`."""
+    return cam(frame) if callable(cam) else cam
+
+
+def by_output_frame(cam):
+    """cam for the Veo panorama; for a broadcast camera a function output frame (video_io.SCENE_FPS) -> camera of the nearest video frame."""
+    if not is_broadcast(cam):
+        return cam
+    ratio, last = float(cam["fps"]) / video_io.SCENE_FPS, len(cam["frames"]) - 1
+    return lambda f: at(cam, min(int(round(f * ratio)), last))
+
+
+def groups(cam, frames):
+    """Splits rows by the camera they need: yields (camera, rows) with `frames` the video frame of each row. A Veo camera serves all rows
+    at once; a broadcast camera one video frame at a time."""
+    frames = np.asarray(frames)
+    if not is_broadcast(cam):
+        yield cam, np.arange(len(frames))
+        return
+    for f in np.unique(frames):
+        yield at(cam, f), np.flatnonzero(frames == f)

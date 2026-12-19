@@ -10,6 +10,8 @@ In addition: the 17 COCO points of RTMPose and ViTPose are merged (merge_keypoin
 """
 import numpy as np
 
+import frame_camera
+
 CONF = 0.3                        # below this a point counts as not seen
 LEG_JOINTS = (13, 14, 15, 16)     # knee and ankle: RTMPose is more accurate there
 LEG_WEIGHT = 2.0                  # weight of RTMPose against ViTPose for the legs
@@ -90,10 +92,11 @@ def smooth_vectors(v: np.ndarray, valid: np.ndarray, half: int = SMOOTH) -> np.n
     return out
 
 
-def apply(joints: np.ndarray, pos: np.ndarray, foot2d: np.ndarray, lens: np.ndarray, cam: dict, names: list, rays,
-          return_seen: bool = False) -> tuple:
+def apply(joints: np.ndarray, pos: np.ndarray, foot2d: np.ndarray, lens: np.ndarray, cam, names: list, rays,
+          return_seen: bool = False, lens_names=("left", "right")) -> tuple:
     """Foot position from the image points. joints (n, 20, 3): joints relative to the position pos (n, 2), height absolute; foot2d (n, 4, 3) as foot_points
-    (pixels of the lens lens (n,), NaN without detection); names: joint names; rays(cam, lens name, pixel) -> directions (veo_camera.rays).
+    (pixels of the lens lens (n,), NaN without detection); names: joint names; rays(cam, lens name, pixel) -> directions (veo_camera.rays); cam: the camera, or a function frame -> camera for a
+    moving one (tools/frame_camera.py of).
     Returns: (new joints, number of frames per foot that were set from the image); with `return_seen`, also the per-frame, per-side
     mask of feet set from the image."""
     out = joints.copy()
@@ -110,15 +113,15 @@ def apply(joints: np.ndarray, pos: np.ndarray, foot2d: np.ndarray, lens: np.ndar
         for i in range(len(pos)):
             if np.isnan(lens[i]) or np.isnan(A[i]).any():
                 continue
-            name = ("left", "right")[int(lens[i])]
-            eye = np.asarray(cam["lenses"][name]["centre"], float)
+            name, view = lens_names[int(lens[i])], frame_camera.of(cam, i)
+            eye = np.asarray(view["lenses"][name]["centre"], float)
             h2, t2 = foot2d[i, 2 + k], foot2d[i, k]
             if h2[2] >= CONF and not np.isnan(h2[:2]).any():
-                d = rays(cam, name, [h2[:2]])[0]
+                d = rays(view, name, [h2[:2]])[0]
                 new_heel[i] = sphere_point(eye, d, A[i], r_h[i], joints[i, heel] + shift[i])
             if t2[2] >= CONF and not np.isnan(t2[:2]).any():
                 base = new_heel[i] if not np.isnan(new_heel[i]).any() else joints[i, heel] + shift[i]
-                d = rays(cam, name, [t2[:2]])[0]
+                d = rays(view, name, [t2[:2]])[0]
                 new_toe[i] = sphere_point(eye, d, base, r_t[i], joints[i, toe] + shift[i])
         # Smooth the foot vectors (ankle -> heel, heel -> toe), then insert them; nothing below the grass
         vh, vt = new_heel - A, new_toe - np.where(np.isnan(new_heel), joints[:, heel] + shift, new_heel)

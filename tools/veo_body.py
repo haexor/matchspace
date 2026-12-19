@@ -28,6 +28,7 @@ import cv2
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
+import frame_camera  # noqa: E402
 import veo_camera  # noqa: E402
 from scene_overlay import load_scene  # noqa: E402
 import video_io  # noqa: E402
@@ -46,7 +47,7 @@ def player_boxes(cam, tracks, f, players):
         p = tracks[f, e]
         if np.isnan(p[0]):
             continue
-        for li, name in enumerate(veo_camera.LENSES):
+        for li, name in enumerate(frame_camera.lens_names(cam)):
             foot, head = veo_camera.project(cam, name, [[p[0], p[1], 0.0], [p[0], p[1], HEAD]])
             if np.isnan(foot).any() or np.isnan(head).any() or not (0 <= foot[0] < width and 0 <= foot[1] < height):
                 continue
@@ -73,23 +74,23 @@ def main(scene, camera, video, out_path, code, first, last, min_height):
     model, cfg = load_sam_3d_body_hf(REPO)
     est = SAM3DBodyEstimator(model, cfg)
     cap = video_io.open_video(video)
-    ratio = video_io.VIDEO_FPS / video_io.SCENE_FPS
+    ratio = video_io.frame_rate(video) / video_io.SCENE_FPS
     last = meta["frames"] if last is None else min(last, meta["frames"])
     rows = {k: [] for k in ("player", "frame", "lens", "box", "kp3d", "kp2d", "cam_t", "focal")}
     began = time.time()
     for f in range(first, last):
-        cap.set(cv2.CAP_PROP_POS_FRAMES, int(round(f * ratio)))
+        video_frame = int(round(f * ratio))
+        cap.set(cv2.CAP_PROP_POS_FRAMES, video_frame)
         ok, image = cap.read()
         if not ok:
             print(f"Video frame for scene frame {f} not readable: frames {f} to {last - 1} stay without a body reading.", flush=True)
             break
-        half = image.shape[0] // 2
-        todo = [b for b in player_boxes(cam, tracks, f, players) if b[3] >= min_height]
-        for li in (0, 1):
+        todo = [b for b in player_boxes(frame_camera.at(cam, video_frame), tracks, f, players) if b[3] >= min_height]
+        for li, (_, lens_image) in enumerate(frame_camera.views(cam, image)):
             mine = [b for b in todo if b[1] == li]
             if not mine:
                 continue
-            lens = cv2.cvtColor(image[li * half:(li + 1) * half], cv2.COLOR_BGR2RGB)
+            lens = cv2.cvtColor(lens_image, cv2.COLOR_BGR2RGB)
             res = est.process_one_image(lens, bboxes=np.array([b[2] for b in mine], np.float32))
             if len(res) != len(mine):   # else zip() below would give readings to the wrong players
                 sys.exit(f"Frame {f}: {len(res)} bodies for {len(mine)} boxes")

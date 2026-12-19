@@ -22,6 +22,7 @@ import cv2
 import numpy as np
 
 import atomic_write
+import frame_camera
 import veo_camera
 import video_io
 
@@ -145,15 +146,13 @@ def read_scene(video: str | Path, det_path: str | Path) -> SceneLooks | None:
         kp, index = k["kp"], k["index"]
     crops, meta = [], []
     cap = video_io.open_video(video)
-    half = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT)) // 2
     f = 0
     while f < len(det["frames"]):
         ok, image = cap.read()
         if not ok:
             break
         if f % EVERY == 0:
-            for li, name in enumerate(veo_camera.LENSES):
-                lens_image = image[li * half:(li + 1) * half]
+            for li, (name, lens_image) in enumerate(frame_camera.views(det, image)):
                 a = index[f, li, 0]
                 for j, box in enumerate(det["frames"][f][name]):
                     crop = _crop(lens_image, box)
@@ -214,8 +213,8 @@ def learn_fingerprint(scene: SceneLooks, where: Mapping[tuple[int, int, int], in
 
 
 def metres_per_pixel(cam, lens: int, ground: np.ndarray) -> np.ndarray:
-    """Metres per pixel in the vertical at ground points (n, 2) of a lens."""
-    name = veo_camera.LENSES[lens]
+    """Metres per pixel in the vertical at ground points (n, 2) of a lens; cam is the camera of the frame (tools/frame_camera.py at)."""
+    name = frame_camera.lens_names(cam)[lens]
     foot = np.column_stack([ground, np.zeros(len(ground))])
     dv = np.abs(veo_camera.project(cam, name, foot + [0, 0, 1.0])[:, 1] - veo_camera.project(cam, name, foot)[:, 1])
     return 1.0 / np.where(dv > 0, dv, np.nan)
@@ -225,7 +224,7 @@ def piece_features(scene: SceneLooks, where: Mapping[tuple[int, int, int], int],
                    cam, lo: int | None = None, hi: int | None = None) -> tuple[np.ndarray | None, int, float]:
     """Averaged features (length 1), number of detections and shoulder–ankle size in m (median) of a
     track piece; only frames lo <= f < hi. Rows as from track_players: position r[:2], lens r[3], box number r[8]."""
-    rows, ground, lens = [], [], []
+    rows, ground, lens, at = [], [], [], []
     for f, r in frames.items():
         if (lo is not None and f < lo) or (hi is not None and f >= hi):
             continue
@@ -234,16 +233,18 @@ def piece_features(scene: SceneLooks, where: Mapping[tuple[int, int, int], int],
             rows.append(i)
             ground.append(r[:2])
             lens.append(int(r[3]))
+            at.append(int(f))
     if not rows:
         return None, 0, float("nan")
-    rows, ground, lens = np.array(rows), np.array(ground, float), np.array(lens)
+    rows, ground, lens, at = np.array(rows), np.array(ground, float), np.array(lens), np.array(at)
     mean = scene.embedding[rows].astype(np.float32).mean(0)
     mean /= max(float(np.linalg.norm(mean)), 1e-9)
     metres = np.full(len(rows), np.nan)
-    for li in (0, 1):
-        m = lens == li
-        if m.any() and cam is not None:
-            metres[m] = scene.height[rows[m]] * metres_per_pixel(cam, li, ground[m])
+    for li in range(len(frame_camera.lens_names(cam or {}))):   # a broadcast scene is detected in every frame: track frame = video frame
+        m = np.flatnonzero(lens == li)
+        if len(m) and cam is not None:
+            for view, part in frame_camera.groups(cam, at[m]):
+                metres[m[part]] = scene.height[rows[m[part]]] * metres_per_pixel(view, li, ground[m[part]])
     height = float(np.nanmedian(metres)) if np.isfinite(metres).any() else float("nan")
     return mean, len(rows), height
 

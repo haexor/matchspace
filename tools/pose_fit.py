@@ -27,6 +27,7 @@ import torch
 sys.path.insert(0, str(Path(__file__).parent))
 import motion_clips  # noqa: E402
 import pose_limits  # noqa: E402
+import frame_camera  # noqa: E402
 import scene_util  # noqa: E402
 import veo_camera  # noqa: E402
 from synth_poses import I, NAMES  # noqa: E402
@@ -45,23 +46,25 @@ DEPTH_STIFFNESS = 4.0   # weight with which the depth of the pose is tied to the
 SMOOTHNESS = 150.0      # weight with which the deviation from the natural motion must change smoothly over time
 
 
-def linearize(cam, lens, pos):
+def linearize(cam, lens, pos, frames=None):
     """Local mapping pitch -> image per time step: pixel = ref + A · (point - (pos, REF_HEIGHT)).
 
-    lens: (T,) lens number or NaN; pos: (T, 2). Returns: ref (T, 2), A (T, 2, 3); NaN without a lens."""
+    lens: (T,) lens number or NaN; pos: (T, 2); frames: (T,) video frame per time step, needed for a moving broadcast camera
+    (tools/frame_camera.py). Returns: ref (T, 2), A (T, 2, 3); NaN without a lens."""
     T = len(pos)
     ref, A = np.full((T, 2), np.nan), np.full((T, 2, 3), np.nan)
+    frames = np.zeros(T, int) if frames is None else np.asarray(frames)
     step = 0.3
-    for li, name in enumerate(veo_camera.LENSES):
-        m = (lens == li) & ~np.isnan(pos[:, 0])
-        if not m.any():
-            continue
-        base = np.column_stack([pos[m], np.full(m.sum(), REF_HEIGHT)])
-        ref[m] = veo_camera.project(cam, name, base)
-        for axis in range(3):
-            e = np.zeros(3)
-            e[axis] = step
-            A[m, :, axis] = (veo_camera.project(cam, name, base + e) - veo_camera.project(cam, name, base - e)) / (2 * step)
+    for li, name in enumerate(frame_camera.lens_names(cam)):
+        idx = np.flatnonzero((lens == li) & ~np.isnan(pos[:, 0]))
+        for view, part in frame_camera.groups(cam, frames[idx]) if len(idx) else ():
+            m = idx[part]
+            base = np.column_stack([pos[m], np.full(len(m), REF_HEIGHT)])
+            ref[m] = veo_camera.project(view, name, base)
+            for axis in range(3):
+                e = np.zeros(3)
+                e[axis] = step
+                A[m, :, axis] = (veo_camera.project(view, name, base + e) - veo_camera.project(view, name, base - e)) / (2 * step)
     return ref, A
 
 

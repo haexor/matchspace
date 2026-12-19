@@ -19,6 +19,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
 import atomic_write  # noqa: E402
+import frame_camera  # noqa: E402
 import veo_camera  # noqa: E402
 
 NEAR_PX = 80.0             # pixels: from this player height at the ball a scene counts as near
@@ -31,7 +32,7 @@ def pixel_height(cam, xy: np.ndarray) -> float | None:
     """Height in pixels of a player standing at xy (metres), in the lens in which he lies in the image; None if he lies in neither."""
     best = None
     width, height = cam["lensSize"]
-    for lens in veo_camera.LENSES:
+    for lens in frame_camera.lens_names(cam):
         foot = veo_camera.project(cam, lens, [[xy[0], xy[1], 0.0]])[0]
         head = veo_camera.project(cam, lens, [[xy[0], xy[1], PLAYER_M]])[0]
         if np.isnan(foot).any() or np.isnan(head).any():
@@ -57,7 +58,7 @@ def lead_height(cam, xy: np.ndarray, kinds: list, ball: int) -> float | None:
         k = int(np.argmin(d))
         if d[k] > NEAR_BALL_M:
             continue
-        h = pixel_height(cam, xy[f, players[k]])
+        h = pixel_height(frame_camera.of(cam, f), xy[f, players[k]])
         if h is not None:
             heights.append(h)
     return float(np.median(heights)) if heights else None
@@ -70,6 +71,8 @@ def ball_jumps(xy: np.ndarray, ball: int, fps: float) -> int:
 
 
 def quality(meta: dict, xy: np.ndarray, cam) -> dict:
+    """Quality figures of a scene: xy (frames, entities, 2) at the output pace; cam a camera (a broadcast camera follows the frames)."""
+    cam = frame_camera.by_output_frame(cam)
     kinds = [e["kind"] for e in meta["entities"]]
     ball = kinds.index("ball") if "ball" in kinds else None
     px = lead_height(cam, xy, kinds, ball) if ball is not None else None

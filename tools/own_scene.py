@@ -104,7 +104,7 @@ def own_identities(det, cam, n, video):
     fps = det["fps"]
     kept, centre = [], {}
     result = track_players.track(det, cam)
-    team = track_players.split_bibs(result, track_players.track_hues(video, result), fps)   # bibs of the substitutes do not count
+    team = track_players.split_bibs(result, track_players.track_hues(video, result, cam=cam), fps)   # bibs of the substitutes do not count
     for tr in (t for t, ok in zip(result, team) if ok):
         fs = sorted(tr["frames"])
         pts = np.array([tr["frames"][f][:2] for f in fs])

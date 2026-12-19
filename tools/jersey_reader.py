@@ -31,6 +31,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
 import atomic_write  # noqa: E402
+import frame_camera  # noqa: E402
 import jersey_synth  # noqa: E402
 from jersey_identity import CLASSES, MAX_NO_NUMBER, NO_NUMBER, Reading  # noqa: E402
 import video_io  # noqa: E402
@@ -192,15 +193,13 @@ def front_crops(det_path: str | Path, limit: int = 20000) -> np.ndarray:
     kp, index = kp_all["kp"], kp_all["index"]
     out = []
     cap = video_io.open_video(det["video"] if Path(det["video"]).exists() else Path(det_path).with_suffix("").with_suffix(".mp4"))
-    half = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT)) // 2
     f = 0
     while len(out) < limit:
         ok, image = cap.read()
         if not ok or f >= len(index):
             break
         if f % EVERY == 0:
-            for li in range(2):
-                lens = image[li * half:(li + 1) * half]
+            for li, lens in enumerate(frame_camera.lens_images(image, index.shape[1])):
                 for k in range(*index[f, li]):
                     if is_front_view(kp[k]) and back_height(kp[k]) >= MIN_HEIGHT:
                         out.append(crop_back(lens, back_quad(kp[k])))
@@ -216,17 +215,16 @@ def crops_at(video: str | Path, det_path: str | Path, wanted: set[tuple[int, int
     last = max((w[0] for w in wanted), default=-1)
     out = {}
     cap = video_io.open_video(video)
-    half = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT)) // 2
     f = 0
     while f <= last:
         ok, image = cap.read()
         if not ok:
             break
-        for li in range(2):
+        for li, lens in enumerate(frame_camera.lens_images(image, index.shape[1])):
             a, b = index[f, li]
             for j in range(b - a):
                 if (f, li, j) in wanted:
-                    crop = back_crop(image[li * half:(li + 1) * half], kp[a + j])
+                    crop = back_crop(lens, kp[a + j])
                     if crop is not None:
                         out[(f, li, j)] = crop
         f += 1
@@ -336,16 +334,14 @@ def read_scene(video: str | Path, det_path: str | Path, model_path: str | Path =
     kp, index = kp_all["kp"], kp_all["index"]
     crops, meta = [], []
     cap = video_io.open_video(video)
-    half = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT)) // 2
     f = 0
     while f < len(index):
         ok, image = cap.read()
         if not ok:
             break
         if f % EVERY == 0:
-            for li in range(2):
+            for li, lens in enumerate(frame_camera.lens_images(image, index.shape[1])):
                 a, b = index[f, li]
-                lens = image[li * half:(li + 1) * half]
                 for k in range(a, b):
                     if not is_back_view(kp[k]):
                         continue

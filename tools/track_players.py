@@ -28,6 +28,7 @@ import numpy as np
 from scipy.optimize import linear_sum_assignment
 
 sys.path.insert(0, str(Path(__file__).parent))
+import frame_camera  # noqa: E402
 import veo_camera  # noqa: E402
 import video_io  # noqa: E402
 
@@ -53,12 +54,12 @@ def detections(det, cam):
     L, W = cam["pitch"]["length"], cam["pitch"]["width"]
     out = []
     for fr in det["frames"]:
-        rows = []
-        for li, lens in enumerate(veo_camera.LENSES):
+        rows, view = [], frame_camera.at(cam, fr["frame"])
+        for li, lens in enumerate(frame_camera.lens_names(det)):
             b = np.array(fr[lens], float).reshape(-1, 6)
             if not len(b):
                 continue
-            g, _ = veo_camera.to_ground(cam, lens, np.column_stack([(b[:, 0] + b[:, 2]) / 2, b[:, 3]]))
+            g, _ = veo_camera.to_ground(view, lens, np.column_stack([(b[:, 0] + b[:, 2]) / 2, b[:, 3]]))
             for j in range(len(b)):
                 if np.isnan(g[j, 0]) or abs(g[j, 0]) > L / 2 + MARGIN or abs(g[j, 1]) > W / 2 + MARGIN:
                     continue
@@ -227,9 +228,10 @@ def stitch(tracks, fps):
         del pieces[b]
 
 
-def track_hues(video, result, samples=24):
+def track_hues(video, result, samples=24, cam=None):
     """Mean hue of the upper body per track (OpenCV hue, red signed around 0), from up to
-    samples frames per track. Separates, for example, red shirts from orange bibs."""
+    samples frames per track. Separates, for example, red shirts from orange bibs. cam tells how the lenses lie in the video frame
+    (default: the Veo panorama)."""
     import cv2
     want = {}
     for k, tr in enumerate(result):
@@ -238,7 +240,6 @@ def track_hues(video, result, samples=24):
             want.setdefault(f, []).append((k, tr["frames"][f]))
     hues = [[] for _ in result]
     cap = video_io.open_video(video)
-    half = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT)) // 2
     f = 0
     while want:
         ok, image = cap.read()
@@ -248,7 +249,7 @@ def track_hues(video, result, samples=24):
             li = int(r[3])
             x1, y1, x2, y2 = r[4:8]
             w, h = x2 - x1, y2 - y1
-            crop = image[li * half:(li + 1) * half][int(y1 + 0.18 * h):int(y1 + 0.5 * h) + 1, int(x1 + 0.25 * w):int(x2 - 0.25 * w) + 1]
+            crop = frame_camera.views(cam or {}, image)[li][1][int(y1 + 0.18 * h):int(y1 + 0.5 * h) + 1, int(x1 + 0.25 * w):int(x2 - 0.25 * w) + 1]
             if crop.size == 0:
                 continue
             hsv = cv2.cvtColor(crop, cv2.COLOR_BGR2HSV).reshape(-1, 3)

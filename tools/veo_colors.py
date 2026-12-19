@@ -13,6 +13,7 @@ import sys
 import cv2
 
 import atomic_write
+import frame_camera
 import video_io
 
 RANGES = {0: [(0, 9), (171, 180)], 1: [(40, 88)], 2: [(18, 34)]}  # OpenCV hue 0..180
@@ -36,7 +37,6 @@ def classify(image, box):
 def main(video, det_path):
     det = json.load(open(det_path))
     cap = video_io.open_video(video)
-    half = det["lensSize"][1]
     wanted = {fr["frame"]: fr for fr in det["frames"]}
     index, counts = 0, {}
     while wanted:
@@ -45,8 +45,7 @@ def main(video, det_path):
             break
         fr = wanted.pop(index, None)
         if fr:
-            for lens, oy in (("left", 0), ("right", half)):
-                part = image[oy:oy + half]
+            for lens, part in frame_camera.views(det, image):
                 for box in fr[lens]:
                     del box[5:]
                     box.append(classify(part, box))

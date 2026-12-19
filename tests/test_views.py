@@ -102,3 +102,40 @@ class BroadcastProjection(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FrameHelpers(unittest.TestCase):
+    """Helpers that let frame-by-frame code take either camera: groups, of, by_output_frame, lens_images."""
+
+    def setUp(self):
+        self.cam = broadcast([([0.0, 0.0, 0.0], 1500.0), ([10.0, 0.0, 0.0], 1800.0), ([20.0, 0.0, 0.0], 2100.0)])
+
+    def test_veo_camera_serves_all_rows_at_once(self):
+        cam = {"kind": "panorama"}
+        (view, rows), = list(frame_camera.groups(cam, [5, 3, 5]))
+        self.assertIs(view, cam)
+        np.testing.assert_array_equal(rows, [0, 1, 2])
+
+    def test_broadcast_rows_are_split_by_video_frame(self):
+        parts = list(frame_camera.groups(self.cam, [2, 0, 2, 1]))
+        self.assertEqual([sorted(rows.tolist()) for _, rows in parts], [[1], [3], [0, 2]])
+        self.assertIs(parts[2][0], frame_camera.at(self.cam, 2))
+        self.assertEqual(frame_camera.lens_names(parts[0][0]), (frame_camera.BROADCAST_LENS,))
+
+    def test_of_takes_a_camera_or_a_function(self):
+        cam = {"kind": "panorama"}
+        self.assertIs(frame_camera.of(cam, 7), cam)
+        self.assertIs(frame_camera.of(lambda f: frame_camera.at(self.cam, f), 1), frame_camera.at(self.cam, 1))
+
+    def test_output_frames_map_to_video_frames(self):
+        follow = frame_camera.by_output_frame(self.cam)   # camera at 25 fps, output at 25 fps: frame for frame, clamped at the end
+        self.assertIs(follow(1), frame_camera.at(self.cam, 1))
+        self.assertIs(follow(50), frame_camera.at(self.cam, 2))
+        veo = {"kind": "panorama"}
+        self.assertIs(frame_camera.by_output_frame(veo), veo)
+
+    def test_lens_images_split_a_stack(self):
+        image = np.arange(6 * 2).reshape(6, 2)
+        two = frame_camera.lens_images(image, 2)
+        np.testing.assert_array_equal(two[1], image[3:])
+        np.testing.assert_array_equal(frame_camera.lens_images(image, 1)[0], image)
