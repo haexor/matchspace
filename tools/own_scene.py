@@ -28,6 +28,7 @@ BALL_AT_FOOT = 0.13   # m: distance from ball centre to toe at a ball contact
 TEAM_OF_COLOUR = {0: "own", 1: "opponent", 2: "referee"}   # shirt colours of the home match (tools/veo_colors.py): red = us
 KEEPER_INSIDE = 1.5   # m: how far inside the lines such a track must lie on average (coaches, staff stand at the line)
 KEEPER_MIN = 5.0      # s: how long a track of unknown colour must be on the pitch to count as goalkeeper
+TEAM_SHARE = 0.25     # share of a track's boxes in one team's colour from which it is that team's player, not a goalkeeper (clustered kits)
 MIN_APPEARANCE = 0.5  # s: shorter appearances of a figure are dropped
 OWN_SAME = 0.6        # m: two own tracks of the same team closer than this are the same person
 OWN_GAP = 1.0         # s: gaps of an own track up to this long are bridged
@@ -93,9 +94,17 @@ def attach_ball(ball_xy: np.ndarray, feet: np.ndarray, fps: float, active: np.nd
 
 
 def majority_colour(frames: dict) -> int:
-    """The colour class most of a track's boxes have, unknown (-1) included (rows of tools/track_players.detections)."""
+    """The colour class most of a track's boxes have, unknown (-1) included (rows of tools/track_players.detections). A track of mostly
+    unknown colour whose boxes still show one known class at least TEAM_SHARE of the time wears that kit (striped shirts fall partly into
+    a mixed cluster); a goalkeeper's boxes almost never show a team's shirt (measured on the three broadcast clips: at most 1 %)."""
     classes = Counter(int(r[2]) for r in frames.values() if r is not None)
-    return classes.most_common(1)[0][0] if classes else -1
+    if not classes:
+        return -1
+    top = classes.most_common(1)[0][0]
+    known = [(n, c) for c, n in classes.items() if c >= 0]
+    if top < 0 and known and max(known)[0] >= TEAM_SHARE * sum(classes.values()):
+        return max(known)[1]
+    return top
 
 
 def own_identities(det, cam, n, video):

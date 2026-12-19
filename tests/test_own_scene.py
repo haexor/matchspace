@@ -120,6 +120,10 @@ class MajorityColourTest(unittest.TestCase):
         self.assertEqual(own_scene.majority_colour(frames), 1)
         self.assertEqual(own_scene.majority_colour({}), -1)
 
+    def test_striped_kit_mostly_in_the_mixed_cluster_keeps_its_team(self):
+        frames = {f: self.row(-1) for f in range(153)} | {f: self.row(1) for f in range(153, 276)}   # 45 % team colour
+        self.assertEqual(own_scene.majority_colour(frames), 1)
+
 
 if __name__ == "__main__":
     unittest.main()
