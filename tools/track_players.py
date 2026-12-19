@@ -42,7 +42,7 @@ COLOUR_COST = 4.0     # extra cost for a different shirt colour
 CONFIRM = 5           # hits from which a track counts; they must lie in the first CONFIRM_WITHIN frames
 CONFIRM_WITHIN = 8
 DUPLICATE = 0.6       # m: two tracks that run this close over DUPLICATE_S follow the same person
-DUPLICATE_S = 0.5
+DUPLICATE_S = 0.5     # (and in at most half of those frames both had a box of their own: otherwise two players run side by side)
 MAX_COAST = 1.0       # s without a detection until a track ends
 STITCH_GAP = 3.0      # s: gaps between two pieces this long are still connected
 STITCH_SPEED = 5.0    # m/s: this fast the player could bridge the gap on average
@@ -182,8 +182,11 @@ def track(det, cam):
                     continue
                 if np.hypot(*(ta.x[:2] - tb.x[:2])) < DUPLICATE and (ta.colour() == tb.colour() or min(ta.colour(), tb.colour()) < 0):
                     key = id(tb)
-                    ta.near[key] = ta.near.get(key, 0) + 1
-                    if ta.near[key] >= DUPLICATE_S * fps:
+                    close, both = ta.near.get(key, (0, 0))
+                    both += ta.last == fi and tb.last == fi     # each had a box of its own in this frame: two persons side by side
+                    close += 1
+                    ta.near[key] = (close, both)
+                    if close >= DUPLICATE_S * fps and both <= close / 2:
                         old, young = (ta, tb) if ta.first <= tb.first else (tb, ta)
                         for f, r in young.items.items():
                             if r is not None and old.items.get(f) is None:
