@@ -50,7 +50,11 @@ INK_DISTANCE = 45.0     # Lab distance from the shirt colour from which a pixel 
 MIN_FACE = 60.0         # px face width from which a face is kept
 NAME_SIMILAR = 0.8      # names at least this similar are one name (a misread letter)
 MIN_NAME = 3
+SHARP = 100.0           # Laplacian variance from which a back counts as sharp when the best back crop is chosen
 MIN_VOTE = 0.5          # share of the weight the winning reading needs, otherwise the field stays empty
+# TrOCR (printed) is fine-tuned on shop receipts: print it cannot read comes out as receipt words. They are never a back name.
+RECEIPT_WORDS = {"ITEM", "ITEMS", "AMOUNT", "CASH", "CASHIER", "TOTAL", "SUBTOTAL", "WWW", "CHANGE", "QTY", "PRICE", "TAX", "GST", "DATE",
+                 "TIME", "INVOICE", "RECEIPT", "DISCOUNT", "ROUNDING", "TEL", "FAX", "MASTER", "VISA", "CARD", "BALANCE", "THANK", "YOU"}
 NOSE, L_EYE, R_EYE, L_EAR, R_EAR, L_SHOULDER, R_SHOULDER = 0, 1, 2, 3, 4, 5, 6
 EYE_OUTER, NOSE_TIP = (33, 263), 1      # MediaPipe face mesh
 
@@ -109,6 +113,13 @@ def shirt_lab(image, kp):
     return np.median(cv2.cvtColor(crop, cv2.COLOR_BGR2LAB).reshape(-1, 3).astype(float), axis=0)
 
 
+def sharpness(image):
+    """Variance of the Laplacian at 200 px height: low for a back smeared by a fast replay."""
+    h, w = image.shape[:2]
+    grey = cv2.cvtColor(cv2.resize(image, (max(int(w * 200 / h), 1), 200), interpolation=cv2.INTER_AREA), cv2.COLOR_BGR2GRAY)
+    return float(cv2.Laplacian(grey, cv2.CV_64F).var())
+
+
 def iou(a, b):
     x0, y0, x1, y1 = max(a[0], b[0]), max(a[1], b[1]), min(a[2], b[2]), min(a[3], b[3])
     inter = max(x1 - x0, 0) * max(y1 - y0, 0)
@@ -162,7 +173,9 @@ def clean_number(text):
 def clean_name(text):
     """Back name in capitals (letters, hyphen, apostrophe, space), or None when it is too short to be a name."""
     name = re.sub(r"[^A-ZÀ-ÖØ-Þ' -]", "", (text or "").upper()).strip(" -'")
-    return name if sum(c.isalpha() for c in name) >= MIN_NAME else None
+    if sum(c.isalpha() for c in name) < MIN_NAME or any(word in RECEIPT_WORDS for word in re.split(r"[ -]", name)):
+        return None
+    return name
 
 
 def vote(readings, similar=None):
@@ -280,7 +293,8 @@ def observe(readers, image, frame):
             if number_box is not None:
                 text, conf = readers.text(padded(back, number_box, 0.15))
                 obs["numbers"].append(agreed((clean_number(text), conf), readers.number(back, number_box)))
-            obs["back"] = {"box": list(bb), "score": float(bb[2] - bb[0]) * (1.0 if number_box is not None else 0.5), "image": back}
+            obs["back"] = {"box": list(bb), "score": float(bb[2] - bb[0]) * min(sharpness(back) / SHARP, 1.0) * (1.0 if number_box is not None else 0.5),
+                           "image": back}
         elif side == "front" and (hb := head_box(kp, image.shape)) is not None:
             points = readers.face(image, hb)
             if points is not None:

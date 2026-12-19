@@ -97,6 +97,12 @@ class ReadingTest(unittest.TestCase):
         self.assertEqual(C.clean_name("Mustergaard."), "MUSTERGAARD")
         self.assertEqual(C.clean_name("O'NEIL-SMITH"), "O'NEIL-SMITH")
         self.assertIsNone(C.clean_name("A1"))
+        self.assertIsNone(C.clean_name("Cashier"))          # TrOCR's receipt words for print it cannot read
+        self.assertIsNone(C.clean_name("TOTAL AMOUNT"))
+
+    def test_a_smeared_back_is_less_sharp(self):
+        back = drawn_back()
+        self.assertGreater(C.sharpness(back), 2 * C.sharpness(cv2.blur(back, (25, 1))))
 
     def test_vote_takes_the_heaviest_value(self):
         self.assertEqual(C.vote([(3, 0.9), (1, 0.3), (3, 0.5)]), (3, 0.824))
