@@ -126,6 +126,62 @@ class PlanTest(unittest.TestCase):
             self.assertIn("Without a crop: 1 views are generated", out.getvalue())
 
 
+class BroadcastTest(unittest.TestCase):
+    """Feature 032: adult professionals from a broadcast, number and name from close-ups, close-up face and back as references."""
+
+    def make(self, folder, closeup=True):
+        d = Path(folder)
+        (d / "own-1005").mkdir(parents=True)
+        for v in ("back", "front"):
+            cv2.imwrite(str(d / "own-1005" / f"{v}.png"), np.full((60, 30, 3), 90, np.uint8))
+        entry = {"team": "own", "source": "broadcast", "views": {"back": {}, "front": {}}}
+        if closeup:
+            for name in ("face.png", "back-closeup.png"):
+                cv2.imwrite(str(d / "own-1005" / name), np.full((40, 40, 3), 150, np.uint8))
+            entry.update({"closeup": {"face": "face.png", "back": "back-closeup.png"}, "number": 9, "backName": "NAME"})
+        (d / "index.json").write_text(json.dumps({"own-1005": entry}))
+        return d
+
+    def test_professional_prompt_with_number_name_and_close_ups(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            jobs = {j["case"]["view"]: j for j in photo_ai.jobs(self.make(tmp), {"own": TEAM}, ("back", "front"), set())}
+            back, front = jobs["back"], jobs["front"]
+            self.assertIn("adult professional player", back["prompt"])
+            self.assertNotIn("youth", back["prompt"])
+            self.assertIn('"9"', back["prompt"])
+            self.assertIn('"NAME"', back["prompt"])
+            self.assertEqual([r.name for r in back["refs"]], ["back-closeup.png"])
+            self.assertIn("Image 2 is a sharp close-up of the same player's back", back["prompt"])
+            self.assertEqual([r.name for r in front["refs"]], ["face.png"])
+            self.assertIn("Image 2 is a sharp close-up photograph of the same player's face", front["prompt"])
+            self.assertIn("it must be the face of the close-up photograph", front["prompt"])
+
+    def test_broadcast_without_close_ups_has_no_number_and_no_extra_images(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            back = photo_ai.jobs(self.make(tmp, closeup=False), {"own": TEAM}, ("back",), set())[0]
+            self.assertEqual(back["refs"], [])
+            self.assertIn("do not invent digits or letters", back["prompt"])
+            self.assertIn("adult professional", back["prompt"])
+
+    def test_panorama_prompt_is_unchanged(self):
+        prompt = bench.prompt_for(case("front", "6"), TEAM)
+        self.assertIn("youth football player", prompt)
+        self.assertIn("neutral overcast daylight", prompt)
+        self.assertIn("Show the face clearly and sharply with the same features as in the crop", prompt)
+        self.assertNotIn("professional", prompt)
+
+    def test_filled_view_numbers_close_ups_after_the_finished_views(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            d = self.make(tmp)
+            out = Path(tmp) / "ai"
+            (out / "own-1005").mkdir(parents=True)
+            for v in ("front", "back"):
+                (out / "own-1005" / f"{v}.png").write_bytes(cv2.imencode(".png", np.zeros((8, 8, 3), np.uint8))[1].tobytes())
+            left = photo_ai.fill_jobs(d, {"own": TEAM}, ("left",), set(), out, "side")[0]
+            self.assertEqual([r.name for r in left["refs"]], ["front.png", "back.png", "face.png"])
+            self.assertIn("Image 3 is a sharp close-up photograph of the same player's face", left["prompt"])
+
+
 class TeamDetectTest(unittest.TestCase):
     def test_colour_names_from_hue_and_saturation(self):
         for rgb, name in (((200, 30, 40), "red"), ((110, 0, 0), "red"), ((20, 130, 40), "green"), ((111, 142, 170), "white"), ((10, 10, 10), "black"), ((110, 110, 110), "grey")):

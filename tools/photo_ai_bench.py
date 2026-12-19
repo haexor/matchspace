@@ -50,12 +50,17 @@ def prompt_for(case, team, crop=True):
     shot = (f"Create a sharp, photorealistic, full-body photograph of exactly this player, seen {VIEW_EN[case['view']]}, "
             f"standing upright and relaxed, arms hanging down at the sides, feet shoulder-width apart, on short-mown grass, "
             f"neutral overcast daylight, portrait orientation 3:4, the whole body from head to boots fully inside the frame, no other people.")
-    if crop:
+    broadcast = case.get("source") == "broadcast"   # feature 032: an adult professional seen in a television broadcast
+    if broadcast:
+        shot = shot.replace("neutral overcast daylight", "neutral even stadium light")
+    if crop and broadcast:
+        lines.append("The input is a small crop from a television broadcast of a professional football match showing one adult professional player. " + shot)
+    elif crop:
         lines.append("The input is a small, blurry, low-resolution crop from a sports-camera video of one youth football player. " + shot)
         lines.append("Take only the identity and the kit from the crop: hair colour and hairstyle, skin tone, build, kit. Ignore the pose, the motion, the head and body turn and the camera angle of the crop; "
                      "he may be running or turned there, but in the result he " + POSE_EN[case["view"]] + " Do not invent a different person.")
     else:
-        lines.append("The input images are finished photographs of one youth football player seen from other sides. " + shot)
+        lines.append(f"The input images are finished photographs of one {'adult professional' if broadcast else 'youth'} football player seen from other sides. " + shot)
         lines.append("Keep exactly his identity and kit from the input images: hair colour and hairstyle, hair length, skin tone, build, kit. In the result he " + POSE_EN[case["view"]] + " Do not invent a different person.")
     kit = f"Kit: {team['shirt']} short-sleeved shirt"
     if team.get("extra"):
@@ -63,15 +68,21 @@ def prompt_for(case, team, crop=True):
     kit += f", {team['shorts']} shorts, {team['socks']} socks."
     lines.append(kit)
     if case["view"] == "back":
-        text = "; ".join(team.get("backText") or [])
-        if case["number"] == "?" and not text:
+        text = "; ".join(([case["backName"]] if case.get("backName") else []) or team.get("backText") or [])
+        if case["number"] == "?" and not text and broadcast:
+            lines.append("The back of the shirt carries the player's number and name as in the input image: copy them only as far as they are "
+                         "legible there; do not invent digits or letters that cannot be read, and add no other logos or text.")
+        elif case["number"] == "?" and not text:
             lines.append("The back of the shirt is completely plain: no number, no name, no text, no logo, no print of any kind. Do not add any lettering or digits, even if you think the shirt should have some.")
         else:
             number = f"the player number \"{case['number']}\" in large block digits" if case["number"] != "?" else "no player number (the back has no digits at all)"
             lines.append(f"The back of the shirt carries this print and nothing else: {number}" +
                          (f", and above it, in a smaller size, the text \"{text}\" in white letters, spelled and capitalised exactly as written (keep upper and lower case)" if text else "") + ". Render every character exactly as given, legible and straight; do not add other logos, names or text.")
     elif case["view"] == "front":
-        if crop:
+        if case.get("face"):
+            lines.append("Show the face clearly and sharply; it must be the face of the close-up photograph given below, with exactly its features, "
+                         "hair and skin tone; no sunglasses, no cap.")
+        elif crop:
             lines.append("Show the face clearly and sharply with the same features as in the crop; no sunglasses, no cap.")
         else:
             lines.append("His face is not visible in the input images: give him a natural, plausible face that fits his skin tone, hair and age; show it clearly and sharply; no sunglasses, no cap.")
