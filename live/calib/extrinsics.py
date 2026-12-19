@@ -13,18 +13,18 @@ from dataclasses import dataclass
 
 import cv2
 import numpy as np
-from scipy.ndimage import distance_transform_edt, map_coordinates
+from scipy.ndimage import map_coordinates
 from scipy.optimize import least_squares
-from scipy.spatial import cKDTree
 
 from live.common import repo_tools
 
 repo_tools.use_tools()
+import pitch_lines   # noqa: E402
 import pitch_model   # noqa: E402
 
 WORK_WIDTHS = (480, 960, 1920)     # coarse to fine, pixels across
 MODEL_STEP = 0.25                  # metres between the samples of a model line
-CLIP_PX = 30.0                     # a line sample further than this from any line pixel counts as this much
+CLIP_PX = pitch_lines.CLIP_PX       # a line sample further than this from any line pixel counts as this much
 GRID_CANDIDATES = 8                # best grid starts that are pulled onto the lines at the smallest size
 TOP_STARTS = 2                     # of those, the ones refined at full size
 
@@ -110,80 +110,37 @@ def solve_landmarks(world_points, pixels, camera_matrix, dist_coeffs, reprojecti
 
 def line_mask(image):
     """Pixels that belong to white pitch lines: bright in every colour channel and thin (white top-hat)."""
-    white = image.min(axis=2) if image.ndim == 3 else image
-    size = max(9, (image.shape[1] // 100) | 1)
-    top = cv2.morphologyEx(white, cv2.MORPH_TOPHAT, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (size, size)))
-    limit = max(25.0, 0.4 * float(np.percentile(top, 99.8)))
-    return top > limit
-
-
-def _centre_line(mask):
-    """The centre of each line: pixels of the mask that are not closer to the background than a neighbour. Distances to the centre
-    (not to the nearest line pixel) keep the fit centred on a thick line instead of anywhere inside it."""
-    inner = distance_transform_edt(mask).astype(np.float32)
-    return mask & (inner >= cv2.dilate(inner, np.ones((3, 3), np.uint8)) - 1e-6)
-
-
-class _Level:
-    """Line evidence at one working size: distance of every pixel to the nearest line pixel."""
-
-    def __init__(self, mask, width):
-        self.scale = min(1.0, width / mask.shape[1])
-        small = cv2.resize(mask.astype(np.uint8) * 255, None, fx=self.scale, fy=self.scale, interpolation=cv2.INTER_AREA) > 30 if self.scale < 1 else mask
-        if not small.any():
-            raise ExtrinsicsError("no pitch lines found in the image")
-        self.size = (small.shape[1], small.shape[0])
-        ridge = _centre_line(small)
-        self.dist = distance_transform_edt(~ridge).astype(np.float32)
-        ys, xs = np.nonzero(ridge)
-        pick = np.linspace(0, len(xs) - 1, min(len(xs), 400)).astype(int)
-        self.line_pixels = np.column_stack([xs[pick], ys[pick]]).astype(float)
-
-    def matrix(self, camera_matrix):
-        scaled = np.array(camera_matrix, float)
-        scaled[:2] *= self.scale
-        return scaled
+    return pitch_lines.line_mask(image)
 
 
 def _levels(image, camera_matrix, dist_coeffs, widths):
     if np.any(np.asarray(dist_coeffs, float) != 0):
         image = cv2.undistort(image, np.asarray(camera_matrix, float), np.asarray(dist_coeffs, float))     # the pose stays valid for the distorting lens
     mask = line_mask(image)
-    return [_Level(mask, w) for w in widths]
+    try:
+        return [pitch_lines.Evidence(mask, w) for w in widths]
+    except pitch_lines.NoLines as error:
+        raise ExtrinsicsError(str(error)) from error
 
 
 def _model_points(length, width, step):
-    return np.concatenate([p for p in pitch_model.model_lines(length, width, step=step).values()])
+    return pitch_lines.model_points(length, width, step, crossbars=True)
 
 
 def _visible(pixels, depth, size):
-    return (depth > 0.5) & (pixels[:, 0] >= 0) & (pixels[:, 0] < size[0] - 1) & (pixels[:, 1] >= 0) & (pixels[:, 1] < size[1] - 1)
+    return pitch_lines.visible(pixels, depth, size)
 
 
 def _terms(pose, level, camera_matrix, points):
-    """The two sides of the chamfer distance at one working size: how far each visible model sample is from the nearest line pixel,
-    and how far each line pixel (a sample of 400) is from the nearest visible model sample. None when fewer than 30 samples are in view."""
-    pixels, depth = project(pose, level.matrix(camera_matrix), np.zeros(5), points)
-    seen = _visible(pixels, depth, level.size)
-    if seen.sum() < 30:
-        return None
-    to_image = np.minimum(map_coordinates(level.dist, [pixels[seen, 1], pixels[seen, 0]], order=1, mode="nearest"), CLIP_PX)
-    to_model = np.minimum(cKDTree(pixels[seen]).query(level.line_pixels)[0], CLIP_PX)
-    return to_image, to_model
+    """The two sides of the chamfer distance at one working size (tools/pitch_lines.py). None when fewer than 30 samples are in view."""
+    terms = pitch_lines.chamfer_terms(*project(pose, level.matrix(camera_matrix), np.zeros(5), points), level)
+    return None if terms is None else terms[:2]
 
 
 def _residuals(pose, level, camera_matrix, points):
     """A residual vector of fixed length (one entry per model sample plus one per line pixel); samples out of view count as 0, and the
     two sides are weighted equally. Without the second side a pose that sees more lines would always look better."""
-    terms = _terms(pose, level, camera_matrix, points)
-    if terms is None:
-        return np.full(len(points) + len(level.line_pixels), CLIP_PX)
-    to_image, to_model = terms
-    out = np.zeros(len(points) + len(to_model))
-    seen = _visible(*project(pose, level.matrix(camera_matrix), np.zeros(5), points), level.size)
-    out[:len(points)][seen] = to_image * np.sqrt(len(to_model) / len(to_image))
-    out[len(points):] = to_model
-    return out
+    return pitch_lines.chamfer_residuals(*project(pose, level.matrix(camera_matrix), np.zeros(5), points), level)
 
 
 def deviations(image, camera_matrix, dist_coeffs, pose, length=105.0, width=68.0, step=0.25):
