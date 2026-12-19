@@ -16,10 +16,12 @@ frame; the tool prints the median and maximum line distance (SC-001: ≤ 3 px me
 
 ## 2. Scene (US2)
 
-Run the scene chain as for a panorama scene without Veo (README "Own matches from Veo", step 5 onward) with the broadcast camera file, then:
+Base match folder from a local `$W/match.json` (name, teams with colours seen in the video, one period) and the camera file, then the scene chain as for a
+panorama scene without Veo (README "Own matches from Veo", step 5 onward) on the scene clip `$W/clip.mp4` (written by `broadcast_camera.py --clip`), with the
+broadcast camera file:
 
 ```sh
-.venv/bin/python tools/broadcast_base.py $W/camera.json web/data/broadcast-den-nor-base
+.venv/bin/python tools/own_match.py $W/match.json $W/camera.json web/data/broadcast-den-nor-base
 .venv/bin/python tools/camera_path.py $W/camera.json web/data/broadcast-den-nor-51
 ```
 

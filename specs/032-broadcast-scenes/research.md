@@ -114,7 +114,8 @@ picture (no stitched lenses, professional light). The plan puts its weight there
 
 ### R12 Base match and pitch
 
-- **Decision**: new small `tools/broadcast_base.py` writes a base match folder per stadium: pitch length and width from the camera fit (or 105 × 68 m, marked assumed),
+- **Decision** (changed while building: no new tool, `tools/own_match.py` with a local `match.json` and the broadcast camera file does it; the pitch keeps
+  `assumed`): a base match folder per stadium: pitch length and width from the camera fit (or 105 × 68 m, marked assumed),
   standard pitch texture of the viewer, no backdrop image (the stand is not static and is never seen whole). The scene is then built with the existing no-Veo path:
   `veo_scene.py - CAMERA.json - SCENE.mp4 START DET.json BASE OUT`.
 

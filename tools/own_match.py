@@ -4,6 +4,8 @@
 Replaces the Veo base match as the foundation for scenes (specs/003-own-reference/contracts/match-description.md):
 periods with kick-off in the video and clock, pitch dimensions, teams. No movement data and no person names.
 Aerial image and backdrop are written afterwards by tools/veo_ground.py and tools/veo_backdrop.py into the same folder.
+A broadcast camera file (feature 032) gives a pitch that was not measured but assumed (105 × 68 m): the folder keeps that mark, and gets no
+aerial image or backdrop (the viewer draws its standard pitch).
 
 Usage:
     .venv/bin/python tools/own_match.py MATCH.json CAMERA.json MATCH_DIR
@@ -63,10 +65,11 @@ def period_at(periods: Sequence[Mapping], start: float) -> tuple[Mapping, float]
 
 
 def build_meta(desc: Mapping, pitch: Mapping) -> dict:
-    """meta.json of an own match folder (format matchspace-track 1) without movement data."""
+    """meta.json of an own match folder (format matchspace-track 1) without movement data. A pitch marked `assumed` keeps the mark."""
     return {
         "format": "matchspace-track", "version": 1, "fps": 25, "frames": 0,
-        "pitch": {"length": float(pitch["length"]), "width": float(pitch["width"]), "markings": "standard"},
+        "pitch": {"length": float(pitch["length"]), "width": float(pitch["width"]), "markings": "standard",
+                  **({"assumed": True} if pitch.get("assumed") else {})},
         "teams": {team: dict(desc["teams"][team]) for team in TEAMS},
         "periods": [{"id": p["id"], "startFrame": 0, "endFrame": 0, "videoStartS": p["videoStartS"], "clockStartS": p["clockStartS"]}
                     for p in desc["periods"]],

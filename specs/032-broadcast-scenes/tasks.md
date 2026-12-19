@@ -59,7 +59,7 @@ description: "Task list for 032 practice scenes from broadcast footage"
 
 **Independent test**: open a scene with `mode=broadcast` next to the reference clip; nobody vanishes; clip watched frame by frame.
 
-- [ ] T018 [P] [US2] Test and implement `tools/broadcast_base.py`: base match folder with pitch length and width from the camera file ("105 × 68 was used" marked `assumed`), viewer standard pitch, no backdrop (`tests/test_broadcast_base.py`)
+- [x] T018 [P] [US2] Base match folder: reuse `tools/own_match.py` with a local `match.json` and the broadcast camera file; `build_meta` keeps the pitch's `assumed` mark ("105 × 68 was used"); viewer standard pitch, no backdrop (`tests/test_own_match.py`). (Changed from a new `broadcast_base.py`.)
 - [ ] T019 [P] [US2] Extend `tools/veo_colors.py` with `--cluster` (Lab clustering: two teams, goalkeepers, referee) and let `tools/own_scene.py` read teams from it; fixed hue classes stay the default (`tests/test_veo_colors.py`)
 - [ ] T020 [P] [US2] Change `split_static` in `tools/veo_ball.py` to judge stillness in pitch coordinates for a broadcast camera (`tests/test_veo_ball.py`)
 - [ ] T021 [US2] Drop detections inside the graphics mask in `tools/veo_detect.py` and `tools/veo_ball.py` when a mask is given

@@ -113,7 +113,9 @@ Result: passes, with the one owner-accepted exception (VI). Re-checked after Pha
 - `tools/image_motion.py`: homography between frames. Looked at: `team_text.align_stack` (ECC translation on small crops), `veo_align` (four Veo corners): neither tracks camera
   motion.
 - `tools/overlay_mask.py`: graphics mask per shot. Looked at: `person_masks`, `split_static`: neither finds static screen regions.
-- `tools/broadcast_base.py`: base match folder from a broadcast camera. Looked at: `own_match.py` (needs a Veo/own match.json and a background image).
+- ~~`tools/broadcast_base.py`~~ (changed while building, 2026-12-19): the base match folder comes from `own_match.py` with a hand-written local `match.json` and the
+  broadcast camera file; `own_match.build_meta` (`tools/own_match.py:65`) only gains keeping the `assumed` mark of the pitch. The background image it was thought to need
+  is written by a separate later step, not by `own_match`.
 - `tools/closeups.py` and `tools/closeup_link.py`: close-up sightings and their link to scene players. Looked at: `identity_link`, `entity_align`, `appearance`: they link within one
   scene or between rebuilds by position, not across shots.
 - `tools/camera_path.py`: camera path file for the viewer. Looked at: `scene_output` (writes no camera), fidelity inputs (point to the work camera file only).
@@ -143,7 +145,6 @@ tools/
 ├── overlay_mask.py         new
 ├── pitch_lines.py          new (drawn out of live/calib/extrinsics.py)
 ├── broadcast_camera.py     new
-├── broadcast_base.py       new
 ├── camera_path.py          new
 ├── closeups.py             new
 ├── closeup_link.py         new
