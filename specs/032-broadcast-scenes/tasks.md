@@ -28,7 +28,7 @@ description: "Task list for 032 practice scenes from broadcast footage"
 - [x] T004 [P] Test and change `tools/video_io.py`: `frame_rate(path)` from the video file, Veo constant `30000/1001` only as fallback (`tests/test_video_io_rate.py`)
 - [x] T005 Migrate the scene chain from the hard-coded lens halves to `views` and from `VIDEO_FPS` to the file rate: `tools/veo_detect.py`, `tools/veo_keypoints.py`, `tools/veo_feet.py`, `tools/veo_body.py`, `tools/veo_ball.py`, `tools/ball_motion.py`, `tools/ball_gapfill.py`, `tools/ball_output.py`, `tools/scene_boxes.py`, `tools/scene_keypoints.py`, `tools/scene_poses.py`, `tools/scene_reference.py`, `tools/scene_overlay.py`
 - [ ] T006 Migrate the measuring and looks tools to `views`: `tools/fidelity_video.py`, `tools/fidelity_camera.py`, `tools/face_video.py`, `tools/photo_candidates.py`, `tools/keeper_role.py`, `tools/player_samples.py`, `tools/body_girth.py`, `tools/team_text.py`
-- [ ] T007 Regression: rebuild the panorama scene `veo-szene-nah-ki` into a candidate folder and compare with the current one (tracks, poses, meta identical; FR-021); run the full pytest suite
+- [x] T007 Regression: rebuild the panorama scene `veo-szene-nah-ki` into a candidate folder and compare with the current one (tracks, poses, meta identical; FR-021); run the full pytest suite
 
 **Checkpoint**: the chain accepts a broadcast camera; panorama scenes unchanged.
 
