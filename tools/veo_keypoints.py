@@ -71,16 +71,18 @@ class Estimator:
     """ViTPose on the boxes of a frame; boxes: (n, 4) x1, y1, x2, y2. Returns (n, 17, 3).
 
     Computes like the pre- and post-processing of transformers (unbiased crop after
-    Huang et al., position in the heatmap after Zhang et al.), but on the GPU."""
+    Huang et al., position in the heatmap after Zhang et al.), but on the GPU (on the CPU when none is free)."""
 
     def __init__(self, model_dir=None):
         import torch
         from transformers import VitPoseForPoseEstimation
         self.torch = torch
-        self.model = VitPoseForPoseEstimation.from_pretrained(model_dir or MODEL_DIR, torch_dtype=torch.float16).cuda().eval()
-        self.mean = torch.tensor([0.485, 0.456, 0.406], device="cuda").view(1, 3, 1, 1) * 255
-        self.std = torch.tensor([0.229, 0.224, 0.225], device="cuda").view(1, 3, 1, 1) * 255
-        taps = torch.exp(-torch.arange(-5, 6, device="cuda", dtype=torch.float32) ** 2 / (2 * 0.8**2))
+        self.device = "cuda" if torch.cuda.is_available() else "cpu"     # CPU: much slower, for when the GPU is taken
+        self.dtype = torch.float16 if self.device == "cuda" else torch.float32
+        self.model = VitPoseForPoseEstimation.from_pretrained(model_dir or MODEL_DIR, torch_dtype=self.dtype).to(self.device).eval()
+        self.mean = torch.tensor([0.485, 0.456, 0.406], device=self.device).view(1, 3, 1, 1) * 255
+        self.std = torch.tensor([0.229, 0.224, 0.225], device=self.device).view(1, 3, 1, 1) * 255
+        taps = torch.exp(-torch.arange(-5, 6, device=self.device, dtype=torch.float32) ** 2 / (2 * 0.8**2))
         self.taps = taps / taps.sum()
 
     def regions(self, boxes):
@@ -96,15 +98,15 @@ class Estimator:
         """image: (H, W, 3) uint8 BGR on the GPU -> normalised crops (n, 3, 256, 192)."""
         torch = self.torch
         h, w = image.shape[:2]
-        c, s = torch.as_tensor(centre, device="cuda"), torch.as_tensor(size, device="cuda")
-        tx = torch.linspace(0, 1, INPUT[0], device="cuda")
-        ty = torch.linspace(0, 1, INPUT[1], device="cuda")
+        c, s = torch.as_tensor(centre, device=self.device), torch.as_tensor(size, device=self.device)
+        tx = torch.linspace(0, 1, INPUT[0], device=self.device)
+        ty = torch.linspace(0, 1, INPUT[1], device=self.device)
         x = c[:, 0, None] - s[:, 0, None] / 2 + tx[None] * s[:, 0, None]
         y = c[:, 1, None] - s[:, 1, None] / 2 + ty[None] * s[:, 1, None]
         grid = torch.stack([(2 * x / (w - 1) - 1)[:, None, :].expand(-1, INPUT[1], -1), (2 * y / (h - 1) - 1)[:, :, None].expand(-1, -1, INPUT[0])], dim=-1)
         rgb = image.permute(2, 0, 1).flip(0).float()[None].expand(len(c), -1, -1, -1)
         out = torch.nn.functional.grid_sample(rgb, grid, mode="bilinear", padding_mode="zeros", align_corners=True)
-        return ((out - self.mean) / self.std).half()
+        return ((out - self.mean) / self.std).to(self.dtype)
 
     def locate(self, heat, centre, size):
         """Heatmaps (n, 17, H, W) -> points in the image (n, 17, 3)."""
@@ -124,17 +126,17 @@ class Estimator:
         dx, dy = 0.5 * (x1 - x0), 0.5 * (y1 - y0)
         dxx, dyy = x1 - 2 * i + x0, y1 - 2 * i + y0
         dxy = 0.5 * (at(1, 1) - x1 - y1 + 2 * i - x0 - y0 + at(-1, -1))
-        hess = torch.stack([torch.stack([dxx, dxy], -1), torch.stack([dxy, dyy], -1)], -2) + torch.finfo(torch.float32).eps * torch.eye(2, device="cuda")
+        hess = torch.stack([torch.stack([dxx, dxy], -1), torch.stack([dxy, dyy], -1)], -2) + torch.finfo(torch.float32).eps * torch.eye(2, device=self.device)
         step = torch.linalg.solve(hess, torch.stack([dx, dy], -1)[..., None])[..., 0]
         fine = torch.stack([px, py], -1).float() - torch.nan_to_num(step, nan=0.0, posinf=0.0, neginf=0.0).clamp(-2, 2)
-        c, s = torch.as_tensor(centre, device="cuda")[:, None], torch.as_tensor(size, device="cuda")[:, None]
-        xy = c - s / 2 + fine * s / torch.tensor([w - 1.0, h - 1.0], device="cuda")
+        c, s = torch.as_tensor(centre, device=self.device)[:, None], torch.as_tensor(size, device=self.device)[:, None]
+        xy = c - s / 2 + fine * s / torch.tensor([w - 1.0, h - 1.0], device=self.device)
         return torch.cat([xy, score[..., None]], dim=-1).cpu().numpy().astype(np.float32)
 
     def run(self, crops, centre, size):
         torch = self.torch
         with torch.no_grad():
-            heat = self.model(pixel_values=crops, dataset_index=torch.zeros(len(crops), dtype=torch.long, device="cuda")).heatmaps  # 0 = COCO
+            heat = self.model(pixel_values=crops, dataset_index=torch.zeros(len(crops), dtype=torch.long, device=self.device)).heatmaps  # 0 = COCO
             return self.locate(heat, centre, size)
 
     def __call__(self, image_bgr, boxes):
@@ -144,7 +146,7 @@ class Estimator:
         centre, size = self.regions(boxes)
         out = []
         with self.torch.no_grad():
-            image = self.torch.as_tensor(image_bgr, device="cuda")
+            image = self.torch.as_tensor(image_bgr, device=self.device)
             for a in range(0, len(boxes), BATCH):
                 out.append(self.run(self.crops(image, centre[a:a + BATCH], size[a:a + BATCH]), centre[a:a + BATCH], size[a:a + BATCH]))
         return np.concatenate(out)
@@ -203,7 +205,7 @@ def main(video, det_path, camera_path=None, margin=2.0, model_dir=None, out_path
             if len(rows):
                 centre, size = estimate.regions(boxes[rows - index[fi, li, 0]])
                 with torch.no_grad():
-                    pending.append((rows, estimate.crops(torch.as_tensor(lens_image, device="cuda"), centre, size), centre, size, lens_image))
+                    pending.append((rows, estimate.crops(torch.as_tensor(lens_image, device=estimate.device), centre, size), centre, size, lens_image))
                 waiting += len(rows)
         if waiting >= BATCH:
             flush()

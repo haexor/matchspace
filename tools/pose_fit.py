@@ -328,7 +328,7 @@ def to_h36m(joints):
     return p
 
 
-def fit(xy, weight, ref, A, positions, eye, lengths, prior, max_lean, device="cuda"):
+def fit(xy, weight, ref, A, positions, eye, lengths, prior, max_lean, device=None):
     """Searches for a player's motion.
 
     xy, weight: target points (T, 16, 2) in pixels and weights (T, 16) from targets(); ref, A from linearize();
@@ -343,6 +343,7 @@ def fit(xy, weight, ref, A, positions, eye, lengths, prior, max_lean, device="cu
     present = ~np.isnan(positions[:, 0]) & ~np.isnan(prior[:, 1, 0])
     usable = present & np.isfinite(A).all(axis=(1, 2))
     w_np = weight * usable[:, None]
+    device = device or ("cuda" if torch.cuda.is_available() else "cpu")
     f64 = dict(dtype=torch.float64, device=device)
     tt = lambda v: torch.tensor(np.nan_to_num(np.asarray(v, float)), **f64)  # noqa: E731
     p0 = tt(_prior_bones(np.nan_to_num(prior)))
