@@ -36,6 +36,13 @@ class SideBySideTest(unittest.TestCase):
         self.assertEqual(len(tracks), 2)
         self.assertTrue(all(len(t["frames"]) >= FRAMES - 2 for t in tracks))
 
+    def test_a_long_track_that_meets_another_player_is_kept(self):
+        # one player is hidden behind the other at the end: no box of his own there, yet the 2 s before are his
+        a = lambda f: (0.0, 0.0)                                                        # noqa: E731
+        b = lambda f: (0.0, 5.0 - 0.1 * f) if f < 45 else None                         # noqa: E731
+        det, cam = detections([a, b])
+        self.assertEqual(sorted(len(t["frames"]) for t in tp.track(det, cam)), [45, FRAMES])
+
     def test_a_track_left_without_boxes_beside_another_is_absorbed(self):
         # two players meet; from then on one box covers both, and the track without a box coasts beside the other: one person for the
         # tracker, the coasting one joins the older track instead of ending as a piece of its own
