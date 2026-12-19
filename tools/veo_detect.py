@@ -59,7 +59,7 @@ def main(video, out, rate="1", camera=None):
 def drop_graphics(det, video, out):
     """Drops the boxes of a broadcast clip whose centre lies on its graphics; the mask goes to OUTPUT.overlay.png for the ball search."""
     mask = overlay_mask.from_video(video)
-    overlay_mask.save(f"{out}.overlay.png", mask)
+    atomic_write.write_bytes(f"{out}.overlay.png", overlay_mask.png(mask))
     dropped = 0
     for fr in det["frames"]:
         boxes = fr[frame_camera.BROADCAST_LENS]

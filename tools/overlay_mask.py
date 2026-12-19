@@ -50,8 +50,9 @@ def inside(mask, points):
     return out
 
 
-def save(path, mask):
-    cv2.imwrite(str(path), mask.astype(np.uint8) * 255)
+def png(mask):
+    """The mask as PNG bytes (255 = graphics), to be written with atomic_write.write_bytes: the ball search reads it back."""
+    return cv2.imencode(".png", mask.astype(np.uint8) * 255)[1].tobytes()
 
 
 def load(path):

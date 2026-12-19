@@ -53,6 +53,6 @@ class Points(unittest.TestCase):
         mask = overlay_mask.overlay_mask(panning())
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "det.json.overlay.png"
-            overlay_mask.save(path, mask)
+            Path(path).write_bytes(overlay_mask.png(mask))
             np.testing.assert_array_equal(overlay_mask.load(path), mask)
             self.assertIsNone(overlay_mask.load(Path(tmp) / "missing.png"))
