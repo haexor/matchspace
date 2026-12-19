@@ -10,7 +10,8 @@ import type { CompareView } from './scene/compare-view'
 /** The shape of vue-router's LocationQuery; a repeated parameter arrives as an array, a bare `?name` as null. */
 export type RawQuery = Record<string, string | null | Array<string | null> | undefined>
 
-export type CameraMode = 'free' | 'follow' | 'fp'
+/** `broadcast`: the scene's broadcast camera (only where the scene has a camera path, feature 032). */
+export type CameraMode = 'free' | 'follow' | 'fp' | 'broadcast'
 export type LookMode = 'body' | 'sticks' | 'simple'
 /** Figure layers: 'both' is the normal figure, 'skin' the bare body, 'cloth' only the garments. */
 export type Layer = 'both' | 'skin' | 'cloth'
@@ -20,7 +21,7 @@ export type Side = 'front' | 'back'
 
 export const DEFAULT_MATCH = 'game1'
 
-const MODES: readonly CameraMode[] = ['free', 'follow', 'fp']
+const MODES: readonly CameraMode[] = ['free', 'follow', 'fp', 'broadcast']
 const LOOKS: readonly LookMode[] = ['body', 'sticks', 'simple']
 const LAYERS: readonly Layer[] = ['both', 'skin', 'cloth']
 const FIGURES: readonly Figure[] = ['template', 'legacy']

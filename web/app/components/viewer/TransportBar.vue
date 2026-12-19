@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Map as MapIcon, Pause, Play } from '@lucide/vue'
 import type { CameraMode, LookMode } from '~/lib/query'
-import { CAMERA_MODES, LOOK_MODES, SPEEDS } from '~/lib/scene/match-options'
+import { LOOK_MODES, SPEEDS, offeredCameraModes } from '~/lib/scene/match-options'
 
 /** The control bar at the bottom: play/pause, clock, timeline, speed, camera, player, look, original video, top view.
  *  The values are the page's; what the user changes is reported through the update events. */
@@ -15,6 +15,8 @@ const props = defineProps<{
   /** The look select is only useful where the scene has body poses. */
   hasPoses: boolean
   hasReference: boolean
+  /** The scene has the broadcast camera's path: the camera select offers it. */
+  hasCameraPath: boolean
 }>()
 const frame = defineModel<number>('frame', { required: true })
 const speed = defineModel<string>('speed', { required: true })
@@ -31,13 +33,14 @@ const modeLabels = computed<Record<CameraMode, string>>(() => ({
   free: t('viewer.camera.free'),
   follow: t('viewer.camera.follow'),
   fp: t('viewer.camera.firstPerson'),
+  broadcast: t('viewer.camera.broadcast'),
 }))
 const lookLabels = computed<Record<LookMode, string>>(() => ({
   body: t('viewer.look.body'),
   sticks: t('viewer.look.sticks'),
   simple: t('viewer.look.simple'),
 }))
-const modeOptions = computed(() => CAMERA_MODES.map((value) => ({ value, label: modeLabels.value[value] })))
+const modeOptions = computed(() => offeredCameraModes(props.hasCameraPath).map((value) => ({ value, label: modeLabels.value[value] })))
 const playerOptions = computed(() => [{ value: '-1', label: t('viewer.player.none') }, ...props.players])
 const lookOptions = computed(() => LOOK_MODES.map((value) => ({ value, label: lookLabels.value[value] })))
 

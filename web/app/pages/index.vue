@@ -9,6 +9,8 @@ import TransportBar from '~/components/viewer/TransportBar.vue'
 import ThemeSwitch from '~/components/ThemeSwitch.vue'
 import StageLayout from '~/components/layout/StageLayout.vue'
 import { parseMatchQuery } from '~/lib/query'
+import { loadCameraPath } from '~/lib/scene/camera-path'
+import type { CameraPath } from '~/lib/scene/camera-path'
 import { createFidelityHook, seedMathRandom, trackLoading } from '~/lib/scene/fidelity-hook'
 import { createMatchScene } from '~/lib/scene/match-scene'
 import { figureCheck } from '~/lib/scene/figure-check'
@@ -40,6 +42,8 @@ const scene = shallowRef<MatchScene | null>(null)
 const frame = ref(0)
 const view = reactive<MatchState>({ playing: false, mode: q.mode, selected: -1, look: q.look, speed: 1 })
 const showReference = ref(true)
+/** The scene has the broadcast camera's path (feature 032): the camera select offers the broadcast camera. */
+const hasCameraPath = ref(false)
 
 // ---------- Camera look (022 US4): address over the viewer's stored choice over the level; off for the fidelity hook ----------
 const effects = LEVELS[q.quality].effects
@@ -112,10 +116,18 @@ const { status, slow, frameMs, gpu } = useThreeStage(host, async (stage) => {
   setLook = stage.setLook
   setLook(cameraLook, parts.value)
   base.value = loaded.base
+  let cameraPath: CameraPath | null = null
+  try {
+    cameraPath = await loadCameraPath(loaded.base, loaded.track.meta.cameraPath)
+  } catch (cause) {
+    console.error('the camera path could not be loaded', cause)
+    toast.error(t('viewer.camera.pathFailed'), { id: 'camera-path' })
+  }
+  hasCameraPath.value = cameraPath !== null
   const matchScene = createMatchScene(
     stage,
     loaded.track,
-    { base: loaded.base, looks: loaded.looks, avatars: loaded.avatars, query: q, fidelity: loads,
+    { base: loaded.base, looks: loaded.looks, avatars: loaded.avatars, query: q, fidelity: loads, cameraPath,
       cloth: clothOffered ? { on: clothOn.value, onFailed: () => {
         clothFailed.value = true
         toast.error(t('viewer.cloth.loadFailed'), { id: 'cloth-load' })
@@ -260,6 +272,7 @@ useEventListener(window, 'keydown', (e: KeyboardEvent) => {
           :players="players"
           :has-poses="track.poses !== null"
           :has-reference="referenceMeta !== null"
+          :has-camera-path="hasCameraPath"
           :frame="frame"
           :speed="String(view.speed)"
           :mode="view.mode"
