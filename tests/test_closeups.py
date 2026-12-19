@@ -188,3 +188,9 @@ class ShotChoiceTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TinyTextTest(unittest.TestCase):
+    def test_a_strip_a_few_pixels_high_is_not_read(self):
+        readers = object.__new__(C.Readers)
+        self.assertEqual(readers.text(np.zeros((3, 40, 3), np.uint8)), ("", 0.0))

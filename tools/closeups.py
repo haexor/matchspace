@@ -51,6 +51,7 @@ MIN_FACE = 60.0         # px face width from which a face is kept
 NAME_SIMILAR = 0.8      # names at least this similar are one name (a misread letter)
 MIN_NAME = 3
 SHARP = 100.0           # Laplacian variance from which a back counts as sharp when the best back crop is chosen
+MIN_TEXT_PX = 8          # pixels: a print crop smaller than this in either direction is not read
 MIN_VOTE = 0.5          # share of the weight the winning reading needs, otherwise the field stays empty
 # TrOCR (printed) is fine-tuned on shop receipts: print it cannot read comes out as receipt words. They are never a back name.
 RECEIPT_WORDS = {"ITEM", "ITEMS", "AMOUNT", "CASH", "CASHIER", "TOTAL", "SUBTOTAL", "WWW", "CHANGE", "QTY", "PRICE", "TAX", "GST", "DATE",
@@ -244,8 +245,10 @@ class Readers:
         return r.boxes.xyxy.cpu().numpy(), r.keypoints.data.cpu().numpy()
 
     def text(self, bgr):
-        """TrOCR reading of one line: (text, confidence = product of the token probabilities)."""
-        px = self.proc(images=cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB), return_tensors="pt").pixel_values.to(self.device)
+        """TrOCR reading of one line: (text, confidence = product of the token probabilities); nothing for a crop under MIN_TEXT_PX."""
+        if min(bgr.shape[:2]) < MIN_TEXT_PX:   # a strip a few pixels high: nothing to read (and the processor takes 3 rows for colour channels)
+            return "", 0.0
+        px = self.proc(images=cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB), return_tensors="pt", input_data_format="channels_last").pixel_values.to(self.device)
         with self.torch.no_grad():
             out = self.ocr.generate(px, max_new_tokens=16, output_scores=True, return_dict_in_generate=True)
         conf = float(self.torch.stack([s.softmax(-1).max(-1).values[0] for s in out.scores]).prod()) if out.scores else 0.0
