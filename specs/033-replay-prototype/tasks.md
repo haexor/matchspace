@@ -21,10 +21,10 @@ Compare support drift, flight and joint limits at fixed indices.
 Inspect three angles and a full HD still for complete figures and plausible contact.
 - [X] T008 [US3] Bake visible template surfaces with tools/replay_export.py. “Validate finite arrays, index bounds and scale.”
 - [X] T009 [US3] Build lights, materials, pitch, figures and cameras in tools/replay_render.py and inspect pilot frames.
-- [ ] T010 [US3] Render films and matched comparison in data/work/replay-033/. “The same time index drives camera, ball and all characters. Incomplete frames cannot count as a finished clip.”
+- [X] T010 [US3] Render films and matched comparison in data/work/replay-033/. “The same time index drives camera, ball and all characters. Incomplete frames cannot count as a finished clip.”
 
 ## Phase 6 — Polish
-- [ ] T011 Verify timings, images, hashes and tests and record results in specs/033-replay-prototype/quickstart.md.
+- [X] T011 Verify timings, images, hashes and tests and record results in specs/033-replay-prototype/quickstart.md.
 
 ## Dependencies and implementation strategy
 
