@@ -375,6 +375,8 @@ def main() -> None:
                 contacts=[e for e in meta.get("ballContacts", []) if first <= e["frame"] < end])
     info["assets"] = os.path.relpath(folder, out)
     files.extend(folder / wall["file"] for wall in meta["pitch"]["backdrop"]["walls"])
+    if len({p.name for p in files}) != len(files):
+        raise ValueError("Duplicate input file names")
     info["fingerprints"] = {p.name: fingerprint(p) for p in files}
     motions = prepare(folder, out, info, meta, pos, present, pose_data, subject, ball, span)
     # Do not let a failed retry expose a half-written mesh cache to Blender.

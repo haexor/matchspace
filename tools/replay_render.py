@@ -68,8 +68,46 @@ def linear(code, gain=1):
     return np.minimum(.83, (np.array(list(bytes.fromhex(code[1:]))) / 255.) ** 2.2 * gain + .003)
 
 
+def artifact_fingerprint(out, info, motion):
+    """Hash the baked data and images that determine the rendered frames."""
+    files = {}
+
+    def add(name, path):
+        files[name] = path
+
+    for figure in info["figures"]:
+        index = figure["index"]
+        mesh_path = out / f"mesh-{index}.npz"
+        add(f"mesh-{index}.npz", mesh_path)
+        variant = motion if index == info["subject"] else "original"
+        add(f"{variant}-{index}.npy", out / f"{variant}-{index}.npy")
+        with np.load(mesh_path) as data:
+            for label in data["labels"].tolist():
+                if not label.startswith("Garment_"):
+                    add(f"{label}.png", out / f"{label}.png")
+        if figure["number"]:
+            add(f"number-{index}.png", out / f"number-{index}.png")
+
+    assets = out / info["assets"]
+    pitch = info["pitch"]
+    scene_images = [pitch["texture"]["file"]]
+    scene_images.extend(wall["file"] for wall in pitch["backdrop"]["walls"])
+    for name in scene_images:
+        add(f"scene/{name}", assets / name)
+
+    digest = hashlib.sha256()
+    for name, path in sorted(files.items()):
+        digest.update(name.encode())
+        digest.update(b"\0")
+        with path.open("rb") as stream:
+            digest.update(hashlib.file_digest(stream, "sha256").digest())
+    return digest.hexdigest()
+
+
 def costume(out, figure, name, detail):
     part = name.removeprefix("Garment_")
+    if part == "shirtLong":
+        part = "shirt"
     kit = figure["kit"]
     tint = linear(kit.get(part) or "#19191c", 1.65)
     if part in ("shorts", "socks") and tint.min() > .15:
@@ -132,7 +170,9 @@ def accents(mesh, data, figure, labels):
     white = boots & ((y < .007) | ((y > .049) & (z > .065)))
     red, green, _ = linear(figure["kit"]["shirt"])
     if green > red:
-        shirt = index == labels.index("Garment_shirt")
+        shirt_labels = ("Garment_shirt", "Garment_shirtLong")
+        shirts = [labels.index(name) for name in shirt_labels if name in labels]
+        shirt = np.isin(index, shirts)
         white |= shirt & ((np.abs(x) > .248) | ((np.abs(x) < .078) & (y > 1.204)))
     index[white] = len(labels)
     mesh.materials.append(solid("Trim", (.8, .83, .84), .53)[0])
@@ -306,6 +346,7 @@ def render(opts, info):
     folder.mkdir(exist_ok=True)
     config = dict(width=opts.width, samples=opts.samples, sun=opts.sun, detail=opts.detail,
                   clip=hashlib.sha256((opts.out/"clip.json").read_bytes()).hexdigest(),
+                  artifacts=artifact_fingerprint(opts.out, info, opts.motion),
                   renderer=hashlib.sha256(Path(__file__).read_bytes()).hexdigest())
     if opts.still is None:
         manifest = folder / "settings.json"
