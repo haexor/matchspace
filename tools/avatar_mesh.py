@@ -89,22 +89,9 @@ class AvatarMesh:
         fr = self.frames.get(f)
         if fr is None or entity not in fr:
             return None
-        d = fr[entity]
-        mw, bind, bind_inv = matrix(d["mw"]), matrix(d["bind"]), matrix(d["bindInv"])
-        bones = d["bones"][: self.nbones * 16].reshape(self.nbones, 4, 4).transpose(0, 2, 1)
-        v = np.concatenate([self.rest, np.ones((len(self.rest), 1))], axis=1) @ bind.T   # (V, 4)
-        skinned = np.zeros_like(v)
-        n = self.rest_n @ bind[:3, :3].T
-        skinned_n = np.zeros_like(n)
-        for k in range(4):
-            m = bones[self.skin_i[:, k]]               # (V, 4, 4)
-            w = self.skin_w[:, k][:, None]
-            skinned += w * np.einsum("vij,vj->vi", m, v)
-            skinned_n += w * np.einsum("vij,vj->vi", m[:, :3, :3], n)
-        world = (skinned @ bind_inv.T @ mw.T)[:, :3]
-        normal = skinned_n @ (mw @ bind_inv)[:3, :3].T
-        normal /= np.maximum(np.linalg.norm(normal, axis=1, keepdims=True), 1e-9)
-        return world @ self.to_world.T, normal @ self.to_world.T
+        d = fr[entity].copy()
+        d["bones"] = d["bones"][:self.nbones * 16]
+        return skin_surface(self.rest, self.rest_n, self.skin_i, self.skin_w, d, self.to_world)
 
     def points(self, f, entity, index):
         """World points and normals (len(index), 3) at the texels `index` (tile numbers); NaN where the mesh has no texel or the figure is missing."""
@@ -149,3 +136,23 @@ class AvatarMesh:
         p[~ok] = np.nan
         n[~ok] = np.nan
         return p, n
+
+
+def skin_surface(rest: np.ndarray, rest_n: np.ndarray, skin_i: np.ndarray, skin_w: np.ndarray,
+                 d: dict, to_world: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Transform a weighted surface and its normals from the bind pose into the pitch frame."""
+    mw, bind, bind_inv = matrix(d["mw"]), matrix(d["bind"]), matrix(d["bindInv"])
+    bones = d["bones"].reshape(-1, 4, 4).transpose(0, 2, 1)
+    v = np.concatenate([rest, np.ones((len(rest), 1))], axis=1) @ bind.T   # (V, 4)
+    skinned = np.zeros_like(v)
+    n = rest_n @ bind[:3, :3].T
+    skinned_n = np.zeros_like(n)
+    for k in range(4):
+        m = bones[skin_i[:, k]]               # (V, 4, 4)
+        w = skin_w[:, k][:, None]
+        skinned += w * np.einsum("vij,vj->vi", m, v)
+        skinned_n += w * np.einsum("vij,vj->vi", m[:, :3, :3], n)
+    world = (skinned @ bind_inv.T @ mw.T)[:, :3]
+    normal = skinned_n @ (mw @ bind_inv)[:3, :3].T
+    normal /= np.maximum(np.linalg.norm(normal, axis=1, keepdims=True), 1e-9)
+    return world @ to_world.T, normal @ to_world.T
