@@ -118,3 +118,12 @@ In broadcast-rma-ala-229 a defender's track broke while the goalkeeper covered h
 ground position lay 2.7 m away, so linking called it unreachable and the viewer showed two figures for the whole scene.
 `identity_link.path_cost` now accepts a piece that begins at most 2 frames later when its box overlaps the last one (IoU at least 0.3). The body
 size is left out of the comparison there, because it is measured from the same covered feet.
+
+### Demo run with the image AI (one scene)
+
+The owner wants a demo, not a full run: only broadcast-rma-ala-229 was dressed. 23 players, front and back for all, sides for 15
+(the cost limit stopped the rest); 1.87 USD for the views and 0.08 USD for two kit sheets. Only one of the five confirmed close-up links
+shows a face, the other four are backs; the remaining faces come from the scene crops, so they look real but need not resemble the player.
+Broadcast scenes have no video texture (`veo_looks` needs a still camera): the viewer now takes the face without one (`looks.js faceLookOf`).
+Known gaps: the AI invented crest and sponsor of the away kit, there are no hair styles for curls or locks, and faces in three-quarter view pick up
+background on the far cheek (corrected by hand for one player by mirroring the clean half).
