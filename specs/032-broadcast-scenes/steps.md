@@ -111,3 +111,10 @@ In broadcast-rma-ala-229 the goalkeeper's track ended at his dive (frame 166); t
 dropped: tracks of unknown colour are never stitched, and on its own it is shorter than the 5 s a goalkeeper needs. The figure lay
 on the ground until the end while the real goalkeeper stood up. `own_scene.join_keeper` now continues a goalkeeper across such a gap
 (clustered colours only, same reach limits as `stitch`). His track covers frames 0 to 268; the other two scenes keep their players.
+
+### One defender shown twice
+
+In broadcast-rma-ala-229 a defender's track broke while the goalkeeper covered his feet: the next piece began one frame later, but its
+ground position lay 2.7 m away, so linking called it unreachable and the viewer showed two figures for the whole scene.
+`identity_link.path_cost` now accepts a piece that begins at most 2 frames later when its box overlaps the last one (IoU at least 0.3). The body
+size is left out of the comparison there, because it is measured from the same covered feet.
