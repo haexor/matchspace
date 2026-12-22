@@ -127,3 +127,20 @@ shows a face, the other four are backs; the remaining faces come from the scene 
 Broadcast scenes have no video texture (`veo_looks` needs a still camera): the viewer now takes the face without one (`looks.js faceLookOf`).
 Known gaps: the AI invented crest and sponsor of the away kit, there are no hair styles for curls or locks, and faces in three-quarter view pick up
 background on the far cheek (corrected by hand for one player by mirroring the clean half).
+
+### Shirt of the adult figure
+
+The owner saw at once what the front views had not shown: the shirt of the adult figure was squeezed across the chest, its hem crooked, its back
+stood off like an elephant's rear. Broadcast scenes are the first to dress players in `adult-male`; the youth figures had the same faults, weaker.
+
+- `template_profile.hanging_profile` added the way of the moving slice centre to the radius: the back stood 10 cm off at the hem. One upright
+  axis now, and the shirt comes back in below a bulge (`HANG_TAPER`).
+- `relax_on_profile` applied the blend 160 times, which turned it into a ledge under the armpits. The blend is now applied once, at the end.
+- `template_hem`: the weights at the hem are smoothed wider (80 passes) and take 70 % of the legs: no notch between the legs.
+- `garment-uv.js`: the lettering followed the neckline column by column and bent into an arch; below 14 cm every column reads the same row.
+- `kit_sheet`: the collar ring was measured half as wide as drawn on a white shirt; logos on the shorts were torn by the speck removal.
+
+Garment check, every 10th frame, before and after: skin through the shirt unchanged (1 figure frame in this scene, none in veo-szene-nah-ki);
+shorts through the shirt 10 → 13 figure frames here (deepest 15.5 → 8.8 mm) and 3 → 6 there (deepest 6.1 → 8.9 mm); arms in the trunk
+4 → 2 here, 9 → 18 there, most of it one player with his hands on his hips. Only `adult-male` was
+installed for the viewer; the youth figures and `adult-female` change with their next build. Figures are to be looked at from all sides, not only from the front.

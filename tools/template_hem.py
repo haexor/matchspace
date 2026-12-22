@@ -13,13 +13,14 @@ import numpy as np
 # m above the local hem over which the legs' share fades in.
 HEM_RISE = 0.10
 # Share of the body's leg weights the shirt keeps at the hem itself (0: hem on the pelvis alone, as before).
-HEM_LEGS = 1.0
+HEM_LEGS = 0.7
 # Directions around the trunk for the local hem height.
 SECTORS = 72
 # Height above the lowest shirt point whose points give the trunk's centre (m).
 CENTRE_BAND = 0.10
-# Smooth Vertex Weights over the hem zone and SMOOTH_MARGIN above it: factor and repeats.
-SMOOTH = (0.5, 10)
+# Smooth Vertex Weights over the hem zone and SMOOTH_MARGIN above it: factor and repeats. With 10 repeats the hem halves still followed one leg
+# each (a notch between the legs, through which the inside showed).
+SMOOTH = (0.5, 80)
 SMOOTH_MARGIN = 0.05
 
 

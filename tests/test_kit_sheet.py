@@ -150,6 +150,15 @@ class CollarTest(unittest.TestCase):
         c = kit_sheet.collar_of(*collar_shirts(rib=(245, 245, 245), body=(30, 120, 30)))
         self.assertGreater(c["ring"][1], 44 / 400)                        # not the inner edge (half width 38)
 
+    def test_the_ring_is_wider_than_the_neck_opening(self):
+        """White rib on a white shirt with a small, strongly drawn ellipse inside the ring (a label's shadow): it is not the ring."""
+        front, back = collar_shirts(rib=(250, 250, 250), body=(246, 246, 246))
+        cv2.ellipse(front, (200, 20), (28, 43), 0, 0, 180, (90, 90, 90), 2)
+        cv2.ellipse(front, (200, 9), (38, 8), 0, 0, 360, (226, 226, 226), -1)   # the neck opening dips below the shoulders
+        self.assertGreaterEqual(kit_sheet.neck_half(front), 36)
+        c = kit_sheet.collar_of(front, back)
+        self.assertGreater(c["ring"][1], 42 / 400)
+
     def test_a_plain_shirt_gives_none(self):
         plain = np.full((380, 400, 3), 120, np.uint8)
         self.assertIsNone(kit_sheet.collar_of(plain, plain))
@@ -386,6 +395,17 @@ class SpeckTest(unittest.TestCase):
         cv2.rectangle(img, (400, 600), (420, 608), (10, 10, 10), -1)
         out = kit_sheet.remove_specks(img, self.boxes(img))
         self.assertGreater(int(out[604, 410].astype(int).sum()), 3 * 150)
+
+    def test_a_print_of_several_pieces_on_the_shorts_stays_whole(self):
+        img = self.sheet()
+        cv2.rectangle(img, (156, 428), (456, 678), (235, 235, 235), -1)       # white shorts
+        for k in range(3):                                                    # a maker's logo of three bars
+            cv2.rectangle(img, (400 + 10 * k, 600), (406 + 10 * k, 612), (10, 10, 10), -1)
+        cv2.circle(img, (200, 610), 12, (60, 170, 220), -1)                   # a crest: gold around a small dark middle
+        cv2.circle(img, (200, 610), 5, (60, 20, 10), -1)
+        out = kit_sheet.remove_specks(img, self.boxes(img))
+        np.testing.assert_array_equal(out[595:620, 395:430], img[595:620, 395:430])
+        np.testing.assert_array_equal(out[595:625, 185:215], img[595:625, 185:215])
 
     def test_a_long_stripe_stays(self):
         img = self.sheet()

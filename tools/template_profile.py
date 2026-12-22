@@ -11,6 +11,8 @@ import numpy as np
 TUBE = {"top": 0.12, "blend": 0.1, "step": 0.008, "angles": 128, "flare": 0.004, "flareHeight": 0.06, "smoothAround": 8, "smoothAlong": 60}
 # A hanging profile stays at most this far inside its unsmoothed form (m), lifted back in this many rounds (hanging_profile).
 PROFILE_SLACK = 0.002
+# A hanging garment comes back in below a bulge by at most this much per metre of height (the shirt under the shoulder blades and the chest).
+HANG_TAPER = 0.12
 PROFILE_LIFT = 30
 
 
@@ -138,7 +140,8 @@ def boundary_vertices(count, faces):
 def relax_on_profile(pts, faces, profile, passes=160):
     """Even out the points that onto_profile squeezed together (the walls of hollows land on a short arc of the profile, their triangles
     give creases in the light): move them in their horizontal plane towards the mean of their neighbours, keep the height, put them back onto
-    the profile. Points the profile does not hold (above its blend) stay."""
+    the profile. Points the profile does not hold (above its blend) stay; where it blends in, a point goes only its share of the way (each
+    pass pulls it further, so the blend would end in a ledge as wide as the whole distance)."""
     zs, _, _, blend = profile
     a, b = neighbours(len(pts), faces)
     degree = np.maximum(np.bincount(a, minlength=len(pts)), 1).astype(float)
@@ -154,11 +157,13 @@ def relax_on_profile(pts, faces, profile, passes=160):
         p[:, :2] += (0.5 * w)[:, None] * (mean[:, :2] - p[:, :2])
         p[:, 2] += 0.5 * wz * (mean[:, 2] - p[:, 2])
         p = onto_profile(p, profile)
-    return p
+    return pts + w[:, None] * (p - pts)
 
 
 def hanging_profile(pos, tri, keep, top, bottom, pad, hang=True, flare=True):
-    """Radius table of a hanging garment from `top` down to `bottom`: convex hull of each slice, falling straight down from bulges, smoothed;
+    """Radius table of a hanging garment from `top` down to `bottom`: convex hull of each slice, smoothed; with
+    `hang` it falls from bulges and comes back in by HANG_TAPER at most, around one upright axis (radii around an axis that follows the
+    slices added its way to the hips to the bulge of the shoulders: the shirt stood off the back by 10 cm at the hem);
     blend 0 at the top (the garment follows the body there) and 1 from TUBE['blend'] below it."""
     zs = np.append(np.arange(top, bottom - 1e-6, -TUBE["step"]), bottom - 0.01)
     angles = np.linspace(0.0, 2 * np.pi, TUBE["angles"], endpoint=False)
@@ -181,9 +186,16 @@ def hanging_profile(pos, tri, keep, top, bottom, pad, hang=True, flare=True):
             j = min(known, key=lambda k: abs(k - i))
             centres[i], hull[i] = centres[j], hull[j]
     centres = np.array(centres)
+    if hang:
+        centres[:] = centres.mean(axis=0)
+        for i, z in enumerate(zs):
+            hp = convex_hull(slice_segments(pos, tri_k, z).reshape(-1, 2))
+            hull[i] = ray_radius(centres[i], angles, np.stack([hp, np.roll(hp, -1, axis=0)], axis=1)) if len(hp) >= 3 else hull[i - 1]
+        for i in range(1, len(zs)):
+            hull[i] = np.maximum(hull[i], hull[i - 1] - HANG_TAPER * (zs[i - 1] - zs[i]))
     for _ in range(TUBE["smoothAlong"]):
         centres[1:-1] = 0.25 * centres[:-2] + 0.5 * centres[1:-1] + 0.25 * centres[2:]
-    radius = (np.maximum.accumulate(np.array(hull), axis=0) if hang else np.array(hull)) + pad   # hang: falls straight down from bulges
+    radius = np.array(hull) + pad
     floor = radius - PROFILE_SLACK
     for _ in range(TUBE["smoothAround"]):
         radius = 0.25 * np.roll(radius, 1, axis=1) + 0.5 * radius + 0.25 * np.roll(radius, -1, axis=1)
