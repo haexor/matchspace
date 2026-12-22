@@ -129,6 +129,29 @@ if __name__ == "__main__":
     unittest.main()
 
 
+class JoinKeeperTest(unittest.TestCase):
+    """A dive ends the goalkeeper's track; the next piece of unknown colour close by continues it."""
+    def track(self, first, last, x, colour=-1):
+        return {"colour": colour, "frames": {f: np.array([x, 0.0, colour]) for f in range(first, last + 1)}}
+
+    def test_short_piece_after_the_dive_continues_the_keeper(self):
+        out = own_scene.join_keeper([self.track(0, 166, 47.0), self.track(173, 268, 48.0)], 25)
+        self.assertEqual(len(out), 1)
+        self.assertEqual((min(out[0]["frames"]), max(out[0]["frames"])), (0, 268))
+
+    def test_piece_before_the_keeper_is_joined_too(self):
+        self.assertEqual(len(own_scene.join_keeper([self.track(0, 40, 47.0), self.track(50, 250, 47.5)], 25)), 1)
+
+    def test_someone_else_stays_separate(self):
+        keeper = self.track(0, 166, 47.0)
+        for other in (self.track(173, 268, 30.0), self.track(100, 268, 47.0), self.track(173, 268, 47.0, colour=0),
+                      self.track(260, 330, 47.0)):          # out of reach, at the same time, a team's shirt, too late
+            self.assertEqual(len(own_scene.join_keeper([keeper, other], 25)), 2)
+
+    def test_two_short_pieces_make_no_goalkeeper(self):
+        self.assertEqual(len(own_scene.join_keeper([self.track(0, 60, 47.0), self.track(65, 120, 47.0)], 25)), 2)
+
+
 class IdentityFileTest(unittest.TestCase):
     """{det}.identity.json: which detection belongs to which player (specs/003-own-reference/data-model.md)."""
 

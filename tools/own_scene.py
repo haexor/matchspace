@@ -107,6 +107,29 @@ def majority_colour(frames: dict) -> int:
     return top
 
 
+def join_keeper(tracks: list[dict], fps: float) -> list[dict]:
+    """Continues a goalkeeper's track across a gap (a dive ends it, tools/track_players.stitch joins no tracks of unknown colour).
+    Only a track that is long enough for a goalkeeper on its own takes in others of unknown colour, and only those that begin after it
+    ends (or end before it begins) within reach; the nearest in time first. Returns the remaining tracks."""
+    tracks = list(tracks)
+
+    def gap(a, b):
+        """Frames from the end of a to the start of b when the same person can have done it, else None."""
+        fa, fb = max(a["frames"]), min(b["frames"])
+        if not 0 < fb - fa <= track_players.STITCH_GAP * fps:
+            return None
+        dist = math.dist(a["frames"][fa][:2], b["frames"][fb][:2])
+        return fb - fa if dist <= track_players.STITCH_SPEED * (fb - fa) / fps + 1.0 else None
+    for keeper in [t for t in tracks if t["colour"] < 0 and (max(t["frames"]) - min(t["frames"])) / fps >= KEEPER_MIN]:
+        while any(t is keeper for t in tracks):
+            near = [(g, k) for k, t in enumerate(tracks) if t is not keeper and t["colour"] < 0
+                    for g in (gap(keeper, t), gap(t, keeper)) if g is not None]
+            if not near:
+                break
+            keeper["frames"] = dict(sorted({**keeper["frames"], **tracks.pop(min(near)[1])["frames"]}.items()))
+    return tracks
+
+
 def own_identities(det, cam, n, video):
     """Own tracking instead of Veo (tools/track_players.py): tracks on the pitch with team and name.
 
@@ -123,9 +146,10 @@ def own_identities(det, cam, n, video):
     if "colourClusters" in det:
         # clustered shirt colours (feature 032): a bib is a cluster of its own, and the hue check would take the shading of a kit for one;
         # a track of mostly unknown colour is a goalkeeper candidate even when a few of its boxes look like a team
-        team = [True] * len(result)
         for tr in result:
             tr["colour"] = majority_colour(tr["frames"])
+        result = join_keeper(result, fps)
+        team = [True] * len(result)
     else:
         team = track_players.split_bibs(result, track_players.track_hues(video, result, cam=cam), fps)   # bibs of the substitutes do not count
     for tr in (t for t, ok in zip(result, team) if ok):

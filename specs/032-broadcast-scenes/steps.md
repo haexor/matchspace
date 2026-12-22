@@ -104,3 +104,10 @@ the colour for which the sure hits collect more confidence); the panorama keeps 
 | broadcast-atm-bet-262 | yellow | 10 % | 56 % |
 
 At five spots read by eye from the video the new track lies within a few pixels of the ball.
+
+### Goalkeeper lost after a dive
+
+In broadcast-rma-ala-229 the goalkeeper's track ended at his dive (frame 166); the next piece began 7 frames later, 1 m away, but was
+dropped: tracks of unknown colour are never stitched, and on its own it is shorter than the 5 s a goalkeeper needs. The figure lay
+on the ground until the end while the real goalkeeper stood up. `own_scene.join_keeper` now continues a goalkeeper across such a gap
+(clustered colours only, same reach limits as `stitch`). His track covers frames 0 to 268; the other two scenes keep their players.
