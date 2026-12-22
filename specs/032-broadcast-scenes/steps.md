@@ -89,3 +89,18 @@ Data stays local (`data/work/broadcast/<m>/closeups.json`, crops in `closeups-cr
   mixed colour cluster in 55 % of its boxes and the track had become a goalkeeper of the other team; a track whose boxes show one team's
   colour at least 25 % of the time now keeps that team (the real goalkeepers show it at most 1 %). Real–Alavés after the fix: 12 + 13
   players, 1 goalkeeper, 1 referee; the player now links to his close-ups by number.
+
+### Yellow match ball (found in the viewer check of the second and third scene)
+
+The viewer showed the ball at the far touchline or at the goalkeeper while a player dribbled it elsewhere. Cause: `veo_ball.py`
+dropped every hit that is not white, and two of the three matches use a yellow ball. The detector had found it all along
+(confidence 0.5 to 0.8 at most checked spots). A broadcast clip now tells its ball colour itself (`ball_look.ball_colour`:
+the colour for which the sure hits collect more confidence); the panorama keeps the white check.
+
+| Scene | Ball colour | Frames with a ball before | after |
+|---|---|---|---|
+| broadcast-den-nor-51 | white | 18 % | 18 % |
+| broadcast-rma-ala-229 | yellow | 14 % | 68 % |
+| broadcast-atm-bet-262 | yellow | 10 % | 56 % |
+
+At five spots read by eye from the video the new track lies within a few pixels of the ball.

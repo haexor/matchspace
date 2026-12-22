@@ -78,11 +78,13 @@ def detect(video, cam=None):
 
 
 def annotate_white(video, cands, cam=None):
-    """Attaches the white share (tools/ball_look.py) to every candidate [lens, u, v, confidence] and reads the video once for it.
+    """Attaches the white share (tools/ball_look.py) to every candidate [lens, u, v, confidence] and reads the video once for it;
+    in a broadcast clip the yellow share follows it, because the ball may be yellow there.
     Raises OSError if the video ends before the last frame: a result with missing frames must never be taken for a complete one."""
-    if all(len(c) >= 5 for cs in cands for c in cs):
-        return cands
     cam = cam or {}
+    shares = [ball_look.white_share] + ([ball_look.yellow_share] if frame_camera.is_broadcast(cam) else [])
+    if all(len(c) >= 4 + len(shares) for cs in cands for c in cs):
+        return cands
     cap = video_io.open_video(video)
     out = []
     for cs in cands:
@@ -91,7 +93,7 @@ def annotate_white(video, cands, cam=None):
             raise OSError(f"Video ends after {len(out)} of {len(cands)} frames: {video} is cut off or damaged; "
                           "the white share cannot be read for all candidates")
         views = [v for _, v in frame_camera.views(cam, image)]
-        out.append([[li, u, v, conf, ball_look.white_share(views[int(li)], u, v)] for li, u, v, conf, *_ in cs])
+        out.append([[li, u, v, conf, *(s(views[int(li)], u, v) for s in shares)] for li, u, v, conf, *_ in cs])
     return out
 
 
@@ -132,7 +134,7 @@ def lens_cutter(video, cam=None):
     return cut
 
 
-def crop_detector():
+def crop_detector(colour="white"):
     """detect_crops for ball_gapfill.fill: ball candidates in crops, low threshold."""
     from ultralytics import YOLO
     model = YOLO("models/yolo11m.pt")
@@ -143,7 +145,7 @@ def crop_detector():
             res = model.predict(crops[k:k + 32], classes=[BALL_CLASS], conf=ball_gapfill.CONF, imgsz=288, verbose=False)
             for img, r in zip(crops[k:k + 32], res):   # only what looks like a ball (white), not a marker or hand
                 hits.append([(cu, cv, b[4]) for b in r.boxes.data.tolist() for cu, cv in [((b[0] + b[2]) / 2, (b[1] + b[3]) / 2)]
-                             if ball_look.white_share(img, cu, cv) >= ball_look.MIN_WHITE])
+                             if ball_look.SHARES[colour](img, cu, cv) >= ball_look.MIN_WHITE])
         return hits
     return run
 
@@ -309,16 +311,19 @@ def main(video, det_path, camera_path, base_dir=None, start=None):
     if cands is None:
         print("Searching for the ball in every frame ...", flush=True)
         cands = detect(video, cam)
-    if not all(len(c) >= 5 for cs in cands for c in cs):
+    broadcast = frame_camera.is_broadcast(cam)
+    if not all(len(c) >= (6 if broadcast else 5) for cs in cands for c in cs):
         cands = annotate_white(video, cands, cam)
         write_cache(cache, cands)
     n = len(cands)
-    broadcast = frame_camera.is_broadcast(cam)
+    colour = ball_look.ball_colour(cands) if broadcast else "white"
+    if broadcast:
+        print(f"Ball colour of this clip: {colour}")
     lenses = frame_camera.lens_names(cam)
 
     def ground_of(f, c):
         return veo_camera.to_ground(frame_camera.at(cam, f), lenses[int(c[0])], [[c[1], c[2]]], RADIUS)[0][0]
-    cands = [[c for c in cs if c[4] >= ball_look.MIN_WHITE] for cs in cands]   # false hits that do not look like a ball
+    cands = [[c for c in cs if c[5 if colour == "yellow" else 4] >= ball_look.MIN_WHITE] for cs in cands]   # false hits that do not look like a ball
     graphics = overlay_mask.load(f"{det_path}.overlay.png")   # a broadcast clip: no ball on the score bug or the logo
     if graphics is not None:
         cands = [[c for c in cs if not overlay_mask.inside(graphics, [c[1:3]])[0]] for cs in cands]
@@ -365,7 +370,7 @@ def main(video, det_path, camera_path, base_dir=None, start=None):
     local = 0
     if video is not None:   # local follow-up search in the gaps (own measurements only)
         avoid = [(g[0], g[1], g[2]) for g in static_groups(dropped) if len(g[3]) >= REST_HITS]   # fixed spots: spare ball, marker
-        added = ball_gapfill.fill(lens_cutter(video, cam), crop_detector(), pix, width=cam["lensSize"][0], height=cam["lensSize"][1], avoid=avoid)
+        added = ball_gapfill.fill(lens_cutter(video, cam), crop_detector(colour), pix, width=cam["lensSize"][0], height=cam["lensSize"][1], avoid=avoid)
         for f in np.flatnonzero(added):
             p, _ = veo_camera.to_ground(frame_camera.at(cam, f), lenses[int(pix[f, 0])], [[pix[f, 1], pix[f, 2]]], RADIUS)
             if not np.isnan(p[0, 0]) and abs(p[0, 0]) < L / 2 + 2 and abs(p[0, 1]) < W / 2 + 2:
