@@ -228,16 +228,34 @@ class SceneTest(unittest.TestCase):
                 np.fromfile(folder / name, "<i2")[:size].tofile(folder / name)
             self.assertEqual(ps.space_players(folder)["insideAfter"], 0)
 
-    def test_contacts_and_quality_of_a_finished_scene_follow_the_moved_paths(self):
-        quality = {"leadHeightPx": 100.0, "minPx": 80.0, "near": True, "ballJumps": 3, "ok": False}
+    def test_contacts_of_a_finished_scene_follow_the_moved_paths(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)
             # the ball is just out of reach of b, who gives way towards it
-            self.scene(folder, ball=(0, 160), ballContacts=[{"frame": 60, "player": None}], quality=quality)
+            self.scene(folder, ball=(0, 160), ballContacts=[{"frame": 60, "player": None}])
             ps.space_players(folder)
+            self.assertEqual(json.loads((folder / "meta.json").read_text())["ballContacts"], [{"frame": 60, "player": "b"}])
+
+    def test_what_the_move_did_not_change_keeps_its_stored_value(self):
+        quality = {"leadHeightPx": 100.0, "minPx": 80.0, "near": True, "ballJumps": 0, "ok": True}
+        contacts = [{"frame": 60, "player": None}]                     # b is the nearest before and after: the stored value has another reason
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            self.scene(folder, ball=(0, 100), ballContacts=contacts, quality=quality)
+            raw = np.fromfile(folder / "tracks.bin", "<i2").reshape(T, 3, 3)
+            raw[100:, 2, 0] = 2000                                      # a jump the stored paths have anyway
+            raw.tofile(folder / "tracks.bin")
+            self.assertGreater(ps.space_players(folder)["largestShift"], 0)
             meta = json.loads((folder / "meta.json").read_text())
-            self.assertEqual(meta["ballContacts"], [{"frame": 60, "player": "b"}])
-            self.assertEqual(meta["quality"], {**quality, "ballJumps": 0, "ok": True})
+            self.assertEqual((meta["ballContacts"], meta["quality"]), (contacts, quality))
+
+    def test_a_ball_jump_caused_by_the_move_is_counted(self):
+        meta = {"fps": 25, "entities": [{"id": "ball", "kind": "ball"}], "quality": {"near": True, "ballJumps": 0, "ok": True}}
+        before = np.zeros((4, 1, 2))
+        after = before.copy()
+        after[2:] = 3
+        ps.refresh_derived(meta, before, after)
+        self.assertEqual(meta["quality"], {"near": True, "ballJumps": 1, "ok": False})
 
     def test_a_ball_at_the_end_of_the_value_range_does_not_wrap_around(self):
         with tempfile.TemporaryDirectory() as tmp:
