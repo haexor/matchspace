@@ -12,7 +12,7 @@ the gap closing keeps (scene_fill.MIN_SHARE of the scene): it was removed as noi
 claims, or a longer scene track without partner, is a Mismatch: the rebuild is then another scene.
 
 Rewritten in the build folder: tracks.bin, poses/*.bin, motion/raw.npz (its `ids`), and in meta.json the entities, `filled` and the
-`bodyCollision` report. Used by tools/motion_update.py --match-tracks. Tests: tests/test_entity_align.py.
+`bodyCollision` and `spacing` reports. Used by tools/motion_update.py --match-tracks. Tests: tests/test_entity_align.py.
 """
 import json
 from pathlib import Path
@@ -127,6 +127,8 @@ def apply(build: Path, scene_meta: dict, new_meta: dict, partner: list) -> dict:
         if isinstance(stage, dict):
             for player in stage.get("players", []):
                 player["id"] = rename.get(player["id"], player["id"])
+    if "pairs" in meta.get("spacing", {}):
+        meta["spacing"]["pairs"] = [[rename.get(a, a), rename.get(b, b), *span] for a, b, *span in meta["spacing"]["pairs"]]
     atomic_write.write_json(build / "meta.json", meta, trailing_newline=True, indent=2, ensure_ascii=False)
     return meta
 

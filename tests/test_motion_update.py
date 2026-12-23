@@ -136,6 +136,7 @@ class BodyCollisionTest(unittest.TestCase):
         builder(tag="new")(out)
         meta = json.loads((Path(out) / "meta.json").read_text())
         meta["bodyCollision"] = {"after": {"overlapping": 0}}
+        meta["spacing"] = {"insideBefore": 7}
         (Path(out) / "meta.json").write_text(json.dumps(meta))
 
     def test_the_build_report_is_taken_and_players_with_a_figure_are_corrected_with_it(self):
@@ -147,6 +148,12 @@ class BodyCollisionTest(unittest.TestCase):
             mu.update(self.scene, self.build_with_report, version="abc")
         step.assert_called_once_with(self.scene, {"own-1"})
         self.assertEqual(json.loads((self.scene / "meta.json").read_text())["bodyCollision"], {"after": {"overlapping": 0}})
+
+    def test_the_spacing_report_belongs_to_the_paths(self):
+        mu.update(self.scene, self.build_with_report, version="abc")
+        self.assertEqual(json.loads((self.scene / "meta.json").read_text())["spacing"], {"insideBefore": 7})
+        mu.update(self.scene, builder(tag="new"), version="abd")
+        self.assertNotIn("spacing", json.loads((self.scene / "meta.json").read_text()))
 
     def test_without_figures_the_build_correction_is_enough(self):
         with mock.patch.object(mu.body_collision, "correct_step") as step:
