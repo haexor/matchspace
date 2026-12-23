@@ -303,9 +303,9 @@ def ball_shift(xy, ball, shift, holder):
     return (weight[..., None] * shift).sum(axis=1)
 
 
-def refresh_derived(meta, xy):
-    """Bring what an already finished scene derived from its paths up to the moved ones (xy: (T, E, 2)): who touched the ball, and whether it jumps.
-    The height of the lead player in the image needs the camera and stays: a few decimetres hardly change it."""
+def refresh_derived(meta, before, after):
+    """Bring what an already finished scene derived from its paths up to the moved ones (before, after: (T, E, 2)): who touched the ball, and whether
+    it jumps. Only what the move changed is touched: the stored values were computed from unrounded paths and may differ from the stored ones. The height of the lead player in the image needs the camera and stays: a few decimetres hardly change it."""
     kinds = [e["kind"] for e in meta["entities"]]
     if "ball" not in kinds or not any(k in meta for k in ("events", "ballContacts", "quality")):
         return
@@ -314,10 +314,14 @@ def refresh_derived(meta, xy):
     ball = kinds.index("ball")
     for field, limit in (("events", scene_output.THROW_REACH), ("ballContacts", scene_output.CONTACT_REACH)):
         for item in meta.get(field, []):
-            item["player"] = scene_output.nearest_player(xy, meta["entities"], ball, item["frame"], limit)
+            was, now = (scene_output.nearest_player(xy, meta["entities"], ball, item["frame"], limit) for xy in (before, after))
+            if was != now:
+                item["player"] = now
     if "quality" in meta:
-        jumps = scene_quality.ball_jumps(xy, ball, float(meta["fps"]))
-        meta["quality"].update(ballJumps=jumps, ok=bool(meta["quality"]["near"] and jumps == 0))
+        was, now = (scene_quality.ball_jumps(xy, ball, float(meta["fps"])) for xy in (before, after))
+        if was != now:
+            jumps = max(0, meta["quality"]["ballJumps"] + now - was)
+            meta["quality"].update(ballJumps=jumps, ok=bool(meta["quality"]["near"] and jumps == 0))
 
 
 def space_players(scene, check=False, held=None):
@@ -367,7 +371,7 @@ def space_players(scene, check=False, held=None):
                       pairs=[[names[a], names[b], f, t] for a, b, f, t in moved[:200]])
         atomic_write.write_bytes(scene / meta["tracks"]["file"], raw.astype("<i2").tobytes())
         meta["spacing"] = report
-        refresh_derived(meta, final)
+        refresh_derived(meta, paths[:, :, :2], final)
         atomic_write.write_json(scene / "meta.json", meta, trailing_newline=True, indent=2, ensure_ascii=False)
     return report
 
