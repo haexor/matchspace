@@ -11,7 +11,8 @@ It runs at the end of tools/synth_poses.py (whole matches) and tools/veo_scene.p
     .venv/bin/python tools/player_spacing.py SCENE_DIR [--check]
 
 --check only measures. meta.json gets `spacing` (what was found and moved). A second run changes nothing more than rounding.
-A near ball moves along with the player. Tests: tests/test_player_spacing.py.
+A held ball moves along with its holder, another one with the nearest player. In a scene that already has events and quality, who touched the ball
+and the ball jumps are determined again from the moved paths. Tests: tests/test_player_spacing.py.
 """
 import argparse
 import json
@@ -21,7 +22,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
-from scipy.ndimage import gaussian_filter1d, maximum_filter1d
+from scipy.ndimage import gaussian_filter1d, grey_dilation, maximum_filter1d
 
 sys.path.insert(0, str(Path(__file__).parent))
 import atomic_write  # noqa: E402
@@ -36,8 +37,7 @@ SOLID = (("head", "head", .10), ("pelvis", "neck", .12), ("lShoulder", "rShoulde
 _A, _B, _R = (np.array(c) for c in zip(*[(I[a], I[b], r) for a, b, r in SOLID]))
 _SUM = _R[:, None] + _R[None]
 TOUCH = 0.01        # m: overlap that counts as touching (soft cloth and flesh)
-REACH = 1.0         # m between pelvises: beyond it no solid parts meet in an upright pose, and nobody is moved further apart than this
-STEPS = 10          # distances tried between 0 and REACH
+STEPS = 10          # distances tried between 0 and the reach of the two poses
 MARGIN = 25         # frames before and after a contact in which the players give way
 SIGMA = 4.0         # frames (Gaussian) of the soft path
 SPARE = 0.02        # m: added to the needed distance, used up by the last smoothing
@@ -47,6 +47,8 @@ ITERATIONS = 60
 SLAB = 1500         # frames: a longer match is split at calm moments into parts of about this length
 WORKERS = 6
 BALL_NEAR = (0.6, 1.2)   # m: up to the first distance the ball moves along fully, beyond the second not at all
+BALL_CHANGE = 0.1        # m: difference in distance over which the ball changes from one player to another
+RAW_MAX = 32767     # largest stored int16 value (the smallest one marks a missing position)
 
 
 def clearance(ja, jb, offset):
@@ -57,20 +59,38 @@ def clearance(ja, jb, offset):
     return (dist - _SUM).min(axis=(1, 2))
 
 
+def reach(joints):
+    """How far (m, horizontally) the solid parts of poses (n, 20, 3) reach from the player's place: two players further apart than the sum of
+    their reaches cannot touch, whether they stand or lie."""
+    size = np.linalg.norm(joints[..., :2], axis=-1)
+    return (np.maximum(size[:, _A], size[:, _B]) + _R).max(axis=1)
+
+
+def reaches(joints, present):
+    """reach() of every player in every frame (T, P); 0 where he is missing."""
+    out = np.zeros(present.shape)
+    for player in range(present.shape[1]):
+        frames = np.flatnonzero(present[:, player])
+        for part in np.array_split(frames, len(frames) // 4000 + 1) if len(frames) else []:
+            out[part, player] = reach(joints(part, player))
+    return out
+
+
 def needed(ja, jb, way):
     """Distance (m) of the pelvises along the unit directions way (n, 2) from which on the solid parts no longer overlap."""
     n = len(way)
-    tries = np.linspace(0, REACH, STEPS + 1)
-    inside = np.stack([clearance(ja, jb, way * r) < -TOUCH for r in tries], axis=1)
+    tries = (reach(ja) + reach(jb))[:, None] * np.linspace(0, 1, STEPS + 1)
+    inside = np.stack([clearance(ja, jb, way * tries[:, k, None]) < -TOUCH for k in range(STEPS + 1)], axis=1)
     last = np.where(inside.any(axis=1), STEPS - np.argmax(inside[:, ::-1], axis=1), -1)
-    low, high = tries[np.maximum(last, 0)], tries[np.minimum(last + 1, STEPS)]
+    rows = np.arange(n)
+    low, high = tries[rows, np.maximum(last, 0)], tries[rows, np.minimum(last + 1, STEPS)]
     low = np.where(last < 0, 0.0, low)
     high = np.where(last < 0, 0.0, high)
     for _ in range(4):
         mid = (low + high) / 2
         hit = clearance(ja, jb, way * mid[:, None]) < -TOUCH
         low, high = np.where(hit, mid, low), np.where(hit, high, mid)
-    return high if n else np.zeros(0)
+    return high
 
 
 def runs(mask, gap, away):
@@ -105,7 +125,7 @@ def soft_path(d, ja, jb, first, last):
     need_side = needed(ja, jb, np.broadcast_to(side, d.shape))
     along = d @ side
     start = np.maximum(need_side - np.maximum(along, 0.0), 0.0).max() if last > first else 0.0
-    offset = window[:, None] * side * min(start, REACH)
+    offset = window[:, None] * side * start
     # Pull the detour tight: smooth it, shorten it, and push it out of the other body again
     radius = None
     for k in range(ITERATIONS):
@@ -131,11 +151,13 @@ def ease(shift, present, frame, step, value):
         shift[f] += value * (0.5 + 0.5 * np.cos(np.pi * (k + 1) / (MARGIN + 1)))
 
 
-def separate(xy, joints, present):
+def separate(xy, joints, present, extent=None):
     """Shift of every player (T, P, 2) that takes the players out of each other, and the pairs moved [(a, b, from, to)].
 
-    xy: (T, P, 2) paths; joints: function (frames, player) -> (n, 20, 3) relative to the path; present: (T, P)."""
+    xy: (T, P, 2) paths; joints: function (frames, player) -> (n, 20, 3) relative to the path; present: (T, P);
+    extent: reaches() of the players where it is already known."""
     T, P = xy.shape[:2]
+    extent = reaches(joints, present) if extent is None else extent
     shift = np.zeros((T, P, 2))
     moved = []
     where = np.where(present[..., None], xy, np.nan)
@@ -145,8 +167,7 @@ def separate(xy, joints, present):
         active, touched = [], np.zeros((T, P), bool)
         for a, b in pairs:
             d = where[:, b] + shift[:, b] - where[:, a] - shift[:, a]
-            near = np.flatnonzero(np.nan_to_num(np.linalg.norm(d, axis=1), nan=np.inf) < REACH) if turn == 0 else np.flatnonzero(
-                (fresh[:, a] | fresh[:, b]) & (np.nan_to_num(np.linalg.norm(d, axis=1), nan=np.inf) < REACH))
+            near = np.flatnonzero((fresh[:, a] | fresh[:, b]) & (np.nan_to_num(np.linalg.norm(d, axis=1), nan=np.inf) < extent[:, a] + extent[:, b]))
             if not len(near):
                 continue
             hit = np.zeros(T, bool)
@@ -176,14 +197,14 @@ def separate(xy, joints, present):
     return shift, moved
 
 
-def calm_cuts(xy, present, length):
-    """Frames at which a match can be split: about every `length` frames, where nobody has been within REACH of anybody for a while."""
+def calm_cuts(xy, present, extent, length):
+    """Frames at which a match can be split: about every `length` frames, where nobody has been within reach of anybody for a while."""
     T, P = xy.shape[:2]
     where = np.where(present[..., None], xy, np.nan)
     close = np.zeros(T, bool)
     for a in range(P - 1):
         gap = np.linalg.norm(where[:, a + 1:] - where[:, a, None], axis=2)
-        close |= (np.nan_to_num(gap, nan=np.inf) < REACH / 2).any(axis=1)      # solid parts of upright players meet below this
+        close |= (np.nan_to_num(gap, nan=np.inf) < extent[:, a + 1:] + extent[:, a, None]).any(axis=1)
     free = np.flatnonzero(~maximum_filter1d(close, 4 * MARGIN + 1, mode="nearest"))
     cuts = [0]
     for f in free:
@@ -197,17 +218,18 @@ _JOB = {}
 
 def _slab(span):
     a, b = span
-    xy, joints, present = _JOB["data"]
-    shift, moved = separate(xy[a:b], lambda frames, player: joints(np.asarray(frames) + a, player), present[a:b])
+    xy, joints, present, extent = _JOB["data"]
+    shift, moved = separate(xy[a:b], lambda frames, player: joints(np.asarray(frames) + a, player), present[a:b], extent[a:b])
     return shift, [(p, q, f + a, t + a) for p, q, f, t in moved]
 
 
-def separate_all(xy, joints, present):
+def separate_all(xy, joints, present, extent=None):
     """separate() for any length: a whole match is split at calm moments and worked on in parallel."""
-    cuts = calm_cuts(xy, present, SLAB) if len(xy) > 2 * SLAB else [0, len(xy)]
+    extent = reaches(joints, present) if extent is None else extent
+    cuts = calm_cuts(xy, present, extent, SLAB) if len(xy) > 2 * SLAB else [0, len(xy)]
     if len(cuts) == 2 or "fork" not in multiprocessing.get_all_start_methods():
-        return separate(xy, joints, present)
-    _JOB["data"] = (xy, joints, present)
+        return separate(xy, joints, present, extent)
+    _JOB["data"] = (xy, joints, present, extent)
     try:
         with multiprocessing.get_context("fork").Pool(min(WORKERS, os.cpu_count() or 1)) as pool:
             parts = pool.map(_slab, list(zip(cuts[:-1], cuts[1:])), chunksize=1)
@@ -246,15 +268,16 @@ class Poses:
         return out
 
 
-def count(xy, joints, present):
+def count(xy, joints, present, extent=None):
     """(player pairs x frames inside each other, deepest overlap in m)."""
     T, P = xy.shape[:2]
+    extent = reaches(joints, present) if extent is None else extent
     where = np.where(present[..., None], xy, np.nan)
     total, deepest = 0, 0.0
     for a in range(P):
         for b in range(a + 1, P):
             d = where[:, b] - where[:, a]
-            near = np.flatnonzero(np.nan_to_num(np.linalg.norm(d, axis=1), nan=np.inf) < REACH)
+            near = np.flatnonzero(np.nan_to_num(np.linalg.norm(d, axis=1), nan=np.inf) < extent[:, a] + extent[:, b])
             for part in np.array_split(near, len(near) // 4000 + 1) if len(near) else []:
                 gap = clearance(joints(part, a), joints(part, b), d[part])
                 total += int((gap < -2 * TOUCH).sum())
@@ -262,8 +285,44 @@ def count(xy, joints, present):
     return total, deepest
 
 
-def space_players(scene, check=False):
-    """Take the players of a finished scene out of each other (in place). Returns the report, None without poses."""
+def ball_shift(xy, ball, shift, holder):
+    """How far (T, 2) the ball moves along with the players: a held ball (holder (T, P): 1 in the frames in which the player has it in his hands)
+    with its holder, otherwise with the nearest player. Between two players at nearly the same distance it changes over gradually, so it does not jump."""
+    far = np.nan_to_num(np.linalg.norm(xy - ball[:, None], axis=2), nan=np.inf)
+    nearest = far.min(axis=1, keepdims=True)
+    weight = np.exp(-np.where(np.isfinite(far), far - np.where(np.isfinite(nearest), nearest, 0), np.inf) / BALL_CHANGE)
+    weight /= np.maximum(weight.sum(axis=1, keepdims=True), 1)
+    weight *= np.clip((BALL_NEAR[1] - nearest) / (BALL_NEAR[1] - BALL_NEAR[0]), 0, 1)
+    weight = gaussian_filter1d(weight, SIGMA, axis=0, mode="nearest")       # a ball that flies past is not pushed aside at once
+    # the grip fades in before the run and out after it
+    steps = np.abs(np.arange(-MARGIN, MARGIN + 1))
+    grip = np.stack([grey_dilation(h, structure=-steps / (MARGIN + 1), mode="nearest") for h in holder.T], axis=1).clip(0, 1)
+    grip /= np.maximum(grip.sum(axis=1, keepdims=True), 1)
+    weight = grip + (1 - grip.sum(axis=1, keepdims=True)) * weight
+    return (weight[..., None] * shift).sum(axis=1)
+
+
+def refresh_derived(meta, xy):
+    """Bring what an already finished scene derived from its paths up to the moved ones (xy: (T, E, 2)): who touched the ball, and whether it jumps.
+    The height of the lead player in the image needs the camera and stays: a few decimetres hardly change it."""
+    kinds = [e["kind"] for e in meta["entities"]]
+    if "ball" not in kinds or not any(k in meta for k in ("events", "ballContacts", "quality")):
+        return
+    import scene_output        # imports this module
+    import scene_quality
+    ball = kinds.index("ball")
+    for field, limit in (("events", scene_output.THROW_REACH), ("ballContacts", scene_output.CONTACT_REACH)):
+        for item in meta.get(field, []):
+            item["player"] = scene_output.nearest_player(xy, meta["entities"], ball, item["frame"], limit)
+    if "quality" in meta:
+        jumps = scene_quality.ball_jumps(xy, ball, float(meta["fps"]))
+        meta["quality"].update(ballJumps=jumps, ok=bool(meta["quality"]["near"] and jumps == 0))
+
+
+def space_players(scene, check=False, held=None):
+    """Take the players of a finished scene out of each other (in place). Returns the report, None without poses.
+
+    held: runs [{fromFrame, toFrame, player}] in which a player has the ball in his hands; without it those of meta.json (`ballHeld`)."""
     scene = Path(scene)
     meta = json.loads((scene / "meta.json").read_text())
     if not meta.get("poses"):
@@ -275,34 +334,37 @@ def space_players(scene, check=False):
     joints = Poses(scene, meta, len(ids))
     xy = paths[:, ids, :2]
     present = joints.present(len(xy), len(ids)) & np.isfinite(xy[..., 0])
-    before, deep = count(xy, joints, present)
+    extent = reaches(joints, present)
+    before, deep = count(xy, joints, present, extent)
     report = {"insideBefore": before, "deepestBefore": round(deep, 3)}
     if check:
         return report
-    shift, moved = separate_all(xy, joints, present)
+    shift, moved = separate_all(xy, joints, present, extent)
     if moved:
         scale = meta["tracks"]["scale"]
         changed = np.abs(shift).max(axis=2) > scale / 2
-        new = np.where(np.isfinite(xy), np.clip(np.round((np.nan_to_num(xy) + shift) / scale), -32767, 32767), meta["tracks"]["missing"])
+        new = np.where(np.isfinite(xy), np.clip(np.round((np.nan_to_num(xy) + shift) / scale), -RAW_MAX, RAW_MAX), meta["tracks"]["missing"])
         block = raw[:, ids, :2]
         raw = raw.copy()
         raw[:, ids, :2] = np.where(changed[..., None], new, block).astype("<i2")
         ball = next((i for i, e in enumerate(meta["entities"]) if e["kind"] == "ball"), None)
         if ball is not None:                            # the ball at the foot moves along
-            far = np.nan_to_num(np.linalg.norm(xy - paths[:, ball, None, :2], axis=2), nan=np.inf)
-            holder = np.argmin(far, axis=1)
-            t = np.arange(len(xy))
-            weight = np.clip((BALL_NEAR[1] - far[t, holder]) / (BALL_NEAR[1] - BALL_NEAR[0]), 0, 1)
-            along = weight[:, None] * shift[t, holder]
+            holder = np.zeros(xy.shape[:2])
+            for run in meta.get("ballHeld", []) if held is None else held:
+                if run["player"] in names:
+                    holder[run["fromFrame"]:run["toFrame"], names.index(run["player"])] = 1
+            along = ball_shift(xy, paths[:, ball, :2], shift, holder)
             k = np.isfinite(paths[:, ball, 0]) & (np.abs(along).max(axis=1) > scale / 2)
-            raw[k, ball, :2] = np.round((paths[k, ball, :2] + along[k]) / scale).astype("<i2")
-        after, deep = count(track_file.to_metres(raw, meta)[:, ids, :2], joints, present)
+            raw[k, ball, :2] = np.clip(np.round((paths[k, ball, :2] + along[k]) / scale), -RAW_MAX, RAW_MAX).astype("<i2")
+        final = track_file.to_metres(raw, meta)[:, :, :2]
+        after, deep = count(final[:, ids], joints, present, extent)
         size = np.linalg.norm(shift, axis=2)
         report.update(insideAfter=after, deepestAfter=round(deep, 3), contacts=len(moved), largestShift=round(float(size.max()), 3),
                       shiftedFrames=int(changed.any(axis=1).sum()), largestStep=round(float(np.linalg.norm(np.diff(shift, axis=0), axis=2).max()), 3),
                       pairs=[[names[a], names[b], f, t] for a, b, f, t in moved[:200]])
         atomic_write.write_bytes(scene / meta["tracks"]["file"], raw.astype("<i2").tobytes())
         meta["spacing"] = report
+        refresh_derived(meta, final)
         atomic_write.write_json(scene / "meta.json", meta, trailing_newline=True, indent=2, ensure_ascii=False)
     return report
 
