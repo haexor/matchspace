@@ -119,6 +119,8 @@ def main(match_dir, minutes=None):
     }
     atomic_write.write_json(meta_path, meta, trailing_newline=True, indent=2, ensure_ascii=False)
     print(f"{chunks} pose files -> {out_dir}")
+    import player_spacing       # imports JOINTS from here
+    print(player_spacing.line(player_spacing.space_players(match_dir)))
 
 
 if __name__ == "__main__":
