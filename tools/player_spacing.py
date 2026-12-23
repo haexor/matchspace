@@ -294,9 +294,10 @@ def ball_shift(xy, ball, shift, holder):
     weight /= np.maximum(weight.sum(axis=1, keepdims=True), 1)
     weight *= np.clip((BALL_NEAR[1] - nearest) / (BALL_NEAR[1] - BALL_NEAR[0]), 0, 1)
     weight = gaussian_filter1d(weight, SIGMA, axis=0, mode="nearest")       # a ball that flies past is not pushed aside at once
-    # the grip fades in before the run and out after it
+    # the grip fades in before the run and out after it, but never into the run of another holder
     steps = np.abs(np.arange(-MARGIN, MARGIN + 1))
     grip = np.stack([grey_dilation(h, structure=-steps / (MARGIN + 1), mode="nearest") for h in holder.T], axis=1).clip(0, 1)
+    grip = np.where(holder.any(axis=1, keepdims=True), holder, grip)
     grip /= np.maximum(grip.sum(axis=1, keepdims=True), 1)
     weight = grip + (1 - grip.sum(axis=1, keepdims=True)) * weight
     return (weight[..., None] * shift).sum(axis=1)
@@ -353,14 +354,16 @@ def space_players(scene, check=False, held=None):
             for run in meta.get("ballHeld", []) if held is None else held:
                 if run["player"] in names:
                     holder[run["fromFrame"]:run["toFrame"], names.index(run["player"])] = 1
-            along = ball_shift(xy, paths[:, ball, :2], shift, holder)
+            holder[~np.isfinite(xy[..., 0])] = 0                # a removed track holds nothing
+            written = np.where(changed[..., None] & np.isfinite(xy), new * scale - xy, 0.0)
+            along = ball_shift(xy, paths[:, ball, :2], written, holder)
             k = np.isfinite(paths[:, ball, 0]) & (np.abs(along).max(axis=1) > scale / 2)
             raw[k, ball, :2] = np.clip(np.round((paths[k, ball, :2] + along[k]) / scale), -RAW_MAX, RAW_MAX).astype("<i2")
         final = track_file.to_metres(raw, meta)[:, :, :2]
         after, deep = count(final[:, ids], joints, present, extent)
         size = np.linalg.norm(shift, axis=2)
         report.update(insideAfter=after, deepestAfter=round(deep, 3), contacts=len(moved), largestShift=round(float(size.max()), 3),
-                      shiftedFrames=int(changed.any(axis=1).sum()), largestStep=round(float(np.linalg.norm(np.diff(shift, axis=0), axis=2).max()), 3),
+                      shiftedFrames=int(changed.any(axis=1).sum()), largestStep=round(float(np.linalg.norm(np.diff(shift, axis=0), axis=2).max(initial=0)), 3),
                       pairs=[[names[a], names[b], f, t] for a, b, f, t in moved[:200]])
         atomic_write.write_bytes(scene / meta["tracks"]["file"], raw.astype("<i2").tobytes())
         meta["spacing"] = report

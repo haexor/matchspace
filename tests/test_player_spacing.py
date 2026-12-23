@@ -144,6 +144,13 @@ class BallTest(unittest.TestCase):
         self.assertGreater(along[0, 1], 0)                              # free again: with the nearest player
         self.assertLess(float(np.abs(np.diff(along, axis=0)).max()), .04)
 
+    def test_the_ball_stays_with_its_holder_until_the_next_one_takes_it(self):
+        holder = np.zeros((T, 2))
+        holder[:60, 0] = holder[60:, 1] = 1
+        along = ps.ball_shift(self.XY, place(0, 0), self.SHIFT, holder)
+        np.testing.assert_allclose(along[:60], self.SHIFT[:60, 0])
+        np.testing.assert_allclose(along[60:], self.SHIFT[60:, 1])
+
     def test_a_ball_far_from_everybody_stays(self):
         self.assertEqual(float(np.abs(ps.ball_shift(self.XY, place(5, 5), self.SHIFT, np.zeros((T, 2)))).max()), 0)
 
@@ -183,6 +190,43 @@ class SceneTest(unittest.TestCase):
                 ps.space_players(folder, held=held)
                 raw = np.fromfile(folder / "tracks.bin", "<i2").reshape(T, 3, 3)
                 np.testing.assert_allclose(raw[:, 2, :2] - [0, 40], raw[:, 0, :2], atol=1)
+
+    def test_a_removed_player_does_not_hold_the_ball_back(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            self.scene(folder, ball=(0, 40))
+            meta = json.loads((folder / "meta.json").read_text())
+            meta["entities"].insert(2, {"id": "gone", "kind": "player"})
+            (folder / "meta.json").write_text(json.dumps(meta))
+            raw = np.fromfile(folder / "tracks.bin", "<i2").reshape(T, 3, 3)
+            np.insert(raw, 2, -32768, axis=1).tofile(folder / "tracks.bin")
+            poses = np.fromfile(folder / "poses" / "000.bin", "<i2").reshape(T, 2, 20, 3)
+            np.insert(poses, 2, -32768, axis=1).tofile(folder / "poses" / "000.bin")
+            ps.space_players(folder, held=[{"fromFrame": 0, "toFrame": T, "player": "gone"}])
+            self.assertTrue((np.fromfile(folder / "tracks.bin", "<i2").reshape(T, 4, 3)[:, 3, 1] > 40).all())
+
+    def test_a_held_ball_does_not_leave_a_holder_at_the_end_of_the_value_range(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            self.scene(folder)
+            raw = np.fromfile(folder / "tracks.bin", "<i2").reshape(T, 3, 3)
+            raw[:, :, 1] = (32760, 32765, 32700)
+            raw.tofile(folder / "tracks.bin")
+            ps.space_players(folder, held=[{"fromFrame": 0, "toFrame": T, "player": "b"}])
+            after = np.fromfile(folder / "tracks.bin", "<i2").reshape(T, 3, 3)
+            self.assertEqual(int(after[:, 1, 1].max()), 32767)
+            np.testing.assert_array_equal(after[:, 1, 1] - after[:, 2, 1], 65)
+
+    def test_a_scene_of_one_frame_is_corrected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            self.scene(folder)
+            meta = json.loads((folder / "meta.json").read_text())
+            meta["frames"] = 1
+            (folder / "meta.json").write_text(json.dumps(meta))
+            for name, size in (("tracks.bin", 9), ("poses/000.bin", 120)):
+                np.fromfile(folder / name, "<i2")[:size].tofile(folder / name)
+            self.assertEqual(ps.space_players(folder)["insideAfter"], 0)
 
     def test_contacts_and_quality_of_a_finished_scene_follow_the_moved_paths(self):
         quality = {"leadHeightPx": 100.0, "minPx": 80.0, "near": True, "ballJumps": 3, "ok": False}
