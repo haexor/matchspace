@@ -96,9 +96,10 @@ async function build(stage: Stage): Promise<FrameCallback> {
 <template>
   <div class="absolute inset-0">
     <div ref="host" class="absolute inset-0" />
-    <QualityHint :slow="slow" :quality="quality" />
     <PlayHud v-if="figure" class="absolute bottom-3.5 left-3.5 z-10" :name="name" :speed="speed" :stamina="stamina" :ratings="figure.ratings" />
     <div class="pointer-events-none absolute right-3.5 bottom-3.5 z-10 max-w-64 text-right text-xs leading-relaxed text-muted-foreground [&_kbd]:mx-px [&_kbd]:rounded [&_kbd]:border [&_kbd]:bg-muted [&_kbd]:px-1.5 [&_kbd]:text-foreground">
+      <!-- in the flow above the key help, which has the hint's usual corner here -->
+      <QualityHint :slow="slow" :quality="quality" class="static! mb-2" />
       <p>
         <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> {{ t('play.help.run') }} · <kbd>{{ t('common.key.shift') }}</kbd> {{ t('play.help.sprint') }}
       </p>
