@@ -155,7 +155,7 @@ class JoinKeeperTest(unittest.TestCase):
         self.assertEqual(len(own_scene.join_keeper([keeper, coach], 25, (105.0, 68.0))), 2)
 
     def test_the_goalkeeper_in_his_net_still_joins(self):
-        tracks = [self.track(0, 300, 51.0), self.track(305, 400, 53.5)]
+        tracks = [self.track(0, 300, 52.0), self.track(305, 400, 53.0)]   # behind the goal line
         self.assertEqual(len(own_scene.join_keeper(tracks, 25, (105.0, 68.0))), 1)
 
 
