@@ -179,6 +179,33 @@ class SummaryTest(unittest.TestCase):
         self.assertNotIn("image", item["face"])
 
 
+class CarryOverTest(unittest.TestCase):
+    """A new run keeps what the owner confirmed."""
+    @staticmethod
+    def sighting(id_, shot, box=(0, 0, 10, 20)):
+        return {"id": id_, "shot": shot, "frames": [1, 6], "box": list(box)}
+
+    @staticmethod
+    def link(player, ids, confirmed=True):
+        return {"scene": "s", "player": player, "items": ids, "confirmed": confirmed}
+
+    def test_a_confirmed_link_stays_a_proposal_does_not(self):
+        old = {"items": [self.sighting("a", 1), self.sighting("b", 1)],
+               "links": [self.link("own-9", ["a"]), self.link("own-8", ["b"], confirmed=False)]}
+        _, links, lost = C.carry_over(old, [self.sighting("a", 1), self.sighting("b", 1)])
+        self.assertEqual(([x["player"] for x in links], lost), (["own-9"], []))
+
+    def test_a_link_to_a_sighting_that_changed_is_lost_and_named(self):
+        old = {"items": [self.sighting("a", 1)], "links": [self.link("own-9", ["a"])]}
+        _, links, lost = C.carry_over(old, [self.sighting("a", 1, (50, 0, 60, 20))])
+        self.assertEqual((links, [x["player"] for x in lost]), ([], ["own-9"]))
+
+    def test_a_run_over_some_shots_keeps_the_others(self):
+        old = {"items": [self.sighting("a", 1), self.sighting("b", 2)], "links": [self.link("own-9", ["a"])]}
+        items, links, _ = C.carry_over(old, [self.sighting("b", 2)], only={2})
+        self.assertEqual(([i["id"] for i in items], [x["player"] for x in links]), (["a", "b"], ["own-9"]))
+
+
 class ShotChoiceTest(unittest.TestCase):
     def test_only_close_ups_and_replays(self):
         shots = [{"kind": "main"}, {"kind": "closeup"}, {"kind": "replay"}, {"kind": "other"}]

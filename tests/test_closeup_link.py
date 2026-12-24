@@ -82,5 +82,12 @@ class OwnerTest(unittest.TestCase):
             L.set_by_hand(links, "s", "opponent-1001=zz", by_id)
 
 
+class ConfirmedSightingTest(unittest.TestCase):
+    def test_a_confirmed_sighting_is_not_proposed_for_a_second_player(self):
+        old = [{"scene": "s", "player": "own-1001", "items": ["a"], "confirmed": True}]
+        new = [{"scene": "s", "player": "own-9", "items": ["a"], "confirmed": False}]
+        self.assertEqual(L.merge(old, new, "s"), old)
+
+
 if __name__ == "__main__":
     unittest.main()
