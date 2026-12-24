@@ -44,8 +44,3 @@ def save_npz(path, compressed=True, **arrays):
     import numpy as np   # only here, so scripts without numpy can import this module
     path = str(path)
     atomic_write(path if path.endswith(".npz") else path + ".npz", lambda f: (np.savez_compressed if compressed else np.savez)(f, **arrays))
-
-
-def save_npy(path, array):
-    import numpy as np
-    atomic_write(path, lambda f: np.save(f, array))
