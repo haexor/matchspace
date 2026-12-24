@@ -116,7 +116,7 @@ Mobile use and embedding in vereinsfunk (Nuxt 4, mobile) are planned and have no
   (play and pause), arrow keys and frame steps. A page shortcut MUST NOT fire while the focus is in
   a field, select, slider or switch that uses the key itself. [OPEN: the viewer does this through
   `web/app/lib/scene/match-keys.ts`, the review page with its own selector in
-  `web/app/pages/review.vue`; whether both use one helper.]
+  `web/app/lib/review/keys.ts`; whether both use one helper.]
 - **Text**: every user-facing text, including `aria-label` and `title`, goes through i18n
   (`web/i18n/locales/`).
 - **Effects**: every visual effect of the scene is a separate, switchable option (constitution X).

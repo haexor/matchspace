@@ -47,6 +47,11 @@ describe('ignoresKeys', () => {
     expect(ignoresKeys(inside(true))).toBe(true)
   })
 
+  it('counts a switch as such a control (Space turns it)', () => {
+    const element = { closest: (selector: string) => (selector.split(', ').includes('[role=switch]') ? {} : null) } as unknown as EventTarget
+    expect(ignoresKeys(element)).toBe(true)
+  })
+
   it('handles the page, the canvas and nothing', () => {
     expect(ignoresKeys(inside(false))).toBe(false)
     expect(ignoresKeys(null)).toBe(false)

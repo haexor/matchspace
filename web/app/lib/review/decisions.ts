@@ -29,6 +29,10 @@ export function saveNumber(s: Spot, value: number | null | undefined): Decision 
   return unclear()
 }
 
+/** Enter on a number question: the typed number is saved; an empty field (the number field gives null, undefined or NaN) confirms the proposal. */
+export const enterNumber = (s: Spot, typed: number | null | undefined): Decision | null =>
+  typed === null || typed === undefined || Number.isNaN(typed) ? confirmNumber(s) : saveNumber(s, typed)
+
 export const canSwap = (s: Spot): boolean => s.before.length === 2 && !isNumberSpot(s)
 export const swapped = (): Decision => ({ choice: 'swapped', mapping: {}, numbers: {} })
 

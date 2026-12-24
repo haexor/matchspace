@@ -49,8 +49,7 @@ defineExpose({
   /** Enter: a typed number is saved, else the proposal is confirmed. */
   confirm() {
     if (!numberSpot.value) send(decide.proposed())
-    else if (typed.value !== null) send(decide.saveNumber(props.spot, typed.value))
-    else send(decide.confirmNumber(props.spot))
+    else send(decide.enterNumber(props.spot, typed.value))
   },
   swap() { if (decide.canSwap(props.spot)) send(decide.swapped()) },
   other() { if (decide.canMarkOther(props.spot)) send(decide.otherPerson(props.spot)) },

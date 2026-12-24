@@ -30,6 +30,11 @@ describe('keyAction', () => {
     expect(keyAction(press('Period', '.'), target('SPAN', 'slider'))).toEqual({ type: 'step', frames: 1 })
   })
 
+  it('leaves Space to a focused switch, the other shortcuts still work', () => {
+    expect(keyAction(press('Space', ' '), target('BUTTON', 'switch'))).toBeNull()
+    expect(keyAction(press('ArrowRight'), target('BUTTON', 'switch'))).toEqual({ type: 'seek', seconds: 5 })
+  })
+
   it('ignores combinations with a modifier (browser shortcuts)', () => {
     expect(keyAction({ ...press('ArrowLeft'), altKey: true }, null)).toBeNull()
     expect(keyAction({ ...press('Space', ' '), ctrlKey: true }, null)).toBeNull()
