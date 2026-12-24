@@ -119,6 +119,8 @@ muxer.close()
             path = Path(tmp) / "a.mkv"
             process = subprocess.Popen([sys.executable, "-c", code, str(path)], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
                                        start_new_session=True)
+            self.addCleanup(process.communicate)
+            self.addCleanup(process.kill)      # in its own session, so nothing else would end it when the test fails
             self.assertEqual(process.stdout.readline().strip(), "ready")
             os.killpg(process.pid, signal.SIGINT)
             _, errors = process.communicate(timeout=30)
