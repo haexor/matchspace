@@ -1,7 +1,11 @@
 // Camera rigs of the match viewer besides the free orbit: follow a player and see through their eyes.
 import * as THREE from 'three'
 import type { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import type { CameraMode } from '~/lib/query'
 import type { Track } from './track'
+
+/** Field of view (degrees) of each camera mode. */
+export const CAMERA_FOV: Record<CameraMode, number> = { free: 55, follow: 55, fp: 75 }
 
 /** The angle in (-pi, pi] that stands for `angle`. */
 export const wrapAngle = (angle: number): number => Math.atan2(Math.sin(angle), Math.cos(angle))

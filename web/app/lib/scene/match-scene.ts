@@ -13,7 +13,7 @@ import { createContactShadows } from './contact-shadows'
 import type { FidelityScene } from './fidelity-hook'
 import { createLighting } from './lighting'
 import { createBallRoller, createActors, placeLabel } from './match-actors'
-import { createCameraRig } from './match-camera'
+import { CAMERA_FOV, createCameraRig } from './match-camera'
 import type { PovPose } from './match-camera'
 import type { MatchState } from './match-options'
 import { createShadowFit } from './match-shadow'
@@ -76,7 +76,6 @@ export interface MatchScene {
   fidelity: FidelityScene | null
 }
 
-const FOV: Record<CameraMode, number | null> = { free: 55, follow: null, fp: 75 }
 /** A pointer movement of more than this (pixels, summed over both axes) is a drag, not a click. */
 const DRAG_PIXELS = 4
 
@@ -157,8 +156,7 @@ export function createMatchScene(stage: Stage, track: Track, options: MatchScene
     }
     controls.enabled = mode !== 'fp'
     rig.modeChanged()
-    const fov = FOV[mode]
-    if (fov !== null) camera.fov = fov
+    camera.fov = CAMERA_FOV[mode]
     camera.updateProjectionMatrix()
     emit()
   }
