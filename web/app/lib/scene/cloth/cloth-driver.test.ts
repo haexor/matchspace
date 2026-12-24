@@ -96,6 +96,18 @@ describe('the cloth driver under a limit', () => {
     expect(made[2]!.level).toBe(0)
   })
 
+  it('passes on a failure after the start, but not once disposed', async () => {
+    const { scene } = fakeScene()
+    let failures = 0
+    const driver = createClothDriver({ on: true, onFailed: () => { failures++ }, create: async () => scene })
+    await flush()
+    scene.onFailed!(new Error('worker'))
+    expect(failures).toBe(1)
+    driver.dispose()
+    scene.onFailed!(new Error('worker'))
+    expect(failures).toBe(1)
+  })
+
   it('simulates every shown player without a limit, a hidden one not', async () => {
     const { scene, made } = fakeScene()
     const driver = createClothDriver({ on: true, onFailed: () => {}, create: async () => scene })

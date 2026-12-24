@@ -67,6 +67,7 @@ export function createClothDriver({ on, onFailed, create = createPageCloth, limi
   void create().then((made) => {
     if (disposed) { made.dispose(); return }
     scene = made
+    scene.onFailed = (cause) => { if (!disposed) onFailed(cause) }
     scene.setEnabled(enabled)
     for (const entry of players.values()) join(entry)
   }).catch((cause) => {

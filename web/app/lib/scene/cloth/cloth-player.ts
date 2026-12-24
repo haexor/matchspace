@@ -43,6 +43,8 @@ export interface ClothScenes {
   /** The cost measured, smoothed: ms per simulated player and step (null before the first step); and the ms a step may take. */
   stepCost: () => number | null
   readonly stepBudget: number
+  /** Called once when the cloth fails after its start and every kit goes back to the body. */
+  onFailed?: (cause: unknown) => void
   dispose: () => void
 }
 
