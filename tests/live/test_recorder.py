@@ -73,6 +73,18 @@ class RecorderTests(unittest.TestCase):
                 rec.close()
                 self.assertEqual(recorder.read_index(index), [(0, 100), (1, 500)])
 
+    def test_every_row_names_the_file_of_its_frame_also_after_a_restart(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            index = Path(tmp) / "index.csv"
+            index.write_text("frame,time_ns\n0,100\n")                   # written before the rows named their file
+            (Path(tmp) / "rec-000000.mkv").write_bytes(b"j")
+            rec = recorder.Recorder(tmp, fps=1, segment_seconds=2, muxer_factory=FakeMuxer)
+            for i in range(3):
+                rec.write(Frame(i, 200 + i, None, jpeg=b"j"))
+            rec.close()
+            self.assertEqual(recorder.read_rows(index), [(0, 100, None), (1, 200, 1), (2, 201, 1), (3, 202, 2)])
+            self.assertEqual(recorder.read_index(index)[0], (0, 100))
+
     def test_frame_without_jpeg_is_refused(self):
         with tempfile.TemporaryDirectory() as tmp:
             rec = recorder.Recorder(tmp, fps=30, muxer_factory=FakeMuxer)

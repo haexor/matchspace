@@ -1,6 +1,8 @@
 import contextlib
 import io
 import json
+import shutil
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -13,8 +15,9 @@ from live.calib import extrinsics
 from live.calib import intrinsics as intrinsics_module
 from live.calib import report as calibration
 from live.eval import __main__ as eval_main
-from live.eval import pipeline, reference, report
-from live.unit import detector
+from live.common.frame_source import Frame
+from live.eval import flash, pipeline, reference, report
+from live.unit import detector, recorder
 from tests.live.synthetic import K, NO_DIST
 
 S = 1_000_000_000
@@ -153,6 +156,62 @@ class PipelineTest(Recordings):
         with tempfile.TemporaryDirectory() as other:
             folder = write_unit(Path(other), "A", frames=40)
             (folder / "index.csv").write_text("frame,time_ns\n0,1\n")
+            with self.assertRaises(pipeline.EvaluationError):
+                pipeline.load_unit(folder, self.calibrations[0], self.lenses[0])
+
+
+@unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg not installed")
+class KilledRecorderTest(Recordings):
+    """The recorder dies in its first file and is started again: that file has no length, and lost frames that the index still names."""
+    LOST = 5
+
+    def killed_unit(self, root):
+        folder = Path(root) / "A"
+        rec = recorder.Recorder(folder, fps=FPS)
+        for k in range(40):
+            rec.write(self.frame(k))
+        rec.close()
+        # ffmpeg writing to a pipe cannot go back to fill in the length, as if it had been killed
+        jpegs = b"".join(self.frame(k).jpeg for k in range(40 - self.LOST))
+        raw = subprocess.run(["ffmpeg", "-v", "error", "-f", "mjpeg", "-framerate", str(FPS), "-i", "pipe:0", "-c", "copy", "-f", "matroska", "-"],
+                             input=jpegs, capture_output=True, check=True).stdout
+        (folder / "rec-000000.mkv").write_bytes(raw)
+        rec = recorder.Recorder(folder, fps=FPS)
+        for k in range(40, 60):
+            rec.write(self.frame(k))
+        rec.close()
+        return folder
+
+    @staticmethod
+    def frame(k):
+        """Frame k: a grey level that tells it apart."""
+        jpeg = cv2.imencode(".jpg", np.full((48, 64, 3), 4 * k, np.uint8))[1].tobytes()
+        return Frame(k, 1000 * k, None, jpeg=jpeg)
+
+    def test_the_lost_frames_are_left_out_and_every_other_keeps_its_time(self):
+        with tempfile.TemporaryDirectory() as root:
+            unit = pipeline.load_unit(self.killed_unit(root), self.calibrations[0], self.lenses[0])
+            kept = [*range(40 - self.LOST), *range(40, 60)]
+            self.assertEqual(unit.times_ns, [1000 * k for k in kept])
+            chosen = [(n, unit.times_ns[n]) for n in (20, 30, 34, 35, 50)]
+            for time_ns, image in pipeline.read_frames(unit, chosen):
+                self.assertAlmostEqual(float(image.mean()), 4 * time_ns / 1000, delta=1.5)
+            self.assertEqual(len(list(pipeline.read_frames(unit, chosen))), 5)
+
+    def test_the_flash_scan_reads_the_tail_of_the_unclosed_file(self):
+        with tempfile.TemporaryDirectory() as root:
+            path = self.killed_unit(root) / "rec-000000.mkv"
+            times = [k * S for k in range(35)]
+            with mock.patch.object(flash, "saturated_share", lambda image: float(image.mean())):
+                series = flash.scan(path, times, head_s=5, tail_s=5)
+            for time_ns, level in series:
+                self.assertAlmostEqual(level, 4 * time_ns / S, delta=1.5)
+
+    def test_a_closed_file_with_missing_frames_is_still_refused(self):
+        with tempfile.TemporaryDirectory() as root:
+            folder = self.killed_unit(root)
+            with open(folder / "index.csv", "a", encoding="utf-8") as f:
+                f.write("60,60000,1\n")
             with self.assertRaises(pipeline.EvaluationError):
                 pipeline.load_unit(folder, self.calibrations[0], self.lenses[0])
 

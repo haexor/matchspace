@@ -68,6 +68,21 @@ def find_marks(series, min_step=MIN_STEP, min_gap_s=MIN_GAP_S):
     return marks
 
 
+def is_closed(cap):
+    """False for a file whose recorder was killed: its container has no length, OpenCV cannot count its frames and cannot seek in it."""
+    return cap.get(cv2.CAP_PROP_FRAME_COUNT) > 0
+
+
+def seek(cap, number, position=0):
+    """The next read gives frame `number`. In an unclosed file OpenCV reports a seek as done and stays where it was, so its frames are
+    skipped one by one from `position`, the frame the next read would give."""
+    if is_closed(cap):
+        cap.set(cv2.CAP_PROP_POS_FRAMES, number)
+    else:
+        for _ in range(number - position):
+            cap.grab()
+
+
 def scan(path, times_ns, head_s=120.0, tail_s=120.0):
     """The series of a recording's first head_s and last tail_s seconds (the middle is skipped); times_ns is the frame-time index."""
     cap = cv2.VideoCapture(str(path))
@@ -82,7 +97,7 @@ def scan(path, times_ns, head_s=120.0, tail_s=120.0):
         series = []
         for number in list(range(0, head_end)) + list(range(tail_start, count)):
             if number == tail_start and tail_start > head_end:
-                cap.set(cv2.CAP_PROP_POS_FRAMES, tail_start)
+                seek(cap, tail_start, position=head_end)
             ok, image = cap.read()
             if not ok:
                 break
