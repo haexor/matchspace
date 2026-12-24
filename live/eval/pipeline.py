@@ -61,7 +61,8 @@ def _count_frames(path):
 
 def _match_index(folder, rows):
     """(Capture time of every usable frame, segments). A recorder that was killed loses the end of its open file, but not the index rows
-    of those frames: they are left out. In a file that was closed, and in an index without file numbers, every row must have its frame."""
+    of those frames: they are left out. In a file that was closed, and in an index without file numbers, every row must have its frame; a
+    closed file can hold one frame more, when the recorder died between the frame and its row and ffmpeg closed the file."""
     files = [(path, *_count_frames(path)) for path in sorted(folder.glob("rec-??????.mkv"))]
     total = sum(count for _, count, _ in files)
     if total == 0:
@@ -79,7 +80,7 @@ def _match_index(folder, rows):
             mine = [t for _, t, _ in rows[len(times):len(times) + count]]
         else:
             mine = by_file.pop(int(path.stem[4:]), [])
-            if closed and count != len(mine):
+            if closed and count not in (len(mine), len(mine) + 1):
                 raise EvaluationError(f"{path}: {count} frames in the file but {len(mine)} in the index")
         count = min(count, len(mine))
         segments.append((path, len(times), count))

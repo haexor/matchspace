@@ -3,6 +3,7 @@ import io
 import json
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -206,6 +207,34 @@ class KilledRecorderTest(Recordings):
                 series = flash.scan(path, times, head_s=5, tail_s=5)
             for time_ns, level in series:
                 self.assertAlmostEqual(level, 4 * time_ns / S, delta=1.5)
+
+    def test_a_recorder_killed_while_ffmpeg_lives_leaves_a_usable_recording(self):
+        code = """
+import os, sys
+import cv2, numpy as np
+from live.common.frame_source import Frame
+from live.unit import recorder
+rec = recorder.Recorder(sys.argv[1], fps=30)
+image = np.zeros((48, 64, 3), np.uint8)      # small: many frames fit into a write buffer
+for k in range(20):
+    rec.write(Frame(k, 1000 * k, None, jpeg=cv2.imencode(".jpg", image)[1].tobytes()))
+os.write(1, b"done")
+os._exit(9)
+"""
+        with tempfile.TemporaryDirectory() as root:
+            folder = Path(root) / "A"
+            # the pipe closes when ffmpeg, which holds it too, has ended
+            self.assertEqual(subprocess.run([sys.executable, "-c", code, str(folder)], stdout=subprocess.PIPE).stdout, b"done")
+            unit = pipeline.load_unit(folder, self.calibrations[0], self.lenses[0])
+            self.assertEqual(unit.times_ns, [1000 * k for k in range(20)])
+
+    def test_one_frame_without_its_row_in_a_closed_file_is_left_out(self):
+        with tempfile.TemporaryDirectory() as root:
+            folder = self.killed_unit(root)
+            rows = (folder / "index.csv").read_text().splitlines(keepends=True)
+            (folder / "index.csv").write_text("".join(rows[:-1]))
+            unit = pipeline.load_unit(folder, self.calibrations[0], self.lenses[0])
+            self.assertEqual(unit.times_ns[-1], 1000 * 58)
 
     def test_a_closed_file_with_missing_frames_is_still_refused(self):
         with tempfile.TemporaryDirectory() as root:

@@ -19,6 +19,7 @@ class FfmpegMuxer:
 
     def write(self, data):
         self._proc.stdin.write(data)
+        self._proc.stdin.flush()       # the index row follows: the frame must not wait in a buffer that is lost when this process dies
 
     def close(self):
         self._proc.stdin.close()
