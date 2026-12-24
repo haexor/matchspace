@@ -17,7 +17,8 @@ the Python tools `viewer_shot.py`, `avatar_bake.py` and `review_server.py` need 
 the browser language selects German or English (default German). More in `web/README.md`.
 
 Pages: `/` (match viewer), `/player` (single player), `/squad` (every figure of a scene in the T-pose, one row per team, a click
-opens it on `/player`), `/play` (play preview), `/review` (review tool, only behind `tools/review_server.py`).
+opens it on `/player`), `/play` (play preview), `/compare` (a player's motion with the previous one as a ghost), `/fidelity`
+(report of `tools/fidelity_report.py`), `/review` (review tool, only behind `tools/review_server.py`).
 
 URL parameters of `/`: `?match=game1` (folder under `web/data/`), `&t=600` (start time in
 seconds), `&mode=free|follow|fp`, `&player=own-9`, `&look=body|sticks|simple` (body model,
@@ -41,7 +42,8 @@ boots, skin, hair). Without it, the kit is one colour per body region; the defau
 team colour from `meta.json` (`teams.<team>.kit` with `shirt`, `shorts`, `socks` overrides it).
 Matches with images from the video are lit under an overcast sky as on the day of recording.
 
-Structure of the viewer (`web/`): the pages are in `app/pages/` (`index.vue`, `player.vue`, `play.vue`, `review.vue`), their
+Structure of the viewer (`web/`): the pages are in `app/pages/` (`index.vue`, `player.vue`, `squad.vue`, `play.vue`, `compare.vue`,
+`fidelity.vue`, `review.vue`), their
 components in `app/components/`. The scene code is in `app/lib/scene/`: `track.ts` (load and sample match data and poses),
 `stadium.js` (pitch, backdrop, goals), `props.js` (number tag, ball), `looks.js` (video texture and shirt per player),
 `avatar.js` (map the body model onto the joints), `avatar-body.js` (reshape and dress the model) and `avatar-look.js` (video
