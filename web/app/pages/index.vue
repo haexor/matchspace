@@ -18,8 +18,8 @@ import { isCameraMode, isLookMode, parseSpeed, playerChoices } from '~/lib/scene
 import type { MatchState } from '~/lib/scene/match-options'
 import { parseReference, referenceHeight } from '~/lib/scene/reference'
 import type { Track } from '~/lib/scene/track'
-import { loadStoredLook, readCameraLook, resolveParts, saveStoredLook } from '~/lib/scene/camera-look'
-import type { CameraLook, LookPart, StoredLook } from '~/lib/scene/camera-look'
+import { loadStoredLook, readCameraLook, releaseAddress, resolveParts, saveStoredLook } from '~/lib/scene/camera-look'
+import type { AddressLook, CameraLook, LookPart, StoredLook } from '~/lib/scene/camera-look'
 import { LEVELS } from '~/lib/scene/quality'
 import { loadStoredCloth, resolveCloth, saveStoredCloth } from '~/lib/scene/cloth/cloth-setting'
 import type { Stage } from '~/composables/useThreeStage'
@@ -45,9 +45,10 @@ const showReference = ref(true)
 const effects = LEVELS[q.quality].effects
 const storage = (() => { try { return window.localStorage } catch { return null } })()
 const stored = ref<StoredLook>(q.ui ? loadStoredLook(storage) : { all: true, parts: {} })
-const filmAll = computed(() => q.film ?? stored.value.all)
+const filmAddress = shallowRef<AddressLook>({ all: q.film, parts: q.filmParts }) // without what a switch has changed since
+const filmAll = computed(() => filmAddress.value.all ?? stored.value.all)
 const parts = computed(() => resolveParts({
-  effects, film: filmAll.value, fidelity: q.fidelity, address: q.filmParts, stored: stored.value.parts, ui: q.ui,
+  effects, film: filmAll.value, fidelity: q.fidelity, address: filmAddress.value.parts, stored: stored.value.parts, ui: q.ui,
 }))
 let setLook: Stage['setLook'] | null = null
 let cameraLook: CameraLook | null = null
@@ -58,6 +59,14 @@ function onFilm(all: boolean | null, part: LookPart | null, on: boolean): void {
   const next: StoredLook = { all: all ?? stored.value.all, parts: { ...stored.value.parts } }
   if (part) next.parts[part] = on ? 'on' : 'off'
   stored.value = next
+  const released = releaseAddress(filmAddress.value, part)
+  filmAddress.value = released.address
+  if (route.query[released.param] !== undefined) {
+    const { [released.param]: _released, ...query } = route.query
+    void router.replace({ query }).catch((cause) => {
+      console.error('the camera look address could not be updated', cause)
+    })
+  }
   try {
     if (!storage) throw new Error('no local storage')
     saveStoredLook(storage, next)
@@ -219,7 +228,7 @@ useEventListener(window, 'keydown', (e: KeyboardEvent) => {
   const action = keyAction(e, el && {
     tagName: el.tagName,
     isContentEditable: el instanceof HTMLElement && el.isContentEditable,
-    role: el.closest('[role=combobox],[role=listbox],[role=slider]')?.getAttribute('role') ?? null,
+    role: el.closest('[role=combobox],[role=listbox],[role=slider],[role=switch]')?.getAttribute('role') ?? null,
   })
   if (!action) return
   // preventDefault: with the focus on a button or the timeline the browser would act on the key as well and undo it

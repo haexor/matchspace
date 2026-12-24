@@ -101,6 +101,20 @@ export function resolveParts(o: PartsInput): LookParts {
   return out
 }
 
+/** What the address says about the look (`film`, `film.<part>`). */
+export interface AddressLook {
+  all: boolean | null
+  parts: Partial<Record<LookPart, boolean>>
+}
+
+/** The address without the setting a switch has just changed (`part`, or the whole look when null), so that the switch counts and not the
+ *  address the page was opened with; `param` is the parameter to take out of the address. */
+export function releaseAddress(address: AddressLook, part: LookPart | null): { address: AddressLook, param: string } {
+  if (part === null) return { address: { ...address, all: null }, param: 'film' }
+  const { [part]: _released, ...parts } = address.parts
+  return { address: { ...address, parts }, param: `film.${part}` }
+}
+
 const STORE_KEY = 'matchspace.film'
 
 export interface StoredLook {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_LOOK, LOOK_PARTS, loadStoredLook, readCameraLook, resolveParts, saveStoredLook, softnessTexels, vignetteFactor } from './camera-look'
+import { DEFAULT_LOOK, LOOK_PARTS, loadStoredLook, readCameraLook, releaseAddress, resolveParts, saveStoredLook, softnessTexels, vignetteFactor } from './camera-look'
 import type { PartsInput } from './camera-look'
 import { LEVELS } from './quality'
 
@@ -64,6 +64,22 @@ describe('resolveParts', () => {
   it('lets the address win over the stored choice', () => {
     expect(on({ stored: { grain: 'off' }, address: { grain: true } })).toContain('grain')
     expect(on({ address: { dof: true } })).toContain('dof')
+  })
+})
+
+describe('releaseAddress', () => {
+  const address = { all: false, parts: { grain: false, bloom: true } }
+
+  it('takes only the switched part out, so the stored choice counts again', () => {
+    const released = releaseAddress(address, 'grain')
+    expect(released).toEqual({ address: { all: false, parts: { bloom: true } }, param: 'film.grain' })
+    const parts = resolveParts({ effects: LEVELS.high.effects, film: true, fidelity: false, address: released.address.parts, stored: { grain: 'on' }, ui: true })
+    expect(parts.grain).toBe(true)
+  })
+
+  it('takes the whole look out and leaves the parts', () => {
+    expect(releaseAddress(address, null)).toEqual({ address: { all: null, parts: address.parts }, param: 'film' })
+    expect(address.all).toBe(false)
   })
 })
 
