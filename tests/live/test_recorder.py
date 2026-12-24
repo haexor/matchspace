@@ -62,6 +62,17 @@ class RecorderTests(unittest.TestCase):
         self.assertEqual(len(rows), 50)
         self.assertTrue(all(m.closed for m in muxers))
 
+    def test_a_row_cut_off_by_a_power_loss_is_dropped_and_recording_goes_on(self):
+        for cut in ("1,33", "1"):
+            with tempfile.TemporaryDirectory() as tmp:
+                index = Path(tmp) / "index.csv"
+                index.write_text("frame,time_ns\n0,100\n" + cut)
+                self.assertEqual(recorder.read_index(index), [(0, 100)])
+                rec = recorder.Recorder(tmp, fps=30, muxer_factory=FakeMuxer)
+                rec.write(Frame(0, 500, None, jpeg=b"j"))
+                rec.close()
+                self.assertEqual(recorder.read_index(index), [(0, 100), (1, 500)])
+
     def test_frame_without_jpeg_is_refused(self):
         with tempfile.TemporaryDirectory() as tmp:
             rec = recorder.Recorder(tmp, fps=30, muxer_factory=FakeMuxer)

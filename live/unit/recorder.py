@@ -41,11 +41,19 @@ class Recorder:
         self._file_index = max(existing_indices, default=-1)
         index_path = self.folder / INDEX_NAME
         existing_rows = read_index(index_path) if index_path.exists() and index_path.stat().st_size else []
+        self._drop_cut_off_row(index_path)
         self._last_frame = existing_rows[-1][0] if existing_rows else -1
         self._frame_offset = None
         self._index = open(index_path, "a", encoding="utf-8")
         if self._index.tell() == 0:
             self._index.write("frame,time_ns\n")
+
+    @staticmethod
+    def _drop_cut_off_row(index_path):
+        """A power loss can leave half a row at the end; the next row must not be appended to it."""
+        if index_path.exists():
+            with open(index_path, "r+b") as f:
+                f.truncate(f.read().rfind(b"\n") + 1)
 
     def write(self, frame):
         if frame.jpeg is None:
@@ -76,11 +84,13 @@ class Recorder:
 
 
 def read_index(path):
-    """Returns [(frame number, capture time in ns), ...] from an index file."""
+    """Returns [(frame number, capture time in ns), ...] from an index file; a last row that was cut off while it was written is left out."""
     rows = []
     with open(path, encoding="utf-8") as f:
-        next(f)                                   # header
+        next(f, None)                             # header
         for line in f:
+            if not line.endswith("\n"):
+                break
             frame, time_ns = line.split(",")
             rows.append((int(frame), int(time_ns)))
     return rows

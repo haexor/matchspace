@@ -7,11 +7,10 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import cv2
-import numpy as np
 
 from live.calib import intrinsics as intrinsics_module
 from live.calib import report as calibration
-from live.eval import bench, flash, metrics, report
+from live.eval import bench, flash, metrics, models as candidates, report
 from live.fusion import triangulate
 from live.unit import recorder
 
@@ -59,12 +58,12 @@ def load_unit(folder, calibration_path, intrinsics_path):
 
 def find_unit_marks(unit, head_s=120.0, tail_s=120.0):
     """The flashes at the start and at the end of the recording (the middle is not read)."""
-    first, last = unit.segments[0], unit.segments[-1]
-    if first is last:
-        path, start, count = first
-        return flash.find_marks(flash.scan(path, unit.times_ns[start:start + count], head_s=head_s, tail_s=tail_s))
-    series = flash.scan(first[0], unit.times_ns[first[1]:first[1] + first[2]], head_s=head_s, tail_s=0.0)
-    series += flash.scan(last[0], unit.times_ns[last[1]:last[1] + last[2]], head_s=0.0, tail_s=tail_s)
+    head_end, tail_start = unit.times_ns[0] + head_s * NS, unit.times_ns[-1] - tail_s * NS
+    series = []
+    for path, first, count in unit.segments:              # the end can reach back into the file before the last one
+        times = unit.times_ns[first:first + count]
+        if count and (times[0] < head_end or times[-1] >= tail_start):
+            series += flash.scan(path, times, head_s=max(0.0, (head_end - times[0]) / NS), tail_s=max(0.0, (times[-1] - tail_start) / NS))
     return flash.find_marks(series)
 
 
@@ -140,6 +139,7 @@ def evaluate(unit_folders, calibration_paths, intrinsics_paths, reference, detec
     if not units or len({u.unit_id for u in units}) != len(units):
         raise EvaluationError("give one recording, calibration and intrinsics per unit, with different unit ids")
     models, zero, offsets, notes = timeline(units)
+    notes += [f"not evaluated: {name} {reason}" for name, reason in candidates.missing_adapters().items()]
     runs, images = [], []
     for unit in units:
         frames, used = analyse(unit, models[unit.unit_id], zero, reference, detector, stride)

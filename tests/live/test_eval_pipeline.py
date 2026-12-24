@@ -4,6 +4,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import cv2
 import numpy as np
@@ -116,6 +117,22 @@ class PipelineTest(Recordings):
         self.assertGreater(found.metrics["error3d"]["count"], 2)
         self.assertAlmostEqual(found.bench["fpsMean"], 20.0, delta=1.0)
         self.assertTrue(found.verdict["ok"], found.verdict)
+        self.assertTrue(any("needs the" in note for note in found.notes), found.notes)      # candidates the harness cannot run
+
+    def test_the_end_flash_is_found_in_the_file_before_the_last_one(self):
+        segments = [("a", 0, 6000), ("b", 6000, 6000), ("c", 12000, 90)]          # the last file holds 3 s, the flash is 5 s before the end
+        times = [k * S // FPS for k in range(12090)]
+        flashes = {60, 11940}
+
+        def scan(path, part, head_s, tail_s):
+            first = times.index(part[0])
+            head, tail = part[0] + head_s * S, part[-1] - tail_s * S
+            return [(t, 0.5 if first + k in flashes else 0.0) for k, t in enumerate(part) if t < head or t >= tail]
+        unit = pipeline.Unit("A", Path("."), times, segments, None, SIZE)
+        with mock.patch.object(pipeline.flash, "scan", side_effect=scan) as scanned:
+            marks = pipeline.find_unit_marks(unit)
+        self.assertEqual([round(m.time_ns / S) for m in marks], [2, 398])
+        self.assertEqual([c.args[0] for c in scanned.call_args_list], ["a", "b", "c"])
 
     def test_no_frames_in_the_reference_interval(self):
         ref = reference.load(reference_file(self.root, 500.0, 501.0))

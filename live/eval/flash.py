@@ -18,6 +18,7 @@ MIN_STEP = 0.002            # the least rise of the saturated share that counts 
 MAD_FACTOR = 8.0            # and at least this many median absolute deviations of the baseline
 BASELINE_FRAMES = 30        # frames before a candidate that give the baseline
 MIN_GAP_S = 5.0             # flashes closer than this are one flash
+MAX_STEP_S = 1.0            # a longer step between two frames parts the series (start and end of a recording): no edge and no baseline reaches across
 NS = 1_000_000_000
 
 
@@ -45,9 +46,12 @@ def find_marks(series, min_step=MIN_STEP, min_gap_s=MIN_GAP_S):
     marks = []
     times = [t for t, _ in series]
     values = np.array([v for _, v in series], float)
-    last = None
+    last, start = None, 0                                   # start: first frame of the unbroken run that frame i belongs to
     for i in range(1, len(values)):
-        base = values[max(0, i - BASELINE_FRAMES):i]
+        if times[i] - times[i - 1] > MAX_STEP_S * NS:
+            start = i
+            continue
+        base = values[max(start, i - BASELINE_FRAMES):i]
         median = float(np.median(base))
         mad = float(np.median(np.abs(base - median)))
         step = values[i] - median
