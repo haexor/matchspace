@@ -18,6 +18,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).parent))
 import atomic_write  # noqa: E402
 import ball_events  # noqa: E402
+import ball_goal  # noqa: E402
 import ball_physics  # noqa: E402
 import scene_quality  # noqa: E402
 import frame_camera  # noqa: E402
@@ -62,6 +63,12 @@ def observations(cam, pix: np.ndarray) -> tuple:
         d = veo_camera.rays(view, lens, pix[idx, 1:3])
         _, dist = veo_camera.to_ground(view, lens, pix[idx, 1:3], ball_physics.RADIUS)
         origin[idx], direction[idx], rng[idx] = view["lenses"][lens]["centre"], d, dist
+    if frame_camera.is_broadcast(cam):       # a high ball meets the grass far behind the pitch or never: its distance follows from the finds around it
+        ground = origin + direction * rng[:, None]
+        far = ~np.isnan(pix[:, 0]) & ~((np.abs(ground[:, 0]) <= ball_physics.AREA[0] - 8) & (np.abs(ground[:, 1]) <= ball_physics.AREA[1] - 8))
+        near = ~np.isnan(rng) & ~far
+        if near.any():
+            rng[far] = np.interp(np.flatnonzero(far), np.flatnonzero(near), rng[near])
     return origin, direction, rng
 
 
@@ -241,6 +248,11 @@ def build(cam, pix: np.ndarray, contacts: list, fps: float) -> Motion:
         segments.append((int(frames[0]), int(frames[-1]) + 1, seg.kind, round(seg.rms, 3), round(seg.z_sigma, 2), round(float(at[:, 2].max()), 2)))
     soften_joins(xyz, pieces, fps)
     fill_raw(xyz, kind, inferred, z_sigma, origin, direction, rng, found, fps)
+    half = cam["pitch"]["length"] / 2 if cam and cam.get("pitch") else None
+    goals = ball_goal.place(xyz, kind, inferred, origin, direction, found, [c.frame for c in contacts], half, fps, GROUND, FLIGHT) if half else []
+    for shot, net, last, miss in goals:       # what looked like contacts in the air on the way into the net was the net
+        contacts = [c for c in contacts if not shot < c.frame <= last]
+        segments.append((shot, last + 1, "goal", miss, 0.0, round(float(xyz[shot:last + 1, 2].max()), 2)))
     return Motion(xyz, kind, inferred, z_sigma, segments, contacts)
 
 
@@ -254,7 +266,7 @@ def main(camera_path, det_path) -> None:
                         contacts=np.array([[c.frame, c.speed_in, c.speed_out, c.jump, c.confidence] for c in m.contacts]))
     print(f"{len(m.contacts)} contacts (of {len(contacts)} candidates); pieces (from, to, kind, residual error m, height uncertainty m, greatest height m):")
     for s in m.segments:
-        if s[2] == "flight":
+        if s[2] != "ground":
             print("  ", s)
     print(f"Flight in {(m.kind == FLIGHT).sum()} frames, ground in {(m.kind == GROUND).sum()}, inferred {m.inferred.sum()}")
 

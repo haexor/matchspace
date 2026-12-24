@@ -86,6 +86,7 @@ def fill(cut_crops, detect_crops, pix: np.ndarray, width: int = veo_camera.LENS_
          avoid=()) -> np.ndarray:
     """Fills gaps of pix (n, 3 = lens, u, v; NaN = no find) by local search.
     cut_crops(todo) -> crops (edge length 2*CROP) for the entries (frame, lens, ..., x0, y0) of todo;
+    avoid: fixed spots (lens, u, v), or a function frame -> such spots for a moving camera;
     detect_crops(crops) -> per crop hits [(u, v, confidence)] in its coordinates.
     Returns: mask of the newly found frames; pix is filled in place."""
     known = ~np.isnan(pix[:, 0])
@@ -96,7 +97,7 @@ def fill(cut_crops, detect_crops, pix: np.ndarray, width: int = veo_camera.LENS_
             break
         found = 0
         for (f, lens, u, v, radius, x0, y0), hits in zip(todo, detect_crops(cut_crops(todo))):
-            got = pick([(hu + x0, hv + y0, c) for hu, hv, c in hits], u, v, radius, avoid, lens)
+            got = pick([(hu + x0, hv + y0, c) for hu, hv, c in hits], u, v, radius, avoid(f) if callable(avoid) else avoid, lens)
             if got is not None:
                 pix[f] = (lens, got[0], got[1])
                 known[f] = added[f] = True

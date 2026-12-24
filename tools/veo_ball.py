@@ -51,9 +51,10 @@ LINK_GAP = 0.25          # s: a ball piece may stay this long without a hit
 REST_PX, REST_HITS = 4.0, 4           # pixels around the centre; this many fixed hits a resting ball needs
 REST_LINK_M = 1.2        # m: the moving track must end or begin this close to the resting spot
 REST_GAP_S = 0.8         # s: longest pause between fixed hits that still counts as the same rest
-SRC_NONE, SRC_CHAIN, SRC_REST, SRC_LOCAL = 0, 1, 2, 3   # origin per frame in the output (source)
+SRC_NONE, SRC_CHAIN, SRC_REST, SRC_LOCAL, SRC_HIGH = 0, 1, 2, 3, 4   # origin per frame in the output (source)
 PIECE_COST = 0.35        # base amount per piece: single hits below this confidence do not count on their own
 OFF_PITCH_M = 0.5        # m beyond the lines: a piece lying still out there is a spare ball on its stand (032)
+FIXED_RAD = 0.003        # rad: something off the pitch that stays in the same direction this closely is a jacket or a sign, not the ball
 STILL_M = 1.0            # m: a piece whose hits all stay this close together has not moved
 STILL_HITS = 3           # hits a piece needs before it can be judged still
 GOAL_HALF_M, GOAL_DEPTH_M = GOAL_W / 2 + 0.5, 3.0  # m: inside the net a still ball after a goal is the match ball
@@ -197,6 +198,33 @@ def static_groups(dropped):
     return centres
 
 
+def fixed_directions(cands, view_of, lenses, length, width):
+    """Things of the ball's colour behind the pitch (stewards, signs): directions, seen from a broadcast camera, in which candidates off the pitch
+    turn up on STATIC_HITS frames and more. Returns: function frame -> [(lens, u, v)] of these things in the picture."""
+    seen = {}
+    for f, cs in enumerate(cands):
+        for c in cs:
+            view, lens = view_of(f), lenses[int(c[0])]
+            p = veo_camera.to_ground(view, lens, [c[1:3]], RADIUS)[0][0]
+            if not np.isnan(p[0]) and abs(p[0]) < length / 2 + 2 and abs(p[1]) < width / 2 + 2:
+                continue
+            d = veo_camera.rays(view, lens, [c[1:3]])[0]
+            key = (int(c[0]), round(np.arctan2(d[1], d[0]) / FIXED_RAD), round(np.arcsin(d[2]) / FIXED_RAD))
+            seen.setdefault(key, []).append((f, d))
+    near = {k: [x for a in (-1, 0, 1) for b in (-1, 0, 1) for x in seen.get((k[0], k[1] + a, k[2] + b), ())] for k in seen}
+    fixed = [(k[0], np.mean([d for _, d in seen[k]], axis=0)) for k, xs in near.items() if len({f for f, _ in xs}) >= STATIC_HITS]
+
+    def at(f):
+        view, out = view_of(f), []
+        for li, d in fixed:
+            lens = lenses[li]
+            uv = np.asarray(veo_camera.project(view, lens, (np.asarray(view["lenses"][lens]["centre"]) + 60.0 * d)[None]), float).reshape(-1)[:2]
+            if not np.isnan(uv).any():
+                out.append((li, float(uv[0]), float(uv[1])))
+        return out
+    return at
+
+
 def rest_fill(pos, pix, dropped, cam, fps):
     """Resting match ball: fixed hits count where the moving track ends or begins at them (gap whose edge
     lies at most REST_LINK_M away; at the start and end of the section one edge is enough). A spare ball somewhere
@@ -327,6 +355,7 @@ def main(video, det_path, camera_path, base_dir=None, start=None):
     graphics = overlay_mask.load(f"{det_path}.overlay.png")   # a broadcast clip: no ball on the score bug or the logo
     if graphics is not None:
         cands = [[c for c in cs if not overlay_mask.inside(graphics, [c[1:3]])[0]] for cs in cands]
+    fixed = fixed_directions(cands, lambda f: frame_camera.at(cam, f), lenses, L, W) if broadcast else None
     cands, dropped, static = split_static(cands, fps, ground_of if broadcast else None)
     if broadcast:   # the resting-ball and fixed-spot logic below works in pixels of a still camera
         dropped = [[] for _ in dropped]
@@ -370,11 +399,13 @@ def main(video, det_path, camera_path, base_dir=None, start=None):
     local = 0
     if video is not None:   # local follow-up search in the gaps (own measurements only)
         avoid = [(g[0], g[1], g[2]) for g in static_groups(dropped) if len(g[3]) >= REST_HITS]   # fixed spots: spare ball, marker
-        added = ball_gapfill.fill(lens_cutter(video, cam), crop_detector(colour), pix, width=cam["lensSize"][0], height=cam["lensSize"][1], avoid=avoid)
+        added = ball_gapfill.fill(lens_cutter(video, cam), crop_detector(colour), pix, width=cam["lensSize"][0], height=cam["lensSize"][1], avoid=fixed or avoid)
         for f in np.flatnonzero(added):
             p, _ = veo_camera.to_ground(frame_camera.at(cam, f), lenses[int(pix[f, 0])], [[pix[f, 1], pix[f, 2]]], RADIUS)
             if not np.isnan(p[0, 0]) and abs(p[0, 0]) < L / 2 + 2 and abs(p[0, 1]) < W / 2 + 2:
                 pos[f], source[f] = p[0], SRC_LOCAL
+            elif broadcast and not np.isnan(p[0, 0]):
+                source[f] = SRC_HIGH      # seen above the horizon of the pitch: no place on the grass, but its ray counts for the flight (tools/ball_motion.py)
             else:
                 pix[f] = np.nan
         local = int((source == SRC_LOCAL).sum())
