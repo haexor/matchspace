@@ -88,5 +88,51 @@ class MergeTest(unittest.TestCase):
         self.assertLess(steps.max(), 3.0)                                 # no jump at the handover
 
 
+class PanningCameraTest(unittest.TestCase):
+    def test_a_track_that_lost_its_player_is_cut_and_joined_with_the_one_that_goes_on(self):
+        a, b = line(200), line(200)
+        a[100:] = np.nan
+        a[150:155] = (30.0, 9.0)                                          # later boxes on someone else
+        b[:104] = np.nan
+        pos = np.stack([a, b], axis=1)
+        self.assertEqual(scene_fill.cut_lost_ends(pos, ["own", "own"], FPS), [(0, 100)])
+        self.assertEqual(len(scene_fill.merge_fragments(pos, ["own", "own"], FPS)), 1)
+
+    def test_an_inexact_handover_joins_only_with_the_wider_reach(self):
+        a, b = line(200), line(200, start=(0.0, 1.9))
+        a[100:] = np.nan
+        b[:100] = np.nan
+        self.assertEqual(scene_fill.merge_fragments(np.stack([a, b], axis=1), ["own", "own"], FPS), [])
+        self.assertEqual(len(scene_fill.merge_fragments(np.stack([a, b], axis=1), ["own", "own"], FPS, scene_fill.DUPLICATE_DIST)), 1)
+
+    def test_a_track_with_a_gap_but_no_successor_is_not_cut(self):
+        a, b = line(200), line(200, start=(40.0, 30.0))
+        a[100:190] = np.nan
+        b[:104] = np.nan
+        self.assertEqual(scene_fill.cut_lost_ends(np.stack([a, b], axis=1), ["own", "own"], FPS), [])
+
+    def test_a_player_briefly_in_the_picture_stays_a_second_box_does_not(self):
+        a, edge, double = line(300), line(300, start=(20.0, 5.0)), line(300, start=(0.5, 0.5))
+        edge[40:] = np.nan
+        double[40:] = np.nan
+        pos = np.stack([a, edge, double], axis=1)
+        self.assertTrue(scene_fill.is_visit(pos, 1, ["own"] * 3, FPS))
+        self.assertFalse(scene_fill.is_visit(pos, 2, ["own"] * 3, FPS))
+        edge[20:] = np.nan
+        self.assertFalse(scene_fill.is_visit(np.stack([a, edge], axis=1), 1, ["own"] * 2, FPS))
+
+    def test_an_eleventh_outfield_player_is_someone_who_came_back(self):
+        full = [line(200, start=(0.0, 4.0 * k)) for k in range(9)]
+        left, back = line(200, start=(-20.0, 0.0)), line(200, start=(-20.0, 1.0))
+        left[50:] = np.nan
+        back[:150] = np.nan
+        pos = np.stack([*full, left, back], axis=1)
+        none = [False] * 11
+        self.assertEqual(scene_fill.join_returning(pos.copy(), ["own"] * 11, [True] + [False] * 10, FPS), [])
+        joined = scene_fill.join_returning(pos, ["own"] * 11, none, FPS)
+        self.assertEqual([sorted(j[:2]) for j in joined], [[9, 10]])
+        self.assertTrue(np.isnan(pos[:, joined[0][1]]).all())
+
+
 if __name__ == "__main__":
     unittest.main()
