@@ -25,6 +25,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
 import atomic_write  # noqa: E402
+import frame_camera  # noqa: E402
 import veo_camera  # noqa: E402
 from veo_keypoints import on_pitch  # noqa: E402
 import video_io  # noqa: E402
@@ -48,8 +49,9 @@ def main(video, det_path, camera_path=None, min_height=MIN_HEIGHT, first=0, last
     cam = veo_camera.load(camera_path) if camera_path else None
     model = load_model()
     cap = video_io.open_video(video)
-    index = np.zeros((len(frames), 2, 2), np.int64)
-    total = sum(len(fr[lens]) for fr in frames for lens in veo_camera.LENSES)
+    lenses = frame_camera.lens_names(det)
+    index = np.zeros((len(frames), len(lenses), 2), np.int64)
+    total = sum(len(fr[lens]) for fr in frames for lens in lenses)
     kp = np.zeros((total, 26, 3), np.float32)
     count = done = 0
     began = time.time()
@@ -58,13 +60,12 @@ def main(video, det_path, camera_path=None, min_height=MIN_HEIGHT, first=0, last
         if not ok:
             index[fi:] = count
             break
-        h = image.shape[0] // 2
-        for li, lens in enumerate(veo_camera.LENSES):
+        frame_cam = frame_camera.at(cam, fr["frame"]) if cam is not None else None
+        for li, (lens, lens_image) in enumerate(frame_camera.views(det, image)):
             boxes = np.array([r[:4] for r in fr[lens]], float).reshape(-1, 4)
             index[fi, li] = (count, count + len(boxes))
             if first <= fi < last and len(boxes):
-                keep = on_pitch(cam, lens, boxes, 2.0) & ((boxes[:, 3] - boxes[:, 1]) >= min_height)
-                lens_image = image[li * h:(li + 1) * h]
+                keep = on_pitch(frame_cam, lens, boxes, 2.0) & ((boxes[:, 3] - boxes[:, 1]) >= min_height)
                 for b in np.flatnonzero(keep):
                     xy, score = model(lens_image, [boxes[b].tolist()])
                     kp[count + b, :, :2], kp[count + b, :, 2] = xy[0], score[0]

@@ -84,6 +84,23 @@ class ViewTest(unittest.TestCase):
             self.assertEqual(fa.view_file(d, "own-5").name, "vorn.png")
 
 
+class CloseupFaceTest(unittest.TestCase):
+    def closeups(self, confirmed=True):
+        face = lambda frontal, width, crop: {"box": [0, 0, 1, 1], "frontal": frontal, "widthPx": width, "crop": crop}  # noqa: E731
+        return {"items": [{"id": "033-02", "face": face(0.4, 134, "a.png")}, {"id": "027-03", "face": face(0.95, 150, "b.png")},
+                          {"id": "033-06", "face": face(0.6, 149, "c.png")}, {"id": "033-08", "face": None}],
+                "links": [{"scene": "broadcast-den-nor-51", "player": "opponent-2", "items": ["033-02", "027-03", "033-08"],
+                           "confirmed": confirmed},
+                          {"scene": "broadcast-den-nor-51", "player": "opponent-3", "items": ["033-06"], "confirmed": confirmed},
+                          {"scene": "broadcast-rma-ala-229", "player": "own-9", "items": ["033-06"], "confirmed": True}]}
+
+    def test_most_frontal_large_face_of_the_confirmed_links_of_the_scene(self):
+        self.assertEqual(fa.closeup_faces(self.closeups(), "broadcast-den-nor-51"), {"opponent-2": "b.png", "opponent-3": "c.png"})
+
+    def test_unconfirmed_links_are_not_used(self):
+        self.assertEqual(fa.closeup_faces(self.closeups(confirmed=False), "broadcast-den-nor-51"), {})
+
+
 class FaceImageTest(unittest.TestCase):
     def test_version_follows_the_content(self):
         with tempfile.TemporaryDirectory() as d:

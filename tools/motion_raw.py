@@ -32,9 +32,9 @@ def coverage(body: dict) -> np.ndarray:
     return out
 
 
-def readings(body: dict, entity_id: str, total: int, cam, rays, names: list, covered: np.ndarray) -> dict:
+def readings(body: dict, entity_id: str, total: int, cam, rays, names: list, covered: np.ndarray, lens_names=("left", "right")) -> dict:
     """Raw reading of one player: directions (total, 20, 3), height_px (total,), occluded (total,), pelvis_offset (total, 3); NaN where not read."""
-    joints = body_pose.world_joints(body, entity_id, total, cam, rays, names)
+    joints = body_pose.world_joints(body, entity_id, total, cam, rays, names, lens_names)
     height = np.full(total, np.nan)
     occluded = np.full(total, np.nan)
     ids = list(body["ids"])

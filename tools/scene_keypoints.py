@@ -18,6 +18,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
 import atomic_write  # noqa: E402
+import frame_camera  # noqa: E402
 import foot_fit  # noqa: E402
 import pose_fit  # noqa: E402
 import pose_limits  # noqa: E402
@@ -137,7 +138,7 @@ def read_keypoints(run, observed, smooth):
     # (shorter when tilted into the depth). The measure is therefore a value somewhat above the middle of all frames, in metres at the player's location.
     body = {}
     for key, kp in kp2d.items():
-        _, A = pose_fit.linearize(cam, obs[key][:, 0], obs[key][:, 5:7])
+        _, A = pose_fit.linearize(cam, obs[key][:, 0], obs[key][:, 5:7], run.video_frames)
         # image vector -> metres in the plane across the viewing direction (lateral, up); the lens images are tilted
         away = obs[key][:, 5:7] - cam_pos[:2]
         side = np.column_stack([away[:, 1], -away[:, 0]]) / np.maximum(np.linalg.norm(away, axis=1, keepdims=True), 1e-9)
@@ -204,7 +205,7 @@ def search_without_box(run, observed, smooth):
             # Only persons in the player's own shirt qualify, and only at the expected foot point, unless a
             # teammate is expected closer there. The reference point of wide boxes (lying) is the centre.
             all_kp = res.keypoints.data.cpu().numpy()
-            mine = [c for c in range(len(all_kp)) if kit.get(key, -1) < 0 or torso_colour(img, all_kp[c]) == kit[key]]
+            mine = [c for c in range(len(all_kp)) if kit.get(key, -1) < 0 or torso_colour(img, all_kp[c], run.det.get("colourClusters")) == kit[key]]
             li, u, v, stand_px = expect
             box = res.boxes.xyxy.cpu().numpy() / s + [x0, y0, x0, y0]
             wide = (box[:, 2] - box[:, 0]) > (box[:, 3] - box[:, 1])
@@ -260,14 +261,16 @@ def fill_gaps(run, observed, smooth, heights, joints: Joints) -> None:
     """Stage 4a: frames without a detector box: position from the box of the keypoint detection. Where that finds nothing either,
     the player counts as lying if he lay immediately before or after, was low on both sides and hardly moved in the gap
     (otherwise he is merely occluded). Changes smooth."""
-    n, fps, cam, where, vbox = run.n, run.fps, run.cam, observed.where, joints.vbox
+    n, fps, cam, where, vbox, video_frames = run.n, run.fps, run.cam, observed.where, joints.vbox, run.video_frames
     for key, s in smooth.items():
         found = np.flatnonzero(~np.isnan(vbox[key][:, 0]))
-        for li in (0, 1):
+        for li, lens in enumerate(run.lenses):
             idx = found[s["virtual"][found, 0] == li]
             if len(idx):
                 box = vbox[key][idx]
-                tall = box_metres(cam, veo_camera.LENSES[li], box)[:, 2]
+                tall = np.empty(len(idx))
+                for view, part in frame_camera.groups(cam, video_frames[idx]):
+                    tall[part] = box_metres(view, lens, box[part])[:, 2]
                 down, low = posture(tall, box[:, 2] - box[:, 0], box[:, 3] - box[:, 1], heights[key])
                 s["down"][idx], s["low"][idx], s["lens"][idx] = down, low, li
                 s["share"][idx] = tall * BOX_TO_BODY / heights[key]
@@ -288,7 +291,7 @@ def floor_poses(run, observed, smooth, heights, joints: Joints) -> dict:
     lies at least once: falling, lying, sitting up, getting up. In it the pose is read as a side view from the
     keypoints, steadied over time, gaps are held. Sets smooth[key]["floor"].
     Returns: player -> array (frames, 17, 3) H36M joints, NaN outside the ground phases or where nothing was detected."""
-    n, cam, where, obs = run.n, run.cam, observed.where, observed.obs
+    n, where, obs = run.n, observed.where, observed.obs
     kp2d, vbox = joints.kp2d, joints.vbox
     floor = {}
     for key, s in smooth.items():
@@ -309,14 +312,14 @@ def floor_poses(run, observed, smooth, heights, joints: Joints) -> dict:
             sides = np.array([kp2d[key][fi, :, 2] for fi in usable]).reshape(-1, 17)
             left_far = bool(len(sides) and sides[:, [5, 7, 9, 11, 13, 15]].mean() < sides[:, [6, 8, 10, 12, 14, 16]].mean())
             for fi in usable:
-                li = int(s["lens"][fi])
-                pose = side_pose(kp2d[key][fi], veo_camera.LENSES[li], cam, where[fi][key], widths, left_far)
+                lens, view = run.lenses[int(s["lens"][fi])], run.at(fi)
+                pose = side_pose(kp2d[key][fi], lens, view, where[fi][key], widths, left_far)
                 if pose is None:
                     continue
                 # The pose must not reach higher than the box it comes from (otherwise the
                 # keypoints belong to a standing neighbour).
                 box = obs[key][fi, 1:5] if s["have"][fi] else vbox[key][fi]
-                if pose[:, 2].max() <= box_metres(cam, veo_camera.LENSES[li], box)[0, 2] * 1.35 + 0.15:
+                if pose[:, 2].max() <= box_metres(view, lens, box)[0, 2] * 1.35 + 0.15:
                     g[fi] = pose
         found = int((~np.isnan(g[:, 0, 0])).sum())
         for j in range(17):

@@ -31,6 +31,14 @@ class DescriptionTest(unittest.TestCase):
         self.assertEqual(meta["source"]["name"], "U15, 2026-11-01")
         self.assertNotIn("file", json.dumps(meta["tracks"]).replace('"file": "tracks.bin"', ""))
 
+    def test_assumed_pitch_keeps_its_mark(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            desc = own_match.load_description(write(tmp, GOOD))
+            meta = own_match.build_meta(desc, {"length": 105.0, "width": 68.0, "assumed": True})
+            measured = own_match.build_meta(desc, {"length": 90.0, "width": 55.0})
+        self.assertTrue(meta["pitch"]["assumed"])
+        self.assertNotIn("assumed", measured["pitch"])
+
     def test_invalid_descriptions_are_refused(self):
         bad = [dict(GOOD, teams={**GOOD["teams"], "own": {"name": "Own", "color": "rot"}}),
                dict(GOOD, periods=list(reversed(GOOD["periods"]))),

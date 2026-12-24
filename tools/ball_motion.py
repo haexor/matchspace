@@ -20,9 +20,9 @@ import atomic_write  # noqa: E402
 import ball_events  # noqa: E402
 import ball_physics  # noqa: E402
 import scene_quality  # noqa: E402
+import frame_camera  # noqa: E402
 import veo_camera  # noqa: E402
 
-LENSES = ("left", "right")
 GROUND, FLIGHT = 1, 2      # kind per frame; 0 = unknown
 EXTEND = 6                 # frames by which a fitted path is continued beyond the last observation (backswing up to the contact)
 JUMP_M = 1.5              # m: largest gap between two pieces at the contact (soften_joins brings the ground step across it below the viewer gate)
@@ -45,16 +45,23 @@ class Motion:
 
 
 def observations(cam, pix: np.ndarray) -> tuple:
-    """Per frame with a find: origin, direction and range of the viewing ray (NaN without a find)."""
+    """Per video frame with a find: origin, direction and range of the viewing ray (NaN without a find). Row i of pix is video frame i
+    of the clip; a broadcast camera has its own view in every frame (tools/frame_camera.py)."""
     n = len(pix)
     origin, direction, rng = np.full((n, 3), np.nan), np.full((n, 3), np.nan), np.full(n, np.nan)
-    for li in (0, 1):
-        idx = np.flatnonzero(pix[:, 0] == li)
+    lenses = frame_camera.lens_names(cam)
+    if frame_camera.is_broadcast(cam):
+        groups = [(f, np.array([f])) for f in np.flatnonzero(~np.isnan(pix[:, 0]))]
+    else:
+        groups = [(0, np.flatnonzero(pix[:, 0] == li)) for li in range(len(lenses))]
+    for f, idx in groups:
         if not len(idx):
             continue
-        d = veo_camera.rays(cam, LENSES[li], pix[idx, 1:3])
-        _, dist = veo_camera.to_ground(cam, LENSES[li], pix[idx, 1:3], ball_physics.RADIUS)
-        origin[idx], direction[idx], rng[idx] = cam["lenses"][LENSES[li]]["centre"], d, dist
+        view = frame_camera.at(cam, f)
+        lens = lenses[int(pix[idx[0], 0])]
+        d = veo_camera.rays(view, lens, pix[idx, 1:3])
+        _, dist = veo_camera.to_ground(view, lens, pix[idx, 1:3], ball_physics.RADIUS)
+        origin[idx], direction[idx], rng[idx] = view["lenses"][lens]["centre"], d, dist
     return origin, direction, rng
 
 

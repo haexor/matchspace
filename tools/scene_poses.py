@@ -19,6 +19,7 @@ import body_build  # noqa: E402
 import body_colour  # noqa: E402
 import body_pose  # noqa: E402
 import foot_fit  # noqa: E402
+import frame_camera  # noqa: E402
 import foot_planting  # noqa: E402
 import foot_pose  # noqa: E402
 import gait_shape  # noqa: E402
@@ -104,19 +105,22 @@ def fit_poses(run, observed, smooth, joints, floor, game) -> PoseResult:
     ball_xy = xy[:, ball] if ball is not None else None
     median_height = float(np.median(list(body.values()))) if body else DEFAULT_HEIGHT
     body_data = load_body(run)
+    nearest = np.minimum(np.round(np.arange(total) * ratio).astype(int), n - 1)
+    out_frames = run.video_frames[nearest]   # video frame of each output frame
+    # the camera of an output frame: one for the Veo panorama, its own per frame for a broadcast clip (tools/frame_camera.py)
+    view = (lambda t: frame_camera.at(cam, out_frames[t])) if frame_camera.is_broadcast(cam) else cam
     if body_data is not None:   # each read person to exactly one path, each path to at most one person
         by_id = {e["id"]: xy[:, i] for i, e in enumerate(base["entities"]) if e["kind"] == "player"}
-        project = lambda lens, pts: veo_camera.project(cam, ("left", "right")[lens], pts)   # noqa: E731
+        project = lambda lens, pts, f: veo_camera.project(frame_camera.of(view, f), run.lenses[lens], pts)   # noqa: E731
         body_data["row"] = np.arange(len(body_data["player"]))
         first, _, _ = body_pose.assign_rows(body_data, by_id, project)   # by hip alone; from it the shirt colour per path
-        colours = body_colour.torso_chroma(run.video, body_data)
+        colours = body_colour.torso_chroma(run.video, body_data, len(run.lenses))
         reference = body_colour.references(first, colours, by_id)
         body_data, moved, dropped = body_pose.assign_rows(body_data, by_id, project, colours=colours, reference=reference)
         print(f"Body model: {len(body_data['player'])} persons assigned to the paths, {moved} of them to a different path than the box; "
               f"{dropped} discarded (too far from every path, found twice or wrong shirt colour; shirt colour known for {len(reference)} teams)", flush=True)
     builds = body_build.measure(body_data) if body_data is not None else {}
     covered = motion_raw.coverage(body_data) if body_data is not None else None
-    nearest = np.minimum(np.round(np.arange(total) * ratio).astype(int), n - 1)
     for slot, entity in enumerate(slots):
         pos = xy[:, entity].copy()
         for a, b in segments(~np.isnan(pos[:, 0]), 1):   # appearances under half a second: no figure (too short for a pose)
@@ -143,7 +147,7 @@ def fit_poses(run, observed, smooth, joints, floor, game) -> PoseResult:
                 foot_out, lens_feet = resample_keypoints(np.where(boxed[key][:, None, None], joints.foot2d[key], np.nan), obs[key][:, 0], total, ratio)
             target, weight = pose_fit.targets(kp_out)
             weight = weight * overlap.weight_factor(obs, key)[nearest][:, None]   # overlapped (duel): keypoints uncertain
-            ref, A = pose_fit.linearize(cam, lens_out, pos)
+            ref, A = pose_fit.linearize(cam, lens_out, pos, out_frames)
             weight[down | ~present | np.isnan(ref[:, 0])] = 0
             result.views[e["id"]] = {"kp": kp_out.astype(np.float32), "lens": lens_out.astype(np.float32), "down": down,
                                      "lying": smooth[key]["down"][nearest], "share": smooth[key]["share"][nearest].astype(np.float32)}
@@ -174,7 +178,7 @@ def fit_poses(run, observed, smooth, joints, floor, game) -> PoseResult:
         sam = seen_sam = np.zeros(total, bool)
         trust = None   # quality of the body reading per frame (tools/motion_smoothing.py); None: fixed smoothing as before
         if body_data is not None:   # pose from the body model, where it has read the player (except on the ground: there the proven sequence)
-            reading = motion_raw.readings(body_data, e["id"], total, cam, veo_camera.rays, NAMES, covered)
+            reading = motion_raw.readings(body_data, e["id"], total, view, veo_camera.rays, NAMES, covered, run.lenses)
             seen_by_model = reading["directions"]
             seen_sam = ~np.isnan(seen_by_model[:, 1, 0]) & present & ~down
             if seen_sam.any():
@@ -192,7 +196,8 @@ def fit_poses(run, observed, smooth, joints, floor, game) -> PoseResult:
         d, pos = pose_limits.balance_depth(d, lengths, pos, cam_pos, OUT_FPS, skip=down | sam)   # the model dictates the lean
         d = pose_limits.limit_directions(d, allowed, pose_limits.caps_only(freedom))
         if seen_sam.any():   # position: in a duel the shared box mixes both players and keeps them apart; the model's feet are read per person
-            seen_at = body_pose.position_from_feet(body_data, e["id"], total, cam, veo_camera.rays, pose_limits.build(d, lengths), NAMES)
+            seen_at = body_pose.position_from_feet(body_data, e["id"], total, view, veo_camera.rays, pose_limits.build(d, lengths), NAMES,
+                                                   run.lenses)
             before = pos.copy()
             pos = body_pose.refine_position(pos, seen_at, seen_sam)
             if trust is not None:   # weight shifts and sidesteps: the quick sideways part of the read ground point, by its quality
@@ -217,8 +222,8 @@ def fit_poses(run, observed, smooth, joints, floor, game) -> PoseResult:
         joint_pos = pose_limits.build(pose_limits.limit_directions(pose_limits.directions_of(joint_pos), allowed, pose_limits.caps_only(freedom)), lengths)
         seen_feet = {side: np.zeros(total, bool) for side in "lr"}
         if foot_out is not None and not sam.any():   # heel and toe from the image instead of from the running direction
-            joint_pos, fed, observed_feet = foot_fit.apply(joint_pos, pos, foot_out, lens_feet, cam, NAMES, veo_camera.rays,
-                                                           return_seen=True)
+            joint_pos, fed, observed_feet = foot_fit.apply(joint_pos, pos, foot_out, lens_feet, view, NAMES, veo_camera.rays,
+                                                           return_seen=True, lens_names=run.lenses)
             for side in "lr":
                 seen_feet[side] = observed_feet[:, "lr".index(side)]
             result.feet_from_video += fed

@@ -124,7 +124,7 @@ class FeetPositionTest(unittest.TestCase):
 
 class AssignRowsTest(unittest.TestCase):
     """Two paths a, b; the projection maps world x to pixel x (box height 200)."""
-    project = staticmethod(lambda lens, pts: np.column_stack([pts[:, 0] * 100, np.full(len(pts), 100.0)]))
+    project = staticmethod(lambda lens, pts, frame: np.column_stack([pts[:, 0] * 100, np.full(len(pts), 100.0)]))
 
     def body(self, hips, origin, frames=None):
         n = len(hips)
@@ -259,7 +259,7 @@ class ColourAssignTest(unittest.TestCase):
 
     def setUp(self):
         self.tracks = {"red": np.array([[10.0, 0.0]]), "green": np.array([[10.1, 0.0]])}   # almost on top of each other
-        self.project = lambda lens, pts: np.column_stack([pts[:, 0] * 50, pts[:, 1] * 50])
+        self.project = lambda lens, pts, frame: np.column_stack([pts[:, 0] * 50, pts[:, 1] * 50])
         hip = np.array([500.0, 0.0])
         kp = np.zeros((2, 70, 2))
         kp[:, 9] = hip
