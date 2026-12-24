@@ -15,7 +15,7 @@ import numpy as np
 
 from scene_util import segments, unit
 
-# MHR70-Indizes (sam_3d_body/metadata/mhr70.py)
+# MHR70 indices (sam_3d_body/metadata/mhr70.py)
 NOSE, L_EAR, R_EAR, L_SHOULDER, R_SHOULDER, L_ELBOW, R_ELBOW, L_HIP, R_HIP = 0, 3, 4, 5, 6, 7, 8, 9, 10
 L_KNEE, R_KNEE, L_ANKLE, R_ANKLE = 11, 12, 13, 14
 L_BIG_TOE, L_SMALL_TOE, L_HEEL, R_BIG_TOE, R_SMALL_TOE, R_HEEL = 15, 16, 17, 18, 19, 20

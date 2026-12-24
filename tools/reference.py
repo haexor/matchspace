@@ -194,18 +194,21 @@ def _same(a: Sequence, b: Sequence) -> bool:
     return a[0] == b[0] and a[1] == b[1] and box_iou(a[3:7], b[3:7]) > REFIND_IOU
 
 
-def _match(s: Spot, t: Spot) -> dict[str, str] | None:
-    """Letters of s -> letters of t, if every participant of s can be found again in t."""
-    letters = {}
+def _match(s: Spot, t: Spot) -> tuple[dict[str, str], dict[str, str]] | None:
+    """Letters of s -> letters of t, before and after the spot, if every participant of s can be found again in t. One letter stands for one player of
+    its analysis on both sides, so the same letter can lead to different ones when the new analysis continues somebody else after the spot."""
+    found = []
     for side in ("before", "after"):
+        letters = {}
         for p in getattr(s, side):
             q = max((q for q in getattr(t, side) if _same(p.anchor, q.anchor)), key=lambda q: box_iou(p.anchor[3:7], q.anchor[3:7]), default=None)
             if q is None:
                 return None
             letters[p.letter] = q.letter
-    if len(set(letters.values())) != len(letters):   # two participants found in the same box (they overlap): the answer cannot be carried over
-        return None
-    return letters
+        if len(set(letters.values())) != len(letters):   # two participants found in the same box (they overlap): the answer cannot be carried over
+            return None
+        found.append(letters)
+    return found[0], found[1]
 
 
 def refind(old: Sequence[Spot], answers: Sequence[Answer], new: Sequence[Spot]) -> tuple[list[Answer], list[Answer]]:
@@ -221,11 +224,12 @@ def refind(old: Sequence[Spot], answers: Sequence[Answer], new: Sequence[Spot]) 
         if found is None:
             orphaned.append(a)
             continue
-        t, letters = found
+        t, (before, after) = found
         if a.choice == "unclear":
             mapping = {}
         else:
-            mapping = {letters[k]: letters.get(v, v) for k, v in mapping_of(s, a).items()}
+            mapping = {after[k]: before.get(v, v) for k, v in mapping_of(s, a).items()}
+        letters = {k: v for k, v in before.items() if v not in after.values()} | after   # a number belongs to the player after the spot (persons)
         kept.append(Answer(t.id, "unclear" if a.choice == "unclear" else "mapped", mapping,
                            {letters[k]: v for k, v in a.numbers.items() if k in letters}, a.anchors, a.at, a.repeat,
                            a.source))

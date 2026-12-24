@@ -54,6 +54,13 @@ class Gate(unittest.TestCase):
         fs.run(m, FACES)
         self.assertNotIn("origin", m["looks"])                     # the individual face keeps its own origin
 
+    def test_a_face_measured_later_replaces_the_standard_origin(self):
+        m = meta(4)
+        fs.run(m, FACES)
+        m["looks"]["faceVideo"] = meta(12)["looks"]["faceVideo"]
+        self.assertFalse(fs.run(m, FACES)["own-6"]["use"])
+        self.assertEqual(m["looks"]["origin"]["players"]["own-6"]["faceDetail"], {"origin": "image-ai", "source": "ai-front"})
+
 
 if __name__ == "__main__":
     unittest.main()

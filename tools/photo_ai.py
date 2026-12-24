@@ -82,7 +82,7 @@ def jobs(cand_dir, teams, views, only, folder=None):
             refs = []
             if folder and v == "front":
                 refs = [Path(folder) / player / "back.png"]
-            elif folder and v in ("left", "right"):
+            elif folder and v in SIDES and {"back", "front"} & set(entry["views"]):   # else back and front are generated from this side, not the other way round
                 refs = [Path(folder) / player / "front.png", Path(folder) / player / "back.png"]
             refs = [r for r in refs if r.exists()]
             if v == "front" and refs:
@@ -128,7 +128,7 @@ def fill_jobs(cand_dir, teams, views, only, folder, stage):
 
 
 def mirror_sides(folder, views, only=None):
-    """If exactly one side of a player is missing, it is the mirrored image of the other (free, same person). Returns the mirrored files."""
+    """If exactly one side of a player is missing, it is the mirrored image of the other (free, same person); it follows when the other is generated again. Returns the mirrored files."""
     folder = Path(folder)
     index_path = folder / "index.json"
     index = json.loads(index_path.read_text()) if index_path.exists() else {}
@@ -138,9 +138,13 @@ def mirror_sides(folder, views, only=None):
             continue
         for src, dst in (("left", "right"), ("right", "left")):
             a, b = d / f"{src}.png", d / f"{dst}.png"
-            if dst in views and a.exists() and not b.exists():
+            if dst not in views or not a.exists():
+                continue
+            digest = "mirror:" + hashlib.sha256(a.read_bytes()).hexdigest()[:16]
+            entry = index.get(d.name, {}).get(dst) or {}
+            if not b.exists() or (entry.get("model") == "mirrored" and entry.get("digest") != digest):   # missing, or mirrored from an older image
                 atomic_write.write_bytes(b, cv2.imencode(".png", cv2.flip(cv2.imread(str(a)), 1))[1].tobytes())
-                index.setdefault(d.name, {})[dst] = {"ok": True, "model": "mirrored", "cost": 0.0, "digest": "mirror:" + hashlib.sha256(a.read_bytes()).hexdigest()[:16], "mirrored_from": src}
+                index.setdefault(d.name, {})[dst] = {"ok": True, "model": "mirrored", "cost": 0.0, "digest": digest, "mirrored_from": src}
                 done.append(str(b))
     atomic_write.write_json(index_path, index, indent=1, ensure_ascii=False)
     return done
@@ -285,6 +289,7 @@ def cmd_run(a):
     crop_stage(("front",))
     fill_stage("front_back")
     crop_stage(("left", "right"))
+    fill_stage("front_back")   # players with a crop from the side only: now there is a view to generate from
     fill_stage("side")
     index = json.loads(index_path.read_text()) if index_path.exists() else index
     mirrored = mirror_sides(folder, views, only)

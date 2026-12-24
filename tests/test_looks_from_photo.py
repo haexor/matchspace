@@ -99,6 +99,15 @@ class WriteSceneTest(unittest.TestCase):
             self.assertEqual(meta["looks"]["skin"], {"own-5": [200, 150, 100]})      # RGB
             self.assertTrue(meta["looks"]["faceFromModel"])
 
+    def test_an_older_output_gets_the_files_of_the_scene_again(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            old = Path(tmp) / "out"
+            (old / "poses").mkdir(parents=True)
+            (old / "poses" / "a.json").write_text("old")
+            (old / "tracks.bin").write_bytes(b"old")
+            self.write(tmp, {}, {}, None)
+            self.assertEqual(((old / "tracks.bin").read_bytes(), (old / "poses" / "a.json").read_text()), (b"x", "{}"))
+
     def test_back_photo_gives_the_back_patch_in_its_cell_of_backs_png(self):
         n = 300
         cols, rows = np.meshgrid(np.arange(n), np.arange(n))

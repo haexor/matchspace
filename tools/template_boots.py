@@ -54,7 +54,7 @@ def football_boots(boots, rig):
         foot = sole & (co[:, 0] * sign > 0) & (co[:, 2] < floor + 0.004)
         if foot.sum() < 10:
             continue
-        ys, xs = co[foot, 1], co[foot, 0]
+        ys = co[foot, 1]
         toe, heel = ys.min(), ys.max()                                     # forward is −y
         for share, across in STUDS["rows"]:
             y = toe + share * (heel - toe)

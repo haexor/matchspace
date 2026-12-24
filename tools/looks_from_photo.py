@@ -232,9 +232,12 @@ def write_scene(scene_dir, out_dir, meta, out, fits, images, J, k, player, photo
     `k` is the number of the player in the tile order, `photos` the photo files per view, `J` the joints of the rest pose."""
     looks = meta["looks"]
     out_dir.mkdir(parents=True, exist_ok=True)
-    for item in scene_dir.iterdir():
-        if item.name != "looks.png" and not (out_dir / item.name).exists():
-            (shutil.copytree if item.is_dir() else shutil.copy2)(item, out_dir / item.name)
+    if scene_dir.resolve() != out_dir.resolve():      # the same folder: a further player of all_players
+        for item in scene_dir.iterdir():
+            if item.is_dir():
+                shutil.copytree(item, out_dir / item.name, dirs_exist_ok=True)
+            elif item.name != "looks.png":
+                shutil.copy2(item, out_dir / item.name)
     cv2.imwrite(str(out_dir / "looks.png"), out)
     back = fits.get("back")
     if back is not None and not back.get("side"):

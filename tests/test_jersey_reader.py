@@ -1,4 +1,7 @@
+import os
+import tempfile
 import unittest
+from pathlib import Path
 
 import numpy as np
 
@@ -62,6 +65,17 @@ class GeometryTest(unittest.TestCase):
         self.assertAlmostEqual(w(jersey_reader.FULL_HEIGHT + 20), 1.0)
         mid = (jersey_reader.MIN_HEIGHT + jersey_reader.FULL_HEIGHT) / 2
         self.assertAlmostEqual(w(mid), (jersey_reader.MIN_WEIGHT + 1.0) / 2)
+
+
+class CacheTest(unittest.TestCase):
+    def test_new_keypoints_make_the_readings_stale(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            video, det, model = (Path(tmp) / n for n in ("clip.mp4", "det.json", "model.pt"))
+            for p in (video, det, model, Path(f"{det}.keypoints.npz")):
+                p.touch()
+            before = jersey_reader._stamp(video, det, model)
+            os.utime(f"{det}.keypoints.npz", (1, 1))
+            self.assertFalse(np.array_equal(before, jersey_reader._stamp(video, det, model)))
 
 
 class CropFolderTest(unittest.TestCase):

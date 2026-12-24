@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter
-import json
+from itertools import count
 from pathlib import Path
 import sys
 
@@ -114,13 +114,15 @@ def kit_of(parts: dict) -> dict:
     return {k: lab_to_hex(med.get(k, med["shirt"])) for k in PARTS}
 
 
-def set_role(entity, share) -> bool:
+def set_role(entity, share, taken=()) -> bool:
     """Goalkeeper on the pitch; a goalkeeper role beside the pitch is removed (the scene's build gives it to every long track without team
-    colour, own_scene.py). Returns True when a role was removed."""
+    colour, own_scene.py), with it the track name GK, which becomes the first free T… (taken: the labels in use). Returns True when a role was removed."""
     if share >= ON_PITCH:
         entity["role"] = "goalkeeper"
     elif entity.get("role") == "goalkeeper":
         del entity["role"]
+        if entity.get("label") == "GK":
+            entity["label"] = next(f"T{n}" for n in count(1) if f"T{n}" not in taken)
         return True
     return False
 
@@ -202,7 +204,7 @@ def main(argv=None) -> int:
             e["kit"] = kit_of(colours[e["id"]])
             for part in PARTS:
                 provenance.record(meta, e["id"], part, "measured", "video-mask")
-            if set_role(e, share):
+            if set_role(e, share, {other.get("label") for other in meta["entities"]}):
                 line += "  goalkeeper role removed"
             side = 1 if np.nanmean(xy[:, 0]) > 0 else -1
             if e.get("role") == "goalkeeper" and defending.get(side) and defending[side] != e.get("team"):
