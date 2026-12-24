@@ -40,6 +40,7 @@ class Motion:
     kind: np.ndarray       # (n,) 0 unknown, 1 ground, 2 flight
     inferred: np.ndarray   # (n,) True where the ball was not seen and was inferred from the path
     z_sigma: np.ndarray    # (n,) uncertainty of the height in m (0 on the ground)
+    piece: np.ndarray      # (n,) number of the fitted piece a frame belongs to, from 1 (0: none); two flights that meet at a contact differ here
     segments: list
     contacts: list = field(default_factory=list)   # contacts that remained
 
@@ -223,18 +224,19 @@ def build(cam, pix: np.ndarray, contacts: list, fps: float) -> Motion:
                         c.frame, c.time = int(first), first / fps
             pieces.append({"seg": seg, "frames": np.arange(first, min(last, n))})
     drop_discontinuous(pieces, fps)
-    segments = []
-    for pc in pieces:
+    segments, piece = [], np.zeros(n, np.int32)
+    for number, pc in enumerate(pieces, start=1):
         seg, frames = pc["seg"], pc["frames"]
         at = seg.fit.at(frames / fps)
         xyz[frames] = at
+        piece[frames] = number
         kind[frames] = FLIGHT if seg.kind == "flight" else GROUND
         z_sigma[frames] = seg.fit.z_sigma if seg.kind == "flight" else 0.0
         inferred[frames] = ~found[frames]
         segments.append((int(frames[0]), int(frames[-1]) + 1, seg.kind, round(seg.rms, 3), round(seg.z_sigma, 2), round(float(at[:, 2].max()), 2)))
     soften_joins(xyz, pieces, fps)
     fill_raw(xyz, kind, inferred, z_sigma, origin, direction, rng, found, fps)
-    return Motion(xyz, kind, inferred, z_sigma, segments, contacts)
+    return Motion(xyz, kind, inferred, z_sigma, piece, segments, contacts)
 
 
 def main(camera_path, det_path) -> None:
@@ -243,7 +245,7 @@ def main(camera_path, det_path) -> None:
     pix, fps = z["pixel"], float(z["fps"])
     contacts = ball_events.find_contacts(angular_track(cam, pix), fps)
     m = build(cam, pix, contacts, fps)
-    atomic_write.save_npz(f"{det_path}.ball3d.npz", xyz=m.xyz, kind=m.kind, inferred=m.inferred, z_sigma=m.z_sigma, fps=fps,
+    atomic_write.save_npz(f"{det_path}.ball3d.npz", xyz=m.xyz, kind=m.kind, inferred=m.inferred, z_sigma=m.z_sigma, piece=m.piece, fps=fps,
                         contacts=np.array([[c.frame, c.speed_in, c.speed_out, c.jump, c.confidence] for c in m.contacts]))
     print(f"{len(m.contacts)} contacts (of {len(contacts)} candidates); pieces (from, to, kind, residual error m, height uncertainty m, greatest height m):")
     for s in m.segments:

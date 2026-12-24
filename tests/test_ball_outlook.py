@@ -111,6 +111,29 @@ class ReliabilityTest(unittest.TestCase):
         self.assertEqual(bo.throw_ins([f], kind), [])
 
 
+class TwoFlightsTest(unittest.TestCase):
+    """A header: the second flight begins in the frame in which the first one ends."""
+
+    def setUp(self):
+        a, _ = shot([0.0, 0.0, 1.0], [10.0, 0.0, 6.0], 0.6)
+        b, _ = shot(a[-1], [-8.0, 5.0, 3.0], 0.6)
+        self.xyz, self.kind = track(np.concatenate([a, b]))
+        self.piece = np.where(self.kind == 2, 1, 0)
+        self.piece[10 + len(a):10 + len(a) + len(b)] = 2
+
+    def test_each_flight_has_its_own_parabola(self):
+        got = bo.outlook(self.xyz, self.kind, FPS, piece=self.piece)
+        self.assertEqual(len(got), 2)
+        for item in got:
+            self.assertLess(item["fit_error"], 1e-6)
+        self.assertIsNotNone(got[0]["continuation"])          # where the ball would have flown without the header
+
+    def test_a_header_at_the_touchline_is_not_a_throw_in(self):
+        self.xyz[:, 1] -= 27.5
+        got = bo.outlook(self.xyz, self.kind, FPS, piece=self.piece)
+        self.assertNotIn(got[1]["t_start"], [e["time"] for e in bo.throw_ins(got, self.kind)])
+
+
 class ThrowInTest(unittest.TestCase):
     def test_throw_from_the_touchline_in_hand_height(self):
         pts, _ = shot([10.0, -27.5, 1.9], [5.0, 4.0, 4.0], 0.7)

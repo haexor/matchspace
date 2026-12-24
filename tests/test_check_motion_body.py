@@ -1,4 +1,7 @@
 """check_motion: the rule "Body part in body part" (026 T010)."""
+import subprocess
+import sys
+import tempfile
 import unittest
 
 import numpy as np
@@ -7,6 +10,14 @@ from tests import helpers  # noqa: F401  (makes tools/ importable)
 from tests.test_self_collision import LISTING, apart, crossing
 import check_motion
 from synth_poses import I
+
+
+class ErrorTest(unittest.TestCase):
+    def test_a_missing_scene_is_not_blamed_on_the_presets_listing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            done = subprocess.run([sys.executable, check_motion.__file__, f"{tmp}/none"], capture_output=True, text=True)
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("could not read the scene", done.stderr)
 
 
 class BodyRuleTest(unittest.TestCase):
