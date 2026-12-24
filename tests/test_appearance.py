@@ -2,6 +2,7 @@ import contextlib
 import io
 import json
 import os
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -76,8 +77,10 @@ class DescribeTest(unittest.TestCase):
 class LoadNetTest(unittest.TestCase):
     def test_missing_model_in_a_folder_outside_the_repository_is_a_note(self):
         out = io.StringIO()
+        transformers = mock.Mock()        # stands in for the package, which CI does not install
+        transformers.AutoModel.from_pretrained.side_effect = OSError("missing")
         with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"HF_HOME": tmp}), \
-                mock.patch("transformers.AutoModel.from_pretrained", side_effect=OSError("missing")), contextlib.redirect_stdout(out):
+                mock.patch.dict(sys.modules, {"transformers": transformers}), contextlib.redirect_stdout(out):
             self.assertIsNone(appearance.load_net())
         self.assertIn("no image model", out.getvalue())
 
