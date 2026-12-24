@@ -103,8 +103,13 @@ class ExitTest(unittest.TestCase):
         with mock.patch.object(fr, "run", side_effect=fr.InputError("missing inputs")):
             self.assertEqual(fr.main(["s"]), 1)
 
+    def test_the_scene_comes_from_the_given_web_folder(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaisesRegex(fr.InputError, tmp):
+                fr.run(SimpleNamespace(scene="s", web=tmp))
+
     def test_baseline_is_not_replaced_without_force(self):
-        args = SimpleNamespace(scene="s", camera=None, video=None, detections=None, moments=None, every=None, set_baseline=True, force=False)
+        args = SimpleNamespace(scene="s", camera=None, video=None, detections=None, moments=None, every=None, set_baseline=True, force=False, web=None)
         with tempfile.TemporaryDirectory() as d, mock.patch.object(fr, "ROOT", Path(d)), \
                 mock.patch.object(fr, "resolve_inputs", return_value={"camera": "c", "video": "v", "detections": "d"}), \
                 mock.patch.object(fr.scene_reference, "load_scene", return_value=({"frames": 250}, np.zeros((250, 1, 3)))), \

@@ -11,7 +11,7 @@ export type KeyAction =
 export interface KeyTarget {
   tagName: string
   isContentEditable: boolean
-  /** Role of the closest ancestor (or the element itself) that is a combobox, listbox or slider; null otherwise. */
+  /** Role of the closest ancestor (or the element itself) that is a combobox, listbox, slider or switch; null otherwise. */
   role: string | null
 }
 
@@ -28,7 +28,7 @@ const TEXT_TAGS = new Set(['INPUT', 'TEXTAREA', 'SELECT'])
 /**
  * The action of a key press, or null when the page must leave the key alone: with the focus in a text field, a select
  * (combobox, listbox) the key belongs to that control. A slider keeps the arrow keys (they step it by one frame) but the
- * other shortcuts still work, so that Space plays after the timeline was clicked.
+ * other shortcuts still work, so that Space plays after the timeline was clicked. A switch keeps Space, which turns it.
  */
 export function keyAction(event: KeyEventLike, target: KeyTarget | null): KeyAction | null {
   if (event.ctrlKey || event.metaKey || event.altKey) return null
@@ -37,7 +37,7 @@ export function keyAction(event: KeyEventLike, target: KeyTarget | null): KeyAct
     if (target.role === 'combobox' || target.role === 'listbox') return null
   }
   const onSlider = target?.role === 'slider'
-  if (event.code === 'Space') return { type: 'toggle' }
+  if (event.code === 'Space') return target?.role === 'switch' ? null : { type: 'toggle' }
   if (event.code === 'ArrowLeft') return onSlider ? null : { type: 'seek', seconds: -5 }
   if (event.code === 'ArrowRight') return onSlider ? null : { type: 'seek', seconds: 5 }
   if (event.key === ',') return { type: 'step', frames: -1 }

@@ -24,6 +24,15 @@ describe('makeGhost', () => {
     expect(shared.transparent).toBe(false)
   })
 
+  it('keeps the shader changes of the material', () => {
+    const shared = new THREE.MeshStandardMaterial()
+    shared.onBeforeCompile = () => {}
+    shared.customProgramCacheKey = () => 'kit'
+    const [made] = makeGhost(new THREE.Mesh(new THREE.BoxGeometry(), shared))
+    expect(made!.onBeforeCompile).toBe(shared.onBeforeCompile)
+    expect(made!.customProgramCacheKey()).toBe('kit')
+  })
+
   it('handles meshes with several materials', () => {
     const root = new THREE.Mesh(new THREE.BoxGeometry(), [new THREE.MeshBasicMaterial(), new THREE.MeshBasicMaterial({ opacity: 0.5, transparent: true })])
     makeGhost(root)

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Answer, Participant, Spot } from './api'
-import { canMarkOther, canSwap, confirmNumber, initialMapping, lostLetters, otherPerson, saveNumber } from './decisions'
+import { canMarkOther, canSwap, confirmNumber, enterNumber, initialMapping, lostLetters, otherPerson, saveNumber } from './decisions'
 
 const who = (letter: string): Participant => ({ player: letter, letter, boxes: new Map(), frames: [] })
 const spot = (over: Partial<Spot>): Spot => ({
@@ -30,6 +30,14 @@ describe('decisions', () => {
     const s = spot({ after: [who('C')] })
     expect(saveNumber(s, 10)).toEqual({ choice: 'proposed', mapping: {}, numbers: { C: 10 } })
     for (const bad of [null, undefined, 0, 100, 2.5, Number.NaN]) expect(saveNumber(s, bad).choice).toBe('unclear')
+  })
+  it('confirms the proposed number on Enter while the field is empty, and saves a typed one', () => {
+    const s = spot({ number: 7, after: [who('C')] })
+    for (const empty of [null, undefined, Number.NaN]) {
+      expect(enterNumber(s, empty)?.numbers).toEqual({ C: 7 })
+      expect(enterNumber({ ...s, number: null }, empty)).toBeNull()
+    }
+    expect(enterNumber(s, 10)?.numbers).toEqual({ C: 10 })
   })
   it('allows swapping only with two boxes before, and "other person" only with one box after', () => {
     expect(canSwap(spot({}))).toBe(true)

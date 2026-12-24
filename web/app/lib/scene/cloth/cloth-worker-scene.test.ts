@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { figure } from './cloth-fixture'
 import { ClothScene } from './cloth-player'
 import { MAX_STEPS, RATE } from './cloth-time'
@@ -79,6 +79,20 @@ describe('the cloth in a worker', () => {
     for (let k = 0; k < 20; k++) await later()
     expect(worker.stepCost()).toBeGreaterThan(0)                         // ms per player and step of the second
     worker.dispose()
+  })
+
+  it('says once when the worker fails after its start', async () => {
+    const own = port()
+    const worker = await WorkerClothScene.create(own)
+    const failures: unknown[] = []
+    worker.onFailed = (cause) => failures.push(cause)
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    own.onerror!('out of memory')
+    own.onerror!('again')
+    expect(failures).toHaveLength(1)
+    expect(String(failures[0])).toContain('out of memory')
+    expect(worker.on).toBe(false)
+    log.mockRestore()
   })
 
   it('rejects when the worker cannot load the engine', async () => {

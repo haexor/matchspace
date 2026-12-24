@@ -272,6 +272,14 @@ def measure_round(scene, folder, meta, tracks, cam, inputs, frames, attributes, 
     return samples
 
 
+def back_up(folder: Path, meta: dict) -> None:
+    """Keeps meta.json from before the first calibration as meta.json.pre-calibration: a further calibration leaves it, a scene built anew
+    (not calibrated yet) replaces it."""
+    backup = folder / "meta.json.pre-calibration"
+    if not backup.exists() or "calibration" not in meta["looks"]:
+        shutil.copyfile(folder / "meta.json", backup)
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("scene")
@@ -294,8 +302,8 @@ def main(argv=None) -> int:
     moments = json.loads((folder / "fidelity" / "moments.json").read_text())["frames"] if (folder / "fidelity" / "moments.json").exists() \
         else fv.default_moments(meta["frames"])
     frames = calibration_frames(meta["frames"], moments, a.frames)
-    backup = folder / "meta.json.pre-calibration"
-    shutil.copyfile(folder / "meta.json", backup)
+    original = (folder / "meta.json").read_text()
+    back_up(folder, meta)
     final = {}
     try:
         for r in range(a.rounds):
@@ -313,7 +321,7 @@ def main(argv=None) -> int:
             atomic_write.write_json(folder / "meta.json", meta, trailing_newline=True, indent=2, ensure_ascii=False)
     finally:
         if a.dry_run:
-            shutil.copyfile(backup, folder / "meta.json")
+            atomic_write.write_text(folder / "meta.json", original)
     return 0
 
 

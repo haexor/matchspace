@@ -5,6 +5,7 @@ import DocumentLayout from '~/components/layout/DocumentLayout.vue'
 import { useKindText } from '~/components/review/kinds'
 import { fetchSpots, postAnswer, ReviewApiError, type Answer, type AnswerBody, type Decision, type ReviewData } from '~/lib/review/api'
 import { answerCounts, clampIndex, nextOpenSpot, startIndex, zoomIn, zoomOut } from '~/lib/review/geometry'
+import { keepsKey } from '~/lib/review/keys'
 import { parseReviewQuery } from '~/lib/query'
 
 const { t } = useI18n()
@@ -57,6 +58,12 @@ function show(i: number) {
   void router.replace({ query: { ...route.query, spot: String(index.value + 1) } })
 }
 
+/** A spot picked in the list. The list lets go of the focus, so that Enter confirms the spot instead of picking it again. */
+function pick(i: number) {
+  show(i)
+  if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+}
+
 function reportFailure(key: string, error: unknown, id?: string) {
   toast.error(t(key, { message: error instanceof Error ? error.message : String(error) }), { id })
 }
@@ -98,13 +105,9 @@ async function send(decision: Decision) {
   if (result.warnings.length) toast.warning(t('review.warning.prefix', { warnings: result.warnings.join(' · ') }), { duration: 10000 })
 }
 
-// Keys typed into a control belong to that control (the number field still takes Enter).
-const OWN_KEYS = '[role=combobox], [role=listbox], [role=slider], [role=switch], select, textarea'
-
 function onKey(e: KeyboardEvent) {
   if (!data.value || !spot.value || e.ctrlKey || e.metaKey || e.altKey) return
-  const target = e.target instanceof Element ? e.target : null
-  if (target?.closest(OWN_KEYS) || (target?.closest('input') && e.key !== 'Enter')) return
+  if (keepsKey(e.target instanceof Element ? e.target : null, e.key)) return
   switch (e.key) {
     case 'Enter': e.preventDefault(); question.value?.confirm(); break
     case 'v': case 'V': question.value?.swap(); break
@@ -136,7 +139,7 @@ useEventListener(document, 'keydown', onKey)
       </UiTooltip>
     </template>
     <template v-if="data && spot" #sidebar>
-      <ReviewSpotList :spots="spots" :answers="data.answers" :fps="data.fps" :current="index" @select="show" />
+      <ReviewSpotList :spots="spots" :answers="data.answers" :fps="data.fps" :current="index" @select="pick" />
     </template>
 
     <p v-if="loaded && !spots.length" class="text-muted-foreground">{{ t('review.empty') }}</p>

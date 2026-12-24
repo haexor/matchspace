@@ -182,7 +182,7 @@ def save(folder, meta, figures, listing):
             atomic_write.write_json(Path(folder) / "meta.json", meta, trailing_newline=True, indent=2, ensure_ascii=False)
         try:
             corrected = body_collision.correct_step(folder, changed, listing)
-        except Exception:
+        except BaseException:      # Ctrl+C too: a figure that stays without its corrected motion would never be corrected again
             restore_figures()
             raise
         if corrected is None:

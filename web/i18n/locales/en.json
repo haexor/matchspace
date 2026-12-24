@@ -6,19 +6,6 @@
     "loading": "Loading …",
     "figure": "Figure",
     "tpose": "T-pose",
-    "restPose": "rest pose (T)",
-    "team": {
-      "own": "Own team",
-      "opponent": "Opponent",
-      "referee": "Referee",
-      "home": "Home",
-      "away": "Away"
-    },
-    "label": {
-      "referee": "REF",
-      "goalkeeper": "GK",
-      "trackPrefix": "T{n}"
-    },
     "key": {
       "space": "Space",
       "shift": "Shift"
@@ -374,8 +361,7 @@
     "time": "{time} s",
     "noPrevious": "This scene has no previous motion; only the current one is shown.",
     "previousFailed": "The previous motion could not be loaded; only the current one is shown.",
-    "legend": "Solid: current motion · see-through: previous",
-    "export": "Clip: tools/viewer_shot.py SCENE data/work/…/clip.mp4 --page compare --clip (stays local)"
+    "legend": "Solid: current motion · see-through: previous"
   },
   "fidelity": {
     "title": "MatchSpace · Fidelity",
@@ -423,7 +409,6 @@
     "origins": "Origin of the attributes: {measured} measured · {ai} image AI · {default} default",
     "moment": "Frame {frame} ({time} s)",
     "moments": "Moments",
-    "player": "Player",
     "strip": "Video – render – difference (render outline cyan, video mask magenta)",
     "numbers": "Position {position} m · overlap {iou} · shirt ΔE {shirt}",
     "ball": "Ball: {error}",

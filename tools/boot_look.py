@@ -1,4 +1,4 @@
-"""Clean foot tiles: boot colour from the video, without grass and sock (helper module for tools/jersey_decal.py).
+"""Clean foot tiles: boot colour from the video, without grass and sock (helper module for tools/looks_clean.py).
 
 The boot is only a few pixels in size in the video. The foot tile of a video texture (tools/veo_looks.py) is therefore a mosaic of boot, sock and
 grass, and the boot blurs into the ground. Here the boot's colour is determined (the most frequent colour among all texels that are neither grass nor

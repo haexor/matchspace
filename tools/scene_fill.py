@@ -272,6 +272,11 @@ def fill_scene(scene, out=None, backup=True, panning=False, picture=None):
     else:
         pose_ok = None
 
+    assumed = {i: np.zeros(frames, bool) for i in range(len(entities))}      # frames an earlier run has filled: still assumptions
+    for i, e in enumerate(entities):
+        for a, b in meta.get("filled", {}).get(e["id"], []):
+            assumed[i][a:b + 1] = True
+
     # 1. Join fragments
     pxy = xyz[:, players, :2].copy()
     teams = [entities[i]["team"] for i in players]
@@ -294,6 +299,7 @@ def fill_scene(scene, out=None, backup=True, panning=False, picture=None):
         merges += [(i, j, take, nothing, np.zeros(frames)) for i, j, take in join_returning(pxy, teams, keepers, fps)]
     for i, j, take, both, blend in merges:
         report["merged"].append((entities[players[i]]["id"], entities[players[j]]["id"], int(take.sum())))
+        assumed[players[i]] |= assumed[players[j]] & take
         if pose_raw is not None:
             ok = both & pose_ok[:, i] & pose_ok[:, j]
             if ok.any():
@@ -425,7 +431,10 @@ def fill_scene(scene, out=None, backup=True, panning=False, picture=None):
         padded[:frames] = pose_raw
         for k in range(poses["chunks"]):
             atomic_write.atomic_write(out / poses["path"].format(chunk=f"{k:03d}"), padded[k * block:(k + 1) * block].astype("<i2").tofile)
-    meta["filled"] = {entities[i]["id"]: [[a, b] for a, b in runs(mask)] for i, mask in filled.items()}
+    placed = ~np.isnan(xyz[:, :, 0])
+    for i, mask in assumed.items():
+        mask |= filled.get(i, False)
+    meta["filled"] = {entities[i]["id"]: [[a, b] for a, b in runs(mask & placed[:, i])] for i, mask in assumed.items() if (mask & placed[:, i]).any()}
     meta["filledNote"] = "Filled stretches are assumptions (interpolation of the path, natural motion), not a measurement (tools/scene_fill.py)."
     atomic_write.write_json(out / "meta.json", meta, trailing_newline=True, indent=2, ensure_ascii=False)
     report["filled"] = {entities[i]["id"]: [[a, b] for a, b in runs(mask)] for i, mask in filled.items()}

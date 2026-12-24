@@ -31,10 +31,27 @@ describe('shadow fitting', () => {
     expect(lighting.sun.shadow.camera.left).toBeCloseTo(-34)
     const { target, position } = lighting.sun
     expect(position.clone().sub(target.position).length()).toBeCloseTo(200)
-    // the target sits on the texel grid of the light's view and stays within a texel of the focus
     const texel = (2 * 34) / 2048
-    const u = new THREE.Vector3().crossVectors(lighting.sunDir, new THREE.Vector3(0, 0, 1)).normalize()
-    expect(target.position.dot(u) / texel).toBeCloseTo(Math.round(target.position.dot(u) / texel), 6)
     expect(Math.hypot(target.position.x - 10.123, target.position.z + 5.456)).toBeLessThan(texel * 2)
+  })
+
+  it('keeps a point of the pitch at the same place within its texel wherever the focus is', () => {
+    const scene = new THREE.Scene()
+    const lighting = createLighting(scene, { pitch: { length: 105, width: 68 } }, { fog: { near: 70, far: 420 }, skyDome: false, shadow: { mapSize: 2048, far: 400 } })
+    const fit = createShadowFit(lighting, 2048)
+    const texelPosition = (focus: THREE.Vector3): THREE.Vector2 => {
+      fit(focus, 40)
+      lighting.sun.updateMatrixWorld()
+      lighting.sun.target.updateMatrixWorld()
+      lighting.sun.shadow.updateMatrices(lighting.sun)
+      const p = new THREE.Vector3(3, 0, 4).project(lighting.sun.shadow.camera)
+      return new THREE.Vector2(p.x, p.y).multiplyScalar(2048 / 2)
+    }
+    const first = texelPosition(new THREE.Vector3(0, 0, 0))
+    for (const focus of [new THREE.Vector3(1.234, 0, -0.77), new THREE.Vector3(5.01, 1, 3.33), new THREE.Vector3(-7.7, 1.3, 2.2)]) {
+      const moved = texelPosition(focus).sub(first)
+      expect(moved.x).toBeCloseTo(Math.round(moved.x), 3)
+      expect(moved.y).toBeCloseTo(Math.round(moved.y), 3)
+    }
   })
 })

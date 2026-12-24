@@ -64,7 +64,7 @@ python -m live.eval report --recordings DIR_A DIR_B --calibrations A.json B.json
 python -m live.eval compare REPORT_1.json REPORT_2.json ...
 ```
 
-`--recordings` are unit folders as `live.unit record` writes them (`rec-NNNNNN.mkv` and `index.csv`); the flash marks in them put the
+`--recordings` are unit folders as `live.unit record` writes them (`rec-NNNNNN.mkv` and `index.csv` with `frame,time_ns,file`; `file` is the NNNNNN of the frame's file); the flash marks in them put the
 units on one timeline. `report` runs the detector and pose model of the named board on the frames around the reference points, benchmarks
 the same model for `--bench-seconds` (the pilot uses 90 minutes), writes the EvaluationReport and exits 3 when SC-005 or SC-006 is missed
 (2 for arguments that do not fit together, 1 for unreadable input or an unavailable backend). `compare` prints one line per board.

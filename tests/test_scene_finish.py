@@ -62,6 +62,11 @@ class FinishSceneTest(unittest.TestCase):
         self.assertEqual(meta["events"][0]["player"], "own-2")
         self.assertEqual(meta["filled"]["ball"], [[40, 59]])          # the closing note stays in the file
 
+    def test_closing_a_closed_scene_again_keeps_the_record_of_the_filled_stretches(self):
+        for _ in range(2):
+            scene_fill.fill_scene(self.folder, backup=False)
+        self.assertEqual(json.loads((self.folder / "meta.json").read_text())["filled"], {"ball": [[40, 59]]})
+
     def test_the_scene_is_a_real_case_before_closing_the_event_has_no_player(self):
         meta, _ = self.finish()         # the order of the old pipeline: events from the paths with the gap
         self.assertIsNone(meta["events"][0]["player"])

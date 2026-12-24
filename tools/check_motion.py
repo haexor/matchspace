@@ -349,8 +349,13 @@ if __name__ == "__main__":
     if len(a.window) not in (0, 2):
         ap.error("give START_S and END_S only together")
     try:
-        result = check(a.match_dir, *a.window, presets=presets_listing(a.presets) if a.presets else None)
+        listing = presets_listing(a.presets) if a.presets else None
     except (OSError, ValueError) as err:
         print(f"could not read presets listing: {err}", file=sys.stderr)
+        sys.exit(1)
+    try:
+        result = check(a.match_dir, *a.window, presets=listing)
+    except (OSError, ValueError) as err:
+        print(f"could not read the scene: {err}", file=sys.stderr)
         sys.exit(1)
     report(result, a.listing)

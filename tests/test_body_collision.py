@@ -114,6 +114,15 @@ class ExitTest(unittest.TestCase):
         self.assertEqual(run("somewhere", "--jobs", 0)[0], 2)
         self.assertEqual(run()[0], 2)
 
+    def test_unknown_players_are_status_2(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder, listing = scene(Path(tmp) / "scene")
+            for extra in ([], ["--measure"]):
+                code, _, err = run(folder, "--presets", listing, "--jobs", 1, "--players", "own-1,own-99", *extra)
+                self.assertEqual(code, 2)
+                self.assertIn("own-99", err)
+                self.assertNotIn("own-1,", err)
+
 
 class MeasureTest(unittest.TestCase):
     def test_measure_only_writes_nothing(self):

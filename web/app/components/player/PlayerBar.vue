@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import StageBar from '~/components/layout/StageBar.vue'
 import ThemeSwitch from '~/components/ThemeSwitch.vue'
+import { carriedSettings } from '~/lib/query'
 import type { Figure, Layer } from '~/lib/query'
 import type { PlayerOption } from '~/lib/player/roster'
 
@@ -22,6 +23,11 @@ const tpose = defineModel<boolean>('tpose', { required: true })
 const kit = defineModel<boolean>('kit', { required: true })
 const layer = defineModel<Layer>('layer', { required: true })
 const wire = defineModel<boolean>('wire', { required: true })
+
+/** What the links to the other pages keep: the settings of the address, with the figure and kit as they are switched now. */
+const carried = computed(() => ({
+  ...carriedSettings(route.query), match: props.match, figure: props.figure === 'legacy' ? 'legacy' : undefined, kit: kit.value ? undefined : '0',
+}))
 
 const { t } = useI18n({ useScope: 'global' })
 const playerOptions = computed(() => props.players.map((p) => ({ value: p.id, label: p.label })))
@@ -50,10 +56,10 @@ const switches = computed(() => [
     </ShadcnLabel>
     <UiSelect v-model="layerModel" class="w-56" :label="t('player.layer.label')" :options="layerOptions" />
     <div class="flex items-center gap-4 whitespace-nowrap">
-      <NuxtLink :to="{ path: '/play', query: { match, player: playerId ?? undefined } }" class="text-primary hover:underline">
+      <NuxtLink :to="{ path: '/play', query: { ...carried, player: playerId ?? undefined } }" class="text-primary hover:underline">
         {{ t('player.play.link') }}
       </NuxtLink>
-      <NuxtLink :to="{ path: '/squad', query: { match, figure: figure === 'legacy' ? 'legacy' : undefined, far: route.query.far, fx: route.query.fx } }" class="text-primary hover:underline">
+      <NuxtLink :to="{ path: '/squad', query: carried }" class="text-primary hover:underline">
         {{ t('player.squad.link') }}
       </NuxtLink>
     </div>

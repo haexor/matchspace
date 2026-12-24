@@ -19,7 +19,8 @@ export const snapToTexel = (value: number, texel: number): number => Math.round(
 /** Returns `update(focus, distance)`: fits the sun's shadow camera around `focus` for a view from `distance`. */
 export function createShadowFit(lighting: Lighting, mapSize: number) {
   const { sun, sunDir } = lighting
-  const u = new THREE.Vector3().crossVectors(sunDir, new THREE.Vector3(0, 0, 1)).normalize()
+  // the right and up axis of the shadow camera, as three.js builds them (Matrix4.lookAt with the world's up)
+  const u = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), sunDir).normalize()
   const v = new THREE.Vector3().crossVectors(sunDir, u).normalize()
   let half = 0
   return function update(focus: THREE.Vector3, distance: number): void {
@@ -32,9 +33,10 @@ export function createShadowFit(lighting: Lighting, mapSize: number) {
       c.updateProjectionMatrix()
     }
     const texel = (2 * half) / mapSize
-    const a = focus.dot(u)
-    const b = focus.dot(v)
-    sun.target.position.set(focus.x, 0, focus.z)
+    const target = sun.target.position.set(focus.x, 0, focus.z)
+    const a = target.dot(u)
+    const b = target.dot(v)
+    target
       .addScaledVector(u, snapToTexel(a, texel) - a)
       .addScaledVector(v, snapToTexel(b, texel) - b)
     sun.position.copy(sun.target.position).addScaledVector(sunDir, 200)

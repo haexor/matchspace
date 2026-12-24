@@ -76,7 +76,7 @@ def load_net():
         net = AutoModel.from_pretrained(MODEL_ID, local_files_only=True).to(device).eval()
         return net, device
     except Exception as error:   # model missing, graphics card busy …: carry on with path and number only
-        print(f"Note: no image model for the appearance ({MODEL_ID} under {_model_dir().relative_to(REPO)}): {error}. "
+        print(f"Note: no image model for the appearance ({MODEL_ID} under {_model_dir()}): {error}. "
               "Splitting and connecting only with path and shirt number.", flush=True)
         return None
 
@@ -106,7 +106,8 @@ def body_height(kp: np.ndarray) -> float:
 def _stamp(video, det_path) -> np.ndarray:
     model = _model_dir()
     return np.array([Path(video).stat().st_mtime, Path(det_path).stat().st_mtime,
-                     model.stat().st_mtime if model.exists() else 0.0, CACHE_FORMAT])
+                     model.stat().st_mtime if model.exists() else 0.0,
+                     Path(f"{det_path}.keypoints.npz").stat().st_mtime, CACHE_FORMAT])
 
 
 def _crop(lens_image: np.ndarray, box) -> np.ndarray | None:

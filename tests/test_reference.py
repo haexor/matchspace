@@ -110,6 +110,20 @@ class RefindTest(unittest.TestCase):
         self.assertEqual(kept[0].spot, "t9")
         self.assertEqual(kept[0].mapping, {"B": "A", "A": "B"})
 
+    def test_an_analysis_that_now_follows_the_answer_keeps_its_truth(self):
+        _, old = swap_scene()
+        new = spot("t9", 50, [part("own-1", "A", 49, 0), part("own-2", "B", 49, 1)],
+                   [part("own-1", "A", 50, 1), part("own-2", "B", 50, 0)])
+        other = [30, 10, 40, 40]
+        old.before[1].anchor = [49, 0, 1, *other]
+        old.after[1].anchor = [50, 0, 1, *other]
+        new.before[1].anchor = [49, 0, 1, *other]
+        new.after[0].anchor = [50, 0, 1, *other]          # own-1 goes on in the other box now: what the answer said
+        kept, orphaned = ref.refind([old], [answer("s1", "swapped", numbers={"A": 7})], [new])
+        self.assertEqual(orphaned, [])
+        self.assertEqual(kept[0].mapping, {"A": "A", "B": "B"})
+        self.assertEqual(kept[0].numbers, {"B": 7})       # A after the old spot stands in the box of B now
+
     def test_answer_without_matching_boxes_is_orphaned(self):
         _, old = swap_scene()
         moved = spot("t9", 50, [part("x", "A", 49, 5)], [part("x", "A", 50, 5)])

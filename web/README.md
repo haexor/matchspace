@@ -44,7 +44,8 @@ parseMatchQuery(q): MatchQuery   // match='game1', far, player|null, kit, t|null
                                  // topView, ui, labels, trail, reference (ref=0 -> false), bake (any value), layer
 parsePlayerQuery(q): PlayerQuery // match, far, player|null, kit, figure, fx, frame|null (null: middle of the scene), tpose, turn, layer, cam|null
 parseSquadQuery(q): SquadQuery   // match, far, kit, figure, fx, turn, side ('front' | 'back'), origins (origins=1: the origins sheet open)
-parsePlayQuery(q): PlayQuery     // match, far, player|null, kit
+parsePlayQuery(q): PlayQuery     // the parameters of every scene query: match, far, player|null, kit, figure, fx, quality, face, cloth|null
+carriedSettings(q): RawQuery     // far, quality, fx, face, figure, kit as the address gives them, for links to another scene page
 parseCompareQuery(q): CompareQuery // match, far, player|null, kit, figure, fx, from|null, to|null (scene seconds), speed (0.25 | 0.5 | 1, default 0.25), ghost
 parseReviewQuery(q): ReviewQuery // spot|null (1-based; the page checks the upper bound)
 type CameraMode = 'free' | 'follow' | 'fp'; type LookMode = 'body' | 'sticks' | 'simple'; type Layer = 'both' | 'skin' | 'cloth'
@@ -103,7 +104,7 @@ createLooks(meta, base, onWarning?: (code: 'looksMissing' | 'kitMissing' | 'back
 ```ts
 useThreeStage(host: Ref<HTMLElement | null>, build: (stage: Stage) => Promise<FrameCallback>, options?: { camera?: { fov, near, far }, shadowType?, toneMappingExposure?, fx?, quality? })
   -> { status: Ref<'loading' | 'ready' | 'error'>, error: ShallowRef<unknown>, slow: Ref<boolean> }   // slow: show <QualityHint>
-type Stage = { renderer, scene, camera, host, onDispose(fn), onResize(fn(width, height)), setGrade(grade | null) }
+type Stage = { renderer, scene, camera, host, onDispose(fn), onResize(fn(width, height)), setGrade(grade | null), setLook(look, parts) }
 type FrameCallback = (dt: number /* s, unclamped */, now: number /* ms */) => void   // the stage renders after it
 ```
 
@@ -111,12 +112,12 @@ Call it in `setup`; `build` runs after mount (renderer, canvas as `absolute inse
 camera aspect in sync). Give `host` a size in CSS (it fills the area you choose). Register `controls.dispose()`, listeners and your own GPU
 objects with `stage.onDispose`. The stage mirrors `status` to `<html data-viewer-state>` (the ready signal of the Python tools),
 releases the WebGL context on unmount, and rethrows non-`SceneLoadError` errors to Vue's handler. The shadow type is
-`PCFSoftShadowMap` unless you pass another (the `/player` page used the three.js default `PCFShadowMap`). Page workers wire
+`PCFShadowMap` unless you pass another. Page workers wire
 `window.__bake = { avatars, ENTITIES, setTime, frames }` themselves when `query.bake`.
 With `fx: true` (the page's `q.fx`) the stage renders through `lib/scene/postfx.ts` (multisampling, GTAO, OutputPass, colour grade,
 SMAA) with the settings of `quality` (`postfxOptions(fx, LEVELS[quality].postfx)`); without it the renderer draws directly. Every stage writes its mean frame time over 5 s to `<html data-frame-ms>`.
 
-### `useSceneAssets(match, { allowFar, kit, layer, figure, fx, face })`
+### `useSceneAssets(match, { allowFar, kit, layer, figure, fx, face, cloth })`
 
 ```ts
 const assets = useSceneAssets(q.match, { allowFar: q.far, kit: q.kit, layer: q.layer })   // in setup (uses i18n, route, runtime config)
@@ -133,11 +134,11 @@ model with `scene.warning.templateMissing` while none is built; `fx: false` give
 
 ## i18n namespaces
 
-`common` (loading, figure, tpose, restPose, team.*, label.*, key.*), `scene` (loading, error.*, openAnyway, warning.*; shared by
+`common` (loading, figure, tpose, key.*), `scene` (loading, error.*, openAnyway, warning.*; shared by
 all scene pages), `viewer` (page `/`: title, status.summary, status.pose.*, help, reference.*, play, seek, speed, camera.*, player,
 look.*, topview.*, clock), `player` (title, heading, pose, turn, kit, layer.*, wire, play.link, status.*), `play` (title, heading,
 tpose.link, hud.speed, help.*, status.*, rating.*), `review` (title, scene.placeholder, repeat.*, hint + hintBoxes + hintBefore,
 keys.*, kind.*, empty, documentTitle, progress, autoNote, question.*, button.*, mapping.*, proposal.*, error.notSaved, warning.prefix,
-phase.*, box.estimated), `compare` (title, heading, player, range, speed, ghost, play, pause, time, noPrevious, previousFailed, legend, export),
+phase.*, box.estimated), `compare` (title, heading, player, range, speed, ghost, play, pause, time, noPrevious, previousFailed, legend),
 `squad` (title, heading, scene, turn, back, figure.*, face, girth.*, origins.*, empty, count, list.*), `fidelity` (the report page);
 `scene.quality.*` is the slow hint of every 3D page. Add a key to both files in the same change; do not reuse a page's keys from another page except `common` and `scene`.

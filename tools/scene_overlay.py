@@ -57,6 +57,9 @@ def draw(scene_dir, meta, tracks, cam, video, t, focus, size):
     cap = video_io.open_video(video)
     cap.set(cv2.CAP_PROP_POS_FRAMES, int(round(f_out * ratio)))
     ok, image = cap.read()
+    cap.release()
+    if not ok:
+        return None
     views = frame_camera.lens_images(image, len(frame_camera.lens_names(cam)))
     cam = frame_camera.at(cam, int(round(f_out * ratio)))   # a broadcast camera moves: the camera of this video frame
     half = views[0].shape[0]
@@ -117,6 +120,8 @@ def main():
     cam = veo_camera.load(a.camera)
     focus = next((i for i, e in enumerate(meta["entities"]) if e["id"] == a.player), None) if a.player else None
     tiles = [t for t in (draw(a.scene, meta, tracks, cam, a.video, t, focus, a.crop) for t in a.times) if t is not None]
+    if not tiles:
+        sys.exit("No crop: the ball (or the player) or the video frame is missing at the given times.")
     cols = min(2, len(tiles))
     rows = [np.hstack(tiles[i:i + cols] + [np.zeros_like(tiles[0])] * (cols - len(tiles[i:i + cols]))) for i in range(0, len(tiles), cols)]
     cv2.imwrite(a.output, np.vstack(rows))

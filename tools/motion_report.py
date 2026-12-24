@@ -175,7 +175,7 @@ def table(rep: dict, contacts=10) -> str:
     for key, label in (("kept", f"{ms.BAND[0]}-{ms.BAND[1]} Hz"), ("keptQuick", f"quick, {ms.QUICK[0]}-{ms.QUICK[1]} Hz")):
         lines.append(f"scene mean {key} (trunk, pelvis, shoulders; {label}; {m['measuredPlayers']} players): "
                      + (f"{fmt(prev[key])} -> " if prev else "") + fmt(m[key]))
-        lines.append(f"  per part: " + ", ".join(f"{q} " + (f"{fmt(prev[key + 'Parts'][q])} -> " if prev else "") + fmt(v)
+        lines.append("  per part: " + ", ".join(f"{q} " + (f"{fmt(prev[key + 'Parts'][q])} -> " if prev else "") + fmt(v)
                                                for q, v in m[key + "Parts"].items()))
     lines.append("jitter per part (all players): " + ", ".join(
         f"{q} " + (f"{fmt(prev['jitter'][q])} -> " if prev else "") + f"{fmt(v)} {ms.UNITS[q]}" for q, v in m["jitter"].items()))

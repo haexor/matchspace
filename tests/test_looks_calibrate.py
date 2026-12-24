@@ -1,5 +1,6 @@
 """Colour calibration of skin, hair and boots against the video (tools/looks_calibrate.py, 019 T036)."""
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -55,6 +56,21 @@ class Steps(unittest.TestCase):
         m = meta()
         self.assertEqual(lc.apply_steps(m, {("b", "skin"): np.full(3, 1.2)}), [])
         self.assertNotIn("b", m["looks"]["skin"])
+
+
+class Backup(unittest.TestCase):
+    def test_keeps_the_state_before_the_first_calibration(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            kept = folder / "meta.json.pre-calibration"
+            (folder / "meta.json").write_text("built")
+            lc.back_up(folder, {"looks": {}})
+            (folder / "meta.json").write_text("calibrated")
+            lc.back_up(folder, {"looks": {"calibration": {}}})
+            self.assertEqual(kept.read_text(), "built")
+            (folder / "meta.json").write_text("built anew")
+            lc.back_up(folder, {"looks": {}})
+            self.assertEqual(kept.read_text(), "built anew")
 
 
 class Medians(unittest.TestCase):

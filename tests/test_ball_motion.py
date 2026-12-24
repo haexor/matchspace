@@ -3,6 +3,7 @@ import unittest
 import numpy as np
 
 from tests import helpers  # noqa: F401  (makes tools/ importable)
+import ball_events
 import ball_motion as bm
 import ball_physics as bp
 
@@ -131,6 +132,26 @@ class FlightContactsTest(unittest.TestCase):
         kind, fit = bp.choose(o[14:], d[14:], np.arange(14, len(r)) / self.FPS, r[14:])
         self.assertEqual(kind, "flight")
         self.assertEqual(bm.reach(fit, o, d, found, 14, -1, self.FPS), 10)
+
+    def test_two_flights_that_meet_at_a_contact_are_two_pieces(self):
+        from unittest import mock
+        pts = self.flight(n=60, kick_at=30)
+        rays = self.rays(pts)
+        contact = ball_events.Contact(30, 1.0, (0.0, 0.0), 5.0, 5.0, 10.0, "touch", 2, 1.0)
+        with mock.patch.object(bm, "observations", return_value=rays):
+            m = bm.build(None, np.zeros((60, 2)), [contact], self.FPS)
+        self.assertTrue((m.kind[25:35] == bm.FLIGHT).all())
+        self.assertNotEqual(m.piece[25], m.piece[35])
+
+    def test_a_shot_into_the_net_is_one_piece_whatever_lay_there_before(self):
+        from unittest import mock
+        rays = self.rays(self.flight(n=60, kick_at=30))
+        contact = ball_events.Contact(30, 1.0, (0.0, 0.0), 5.0, 5.0, 10.0, "touch", 2, 1.0)
+        with mock.patch.object(bm, "observations", return_value=rays), \
+                mock.patch.object(bm.ball_goal, "place", return_value=[(20, 40, 50, 0.1)]):
+            m = bm.build({"pitch": {"length": 105.0}}, np.zeros((60, 2)), [contact], self.FPS)
+        self.assertEqual(len(set(m.piece[21:51])), 1)
+        self.assertNotIn(m.piece[21], (m.piece[15], m.piece[55]))
 
     def test_reach_stops_at_the_limit(self):
         o, d, r = self.rays(self.flight())

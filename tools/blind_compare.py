@@ -189,7 +189,14 @@ class SaveHandler(http.server.SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def addressed_here(self) -> bool:
+        """The pairs show the players. A foreign web page that points its own host name at 127.0.0.1 must get nothing."""
+        port = self.server.server_port
+        return self.headers.get("Host") in (f"127.0.0.1:{port}", f"localhost:{port}")
+
     def do_GET(self):
+        if not self.addressed_here():
+            return self.send_error(403)
         if self.path == "/state":
             state = {"round_id": self.round_id, "sequence": 0, "verdicts": []}
             with self.save_lock:
@@ -203,7 +210,14 @@ class SaveHandler(http.server.SimpleHTTPRequestHandler):
             return self.reply(json.dumps(state).encode())
         super().do_GET()
 
+    def do_HEAD(self):
+        if not self.addressed_here():
+            return self.send_error(403)
+        super().do_HEAD()
+
     def do_POST(self):
+        if not self.addressed_here():
+            return self.send_error(403)
         try:
             data = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))))
             if (not isinstance(data, dict) or data.get("round_id") != self.round_id
@@ -225,7 +239,7 @@ class SaveHandler(http.server.SimpleHTTPRequestHandler):
                         temp.flush()
                         os.fsync(temp.fileno())
                     os.replace(temp_name, self.verdicts_file)
-                    self.last_sequence = snapshot["sequence"]
+                    type(self).last_sequence = snapshot["sequence"]     # on the class: every request has a handler of its own
                 finally:
                     if temp_name and os.path.exists(temp_name):
                         os.unlink(temp_name)

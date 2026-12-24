@@ -235,6 +235,11 @@ def main(argv=None):
         ap.error("--jobs must be at least 1")
     wanted = set(a.players.split(",")) if a.players else None
     try:
+        if wanted:
+            entities = json.loads((Path(a.scene) / "meta.json").read_text())["entities"]
+            unknown = wanted - {e["id"] for e in entities if e["kind"] == "player"}
+            if unknown:
+                ap.error(f"--players: not in the scene: {', '.join(sorted(unknown))}")
         presets = self_collision.listing(a.presets)
         if a.measure:
             meta, players, joints, present = self_collision.load_poses(a.scene)

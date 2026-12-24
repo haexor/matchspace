@@ -1,4 +1,8 @@
+import contextlib
+import io
 import json
+import os
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -70,6 +74,17 @@ class DescribeTest(unittest.TestCase):
                          (0, appearance.WIDTH))
 
 
+class LoadNetTest(unittest.TestCase):
+    def test_missing_model_in_a_folder_outside_the_repository_is_a_note(self):
+        out = io.StringIO()
+        transformers = mock.Mock()        # stands in for the package, which CI does not install
+        transformers.AutoModel.from_pretrained.side_effect = OSError("missing")
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"HF_HOME": tmp}), \
+                mock.patch.dict(sys.modules, {"transformers": transformers}), contextlib.redirect_stdout(out):
+            self.assertIsNone(appearance.load_net())
+        self.assertIn("no image model", out.getvalue())
+
+
 class SceneCacheTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -99,6 +114,12 @@ class SceneCacheTest(unittest.TestCase):
             data = {k: c[k] for k in c.files}
         data["stamp"] = data["stamp"] + 1
         np.savez(f"{self.det}.appearance.npz", **data)
+        appearance.read_scene(self.video, self.det)
+        self.assertEqual(self.load.call_count, 2)
+
+    def test_new_keypoints_recompute(self):
+        appearance.read_scene(self.video, self.det)
+        os.utime(f"{self.det}.keypoints.npz", (1, 1))
         appearance.read_scene(self.video, self.det)
         self.assertEqual(self.load.call_count, 2)
 

@@ -42,6 +42,7 @@ export class WorkerClothScene implements ClothScenes {
   private spent = { ms: 0, steps: 0, players: 0, jobs: 0, due: 0, dropped: 0 }
   private cost: number | null = null
   readonly stepBudget = WORKER_STEP_MS
+  onFailed?: (cause: unknown) => void
   private sentSteps = 0
 
   private constructor(private readonly port: WorkerPort) {
@@ -178,6 +179,7 @@ export class WorkerClothScene implements ClothScenes {
     this.spare.clear()
     this.port.terminate()
     for (const p of this.players.values()) p.fail(false)
+    this.onFailed?.(new Error(reason))
   }
 
   stepCost(): number | null {

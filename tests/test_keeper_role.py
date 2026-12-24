@@ -73,6 +73,14 @@ class Parts(unittest.TestCase):
         self.assertFalse(kr.set_role(e, 0.0))
         self.assertEqual(e["role"], "captain")
 
+    def test_a_removed_goalkeeper_loses_the_track_name_too(self):
+        e = {"id": "own-1001", "role": "goalkeeper", "label": "GK"}
+        kr.set_role(e, 0.0, {"T1", "GK", None})
+        self.assertEqual(e["label"], "T2")
+        e = {"id": "own-1", "role": "goalkeeper", "number": 1}
+        kr.set_role(e, 0.0)
+        self.assertNotIn("label", e)
+
     def test_on_pitch_share(self):
         xy = np.array([[0.0, 0.0], [0.0, 30.0], [np.nan, np.nan], [40.0, 0.0]])
         self.assertAlmostEqual(kr.on_pitch_share(xy, {"length": 90.0, "width": 55.0}), 2 / 3)

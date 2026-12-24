@@ -150,12 +150,33 @@ class Save(unittest.TestCase):
             step.assert_called_once_with(tmp, {"own-1"}, {"built": {}})
             self.assertEqual(json.loads((Path(tmp) / "meta.json").read_text()), meta)
 
+    def test_an_interrupted_correction_restores_the_figures(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            meta = {"entities": [{"id": "own-1", "kind": "player", "figure": "youth-14-male-slim"}]}
+            with mock.patch.object(body_girth.body_collision, "correct_step", side_effect=KeyboardInterrupt):
+                with self.assertRaises(KeyboardInterrupt):
+                    body_girth.save(tmp, meta, {"own-1": None}, {})
+            self.assertNotIn("figure", json.loads((Path(tmp) / "meta.json").read_text())["entities"][0])
+
     def test_nothing_changed_needs_no_correction(self):
         with tempfile.TemporaryDirectory() as tmp:
             meta = {"entities": [{"id": "own-1", "kind": "player"}]}
             with mock.patch.object(body_girth.body_collision, "correct_step") as step:
                 self.assertEqual(body_girth.save(tmp, meta, {"own-1": None}, {}), set())
             step.assert_not_called()
+
+
+class VideoMasks(unittest.TestCase):
+    def test_the_cache_folder_is_created(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            detections, cache = Path(tmp) / "det.json", Path(tmp) / "scene" / "fidelity" / "girth.npz"
+            np.savez(f"{detections}.players_own.npz", x=np.zeros(1))
+            masks = [np.eye(8, dtype=bool)]
+            with mock.patch.object(body_girth.video_io, "open_video"), \
+                    mock.patch.multiple(body_girth.fv, fingerprint=mock.Mock(return_value="fp"), keypoints_at=mock.Mock(return_value={}),
+                                        read_region=mock.Mock(), detect_masks=mock.Mock(return_value=masks)):
+                body_girth.video_masks("clip.mp4", detections, 0, (0, 0, 8, 8), [0], [], cache, model_loader=lambda: object())
+            self.assertTrue(cache.exists())
 
 
 class FrameSamples(unittest.TestCase):

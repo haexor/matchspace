@@ -76,6 +76,8 @@ def run(meta: dict, faces: dict) -> dict:
         out[p] = {"face": chosen[p], "shape": None if shapes[p] is None else round(shapes[p], 4), "use": use, "reason": reason}
         if use:
             provenance.record(meta, p, "faceDetail", "default", SOURCE)
+        elif provenance.origin_of(meta, p, "faceDetail")["source"] == SOURCE:   # an earlier run showed the standard face
+            provenance.record(meta, p, "faceDetail", "image-ai", meta["looks"]["face"][p]["source"])
     meta.setdefault("looks", {})["faceStandard"] = out
     return out
 

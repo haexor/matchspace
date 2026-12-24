@@ -1,4 +1,4 @@
-"""Recorder (R2): copies the camera's MJPEG frames unchanged into Matroska files and writes a frame-time index (frame number, capture time)."""
+"""Recorder (R2): copies the camera's MJPEG frames unchanged into Matroska files and writes a frame-time index (frame number, capture time, file number)."""
 import subprocess
 from pathlib import Path
 
@@ -19,6 +19,7 @@ class FfmpegMuxer:
 
     def write(self, data):
         self._proc.stdin.write(data)
+        self._proc.stdin.flush()       # the index row follows: the frame must not wait in a buffer that is lost when this process dies
 
     def close(self):
         self._proc.stdin.close()
@@ -41,11 +42,19 @@ class Recorder:
         self._file_index = max(existing_indices, default=-1)
         index_path = self.folder / INDEX_NAME
         existing_rows = read_index(index_path) if index_path.exists() and index_path.stat().st_size else []
+        self._drop_cut_off_row(index_path)
         self._last_frame = existing_rows[-1][0] if existing_rows else -1
         self._frame_offset = None
         self._index = open(index_path, "a", encoding="utf-8")
         if self._index.tell() == 0:
-            self._index.write("frame,time_ns\n")
+            self._index.write("frame,time_ns,file\n")
+
+    @staticmethod
+    def _drop_cut_off_row(index_path):
+        """A power loss can leave half a row at the end; the next row must not be appended to it."""
+        if index_path.exists():
+            with open(index_path, "r+b") as f:
+                f.truncate(f.read().rfind(b"\n") + 1)
 
     def write(self, frame):
         if frame.jpeg is None:
@@ -57,7 +66,7 @@ class Recorder:
         if self._frame_offset is None:
             self._frame_offset = max(0, self._last_frame + 1 - frame.number)
         frame_number = frame.number + self._frame_offset
-        self._index.write(f"{frame_number},{frame.time_ns}\n")
+        self._index.write(f"{frame_number},{frame.time_ns},{self._file_index}\n")
         self._index.flush()
         self._last_frame = frame_number
 
@@ -76,13 +85,20 @@ class Recorder:
 
 
 def read_index(path):
-    """Returns [(frame number, capture time in ns), ...] from an index file."""
+    """Returns [(frame number, capture time in ns), ...] from an index file; a last row that was cut off while it was written is left out."""
+    return [row[:2] for row in read_rows(path)]
+
+
+def read_rows(path):
+    """As read_index, with the number of the file that holds the frame (N of rec-N.mkv; None in an index written before it was recorded)."""
     rows = []
     with open(path, encoding="utf-8") as f:
-        next(f)                                   # header
+        next(f, None)                             # header
         for line in f:
-            frame, time_ns = line.split(",")
-            rows.append((int(frame), int(time_ns)))
+            if not line.endswith("\n"):
+                break
+            frame, time_ns, *file = line.split(",")
+            rows.append((int(frame), int(time_ns), int(file[0]) if file else None))
     return rows
 
 

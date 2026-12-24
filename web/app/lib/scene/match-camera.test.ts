@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { blendHeading, followOffset, wrapAngle } from './match-camera'
+import { CAMERA_FOV, blendHeading, followOffset, wrapAngle } from './match-camera'
 
 describe('heading', () => {
   it('wraps angles into (-pi, pi]', () => {
@@ -41,5 +41,12 @@ describe('followOffset', () => {
     expect(followOffset(0, 1, 0).y).toBe(0)
     expect(followOffset(0, 0, 1).z).toBe(12)
     expect(followOffset(0, -2, 1).z).toBe(12)
+  })
+})
+
+describe('field of view', () => {
+  it('is wide only through the eyes of a player, so following looks the same from every mode before it', () => {
+    expect(CAMERA_FOV.follow).toBe(CAMERA_FOV.free)
+    expect(CAMERA_FOV.fp).toBeGreaterThan(CAMERA_FOV.free!)
   })
 })

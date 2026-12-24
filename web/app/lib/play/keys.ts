@@ -31,8 +31,8 @@ export function readControls(keys: ReadonlySet<string>, forward: Heading, right:
   }
 }
 
-/** Controls that use keys themselves (typing, the open list of a select, a slider): the figure ignores key presses that start there. */
-const OWN_KEYS = 'input, textarea, select, [contenteditable], [role=combobox], [role=listbox], [role=slider]'
+/** Controls that use keys themselves (typing, the open list of a select, a slider, a switch): the figure ignores key presses that start there. */
+const OWN_KEYS = 'input, textarea, select, [contenteditable], [role=combobox], [role=listbox], [role=slider], [role=switch]'
 
 export function ignoresKeys(target: EventTarget | null): boolean {
   return target !== null && 'closest' in target && typeof target.closest === 'function' && target.closest(OWN_KEYS) !== null

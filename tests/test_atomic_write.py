@@ -87,13 +87,11 @@ class AtomicWriteTest(unittest.TestCase):
         aw.write_json(target, {"a": "ä", "b": [1, 2]}, trailing_newline=True, indent=2, ensure_ascii=False)
         self.assertEqual(target.read_text(encoding="utf-8"), json.dumps({"a": "ä", "b": [1, 2]}, indent=2, ensure_ascii=False) + "\n")
 
-    def test_npz_and_npy_round_trip_and_npz_gets_its_suffix_like_numpy(self):
+    def test_npz_round_trips_and_npz_gets_its_suffix_like_numpy(self):
         aw.save_npz(self.root / "cache.det.keypoints", pos=np.arange(4.0), fps=25.0)
         with np.load(self.root / "cache.det.keypoints.npz") as c:
             self.assertEqual(c["pos"].tolist(), [0.0, 1.0, 2.0, 3.0])
-        aw.save_npy(self.root / "x.npy", np.eye(2))
-        self.assertEqual(np.load(self.root / "x.npy").tolist(), [[1.0, 0.0], [0.0, 1.0]])
-        self.assertEqual(sorted(p.name for p in self.root.iterdir()), ["cache.det.keypoints.npz", "x.npy"])
+        self.assertEqual(sorted(p.name for p in self.root.iterdir()), ["cache.det.keypoints.npz"])
 
     def test_uncompressed_npz(self):
         aw.save_npz(self.root / "u.npz", compressed=False, a=np.zeros(3))

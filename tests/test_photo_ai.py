@@ -126,6 +126,46 @@ class PlanTest(unittest.TestCase):
             self.assertIn("Without a crop: 1 views are generated", out.getvalue())
 
 
+class RunTest(unittest.TestCase):
+    """cmd_run with a player whose only crop is from the side; the image service is a fake."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        (self.root / "cand" / "own-6").mkdir(parents=True)
+        self.crop(90)
+        (self.root / "cand" / "index.json").write_text(json.dumps({"own-6": {"team": "own", "views": {"left": {}}}}))
+        (self.root / "teams.json").write_text(json.dumps({"own": TEAM}))
+
+    def crop(self, value):
+        cv2.imwrite(str(self.root / "cand" / "own-6" / "left.png"), np.full((60, 30, 3), value, np.uint8))
+
+    def run_all(self, value):
+        """Runs all views; every generated picture is filled with `value`. Returns the generated views in order."""
+        calls = []
+
+        def paid(folder, case_id, *args, **kwargs):
+            calls.append(case_id)
+            return mock.Mock(cost=0.01, raw=cv2.imencode(".png", np.full((8, 8, 3), value, np.uint8))[1].tobytes())
+        args = argparse.Namespace(candidates=str(self.root / "cand"), teams=str(self.root / "teams.json"), output=str(self.root / "ai"),
+                                  views="back,front,left,right", players=None, model="m/x", fallback="", max_cost=5.0, dry_run=False)
+        with mock.patch.object(photo_ai.api, "image_models", return_value=[{"id": "m/x"}]), mock.patch.object(photo_ai.api, "paid_image", side_effect=paid), \
+                mock.patch.object(photo_ai, "price_stats", return_value=(0.01, 0.01, 0.01)), redirect_stdout(io.StringIO()):
+            photo_ai.cmd_run(args)
+        return calls
+
+    def test_back_and_front_come_in_the_same_run_and_nothing_is_paid_twice(self):
+        self.assertEqual(sorted(self.run_all(10)), ["own-6-back", "own-6-front", "own-6-left"])
+        self.assertEqual(self.run_all(10), [])
+
+    def test_the_mirrored_side_follows_a_new_picture_of_the_other(self):
+        self.run_all(10)
+        self.crop(200)
+        self.assertEqual(self.run_all(70), ["own-6-left"])
+        self.assertEqual(int(cv2.imread(str(self.root / "ai" / "own-6" / "right.png")).mean()), 70)
+
+
 class BroadcastTest(unittest.TestCase):
     """Feature 032: adult professionals from a broadcast, number and name from close-ups, close-up face and back as references."""
 

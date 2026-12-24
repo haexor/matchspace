@@ -41,6 +41,12 @@ class FindMarksTest(unittest.TestCase):
     def test_noise_without_flash_gives_no_mark(self):
         self.assertEqual(flash.find_marks(series(2000, [], noise=0.0005)), [])
 
+    def test_the_seam_between_start_and_end_is_no_flash(self):
+        head = series(600, [(60, 3)])
+        tail = [(t + 5400 * S, v + 0.005) for t, v in series(600, [(300, 3)])]      # the light is a little brighter 90 minutes later
+        marks = flash.find_marks(head + tail)
+        self.assertEqual([round(m.time_ns / S) for m in marks], [2, 5410])
+
     def test_slow_brightening_is_not_a_flash(self):
         values = [(i * FRAME, 0.001 + i * 0.00002) for i in range(2000)]
         self.assertEqual(flash.find_marks(values), [])

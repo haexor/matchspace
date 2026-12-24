@@ -36,6 +36,8 @@ def handler(directory):
                 return self.send_error(403)
             if self.path != "/stars":
                 return self.send_error(404)
+            if self.headers.get("Origin") not in (None, f"http://{self.headers.get('Host')}"):   # a foreign page must not overwrite the stars
+                return self.send_error(403)
             try:
                 length = int(self.headers.get("Content-Length", 0))
             except ValueError:

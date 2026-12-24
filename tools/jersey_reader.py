@@ -318,7 +318,7 @@ class SceneReadings:
 
 def _stamp(video, det_path, model_path) -> np.ndarray:
     return np.array([Path(video).stat().st_mtime, Path(det_path).stat().st_mtime, Path(model_path).stat().st_mtime,
-                     CACHE_FORMAT])
+                     Path(f"{det_path}.keypoints.npz").stat().st_mtime, CACHE_FORMAT])
 
 
 def read_scene(video: str | Path, det_path: str | Path, model_path: str | Path = MODEL,

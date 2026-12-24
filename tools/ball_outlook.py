@@ -86,16 +86,21 @@ def continue_flight(p0, v, t_end: float, half_length: float, half_width: float) 
     return out
 
 
-def flights(kind: np.ndarray) -> list:
-    """(from, to) of the flight pieces (to exclusive)."""
-    return list(segments(kind == 2, 1))
+def flights(kind: np.ndarray, piece: np.ndarray | None = None) -> list:
+    """(from, to) of the flight pieces (to exclusive). piece: number of the fitted piece per frame (tools/ball_motion.py), it parts two flights that
+    meet at a contact or a bounce without a frame between them."""
+    out = []
+    for a, b in segments(kind == 2, 1):
+        cuts = [] if piece is None else (np.flatnonzero(np.diff(piece[a:b])) + a + 1).tolist()
+        out += zip([a, *cuts], [*cuts, b])
+    return out
 
 
-def outlook(xyz: np.ndarray, kind: np.ndarray, fps: float, pitch=PITCH) -> list:
+def outlook(xyz: np.ndarray, kind: np.ndarray, fps: float, pitch=PITCH, piece: np.ndarray | None = None) -> list:
     """Per flight: start, end, greatest height, release speed; if it ends in flight (contact), its continuation up to the landing and the goal line."""
     half_length, half_width = pitch[0] / 2, pitch[1] / 2
     result = []
-    for a, b in flights(kind):
+    for a, b in flights(kind, piece):
         t = np.arange(a, b) / fps
         pts = xyz[a:b]
         ok = ~np.isnan(pts[:, 0])
@@ -134,14 +139,14 @@ def speed_near(xyz: np.ndarray, frame: int, fps: float, after: bool, span: int =
 
 
 def throw_ins(result: list, kind: np.ndarray, pitch=PITCH) -> list:
-    """Flights that begin at the touchline at hand height after standing still (no rolling before)."""
+    """Flights that begin at the touchline at hand height after standing still (neither rolling nor flying before)."""
     half_width = pitch[1] / 2
     out = []
     for item in result:
         x, y, z = item["start_pos"]
         before = kind[max(0, item["start"] - 3):item["start"]]
-        rolled = bool((before == 1).any())
-        if item["reliable"] and abs(y) >= half_width - THROW_LINE_M and z >= THROW_MIN_Z and item["speed"] <= THROW_MAX_SPEED and not rolled:
+        moved = bool((before != 0).any())
+        if item["reliable"] and abs(y) >= half_width - THROW_LINE_M and z >= THROW_MIN_Z and item["speed"] <= THROW_MAX_SPEED and not moved:
             out.append({"kind": "throw-in", "time": item["t_start"], "pos": [x, y], "height": z})
     return out
 
@@ -149,7 +154,7 @@ def throw_ins(result: list, kind: np.ndarray, pitch=PITCH) -> list:
 def main(det_path, pitch=PITCH) -> dict:
     z = np.load(f"{det_path}.ball3d.npz")
     xyz, kind, fps = z["xyz"], z["kind"], float(z["fps"])
-    result = outlook(xyz, kind, fps, pitch)
+    result = outlook(xyz, kind, fps, pitch, z["piece"] if "piece" in z else None)   # files of an older ball_motion have no pieces
     contacts = []
     for c in z["contacts"]:
         v_in, v_out = (speed_near(xyz, int(c[0]), fps, after) for after in (False, True))

@@ -42,6 +42,11 @@ class BenchServerTest(unittest.TestCase):
         self.assertEqual(self.code_of("/stars", b"{}", {"Host": "evil.example"}), 403)
         self.assertFalse((self.folder / "stars.json").exists())
 
+    def test_a_foreign_page_cannot_overwrite_the_stars(self):
+        self.assertEqual(self.code_of("/stars", b"{}", {"Origin": "http://evil.example", "Content-Type": "text/plain"}), 403)
+        self.assertFalse((self.folder / "stars.json").exists())
+        self.assertEqual(self.call("/stars", b"{}", {"Origin": self.base}).status, 204)
+
     def test_stars_that_are_no_json_or_too_big_are_refused(self):
         self.assertEqual(self.code_of("/stars", b"not json"), 400)
         # the server refuses by the declared length without reading the body; sending a real body that large raced with that refusal
