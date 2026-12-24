@@ -222,6 +222,24 @@ class ServeTest(Fixture):
         self.assertEqual([(v["id"], v["answer"]) for v in saved], [("p01", "a"), ("p02", "none")])
         self.assertEqual(json.loads(urllib.request.urlopen(base + "/state").read()), {"round_id": key["round_id"], "sequence": 1, "verdicts": saved})
 
+    def test_an_older_snapshot_that_arrives_late_does_not_replace_the_newer_one(self):
+        out, base = self.start()
+        round_id = json.loads((out / "key.json").read_text())["round_id"]
+        for sequence, answer in ((5, "a"), (3, "b")):
+            payload = {"round_id": round_id, "sequence": sequence, "verdicts": [{"id": "p01", "answer": answer}]}
+            self.assertEqual(self.post(base + "/verdicts", json.dumps(payload).encode()), 200)
+        saved = json.loads((out / "verdicts.json").read_text())
+        self.assertEqual((saved["sequence"], saved["verdicts"][0]["answer"]), (5, "a"))
+
+    def test_a_request_under_a_foreign_host_name_gets_nothing(self):
+        import urllib.error
+        import urllib.request
+        out, base = self.start()
+        for path, body, method in (("/index.html", None, "GET"), ("/state", None, "GET"), ("/index.html", None, "HEAD"), ("/verdicts", b"{}", "POST")):
+            with self.assertRaises(urllib.error.HTTPError) as refused:
+                urllib.request.urlopen(urllib.request.Request(base + path, data=body, method=method, headers={"Host": "evil.example"}))
+            self.assertEqual(refused.exception.code, 403)
+
     def test_malformed_or_unknown_answers_are_not_saved(self):
         out, base = self.start()
         self.assertEqual(self.post(base + "/verdicts", b"{"), 400)

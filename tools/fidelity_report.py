@@ -136,11 +136,12 @@ def stale_build(web_root: Path) -> list:
     return sorted(newer)
 
 
-def fingerprints(folder: Path, inputs: dict, web: Path) -> dict:
+def fingerprints(folder: Path, inputs: dict) -> dict:
+    viewer = ROOT / "web" / ".output" / "public" / "index.html"      # always this checkout's build, --web only brings data and models
     scene = sha(b"".join(bytes.fromhex(sha(folder / n)) for n in ("meta.json", "tracks.bin", "poses") if (folder / n).exists()))
     return {"scene": scene, "camera": sha(ROOT / inputs["camera"]), "video": fv._file_print(ROOT / inputs["video"])[:16],
             "detections": sha(ROOT / f"{inputs['detections']}.players_own.npz"), "segmenter": fv._file_print(fv.MODEL)[:16],
-            "viewer": sha(web / ".output" / "public" / "index.html") if (web / ".output" / "public" / "index.html").exists() else "unknown",
+            "viewer": sha(viewer) if viewer.exists() else "unknown",
             "code": code_version()}
 
 
@@ -195,7 +196,8 @@ def print_summary(report: dict):
 def run(a) -> int:
     started = time.time()
     against = getattr(a, "against", "previous")
-    folder = ROOT / "web" / "data" / a.scene
+    web = Path(a.web).resolve() if a.web else ROOT / "web"
+    folder = web / "data" / a.scene
     if not (folder / "meta.json").exists():
         raise InputError(f"no scene {folder}")
     if against == "baseline" and not a.set_baseline and not (folder / "fidelity" / "baseline.json").exists():
@@ -216,7 +218,6 @@ def run(a) -> int:
     players = [e["id"] for e in meta["entities"] if e["kind"] == "player"]
     det = ROOT / inputs["detections"]
     shift = [float(v) for v in a.shift.split(",")] if a.shift else None
-    web = Path(a.web).resolve() if a.web else ROOT / "web"
     ball = np.load(f"{det}.ball.npz", allow_pickle=False)
     import fidelity_render
     regions, parts, line, renderer = [], {f: [] for f in moments}, [], None
@@ -249,7 +250,7 @@ def run(a) -> int:
         fidelity_crops.write(fid, r)
     report = fidelity_moment.assemble(results, ctx)
     checked = [v for v in line if v is not None]
-    report = {"version": VERSION, "scene": a.scene, "inputs": fingerprints(folder, inputs, web),
+    report = {"version": VERSION, "scene": a.scene, "inputs": fingerprints(folder, inputs),
               "settings": {"moments": moments, "every": a.every, "smoothSigmaPx": 1.0, "renderScale": fc.SCALE, "quality": a.quality,
                            "shift": shift, "regions": regions,
                            "calibrationFrames": (meta.get("looks") or {}).get("calibration", {}).get("frames")},
