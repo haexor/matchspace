@@ -42,11 +42,12 @@ export interface FrameRun {
 /**
  * Fits every subject on its first posed frame, then poses it on every `step`-th frame and calls `measure(subject index, frame)` where it is
  * posed. `joints` and `ground` are scratch points (as many joints as the track has). `pause` runs between sampled frames; `afterFrame(frame)`
- * once every subject of a frame is posed and measured.
+ * once every subject of a frame is posed and measured. Only every `sampleEvery`-th frame counts in the result: with the cloth every frame is
+ * posed, but only some are checked.
  */
 export async function runFrames<P extends Point>(track: FrameTrack, subjects: readonly FrameSubject<P>[], step: number, joints: P[],
   ground: Point & { x: number, z: number }, measure: (index: number, frame: number) => void, pause: () => Promise<void> = async () => {},
-  afterFrame?: (frame: number) => void): Promise<FrameRun> {
+  afterFrame?: (frame: number) => void, sampleEvery = step): Promise<FrameRun> {
   const failed = new Set<number>()
   const figures = subjects.map((): FigureFrames => ({ fitFrame: null, checked: 0, noPose: 0, unloaded: 0, fitUncertain: false }))
   const chunk = (f: number) => (track.poses ? Math.floor(f / track.poses.chunkFrames) : -1)
@@ -82,22 +83,22 @@ export async function runFrames<P extends Point>(track: FrameTrack, subjects: re
   const frames: number[] = []
   for (let f = 0; f < track.frames; f += step) frames.push(f)
   for (const f of frames) {
-    const state = await poses(f)
+    const state = await poses(f), count = f % sampleEvery === 0 ? 1 : 0
     subjects.forEach((s, k) => {
       const figure = figures[k]!
-      if (state === 'failed') { figure.unloaded++; return }
-      if (state === 'none' || !posed(s, f)) { figure.noPose++; return }
+      if (state === 'failed') { figure.unloaded += count; return }
+      if (state === 'none' || !posed(s, f)) { figure.noPose += count; return }
       if (figure.fitFrame === null) {
         // posed although step 1 found no pose: its chunk failed there and loaded now; setPose fits on this frame
         figure.fitFrame = f
         figure.fitUncertain = true
       }
       s.setPose(joints, track.jointIndex)
-      figure.checked++
+      figure.checked += count
       measure(k, f)
     })
     afterFrame?.(f) // every figure posed for f (the cloth steps all of them together)
     await pause()
   }
-  return { frames, failedChunks: [...failed].sort((a, b) => a - b), figures }
+  return { frames: frames.filter((f) => f % sampleEvery === 0), failedChunks: [...failed].sort((a, b) => a - b), figures }
 }

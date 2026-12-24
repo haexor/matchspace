@@ -16,6 +16,9 @@ export function makeGhost(root: THREE.Object3D, opacity = GHOST_OPACITY): THREE.
   const made: THREE.Material[] = []
   const copy = (m: THREE.Material): THREE.Material => {
     const c = m.clone()
+    // clone() leaves the shader changes behind (kit, creases, cloth, face); without them the ghost shows another figure
+    c.onBeforeCompile = m.onBeforeCompile
+    c.customProgramCacheKey = m.customProgramCacheKey
     c.transparent = true
     c.opacity = Math.min(c.opacity, 1) * opacity
     c.depthWrite = false
@@ -30,9 +33,4 @@ export function makeGhost(root: THREE.Object3D, opacity = GHOST_OPACITY): THREE.
     o.castShadow = false
   })
   return made
-}
-
-/** Shows or hides the ghost. */
-export function setGhostVisible(root: THREE.Object3D, visible: boolean): void {
-  root.visible = visible
 }

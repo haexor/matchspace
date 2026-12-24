@@ -353,7 +353,6 @@ export async function figureCheck(track: Track, looks: Looks, factory: AvatarFac
       if (s.shorts) s.shorts.records.push(measureLayer(s.shorts, f))
     }
     const posed: number[] = []
-    const sampledNoPose = subjects.map(() => 0)
     const run = await runFrames(track, subjects, view ? 1 : step, joints, ground, (k, f) => {
       const s = subjects[k]!
       s.root.updateMatrixWorld(true)
@@ -367,21 +366,10 @@ export async function figureCheck(track: Track, looks: Looks, factory: AvatarFac
     view && ((f) => {
       view.advance(f / track.meta.fps, posed.map((k) => subjects[k]!.root))
       if (f % step === 0) {
-        const posedSet = new Set(posed)
-        for (let k = 0; k < subjects.length; k++) {
-          if (posedSet.has(k)) measureSubject(subjects[k]!, f)
-          else if (track.poseState(f) !== 'failed') sampledNoPose[k]!++
-        }
+        for (const k of posed) measureSubject(subjects[k]!, f)
       }
       posed.length = 0
-    }))
-    if (view) {          // the checked frames are every step-th one of those stepped
-      run.frames = run.frames.filter((f) => f % step === 0)
-      subjects.forEach((s, k) => {
-        run.figures[k]!.checked = s.body.records.length
-        run.figures[k]!.noPose = sampledNoPose[k]!
-      })
-    }
+    }), step)            // the checked frames are every step-th one of those stepped
     const figures = subjects.map((s, k): FigureReport => {
       const { fitFrame, noPose, unloaded, fitUncertain } = run.figures[k]!
       const summary = summarise(s.body.records)

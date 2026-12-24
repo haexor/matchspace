@@ -83,6 +83,15 @@ describe('runFrames', () => {
     expect(result.figures[1]).toEqual({ fitFrame: 3, checked: 6, noPose: 2, unloaded: 2, fitUncertain: false })
   })
 
+  it('poses every frame but counts only the sampled ones', async () => {
+    const { subjects, measured, measure } = fakeFigures(2)
+    const result = await runFrames(fakeTrack(20, size, [2]), subjects, 1, [joint()], joint(), measure, undefined, undefined, 2)
+    expect(measured[0]!.size).toBe(16)                                   // all but the four frames of the failed chunk
+    expect(result.frames).toHaveLength(10)
+    expect(result.figures[0]).toMatchObject({ checked: 8, noPose: 0, unloaded: 2 })
+    expect(result.figures[1]).toMatchObject({ checked: 6, noPose: 2, unloaded: 2 })
+  })
+
   it('marks the fit uncertain when a chunk failed before the first posed frame', async () => {
     // chunk 0 fails: player 1's first pose in the data would be frame 3, the check can only find frame 4
     const { result } = await run(fakeTrack(20, size, [0]), 2, 5)
