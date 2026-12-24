@@ -17,6 +17,7 @@ import ball_physics  # noqa: E402
 import check_motion  # noqa: E402
 import motion_raw  # noqa: E402
 import nature_report  # noqa: E402
+import player_spacing  # noqa: E402
 import scene_quality  # noqa: E402
 import self_collision  # noqa: E402
 import track_file  # noqa: E402
@@ -196,14 +197,17 @@ def final_paths(game, meta: dict) -> np.ndarray:
 
 
 def finish_scene(run, game, result, carried: list, merged: list) -> None:
-    """Final part of the scene, after the gaps are closed (tools/scene_fill.py rewrote tracks.bin and meta.json): ball events, contacts, held-ball runs and
-    `quality` from the paths as they are now, so they cover filled stretches; then the body collision correction (tools/body_collision.py)
+    """Final part of the scene, after the gaps are closed (tools/scene_fill.py rewrote tracks.bin and meta.json): players out of each other
+    (tools/player_spacing.py), ball events, contacts, held-ball runs and `quality` from the paths as they are now, so they cover filled stretches; then the
+    body collision correction (tools/body_collision.py)
     and the report with the check for impossible movements."""
     out_dir, ball = game.out_dir, game.ball
+    carried = rename_holders(carried, merged)
+    print(player_spacing.line(player_spacing.space_players(out_dir, held=carried)))   # nobody inside another player; before the events, which use the paths
     meta = json.loads((out_dir / "meta.json").read_text())
     if ball is not None:
         xy = final_paths(game, meta)
-        carried = drop_removed_holders(rename_holders(carried, merged), xy, meta["entities"])
+        carried = drop_removed_holders(carried, xy, meta["entities"])
         closing = {key: meta.pop(key) for key in ("filled", "filledNote") if key in meta}   # these stay at the end of meta.json
         meta.update(ball_events(run.det_path, xy, meta["entities"], ball, held=carried))
         if carried:

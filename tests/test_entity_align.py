@@ -59,7 +59,8 @@ class AlignTest(unittest.TestCase):
         write(self.root / "build", ["own-7", "own-9", "own-1016", "opponent-1016", "ball"],
               {"own-7": STAND, "own-9": [x + 1 for x in WALK], "ball": LATE},
               {"filled": {"own-9": [[0, 1]], "own-7": [[5, 5]]},
-               "bodyCollision": {"before": {"players": [{"id": "own-7"}, {"id": "own-9"}]}}})
+               "bodyCollision": {"before": {"players": [{"id": "own-7"}, {"id": "own-9"}]}},
+               "spacing": {"pairs": [["own-7", "own-9", 0, 3]]}})
         raw = self.root / "build" / "motion"
         raw.mkdir()
         np.savez_compressed(raw / "raw.npz", ids=np.array(["own-7", "own-9"]), fps=np.float32(25))
@@ -71,6 +72,7 @@ class AlignTest(unittest.TestCase):
         self.assertEqual([e["id"] for e in meta["entities"]], ["own-1005", "own-1006", "own-1016", "ball"])
         self.assertEqual(meta["filled"], {"own-1005": [[0, 1]], "own-1006": [[5, 5]]})
         self.assertEqual([p["id"] for p in meta["bodyCollision"]["before"]["players"]], ["own-1006", "own-1005"])
+        self.assertEqual(meta["spacing"]["pairs"], [["own-1006", "own-1005", 0, 3]])
         tracks = ea.read_tracks(self.root / "build", meta)
         self.assertEqual(tracks[:, 0, 0].tolist(), [x + 1 for x in WALK])
         self.assertEqual(tracks[:, 1, 0].tolist(), STAND)

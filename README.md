@@ -66,6 +66,10 @@ The Metrica data contains no body poses. `synth_poses.py` therefore generates a 
 from the running paths (standing, walking, running from recorded movements of a
 human, `tools/motion_clips.py`). This is a placeholder, not a measurement.
 
+Two players are never inside each other: as the last step of every match and scene `tools/player_spacing.py` leads the paths
+of overlapping bodies softly around each other. Hands, forearms and feet may still reach the other player. For data that already
+exist: `.venv/bin/python tools/player_spacing.py web/data/game1` (`--check` only measures).
+
 ## Own matches from Veo
 
 Needs the Python environment `.venv` (numpy, opencv, scipy, ultralytics, torch, transformers) and the
