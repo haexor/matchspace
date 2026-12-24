@@ -7,13 +7,15 @@ _FRAME_PERIOD_TOLERANCE = 1.5       # a step above this many frame periods means
 
 
 class FfmpegMuxer:
-    """Matroska file written by `ffmpeg -c copy`: the JPEG frames go in as they are, nothing is decoded or encoded."""
+    """Matroska file written by `ffmpeg -c copy`: the JPEG frames go in as they are, nothing is decoded or encoded.
+    ffmpeg runs in its own session: Ctrl+C in a terminal goes to the whole process group and would end ffmpeg before the last frames are
+    written. It ends when its input is closed."""
 
     def __init__(self, path, fps):
         self.path = Path(path)
         self._proc = subprocess.Popen(
             ["ffmpeg", "-v", "error", "-y", "-f", "mjpeg", "-framerate", str(fps), "-i", "pipe:0", "-c", "copy", str(path)],
-            stdin=subprocess.PIPE)
+            stdin=subprocess.PIPE, start_new_session=True)
 
     def write(self, data):
         self._proc.stdin.write(data)

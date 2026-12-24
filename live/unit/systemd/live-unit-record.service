@@ -11,6 +11,8 @@ ExecStart=/opt/matchspace/.venv/bin/python -m live.unit record --device ${LIVE_D
 Restart=on-failure
 RestartSec=2
 KillSignal=SIGTERM
+# only the recorder gets the signal; it closes ffmpeg's input, so that the file ends cleanly
+KillMode=mixed
 TimeoutStopSec=15
 
 [Install]

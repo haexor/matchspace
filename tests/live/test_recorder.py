@@ -1,5 +1,8 @@
+import os
 import shutil
+import signal
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -91,6 +94,42 @@ class RecorderTests(unittest.TestCase):
 
 @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "ffmpeg not installed")
 class FfmpegMuxerTests(unittest.TestCase):
+    def test_an_interrupt_of_the_whole_process_group_does_not_cost_the_file(self):
+        """Ctrl+C in a terminal reaches every process of the group; ffmpeg must still get the last frames and close the file."""
+        code = """
+import signal, sys, time
+import cv2, numpy as np
+from live.unit import recorder
+stop = []
+signal.signal(signal.SIGINT, lambda *_: stop.append(1))
+jpeg = cv2.imencode(".jpg", np.full((48, 64, 3), 90, np.uint8))[1].tobytes()
+muxer = recorder.FfmpegMuxer(sys.argv[1], 30)
+for _ in range(10):
+    muxer.write(jpeg)
+time.sleep(0.5)
+print("ready", flush=True)
+while not stop:
+    time.sleep(0.01)
+time.sleep(0.5)
+for _ in range(10):
+    muxer.write(jpeg)
+muxer.close()
+"""
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "a.mkv"
+            process = subprocess.Popen([sys.executable, "-c", code, str(path)], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                                       start_new_session=True)
+            self.assertEqual(process.stdout.readline().strip(), "ready")
+            os.killpg(process.pid, signal.SIGINT)
+            _, errors = process.communicate(timeout=30)
+            self.assertEqual(process.returncode, 0, errors)
+            cap = cv2.VideoCapture(str(path))
+            count = 0
+            while cap.read()[0]:
+                count += 1
+            cap.release()
+            self.assertEqual(count, 20)
+
     def test_mjpeg_frames_are_copied_into_matroska_without_reencoding(self):
         with tempfile.TemporaryDirectory() as tmp:
             sent = [make_jpeg(i) for i in range(12)]
