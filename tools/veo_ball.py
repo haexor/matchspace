@@ -328,6 +328,13 @@ def tracklets(ground, fps):
     return done + open_
 
 
+def without_graphics(cands, graphics):
+    """A broadcast clip: no ball on the score bug or the logo (graphics: mask of them, None for a clip without)."""
+    if graphics is None:
+        return cands
+    return [[c for c in cs if not overlay_mask.inside(graphics, [c[1:3]])[0]] for cs in cands]
+
+
 def main(video, det_path, camera_path, base_dir=None, start=None):
     cam = veo_camera.load(camera_path)
     det = json.loads(Path(det_path).read_text())
@@ -344,6 +351,7 @@ def main(video, det_path, camera_path, base_dir=None, start=None):
         cands = annotate_white(video, cands, cam)
         write_cache(cache, cands)
     n = len(cands)
+    cands = without_graphics(cands, overlay_mask.load(f"{det_path}.overlay.png"))   # before the colour vote
     colour = ball_look.ball_colour(cands) if broadcast else "white"
     if broadcast:
         print(f"Ball colour of this clip: {colour}")
@@ -352,9 +360,6 @@ def main(video, det_path, camera_path, base_dir=None, start=None):
     def ground_of(f, c):
         return veo_camera.to_ground(frame_camera.at(cam, f), lenses[int(c[0])], [[c[1], c[2]]], RADIUS)[0][0]
     cands = [[c for c in cs if c[5 if colour == "yellow" else 4] >= ball_look.MIN_WHITE] for cs in cands]   # false hits that do not look like a ball
-    graphics = overlay_mask.load(f"{det_path}.overlay.png")   # a broadcast clip: no ball on the score bug or the logo
-    if graphics is not None:
-        cands = [[c for c in cs if not overlay_mask.inside(graphics, [c[1:3]])[0]] for cs in cands]
     fixed = fixed_directions(cands, lambda f: frame_camera.at(cam, f), lenses, L, W) if broadcast else None
     cands, dropped, static = split_static(cands, fps, ground_of if broadcast else None)
     if broadcast:   # the resting-ball and fixed-spot logic below works in pixels of a still camera

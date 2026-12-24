@@ -24,11 +24,17 @@ class FakeCapture:
 class LayoutTest(unittest.TestCase):
     def test_panorama_and_broadcast_layouts(self):
         self.assertEqual(fv.layout({"lensSize": [2048, 1536]}), fv.PANORAMA)
-        self.assertEqual(fv.PANORAMA, (video_io.VIDEO_FPS, 2))
-        self.assertEqual(fv.layout(BROADCAST), (25.0, 1))
+        self.assertEqual(fv.PANORAMA[:2], (video_io.VIDEO_FPS, 2))
+        self.assertEqual(fv.layout(BROADCAST)[:2], (25.0, 1))
 
     def test_broadcast_clip_frame_is_the_scene_frame(self):
         self.assertEqual(fv.video_frames(40, fv.layout(BROADCAST).fps), (40, 41))
+
+    def test_the_scene_does_not_reach_past_the_end_of_the_clip(self):
+        clip = fv.Layout(24.0, 1, 48)                  # 2 s at 24 fps: the last scene frames round to clip frame 48
+        self.assertEqual(fv.used_frame(49, clip), 47)
+        self.assertEqual(fv.used_frame(25, clip), 24)
+        self.assertEqual(fv.used_frame(49, fv.Layout(24.0, 1)), 47 if fv.video_frames(49, 24.0)[0] == 47 else 48)
 
 
 class ReadRegionTest(unittest.TestCase):

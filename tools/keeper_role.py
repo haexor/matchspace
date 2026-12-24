@@ -167,7 +167,7 @@ def collect(folder, cam, clip, detections, every=2, model_loader=None) -> dict:
             masks, assign, kp = video[f]
             if all(v is None for v in assign.values()):
                 continue
-            lab = fm.to_lab(fv.read_region(cap, fv.video_frames(f, clip_layout.fps)[0], lens_index, box, clip_layout.lenses))
+            lab = fm.to_lab(fv.read_region(cap, fv.used_frame(f, clip_layout), lens_index, box, clip_layout.lenses))
             for p, mi in assign.items():
                 if mi is not None:
                     for part, c in part_colours(lab, masks[mi], kp[p]).items():

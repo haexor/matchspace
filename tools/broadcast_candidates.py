@@ -125,6 +125,8 @@ def candidates(players, ids, people, xy=None, column=None):
             if side is None or got is None or got[1] < MIN_HEIGHT:
                 continue
             box, height = got
+            if box[1] < 0:   # the head is cut off by the picture edge
+                continue
             others, own = others_of(box, people[f])
             if own is not None and own[2] - own[0] > WIDE * max(box[2] - box[0], 1.0):
                 continue

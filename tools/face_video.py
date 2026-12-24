@@ -164,7 +164,7 @@ def collect(folder, cam, clip, detections, every=2) -> dict:
             wanted = [p for p, mi in assign.items() if mi is not None and frontal(kp[p])]
             if not wanted:
                 continue
-            image = fv.read_region(cap, fv.video_frames(f, clip_layout.fps)[0], lens_index, box, clip_layout.lenses)
+            image = fv.read_region(cap, fv.used_frame(f, clip_layout), lens_index, box, clip_layout.lenses)
             for p in wanted:
                 out[p].append((f, head_measure(image, masks[assign[p]], kp[p], hair_lab[p])))
     return out

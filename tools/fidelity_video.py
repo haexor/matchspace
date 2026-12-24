@@ -27,13 +27,19 @@ YOLO_SIZE = 1280
 YOLO_CONF = 0.25
 MODEL = Path(__file__).resolve().parent.parent / "models" / "yolo11x-seg.pt"
 
-Layout = namedtuple("Layout", "fps lenses")   # how a clip holds the scene: frame rate and lens images stacked per frame
+Layout = namedtuple("Layout", "fps lenses frames", defaults=[None])   # how a clip holds the scene: rate, lens images per frame, length if known
 PANORAMA = Layout(video_io.VIDEO_FPS, 2)
 
 
 def layout(cam):
     """The clip layout of a camera: the Veo panorama (29.97 fps, two lenses stacked) or a broadcast clip (its own rate, one view)."""
-    return Layout(float(cam["fps"]), 1) if frame_camera.is_broadcast(cam) else PANORAMA
+    return Layout(float(cam["fps"]), 1, len(cam["frames"])) if frame_camera.is_broadcast(cam) else PANORAMA
+
+
+def used_frame(frame, clip_layout):
+    """The clip frame the scene uses for a scene frame. A clip with another frame rate can end a moment before the scene does: its last frame then."""
+    used = video_frames(frame, clip_layout.fps)[0]
+    return used if clip_layout.frames is None else min(used, clip_layout.frames - 1)
 
 
 def default_moments(frames, count=MOMENTS):

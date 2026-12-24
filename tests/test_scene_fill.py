@@ -98,6 +98,13 @@ class PanningCameraTest(unittest.TestCase):
         self.assertEqual(scene_fill.cut_lost_ends(pos, ["own", "own"], FPS), [(0, 100)])
         self.assertEqual(len(scene_fill.merge_fragments(pos, ["own", "own"], FPS)), 1)
 
+    def test_a_teammate_who_was_there_beside_it_is_no_successor(self):
+        a, b = line(200), line(200, start=(0.0, 4.0))
+        a[100:] = np.nan
+        a[150:155] = (30.0, 9.0)
+        b[:60] = np.nan                                                   # 4 m beside a for 40 frames: someone else
+        self.assertEqual(scene_fill.cut_lost_ends(np.stack([a, b], axis=1), ["own", "own"], FPS), [])
+
     def test_an_inexact_handover_joins_only_with_the_wider_reach(self):
         a, b = line(200), line(200, start=(0.0, 1.9))
         a[100:] = np.nan

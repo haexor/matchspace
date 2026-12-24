@@ -37,6 +37,18 @@ def place(x, y):
     return np.stack([np.broadcast_to(x, T), np.broadcast_to(y, T)], axis=1).astype(float)
 
 
+class PartlyPosedTest(unittest.TestCase):
+    def test_the_shift_runs_out_where_the_path_goes_on_without_a_pose(self):
+        xy = np.stack([place(0, 0), place(0, .1)], axis=1)
+        present = np.ones(xy.shape[:2], bool)
+        present[T // 2:] = False                                          # posed only up to here
+        joints = lambda frames, p: np.repeat(POSE[None], len(frames), axis=0)  # noqa: E731
+        shift, _ = ps.separate(xy, joints, present)
+        steps = np.abs(np.diff(shift, axis=0)).max()
+        self.assertGreater(float(np.abs(shift[T // 2 - 1]).max()), .05)
+        self.assertLess(float(steps), .05)
+
+
 class SeparateTest(unittest.TestCase):
     def test_players_who_do_not_touch_stay_where_they_are(self):
         _, shift, moved, _ = run(place(0, 0), place(0, .8))

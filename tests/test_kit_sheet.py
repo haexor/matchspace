@@ -156,12 +156,21 @@ class CollarTest(unittest.TestCase):
         cv2.ellipse(front, (200, 20), (28, 43), 0, 0, 180, (90, 90, 90), 2)
         cv2.ellipse(front, (200, 9), (38, 8), 0, 0, 360, (226, 226, 226), -1)   # the neck opening dips below the shoulders
         self.assertGreaterEqual(kit_sheet.neck_half(front), 36)
+        self.assertLessEqual(kit_sheet.neck_half(front), 52)
         c = kit_sheet.collar_of(front, back)
         self.assertGreater(c["ring"][1], 42 / 400)
 
     def test_a_plain_shirt_gives_none(self):
         plain = np.full((380, 400, 3), 120, np.uint8)
         self.assertIsNone(kit_sheet.collar_of(plain, plain))
+
+
+class FlatShoulderTest(unittest.TestCase):
+    def test_the_neck_opening_ends_where_flat_shoulders_reach_their_height(self):
+        img = np.full((300, 300, 3), 226, np.uint8)
+        img[10:, 20:280] = (40, 40, 200)
+        img[10:30, 120:181] = 226                              # the opening: 61 pixels wide
+        self.assertAlmostEqual(kit_sheet.neck_half(img), 31, delta=1)
 
 
 class TopProfileTest(unittest.TestCase):

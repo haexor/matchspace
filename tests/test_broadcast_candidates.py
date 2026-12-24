@@ -75,6 +75,11 @@ class CandidatesTest(unittest.TestCase):
         small = bc.candidates(self.players(["front"], height=30.0), ["p"], [[]])
         self.assertEqual(small["p"]["front"], [])
 
+    def test_a_head_cut_off_by_the_picture_edge_is_no_view(self):
+        players = self.players(["front"])
+        players["p.kp"][0, :, 1] -= bc.body_box(players["p.kp"][0])[0][1] + 5.0   # the face points stay inside, the top of the head not
+        self.assertEqual(bc.candidates(players, ["p"], [[]])["p"]["front"], [])
+
     def test_covered_and_hugging_frames_are_dropped(self):
         players = self.players(["front", "front", "front"])
         people = [[[60.0, 120.0, 140.0, 200.0]],             # own box twice as wide as the body: two people in it

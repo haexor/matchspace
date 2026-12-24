@@ -118,8 +118,13 @@ class RestFillTest(unittest.TestCase):
         self.assertEqual(tuple(pos[70]), (30.0, 0.0))
 
 
-if __name__ == "__main__":
-    unittest.main()
+class GraphicsTest(unittest.TestCase):
+    def test_hits_on_the_score_bug_are_removed_before_anything_is_judged(self):
+        mask = np.zeros((100, 100), bool)
+        mask[:20, :40] = True
+        cands = [[[0, 10.0, 10.0, 0.9], [0, 60.0, 60.0, 0.7]], []]
+        self.assertEqual(vb.without_graphics(cands, mask), [[[0, 60.0, 60.0, 0.7]], []])
+        self.assertIs(vb.without_graphics(cands, None), cands)
 
 
 class SpareBallTest(unittest.TestCase):
@@ -145,3 +150,7 @@ class SpareBallTest(unittest.TestCase):
 
     def test_ball_resting_in_the_net_after_a_goal_is_the_match_ball(self):
         self.assertFalse(vb.spare_ball(self.piece([(54.1, -0.4), (54.2, -0.3), (54.1, -0.5)]), self.L, self.W))
+
+
+if __name__ == "__main__":
+    unittest.main()

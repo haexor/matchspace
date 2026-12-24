@@ -110,7 +110,7 @@ def collect(folder, cam, clip, detections, every=2, crop_every=12, out_dir=None)
             wanted = [p for p, mi in assign.items() if mi is not None and (p, f) not in seen]
             if not wanted and (f, lens) in turf_seen:
                 continue
-            image = fv.read_region(cap, fv.video_frames(f, clip_layout.fps)[0], lens_index, box, clip_layout.lenses)
+            image = fv.read_region(cap, fv.used_frame(f, clip_layout), lens_index, box, clip_layout.lenses)
             lab = fm.to_lab(image)
             if (f, lens) not in turf_seen:
                 turf_lab, n = turf(image, masks, lab)

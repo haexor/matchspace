@@ -148,7 +148,8 @@ def neck_half(shirt):
     reach = int(RING_SPAN[1] * w)
     columns = np.arange(w // 2 - reach, w // 2 + reach + 1)
     top = np.where(mask[:, columns].any(axis=0), mask[:, columns].argmax(axis=0), h)
-    left, right = int(top[:reach].argmin()), int(len(top) - 1 - top[::-1][:reach].argmin())
+    # on flat shoulders the highest points tie: take the ones nearest the opening
+    left, right = int(reach - 1 - top[:reach][::-1].argmin()), int(reach + 1 + top[reach + 1:].argmin())
     if top[reach] - max(top[left], top[right]) < 2:
         return 0.0
     return (right - left) / 2

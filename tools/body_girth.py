@@ -107,7 +107,7 @@ def video_masks(clip, detections, lens_index, box, frames, ids, cache_path, mode
             masks = fv._unpack(cached[f"m{f}"], shape)
         else:
             model = model or (model_loader or fv._segmenter)()
-            masks = fv.detect_masks(model, fv.read_region(cap, fv.video_frames(f, clip_layout.fps)[0], lens_index, box, clip_layout.lenses))
+            masks = fv.detect_masks(model, fv.read_region(cap, fv.used_frame(f, clip_layout), lens_index, box, clip_layout.lenses))
         arrays[f"m{f}"] = fv._pack(masks, shape)
         out[f] = (masks, fm.assign_masks(masks, kp), kp)
     if cached is None:
@@ -212,7 +212,7 @@ def measure(folder, cam, clip, detections, every=2, model_loader=None):
         for f in frames:
             masks, assign, kp = video[f]
             shoulders = {p: world[f, i, [jl, jr]] for i, p in enumerate(ids) if np.isfinite(world[f, i, [jl, jr]]).all()}
-            frame_cam = frame_camera.at(cam, fv.video_frames(f, clip_layout.fps)[0])
+            frame_cam = frame_camera.at(cam, fv.used_frame(f, clip_layout))
             mpp = {p: float(appearance.metres_per_pixel(frame_cam, lens_index, world[f, i, 0, :2][None])[0])
                    for i, p in enumerate(ids) if np.isfinite(world[f, i, 0, :2]).all()}
             for p, (kind, v) in frame_samples(f, masks, assign, kp, shoulders, frame_cam["position"], mpp, torso).items():

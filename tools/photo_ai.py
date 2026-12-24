@@ -77,7 +77,8 @@ def case_of(player, entry, view, cand_dir):
             case["number"] = str(entry["number"])
         if entry.get("backName"):
             case["backName"] = entry["backName"]
-        if view != "back" and (entry.get("closeup") or {}).get("face"):
+        face = (entry.get("closeup") or {}).get("face")
+        if view != "back" and face and (Path(cand_dir) / player / face).exists():
             case["face"] = True
     return case
 

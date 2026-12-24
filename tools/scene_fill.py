@@ -174,6 +174,14 @@ def merge_fragments(pos, teams, fps, reach=JOIN_REACH):
     return merges
 
 
+def hands_over(kept, successor, length):
+    """Whether merge_fragments takes the overlap of a kept track and its successor (length detected frames) for one person."""
+    both = ~np.isnan(kept[:, 0]) & ~np.isnan(successor[:, 0])
+    if not both.any():
+        return True
+    return both.sum() <= DUPLICATE_SHARE * length and np.linalg.norm(kept[both] - successor[both], axis=1).mean() <= DUPLICATE_DIST
+
+
 def cut_lost_ends(pos, teams, fps):
     """Cut the end of a track that has lost its player to another track. pos: (T, P, 2) with NaN, modified; returns [(track, first cut frame)].
 
@@ -187,7 +195,7 @@ def cut_lost_ends(pos, teams, fps):
             if present[end + 1:, i].mean() >= SPARSE_SHARE:
                 continue
             if any(abs(f - end) / fps <= JOIN_GAP and np.linalg.norm(pos[f, j] - pos[end, i]) <= JOIN_REACH + JOIN_SPEED * abs(f - end) / fps
-                   for j, f in starts.items()):
+                   and hands_over(pos[:end + 1, i], pos[:end + 1, j], int(present[:, j].sum())) for j, f in starts.items()):
                 pos[end + 1:, i] = np.nan
                 cuts.append((i, end + 1))
                 break

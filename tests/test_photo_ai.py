@@ -163,6 +163,14 @@ class BroadcastTest(unittest.TestCase):
             self.assertIn("do not invent digits or letters", back["prompt"])
             self.assertIn("adult professional", back["prompt"])
 
+    def test_a_missing_close_up_file_is_not_promised_in_the_prompt(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = self.make(tmp)
+            (folder / "own-1005" / "face.png").unlink()
+            front = photo_ai.jobs(folder, {"own": TEAM}, ("front",), set())[0]
+            self.assertEqual(front["refs"], [])
+            self.assertNotIn("close-up photograph", front["prompt"])
+
     def test_goalkeeper_kit_when_described(self):
         keeper = dict(TEAM, shirt="yellow")
         self.assertEqual(photo_ai.kit_of({"own": TEAM, "own-gk": keeper}, {"team": "own", "kit": "own-gk"}), keeper)
