@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { compareFrames, parseCompareQuery, parseMatchQuery, parsePlayQuery, parsePlayerQuery, parseReviewQuery, parseSquadQuery } from './query'
+import { carriedSettings, compareFrames, parseCompareQuery, parseMatchQuery, parsePlayQuery, parsePlayerQuery, parseReviewQuery, parseSquadQuery } from './query'
 
 describe('parseMatchQuery', () => {
   it('has the defaults of the previous viewer for an empty query', () => {
@@ -89,6 +89,14 @@ describe('parseSquadQuery', () => {
   it('falls back for values outside the allowed ones', () => {
     const q = parseSquadQuery({ turn: 'no', side: 'left', figure: 'x' })
     expect([q.turn, q.side, q.figure]).toEqual([true, 'front', 'template'])
+  })
+})
+
+describe('carriedSettings', () => {
+  it('keeps the settings that hold on every scene page and drops the rest', () => {
+    const settings = { far: '1', quality: 'high', fx: '0', face: 'video', figure: 'legacy', kit: '0' }
+    expect(carriedSettings({ ...settings, match: 'm', player: 'own-6', turn: '0', cam: '1,2,3' })).toEqual(settings)
+    expect(carriedSettings({ match: 'm' })).toEqual({})
   })
 })
 

@@ -3,7 +3,7 @@ import OpenAnyway from '~/components/viewer/OpenAnyway.vue'
 import StageLayout from '~/components/layout/StageLayout.vue'
 import StageBar from '~/components/layout/StageBar.vue'
 import ThemeSwitch from '~/components/ThemeSwitch.vue'
-import { parsePlayQuery } from '~/lib/query'
+import { carriedSettings, parsePlayQuery } from '~/lib/query'
 import { pickPlayer } from '~/lib/player/roster'
 import type { PlayerOption } from '~/lib/player/roster'
 import type { StageStatus } from '~/composables/useThreeStage'
@@ -11,7 +11,8 @@ import type { StageStatus } from '~/composables/useThreeStage'
 /** Steer one player of a scene over the pitch (preview): the page holds the figure choice and the look status, the
  *  stage the scene, keys and display. The choice stays on the page (it is not written to the URL, as before). */
 const { t } = useI18n({ useScope: 'global' })
-const q = parsePlayQuery(useRoute().query)
+const route = useRoute()
+const q = parsePlayQuery(route.query)
 useHead({ title: () => t('play.title') })
 const assets = useSceneAssets(q.match, { allowFar: q.far, kit: q.kit, layer: 'both', figure: q.figure, fx: q.fx, face: q.face })
 
@@ -69,7 +70,7 @@ function release() {
       <b>{{ t('play.heading') }}</b>
       <UiSelect v-model="player" class="w-60" :label="t('common.figure')" :options="options" @update:model-value="release" />
       <NuxtLink
-        :to="{ path: '/player', query: { match: q.match, player: player ?? undefined, tpose: '1', far: q.far ? '1' : undefined } }"
+        :to="{ path: '/player', query: { ...carriedSettings(route.query), match: q.match, player: player ?? undefined, tpose: '1' } }"
         class="text-primary hover:underline"
       >
         {{ t('play.tpose.link') }}

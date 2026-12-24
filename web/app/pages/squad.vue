@@ -4,7 +4,7 @@ import type { LocationQueryRaw, RouteLocationRaw } from 'vue-router'
 import OpenAnyway from '~/components/viewer/OpenAnyway.vue'
 import StageLayout from '~/components/layout/StageLayout.vue'
 import StageBar from '~/components/layout/StageBar.vue'
-import { parseSquadQuery } from '~/lib/query'
+import { carriedSettings, parseSquadQuery } from '~/lib/query'
 import type { SquadTeam } from '~/lib/squad/layout'
 import type { Track } from '~/lib/scene/track'
 import type { StageStatus } from '~/composables/useThreeStage'
@@ -50,12 +50,8 @@ function openScene(match: string) {
 
 /** The figure on its own: /player in the T-pose, with the scene's settings. */
 function playerRoute(id: string): RouteLocationRaw {
-  const query: LocationQueryRaw = { match: q.match, player: id, tpose: '1' }
-  for (const key of ['far', 'fx']) if (route.query[key] !== undefined) query[key] = route.query[key]      // quality gate and effects switch stay
-  if (options.figure === 'legacy') query.figure = 'legacy'
-  if (options.face === 'video') query.face = 'video'
-  if (!options.kit) query.kit = '0'
-  return { path: '/player', query }
+  const look = { figure: options.figure === 'legacy' ? 'legacy' : undefined, face: options.face === 'video' ? 'video' : undefined }
+  return { path: '/player', query: { ...carriedSettings(route.query), ...look, match: q.match, player: id, tpose: '1' } }
 }
 
 function openPlayer(id: string) {

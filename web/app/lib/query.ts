@@ -10,6 +10,14 @@ import type { CompareView } from './scene/compare-view'
 /** The shape of vue-router's LocationQuery; a repeated parameter arrives as an array, a bare `?name` as null. */
 export type RawQuery = Record<string, string | null | Array<string | null> | undefined>
 
+/** Settings of the address that a link to another scene page keeps: the quality gate, the drawing level and how the figures look. */
+const CARRIED = ['far', 'quality', 'fx', 'face', 'figure', 'kit'] as const
+
+/** The settings above as the address gives them; the link adds its own parameters (undefined takes one out). */
+export function carriedSettings(q: RawQuery): RawQuery {
+  return Object.fromEntries(CARRIED.filter((name) => has(q, name)).map((name) => [name, q[name]]))
+}
+
 export type CameraMode = 'free' | 'follow' | 'fp'
 export type LookMode = 'body' | 'sticks' | 'simple'
 /** Figure layers: 'both' is the normal figure, 'skin' the bare body, 'cloth' only the garments. */
