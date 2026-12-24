@@ -122,7 +122,10 @@ def set_by_hand(links, scene, spec, by_id):
     unknown = [i for i in items if i not in by_id]
     if not player or not items or unknown:
         raise SystemExit(f"--set {spec}: give PLAYER=ITEM,ITEM with known sighting ids" + (f" (unknown: {unknown})" if unknown else ""))
-    links[:] = [link for link in links if not (link.get("scene") == scene and link["player"] == player)]
+    def replaced(link):   # the player's earlier link, and proposals that give one of these sightings to someone else
+        return link.get("scene") == scene and (link["player"] == player or not link["confirmed"] and not set(items).isdisjoint(link["items"]))
+
+    links[:] = [link for link in links if not replaced(link)]
     names = [by_id[i]["name"] for i in items if by_id[i].get("name")]
     numbers = {by_id[i]["number"] for i in items if by_id[i].get("number") is not None}
     links.append({"scene": scene, "player": player, "items": items, "number": numbers.pop() if len(numbers) == 1 else None,
