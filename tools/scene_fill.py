@@ -7,7 +7,9 @@ a sudden reappearance. Here every scene (viewer format, `tracks.bin` + `poses/`)
  1. Join fragments of the same person (same team): two tracks that complement each other in time (one starts where the other breaks off,
     even in the middle of its gap) and lie close together at the transition are one person. Two tracks that overlap briefly and stand at the same place while doing so
     (detected twice, detection handed over) likewise; in the overlap one track is blended into the other (no jump). The track with fewer frames is absorbed into the other and removed from the scene (all of it is gone).
- 2. Tracks that survive only a small part of the scene (below MIN_SHARE) are noise: removed from the scene, not filled.
+ 2. Tracks that survive only a small part of the scene (below MIN_SHARE) are noise: removed from the scene, not filled. With a panning camera a short
+    track is often a real player at the edge of the picture: there it stays when it lasts MIN_VISIT seconds and is no second box on a teammate. A team
+    never has more than MAX_OUTFIELD outfield players: of too many, those who are never in the picture together and can reach each other are one person.
  3. Gaps inside a track: smooth connection (Hermite curve with the velocities at the edges; straight if the speed is implausible).
  4. Gaps at the start or end: the motion runs out at the velocity of the first or last detected frame (decay time TAU) and ends at a standstill.
     The ball decays faster (rolling); its height is connected between the edges or held at the edge.
@@ -30,9 +32,13 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
 import atomic_write  # noqa: E402
-from scene_util import segments  # noqa: E402
+from out_of_picture import RETURN_SPEED, empty_picture, keep_out_of_picture  # noqa: E402
+from scene_util import runs  # noqa: E402
 
 MIN_SHARE = 0.2         # share of the frames a track must survive at least (otherwise noise)
+MIN_VISIT = 1.0         # s: panning camera: a track at least this long is a player who is only briefly in the picture
+MAX_OUTFIELD = 10       # outfield players of a team on the pitch
+SPARSE_SHARE = 0.4      # a track whose rest is detected in fewer frames than this has lost its player
 JOIN_REACH = 1.5        # m: the transition between two fragments must be this close, plus JOIN_SPEED times the gap time
 JOIN_SPEED = 6.0        # m/s
 JOIN_GAP = 3.0          # s: the gap between two fragments may be at most this long
@@ -43,11 +49,6 @@ TAU_PLAYER = 1.5        # s: decay time of the velocity at the edge (players)
 TAU_BALL = 0.5          # s: the same for the ball
 VEL_FRAMES = 5          # frames used to estimate the edge velocity
 BLEND = 6               # frames over which filled poses are matched to real ones
-
-
-def runs(mask):
-    """Contiguous True sections as [(from, to)] (inclusive)."""
-    return [(a, b - 1) for a, b in segments(mask, 1)]
 
 
 def edge_velocity(xy, first, step, fps):
@@ -90,8 +91,8 @@ def fill_xy(xy, fps, tau):
     return out, ~good
 
 
-def merge_fragments(pos, teams, fps):
-    """Join fragments of the same person. pos: (T, P, 2) with NaN. Modifies pos; returns: list (target, source) of the joins and source -> target frames."""
+def merge_fragments(pos, teams, fps, reach=JOIN_REACH):
+    """Join fragments of the same person. pos: (T, P, 2) with NaN. reach: distance allowed at a transition (m). Modifies pos; returns: list (target, source) of the joins and source -> target frames."""
     present = ~np.isnan(pos[:, :, 0])
     P = pos.shape[1]
     merges = []
@@ -123,7 +124,7 @@ def merge_fragments(pos, teams, fps):
                             continue          # on this side i has no neighbour close in time
                         gap = abs(k - edge) / fps
                         dist = float(np.linalg.norm(pos[edge, j] - pos[k, i]))
-                        if dist > JOIN_REACH + JOIN_SPEED * gap:
+                        if dist > reach + JOIN_SPEED * gap:
                             tested = -1
                             break
                         tested += 1
@@ -173,8 +174,81 @@ def merge_fragments(pos, teams, fps):
     return merges
 
 
-def fill_scene(scene, out=None, backup=True):
-    """Close a scene. scene: scene folder (viewer format); out: target folder (default: in place, with backup unless backup=False). Returns: report (dict)."""
+def hands_over(kept, successor, length):
+    """Whether merge_fragments takes the overlap of a kept track and its successor (length detected frames) for one person."""
+    both = ~np.isnan(kept[:, 0]) & ~np.isnan(successor[:, 0])
+    if not both.any():
+        return True
+    return both.sum() <= DUPLICATE_SHARE * length and np.linalg.norm(kept[both] - successor[both], axis=1).mean() <= DUPLICATE_DIST
+
+
+def cut_lost_ends(pos, teams, fps):
+    """Cut the end of a track that has lost its player to another track. pos: (T, P, 2) with NaN, modified; returns [(track, first cut frame)].
+
+    The track is cut after a detected stretch when it is detected in fewer than SPARSE_SHARE of the frames that follow, and a teammate's track starts there
+    (within JOIN_GAP seconds and in reach). merge_fragments then joins the two."""
+    present = ~np.isnan(pos[:, :, 0])
+    cuts = []
+    for i in range(pos.shape[1]):
+        starts = {j: int(np.flatnonzero(present[:, j])[0]) for j in range(pos.shape[1]) if j != i and teams[j] == teams[i] and present[:, j].any()}
+        for _, end in runs(present[:, i])[:-1]:
+            if present[end + 1:, i].mean() >= SPARSE_SHARE:
+                continue
+            if any(abs(f - end) / fps <= JOIN_GAP and np.linalg.norm(pos[f, j] - pos[end, i]) <= JOIN_REACH + JOIN_SPEED * abs(f - end) / fps
+                   and hands_over(pos[:end + 1, i], pos[:end + 1, j], int(present[:, j].sum())) for j, f in starts.items()):
+                pos[end + 1:, i] = np.nan
+                cuts.append((i, end + 1))
+                break
+    return cuts
+
+
+def is_visit(pos, k, teams, fps):
+    """True for a short track of a real player at the edge of a panning picture: long enough, and no second box on a teammate."""
+    have = ~np.isnan(pos[:, k, 0])
+    if have.sum() < MIN_VISIT * fps:
+        return False
+    mates = [j for j in range(pos.shape[1]) if j != k and teams[j] == teams[k]]
+    if not mates:
+        return True
+    gap = np.linalg.norm(pos[have][:, mates] - pos[have][:, k, None], axis=2)
+    nearest = np.where(np.isnan(gap), np.inf, gap).min(axis=1)
+    return float(np.median(nearest)) > DUPLICATE_DIST
+
+
+def join_returning(pos, teams, keepers, fps):
+    """Join tracks of one team until at most MAX_OUTFIELD outfield players remain: someone who left the picture and came back. pos is modified.
+
+    Joined are two tracks that never overlap; first the pair that needs the lowest speed in between. Returns [(target, source, taken frames)]."""
+    joined = []
+    for team in sorted(set(teams)):
+        while True:
+            present = ~np.isnan(pos[:, :, 0])
+            members = [k for k in range(pos.shape[1]) if teams[k] == team and not keepers[k] and present[:, k].any()]
+            if team == "referee" or len(members) <= MAX_OUTFIELD:
+                break
+            best = None
+            for i in members:
+                for j in members:
+                    end, start = int(np.flatnonzero(present[:, i])[-1]), int(np.flatnonzero(present[:, j])[0])
+                    if i == j or end >= start:
+                        continue
+                    speed = float(np.linalg.norm(pos[start, j] - pos[end, i])) * fps / (start - end)
+                    if speed <= RETURN_SPEED and (best is None or speed < best[0]):
+                        best = (speed, i, j)
+            if best is None:
+                break
+            _, i, j = best
+            if present[:, i].sum() < present[:, j].sum():
+                i, j = j, i
+            take = present[:, j].copy()
+            pos[take, i] = pos[take, j]
+            pos[:, j] = np.nan
+            joined.append((i, j, take))
+    return joined
+
+
+def fill_scene(scene, out=None, backup=True, panning=False, picture=None):
+    """Close a scene. picture: see keep_out_of_picture (panning camera only). panning: the camera shows only part of the pitch (rules for players who are briefly in the picture). scene: scene folder (viewer format); out: target folder (default: in place, with backup unless backup=False). Returns: report (dict)."""
     scene = Path(scene)
     out = Path(out) if out else scene
     meta = json.loads((scene / "meta.json").read_text())
@@ -185,7 +259,7 @@ def fill_scene(scene, out=None, backup=True):
     xyz = np.where(present[..., None], raw.astype(float) * scale, np.nan)
     players = [i for i, e in enumerate(entities) if e["kind"] == "player"]
     ball = next((i for i, e in enumerate(entities) if e["kind"] == "ball"), None)
-    report = {"merged": [], "dropped": [], "filled": {}}
+    report = {"merged": [], "dropped": [], "cut": [], "outside": [], "filled": {}}
 
     poses = meta.get("poses")
     pose_raw = None
@@ -201,7 +275,24 @@ def fill_scene(scene, out=None, backup=True):
     # 1. Join fragments
     pxy = xyz[:, players, :2].copy()
     teams = [entities[i]["team"] for i in players]
-    for i, j, take, both, blend in merge_fragments(pxy, teams, fps):
+    merges = []
+    if panning:
+        for k, frame in cut_lost_ends(pxy, teams, fps):
+            report["cut"].append((entities[players[k]]["id"], frame))
+            if pose_raw is not None:
+                pose_raw[frame:, k] = poses["missing"]
+                pose_ok[frame:, k] = False
+    merges += merge_fragments(pxy, teams, fps, DUPLICATE_DIST if panning else JOIN_REACH)     # duels end tracks early in the zoomed picture, the hand-over is less exact
+    if panning:
+        for k in range(len(players)):         # second boxes go before the players are counted
+            have = ~np.isnan(pxy[:, k, 0])
+            if have.any() and have.mean() < MIN_SHARE and not is_visit(pxy, k, teams, fps):
+                report["dropped"].append((entities[players[k]]["id"], int(have.sum())))
+                pxy[:, k] = np.nan
+        nothing = np.zeros(frames, bool)
+        keepers = [entities[i].get("role") == "goalkeeper" for i in players]
+        merges += [(i, j, take, nothing, np.zeros(frames)) for i, j, take in join_returning(pxy, teams, keepers, fps)]
+    for i, j, take, both, blend in merges:
         report["merged"].append((entities[players[i]]["id"], entities[players[j]]["id"], int(take.sum())))
         if pose_raw is not None:
             ok = both & pose_ok[:, i] & pose_ok[:, j]
@@ -233,12 +324,13 @@ def fill_scene(scene, out=None, backup=True):
     # 2. Remove noise
     for k, i in enumerate(players):
         have = ~np.isnan(pxy[:, k, 0])
-        if have.any() and have.mean() < MIN_SHARE:
+        if have.any() and have.mean() < MIN_SHARE and not panning:
             report["dropped"].append((entities[i]["id"], int(have.sum())))
             pxy[:, k] = np.nan
-            if pose_raw is not None:
-                pose_raw[:, k] = poses["missing"]
-                pose_ok[:, k] = False
+            have[:] = False
+        if not have.any() and pose_raw is not None:
+            pose_raw[:, k] = poses["missing"]
+            pose_ok[:, k] = False
     xyz[:, players, :2] = pxy
     for k, i in enumerate(players):
         xyz[np.isnan(pxy[:, k, 0]), i] = np.nan
@@ -248,6 +340,8 @@ def fill_scene(scene, out=None, backup=True):
     for i in players:
         xy, mask = fill_xy(xyz[:, i, :2], fps, TAU_PLAYER)
         if mask.any() and (~mask).any():
+            if picture is not None:
+                report["outside"] += [(entities[i]["id"], a, b) for a, b in keep_out_of_picture(xy, mask, picture, fps)]
             xyz[:, i, :2] = xy
             xyz[mask, i, 2] = 0.0
             filled[i] = mask
@@ -342,10 +436,13 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("scene")
     ap.add_argument("--output")
+    ap.add_argument("--panning", action="store_true", help="the camera shows only part of the pitch")
     a = ap.parse_args()
-    report = fill_scene(a.scene, a.output)
+    report = fill_scene(a.scene, a.output, panning=a.panning)
     for target, source, n in report["merged"]:
         print(f"joined: {target} <- {source} ({n} frames)")
+    for who, frame in report["cut"]:
+        print(f"cut (player continues in another track) from frame {frame}: {who}")
     for who, n in report["dropped"]:
         print(f"removed (too short, {n} frames): {who}")
     for who, spans in report["filled"].items():

@@ -157,6 +157,7 @@ def separate(xy, joints, present, extent=None):
     xy: (T, P, 2) paths; joints: function (frames, player) -> (n, 20, 3) relative to the path; present: (T, P);
     extent: reaches() of the players where it is already known."""
     T, P = xy.shape[:2]
+    stored = np.isfinite(xy[..., 0])   # a path without a pose (a partly posed match): there the shift runs out as well
     extent = reaches(joints, present) if extent is None else extent
     shift = np.zeros((T, P, 2))
     moved = []
@@ -184,8 +185,8 @@ def separate(xy, joints, present, extent=None):
                 change = soft_path(d[lo:hi], joints(frames, a), joints(frames, b), first - lo, last - lo) - d[lo:hi]
                 for player, part in ((a, -change / 2), (b, change / 2)):
                     shift[lo:hi, player] += part
-                    ease(shift[:, player], present[:, player], lo - 1, -1, part[0])
-                    ease(shift[:, player], present[:, player], hi, 1, part[-1])
+                    ease(shift[:, player], stored[:, player], lo - 1, -1, part[0])
+                    ease(shift[:, player], stored[:, player], hi, 1, part[-1])
                 d = where[:, b] + shift[:, b] - where[:, a] - shift[:, a]
                 touched[max(0, lo - MARGIN):hi + MARGIN, [a, b]] = True
                 active.append((a, b, int(first), int(last)))

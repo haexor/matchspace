@@ -28,6 +28,8 @@ BALL_AT_FOOT = 0.13   # m: distance from ball centre to toe at a ball contact
 TEAM_OF_COLOUR = {0: "own", 1: "opponent", 2: "referee"}   # shirt colours of the home match (tools/veo_colors.py): red = us
 KEEPER_INSIDE = 1.5   # m: how far inside the lines such a track must lie on average (coaches, staff stand at the line)
 KEEPER_MIN = 5.0      # s: how long a track of unknown colour must be on the pitch to count as goalkeeper
+GOAL_DEPTH = 2.0        # m: a goalkeeper in his net is still on the pitch
+TEAM_SHARE = 0.25     # share of a track's boxes in one team's colour from which it is that team's player, not a goalkeeper (clustered kits)
 MIN_APPEARANCE = 0.5  # s: shorter appearances of a figure are dropped
 OWN_SAME = 0.6        # m: two own tracks of the same team closer than this are the same person
 OWN_GAP = 1.0         # s: gaps of an own track up to this long are bridged
@@ -92,11 +94,56 @@ def attach_ball(ball_xy: np.ndarray, feet: np.ndarray, fps: float, active: np.nd
     return ball_xy + shift
 
 
+def majority_colour(frames: dict) -> int:
+    """The colour class most of a track's boxes have, unknown (-1) included (rows of tools/track_players.detections). A track of mostly
+    unknown colour whose boxes still show one known class at least TEAM_SHARE of the time wears that kit (striped shirts fall partly into
+    a mixed cluster); a goalkeeper's boxes almost never show a team's shirt (measured on the three broadcast clips: at most 1 %)."""
+    classes = Counter(int(r[2]) for r in frames.values() if r is not None)
+    if not classes:
+        return -1
+    top = classes.most_common(1)[0][0]
+    known = [(n, c) for c, n in classes.items() if c >= 0]
+    if top < 0 and known and max(known)[0] >= TEAM_SHARE * sum(classes.values()):
+        return max(known)[1]
+    return top
+
+
+def join_keeper(tracks: list[dict], fps: float, pitch=None) -> list[dict]:
+    """Continues a goalkeeper's track across a gap (a dive ends it, tools/track_players.stitch joins no tracks of unknown colour).
+    Only a track that is long enough for a goalkeeper on its own takes in others of unknown colour, and only those that begin after it
+    ends (or end before it begins) within reach; the nearest in time first. With pitch (length, width), tracks that mostly stand beside the pitch (or far behind a goal line) are
+    neither goalkeeper nor part of one. Returns the remaining tracks."""
+    tracks = list(tracks)
+
+    def on_pitch(t):
+        if pitch is None:
+            return True
+        x, y = np.median([r[:2] for r in t["frames"].values()], axis=0)
+        return abs(x) <= pitch[0] / 2 + GOAL_DEPTH and abs(y) <= pitch[1] / 2
+
+    def gap(a, b):
+        """Frames from the end of a to the start of b when the same person can have done it, else None."""
+        fa, fb = max(a["frames"]), min(b["frames"])
+        if not 0 < fb - fa <= track_players.STITCH_GAP * fps:
+            return None
+        dist = math.dist(a["frames"][fa][:2], b["frames"][fb][:2])
+        return fb - fa if dist <= track_players.STITCH_SPEED * (fb - fa) / fps + 1.0 else None
+    for keeper in [t for t in tracks if t["colour"] < 0 and on_pitch(t) and (max(t["frames"]) - min(t["frames"])) / fps >= KEEPER_MIN]:
+        while any(t is keeper for t in tracks):
+            near = [(g, k) for k, t in enumerate(tracks) if t is not keeper and t["colour"] < 0 and on_pitch(t)
+                    for g in (gap(keeper, t), gap(t, keeper)) if g is not None]
+            if not near:
+                break
+            keeper["frames"] = dict(sorted({**keeper["frames"], **tracks.pop(min(near)[1])["frames"]}.items()))
+    return tracks
+
+
 def own_identities(det, cam, n, video):
     """Own tracking instead of Veo (tools/track_players.py): tracks on the pitch with team and name.
 
     People who mostly stand outside the lines (substitutes, coaches, spectators) do not count, nor do
-    tracks in bibs whose hue differs clearly from the shirt of their colour class (tools/track_players.split_bibs).
+    tracks in bibs whose hue differs clearly from the shirt of their colour class (tools/track_players.split_bibs; not with clustered
+    colours, det["colourClusters"], where a bib is a cluster of its own and a track's colour is that of most of its boxes).
     A track of unknown colour that stays on the pitch for a long time counts as goalkeeper; he belongs to the team
     whose outfield players stand on average closer to his goal. Returns: {(team, number): (colour, keeper,
     {frame: row})}."""
@@ -104,7 +151,15 @@ def own_identities(det, cam, n, video):
     fps = det["fps"]
     kept, centre = [], {}
     result = track_players.track(det, cam)
-    team = track_players.split_bibs(result, track_players.track_hues(video, result, cam=cam), fps)   # bibs of the substitutes do not count
+    if "colourClusters" in det:
+        # clustered shirt colours (feature 032): a bib is a cluster of its own, and the hue check would take the shading of a kit for one;
+        # a track of mostly unknown colour is a goalkeeper candidate even when a few of its boxes look like a team
+        for tr in result:
+            tr["colour"] = majority_colour(tr["frames"])
+        result = join_keeper(result, fps, (L, W))
+        team = [True] * len(result)
+    else:
+        team = track_players.split_bibs(result, track_players.track_hues(video, result, cam=cam), fps)   # bibs of the substitutes do not count
     for tr in (t for t, ok in zip(result, team) if ok):
         fs = sorted(tr["frames"])
         pts = np.array([tr["frames"][f][:2] for f in fs])

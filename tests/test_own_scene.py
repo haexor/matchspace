@@ -107,8 +107,56 @@ class PlayerEntityTest(unittest.TestCase):
         self.assertTrue(set(e) <= {"id", "kind", "team", "number", "label", "role"})
 
 
-if __name__ == "__main__":
-    unittest.main()
+class MajorityColourTest(unittest.TestCase):
+    def row(self, colour):
+        return np.array([0.0, 0.0, colour, 0, 0, 0, 1, 1, 0])
+
+    def test_a_goalkeeper_with_a_few_team_coloured_boxes_stays_unknown(self):
+        frames = {f: self.row(-1) for f in range(30)} | {30: self.row(1), 31: self.row(1)}
+        self.assertEqual(own_scene.majority_colour(frames), -1)
+
+    def test_a_player_keeps_his_team(self):
+        frames = {f: self.row(1) for f in range(20)} | {f: self.row(-1) for f in range(20, 26)} | {26: None}
+        self.assertEqual(own_scene.majority_colour(frames), 1)
+        self.assertEqual(own_scene.majority_colour({}), -1)
+
+    def test_striped_kit_mostly_in_the_mixed_cluster_keeps_its_team(self):
+        frames = {f: self.row(-1) for f in range(153)} | {f: self.row(1) for f in range(153, 276)}   # 45 % team colour
+        self.assertEqual(own_scene.majority_colour(frames), 1)
+
+
+
+class JoinKeeperTest(unittest.TestCase):
+    """A dive ends the goalkeeper's track; the next piece of unknown colour close by continues it."""
+    def track(self, first, last, x, colour=-1):
+        return {"colour": colour, "frames": {f: np.array([x, 0.0, colour]) for f in range(first, last + 1)}}
+
+    def test_short_piece_after_the_dive_continues_the_keeper(self):
+        out = own_scene.join_keeper([self.track(0, 166, 47.0), self.track(173, 268, 48.0)], 25)
+        self.assertEqual(len(out), 1)
+        self.assertEqual((min(out[0]["frames"]), max(out[0]["frames"])), (0, 268))
+
+    def test_piece_before_the_keeper_is_joined_too(self):
+        self.assertEqual(len(own_scene.join_keeper([self.track(0, 40, 47.0), self.track(50, 250, 47.5)], 25)), 1)
+
+    def test_someone_else_stays_separate(self):
+        keeper = self.track(0, 166, 47.0)
+        for other in (self.track(173, 268, 30.0), self.track(100, 268, 47.0), self.track(173, 268, 47.0, colour=0),
+                      self.track(260, 330, 47.0)):          # out of reach, at the same time, a team's shirt, too late
+            self.assertEqual(len(own_scene.join_keeper([keeper, other], 25)), 2)
+
+    def test_two_short_pieces_make_no_goalkeeper(self):
+        self.assertEqual(len(own_scene.join_keeper([self.track(0, 60, 47.0), self.track(65, 120, 47.0)], 25)), 2)
+
+    def test_someone_beside_the_pitch_is_no_part_of_the_goalkeeper(self):
+        keeper, coach = self.track(0, 300, 45.0), self.track(305, 400, 45.0)
+        for track, y in ((keeper, 30.0), (coach, 36.0)):
+            track["frames"] = {f: (x, y, -1) for f, (x, *_) in track["frames"].items()}
+        self.assertEqual(len(own_scene.join_keeper([keeper, coach], 25, (105.0, 68.0))), 2)
+
+    def test_the_goalkeeper_in_his_net_still_joins(self):
+        tracks = [self.track(0, 300, 52.0), self.track(305, 400, 53.0)]   # behind the goal line
+        self.assertEqual(len(own_scene.join_keeper(tracks, 25, (105.0, 68.0))), 1)
 
 
 class IdentityFileTest(unittest.TestCase):
@@ -200,3 +248,6 @@ class AttachLimitTest(unittest.TestCase):
         ball, feet = self.scene([0.0, 0.0], [0.6, 0.0])
         a = own_scene.attach_ball(ball, feet, 25, None)
         self.assertGreater(abs(a[6, 0]), own_scene.MAX_LATERAL)
+
+if __name__ == "__main__":
+    unittest.main()

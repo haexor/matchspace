@@ -37,6 +37,7 @@ import frame_camera  # noqa: E402
 import overlay_mask  # noqa: E402
 import veo_camera  # noqa: E402
 import video_io  # noqa: E402
+from pitch_model import GOAL_W  # noqa: E402
 from scene_util import segments  # noqa: E402
 
 BALL_CLASS = 32
@@ -50,8 +51,13 @@ LINK_GAP = 0.25          # s: a ball piece may stay this long without a hit
 REST_PX, REST_HITS = 4.0, 4           # pixels around the centre; this many fixed hits a resting ball needs
 REST_LINK_M = 1.2        # m: the moving track must end or begin this close to the resting spot
 REST_GAP_S = 0.8         # s: longest pause between fixed hits that still counts as the same rest
-SRC_NONE, SRC_CHAIN, SRC_REST, SRC_LOCAL = 0, 1, 2, 3   # origin per frame in the output (source)
+SRC_NONE, SRC_CHAIN, SRC_REST, SRC_LOCAL, SRC_HIGH = 0, 1, 2, 3, 4   # origin per frame in the output (source)
 PIECE_COST = 0.35        # base amount per piece: single hits below this confidence do not count on their own
+OFF_PITCH_M = 0.5        # m beyond the lines: a piece lying still out there is a spare ball on its stand (032)
+FIXED_RAD = 0.003        # rad: something off the pitch that stays in the same direction this closely is a jacket or a sign, not the ball
+STILL_M = 1.0            # m: a piece whose hits all stay this close together has not moved
+STILL_HITS = 3           # hits a piece needs before it can be judged still
+GOAL_HALF_M, GOAL_DEPTH_M = GOAL_W / 2 + 0.5, 3.0  # m: inside the net a still ball after a goal is the match ball
 
 
 def detect(video, cam=None):
@@ -73,11 +79,13 @@ def detect(video, cam=None):
 
 
 def annotate_white(video, cands, cam=None):
-    """Attaches the white share (tools/ball_look.py) to every candidate [lens, u, v, confidence] and reads the video once for it.
+    """Attaches the white share (tools/ball_look.py) to every candidate [lens, u, v, confidence] and reads the video once for it;
+    in a broadcast clip the yellow share follows it, because the ball may be yellow there.
     Raises OSError if the video ends before the last frame: a result with missing frames must never be taken for a complete one."""
-    if all(len(c) >= 5 for cs in cands for c in cs):
-        return cands
     cam = cam or {}
+    shares = [ball_look.white_share] + ([ball_look.yellow_share] if frame_camera.is_broadcast(cam) else [])
+    if all(len(c) >= 4 + len(shares) for cs in cands for c in cs):
+        return cands
     cap = video_io.open_video(video)
     out = []
     for cs in cands:
@@ -86,7 +94,7 @@ def annotate_white(video, cands, cam=None):
             raise OSError(f"Video ends after {len(out)} of {len(cands)} frames: {video} is cut off or damaged; "
                           "the white share cannot be read for all candidates")
         views = [v for _, v in frame_camera.views(cam, image)]
-        out.append([[li, u, v, conf, ball_look.white_share(views[int(li)], u, v)] for li, u, v, conf, *_ in cs])
+        out.append([[li, u, v, conf, *(s(views[int(li)], u, v) for s in shares)] for li, u, v, conf, *_ in cs])
     return out
 
 
@@ -127,7 +135,7 @@ def lens_cutter(video, cam=None):
     return cut
 
 
-def crop_detector():
+def crop_detector(colour="white"):
     """detect_crops for ball_gapfill.fill: ball candidates in crops, low threshold."""
     from ultralytics import YOLO
     model = YOLO("models/yolo11m.pt")
@@ -138,7 +146,7 @@ def crop_detector():
             res = model.predict(crops[k:k + 32], classes=[BALL_CLASS], conf=ball_gapfill.CONF, imgsz=288, verbose=False)
             for img, r in zip(crops[k:k + 32], res):   # only what looks like a ball (white), not a marker or hand
                 hits.append([(cu, cv, b[4]) for b in r.boxes.data.tolist() for cu, cv in [((b[0] + b[2]) / 2, (b[1] + b[3]) / 2)]
-                             if ball_look.white_share(img, cu, cv) >= ball_look.MIN_WHITE])
+                             if ball_look.SHARES[colour](img, cu, cv) >= ball_look.MIN_WHITE])
         return hits
     return run
 
@@ -188,6 +196,33 @@ def static_groups(dropped):
             else:
                 centres.append([li, u, v, [(f, u, v)]])
     return centres
+
+
+def fixed_directions(cands, view_of, lenses, length, width):
+    """Things of the ball's colour behind the pitch (stewards, signs): directions, seen from a broadcast camera, in which candidates off the pitch
+    turn up on STATIC_HITS frames and more. Returns: function frame -> [(lens, u, v)] of these things in the picture."""
+    seen = {}
+    for f, cs in enumerate(cands):
+        for c in cs:
+            view, lens = view_of(f), lenses[int(c[0])]
+            p = veo_camera.to_ground(view, lens, [c[1:3]], RADIUS)[0][0]
+            if not np.isnan(p[0]) and abs(p[0]) < length / 2 + 2 and abs(p[1]) < width / 2 + 2:
+                continue
+            d = veo_camera.rays(view, lens, [c[1:3]])[0]
+            key = (int(c[0]), round(np.arctan2(d[1], d[0]) / FIXED_RAD), round(np.arcsin(d[2]) / FIXED_RAD))
+            seen.setdefault(key, []).append((f, d))
+    near = {k: [x for a in (-1, 0, 1) for b in (-1, 0, 1) for x in seen.get((k[0], k[1] + a, k[2] + b), ())] for k in seen}
+    fixed = [(k[0], np.mean([d for _, d in seen[k]], axis=0)) for k, xs in near.items() if len({f for f, _ in xs}) >= STATIC_HITS]
+
+    def at(f):
+        view, out = view_of(f), []
+        for li, d in fixed:
+            lens = lenses[li]
+            uv = np.asarray(veo_camera.project(view, lens, (np.asarray(view["lenses"][lens]["centre"]) + 60.0 * d)[None]), float).reshape(-1)[:2]
+            if not np.isnan(uv).any():
+                out.append((li, float(uv[0]), float(uv[1])))
+        return out
+    return at
 
 
 def rest_fill(pos, pix, dropped, cam, fps):
@@ -244,6 +279,19 @@ def _reach(frames, edge, fps):
     return last
 
 
+def spare_ball(piece, length, width):
+    """Whether a piece is a spare ball beside the pitch: at least STILL_HITS hits, all more than OFF_PITCH_M beyond
+    the lines, none farther than STILL_M from their middle. A broadcast camera keeps such a ball in view for less than
+    STATIC_S, so split_static does not catch it; a match ball in play does not lie still outside the lines, except in the net."""
+    if len(piece) < STILL_HITS:
+        return False
+    pts = np.array([it[1] for it in piece], float)
+    outside = (np.abs(pts[:, 0]) > length / 2 + OFF_PITCH_M) | (np.abs(pts[:, 1]) > width / 2 + OFF_PITCH_M)
+    in_goal = (np.abs(pts[:, 1]) <= GOAL_HALF_M) & (np.abs(pts[:, 0]) <= length / 2 + GOAL_DEPTH_M)
+    outside &= ~in_goal
+    return bool(outside.all() and np.linalg.norm(pts - np.median(pts, axis=0), axis=1).max() <= STILL_M)
+
+
 def tracklets(ground, fps):
     """Connects candidates over time into pieces that are a possible ball movement (at most MAX_SPEED,
     gaps up to LINK_GAP). Returns: list of pieces, each a list of (frame, position, confidence, lens, u, v)."""
@@ -280,6 +328,13 @@ def tracklets(ground, fps):
     return done + open_
 
 
+def without_graphics(cands, graphics):
+    """A broadcast clip: no ball on the score bug or the logo (graphics: mask of them, None for a clip without)."""
+    if graphics is None:
+        return cands
+    return [[c for c in cs if not overlay_mask.inside(graphics, [c[1:3]])[0]] for cs in cands]
+
+
 def main(video, det_path, camera_path, base_dir=None, start=None):
     cam = veo_camera.load(camera_path)
     det = json.loads(Path(det_path).read_text())
@@ -291,19 +346,21 @@ def main(video, det_path, camera_path, base_dir=None, start=None):
     if cands is None:
         print("Searching for the ball in every frame ...", flush=True)
         cands = detect(video, cam)
-    if not all(len(c) >= 5 for cs in cands for c in cs):
+    broadcast = frame_camera.is_broadcast(cam)
+    if not all(len(c) >= (6 if broadcast else 5) for cs in cands for c in cs):
         cands = annotate_white(video, cands, cam)
         write_cache(cache, cands)
     n = len(cands)
-    broadcast = frame_camera.is_broadcast(cam)
+    cands = without_graphics(cands, overlay_mask.load(f"{det_path}.overlay.png"))   # before the colour vote
+    colour = ball_look.ball_colour(cands) if broadcast else "white"
+    if broadcast:
+        print(f"Ball colour of this clip: {colour}")
     lenses = frame_camera.lens_names(cam)
 
     def ground_of(f, c):
         return veo_camera.to_ground(frame_camera.at(cam, f), lenses[int(c[0])], [[c[1], c[2]]], RADIUS)[0][0]
-    cands = [[c for c in cs if c[4] >= ball_look.MIN_WHITE] for cs in cands]   # false hits that do not look like a ball
-    graphics = overlay_mask.load(f"{det_path}.overlay.png")   # a broadcast clip: no ball on the score bug or the logo
-    if graphics is not None:
-        cands = [[c for c in cs if not overlay_mask.inside(graphics, [c[1:3]])[0]] for cs in cands]
+    cands = [[c for c in cs if c[5 if colour == "yellow" else 4] >= ball_look.MIN_WHITE] for cs in cands]   # false hits that do not look like a ball
+    fixed = fixed_directions(cands, lambda f: frame_camera.at(cam, f), lenses, L, W) if broadcast else None
     cands, dropped, static = split_static(cands, fps, ground_of if broadcast else None)
     if broadcast:   # the resting-ball and fixed-spot logic below works in pixels of a still camera
         dropped = [[] for _ in dropped]
@@ -320,6 +377,8 @@ def main(video, det_path, camera_path, base_dir=None, start=None):
     # (minus a base amount, so that single uncertain hits alone are not enough); between two pieces
     # the ball must be able to cover the distance at no more than MAX_SPEED.
     pieces = sorted(tracklets(ground, fps), key=lambda tr: tr[0][0])
+    if broadcast:   # still camera: split_static already removed these by their pixel
+        pieces = [tr for tr in pieces if not spare_ball(tr, L, W)]
     score = [sum(it[2] for it in tr) - PIECE_COST for tr in pieces]
     best, prev = list(score), [-1] * len(pieces)
     for j, tr in enumerate(pieces):
@@ -345,11 +404,13 @@ def main(video, det_path, camera_path, base_dir=None, start=None):
     local = 0
     if video is not None:   # local follow-up search in the gaps (own measurements only)
         avoid = [(g[0], g[1], g[2]) for g in static_groups(dropped) if len(g[3]) >= REST_HITS]   # fixed spots: spare ball, marker
-        added = ball_gapfill.fill(lens_cutter(video, cam), crop_detector(), pix, width=cam["lensSize"][0], height=cam["lensSize"][1], avoid=avoid)
+        added = ball_gapfill.fill(lens_cutter(video, cam), crop_detector(colour), pix, width=cam["lensSize"][0], height=cam["lensSize"][1], avoid=fixed or avoid)
         for f in np.flatnonzero(added):
             p, _ = veo_camera.to_ground(frame_camera.at(cam, f), lenses[int(pix[f, 0])], [[pix[f, 1], pix[f, 2]]], RADIUS)
             if not np.isnan(p[0, 0]) and abs(p[0, 0]) < L / 2 + 2 and abs(p[0, 1]) < W / 2 + 2:
                 pos[f], source[f] = p[0], SRC_LOCAL
+            elif broadcast and not np.isnan(p[0, 0]):
+                source[f] = SRC_HIGH      # seen above the horizon of the pitch: no place on the grass, but its ray counts for the flight (tools/ball_motion.py)
             else:
                 pix[f] = np.nan
         local = int((source == SRC_LOCAL).sum())

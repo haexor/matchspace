@@ -106,6 +106,12 @@ export function createLooks(meta, base, onWarning = () => {}, options = {}) {
     return { url: faceUrl(base, f.file, f.version), rect: new THREE.Vector4(...f.rect), skin: srgbColour(f.skin), target: srgbColour(LOOKS.skinVideo?.[entity.id]) };
   }
 
+  /** The look of a figure in a scene without video textures (broadcast scenes, feature 032): only its face; null without one. */
+  function faceLookOf(entity) {
+    const face = faceOf(entity);
+    return face && { face, skin: face.skin };
+  }
+
   /** The standard face of a figure (tools/face_standard.py, a morph target of the template body) when it is shown: with face=video for
    *  everybody, otherwise where the video holds too little about the face for the image-AI one (`use`); null otherwise. */
   function standardFaceOf(entity) {
@@ -140,13 +146,13 @@ export function createLooks(meta, base, onWarning = () => {}, options = {}) {
 
   /** The body model of a figure, dressed and textured as the scene says (factory: result of loadAvatars). */
   function avatarFor(entity, factory) {
-    const kit = kitOf(entity), look = lookOf(entity);
+    const kit = kitOf(entity), video = lookOf(entity), look = video ?? faceLookOf(entity);
     const hair = LOOKS?.hair?.[entity.id];      // measured on the image-AI views (tools/hair_style.py)
     if (hair?.colour) kit.hair = new THREE.Color().setRGB(hair.colour[0] / 255, hair.colour[1] / 255, hair.colour[2] / 255, THREE.SRGBColorSpace);
-    else if (look) kit.hair = hairOf(look);
+    else if (video) kit.hair = hairOf(video);
     if (hair?.style) kit.hairStyle = hair.style;
     return factory.create(kit, entity.label ? null : entity.number, entity.id, look, outfitOf(entity), { team: entity.team, figure: entity.figure, face: standardFaceOf(entity) });      // the template chooses its preset: girth class, else team
   }
 
-  return { loadLooks, lookOf, hairOf, kitOf, outfitOf, avatarFor, standardFaceOf };
+  return { loadLooks, lookOf, faceLookOf, hairOf, kitOf, outfitOf, avatarFor, standardFaceOf };
 }

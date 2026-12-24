@@ -29,6 +29,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 import atomic_write  # noqa: E402
 import image_api as api  # noqa: E402
 from kit_prompt import SLEEVES, prompt_for, sleeves_of  # noqa: E402,F401  (kept importable from here)
+from kit_specks import remove_specks  # noqa: E402
 from team_figure import check_preset, set_figure  # noqa: E402,F401
 import photo_ai as ai  # noqa: E402
 import provenance  # noqa: E402
@@ -94,6 +95,7 @@ TOP_WINDOW = 2             # half width (pixels) of the window per column; its l
 RIB_ROWS = 0.08            # the collar rib is at most this high (share of the rectangle height)
 RIB_RUN_GAP = 2            # rows between two strong steps that still belong to one edge (the two flanks of a seam line)
 RING_SPAN = (0.05, 0.3)    # half width of the front collar ring searched (share of the rectangle width)
+RIB_WIDTH = (0.025, 0.07)  # the ring's outer edge lies this far outside the neck opening (narrowest, widest rib; share of the rectangle height)
 RING_TOP = 0.4             # the centre of the ring lies at most this share of the way from the top of the shirt down to the ring's bottom
 RIB_DISTINCT = 40          # colour distance from which rib and body count as different colours (the ring fit then checks the colour outside it)
 FRINGE = 2                 # pixels of the outline of a piece that are mixed with the light background (anti-aliasing)
@@ -137,10 +139,27 @@ def _runs(rows):
     return [tuple(run) for run in out]
 
 
+def neck_half(shirt):
+    """Half width (pixels) of the neck opening: half the distance between the highest points of the shirt left and right of its middle,
+    where the shoulders end at the collar; 0 when the outline has no dip between them."""
+    h, w = shirt.shape[:2]
+    background = np.median(shirt[:3, :3].reshape(-1, 3), axis=0)
+    mask = np.linalg.norm(shirt.astype(float) - background, axis=2) > 18
+    reach = int(RING_SPAN[1] * w)
+    columns = np.arange(w // 2 - reach, w // 2 + reach + 1)
+    top = np.where(mask[:, columns].any(axis=0), mask[:, columns].argmax(axis=0), h)
+    # on flat shoulders the highest points tie: take the ones nearest the opening
+    left, right = int(reach - 1 - top[:reach][::-1].argmin()), int(reach + 1 + top[reach + 1:].argmin())
+    if top[reach] - max(top[left], top[right]) < 2:
+        return 0.0
+    return (right - left) / 2
+
+
 def _ring_half(shirt, top, bottom, rib):
     """Half width (pixels) of the front collar ring: of the lower half ellipses through the middle of its bottom edge (row `bottom`,
     column w/2), the one along which the colour changes most. Where rib and body differ in colour (a white rib on green), an ellipse
-    whose outside is rib coloured lies on the inner edge of the ring and does not count."""
+    whose outside is rib coloured lies on the inner edge of the ring and does not count. The ring is wider than the neck opening
+    (neck_half) by a rib (RIB_WIDTH): on a white shirt with a white rib a small ellipse inside the ring found more colour change than the ring itself, on a striped one a wide ellipse across the stripes."""
     h, w = shirt.shape[:2]
     img = cv2.GaussianBlur(shirt.astype(np.float32), (3, 3), 0)
     grad = np.sqrt((cv2.Sobel(img, cv2.CV_32F, 1, 0) ** 2 + cv2.Sobel(img, cv2.CV_32F, 0, 1) ** 2).sum(axis=2))
@@ -150,11 +169,13 @@ def _ring_half(shirt, top, bottom, rib):
     below = int(round(bottom))
     body_colour = np.median(sample[min(h - 1, below + 6):min(h, below + 20), int(cx) - 8:int(cx) + 9].reshape(-1, 3), axis=0)
     distinct = np.linalg.norm(rib_colour - body_colour) > RIB_DISTINCT
+    opening = neck_half(shirt)
+    least, most = (opening + RIB_WIDTH[0] * h, opening + RIB_WIDTH[1] * h) if opening else (RING_SPAN[0] * w, RING_SPAN[1] * w)
     angles = np.radians(np.linspace(15, 165, 120))
     best = (-1.0, None)
     for cy in np.arange(top, top + RING_TOP * (bottom - top) + 1):
         b = bottom - cy
-        for a in np.arange(RING_SPAN[0] * w, RING_SPAN[1] * w):
+        for a in np.arange(least, most):
             px, py = cx + a * np.cos(angles), cy + b * np.sin(angles)
             ix, iy = np.clip(px.round().astype(int), 0, w - 1), np.clip(py.round().astype(int), 0, h - 1)
             score = float(grad[iy, ix].mean())
@@ -321,45 +342,6 @@ def extend_edges(sheet, threshold=18):
     size = 2 * FRINGE + 1
     item = cv2.erode(cv2.morphologyEx(item, cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8)), np.ones((size, size), np.uint8))
     return cv2.inpaint(sheet, (1 - item).astype(np.uint8), 12, cv2.INPAINT_TELEA)
-
-
-SPECK_BRIGHT = 55            # a speck is this much brighter (brightness levels) than the fabric of the piece
-SPECK_DARK = 80              # or this much darker (black label on white shorts)
-SPECK_AREA = 0.008           # and at most this large (share of the piece area) and compact (filled share of the bounding rectangle, aspect ratio): label, dot, light reflection; not a stripe, cuff or collar
-SPECK_FILL = 0.4
-SPECK_ASPECT = 5
-SPECK_ELONGATION = 2.5      # ratio of the principal axes: a diagonal stripe can look compact in the axis-aligned bounding box
-
-
-def remove_specks(sheet, boxes):
-    """Remove small light or dark labels from the shorts areas; prints on shirt and socks are kept."""
-    grey = cv2.cvtColor(sheet, cv2.COLOR_BGR2GRAY).astype(float)
-    out = sheet.copy()
-    # labels sit on the shorts; small contrasts on the shirt can be a crest or print.
-    for name in ("shortsFront", "shortsBack"):
-        x, y, w, h = boxes[name]
-        part = grey[y:y + h, x:x + w]
-        item = np.linalg.norm(sheet[y:y + h, x:x + w].astype(float) - np.median(sheet[5:25, 5:25].reshape(-1, 3), axis=0), axis=2) > 18
-        if item.sum() < 100:
-            continue
-        median = np.median(part[item])
-        bright = ((part > median + SPECK_BRIGHT) | (part < median - SPECK_DARK)) & item
-        count, labels, stats, _ = cv2.connectedComponentsWithStats(bright.astype(np.uint8))
-        mask = np.zeros(part.shape, np.uint8)
-        for k in range(1, count):
-            area, left, top, bw, bh = (stats[k, cv2.CC_STAT_AREA], stats[k, cv2.CC_STAT_LEFT], stats[k, cv2.CC_STAT_TOP],
-                                       stats[k, cv2.CC_STAT_WIDTH], stats[k, cv2.CC_STAT_HEIGHT])      # not x, y: that is the name of the corner of the shorts area, which is needed below for filling
-            ys, xs = np.nonzero(labels[top:top + bh, left:left + bw] == k)
-            points = np.column_stack((xs, ys)).astype(float)
-            centered = points - points.mean(axis=0)
-            axes = np.linalg.eigvalsh(centered.T @ centered / area)
-            elongation = np.sqrt(axes[1] / axes[0]) if axes[0] > 1e-8 else float("inf")
-            if (area <= SPECK_AREA * item.sum() and area >= SPECK_FILL * bw * bh
-                    and max(bw, bh) <= SPECK_ASPECT * min(bw, bh) and elongation <= SPECK_ELONGATION):
-                mask[labels == k] = 1
-        if mask.any():
-            out[y:y + h, x:x + w] = cv2.inpaint(out[y:y + h, x:x + w], cv2.dilate(mask, np.ones((5, 5), np.uint8)), 4, cv2.INPAINT_TELEA)
-    return out
 
 
 def to_scene(sheet_path, scene_dir, team, sleeves="short"):

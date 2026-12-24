@@ -62,6 +62,40 @@ class ShortsProfileTest(unittest.TestCase):
         self.assertGreaterEqual(reach, half + tg.PAD["shorts"] - template_profile.PROFILE_SLACK - 1e-3)
 
 
+def leaning_trunk(back):
+    """Trunk of elliptical slices (half width 0.15, half depth 0.1) from z = 0.85 to 1.4 whose middle is at y = back(z)."""
+    zs, n = np.arange(0.85, 1.4001, 0.01), 64
+    a = np.linspace(0, 2 * np.pi, n, endpoint=False)
+    pos = np.concatenate([np.stack([0.15 * np.cos(a), back(z) + 0.1 * np.sin(a), np.full(n, z)], axis=1) for z in zs])
+    k, j = np.meshgrid(np.arange(len(zs) - 1), np.arange(n), indexing="ij")
+    p, q = (k * n + j).ravel(), (k * n + (j + 1) % n).ravel()
+    return pos, np.concatenate([np.stack([p, q, q + n], axis=1), np.stack([p, q + n, p + n], axis=1)])
+
+
+class ShirtProfileTest(unittest.TestCase):
+    """Owner, 2026-12-22: the adult's shirt had a ledge across the chest and stood off the back like an elephant's rear."""
+
+    def shirt(self, back):
+        pos, tri = leaning_trunk(back)
+        profile = template_profile.hanging_profile(pos, tri, np.ones(len(tri), bool), 1.28, 0.86, 0.02)
+        return pos, tri, profile
+
+    def test_the_back_does_not_drift_off_a_body_that_leans(self):
+        back = lambda z: 0.05 * (1.4 - z) / 0.55  # noqa: E731
+        _, _, (zs, centres, radius, _) = self.shirt(back)
+        rear = centres[:, 1] + radius[:, radius.shape[1] // 4]
+        body = np.array([back(z) + 0.1 for z in zs])
+        self.assertLess((rear - body)[:-1].max(), 0.02 + 0.012)
+        self.assertGreater((rear - body)[:-1].min(), 0.0)
+
+    def test_the_blend_ends_without_a_ledge(self):
+        pos, tri, profile = self.shirt(lambda z: 0.0)
+        wide = (profile[0], profile[1], profile[2] + 0.05, profile[3])                # far from the body: a ledge would be 5 cm wide
+        out = template_profile.relax_on_profile(template_profile.onto_profile(pos, wide), tri, wide)
+        ring = np.array([np.hypot(*out[np.abs(pos[:, 2] - z) < 1e-6][:, :2].T).mean() for z in np.arange(1.18, 1.3001, 0.01)])
+        self.assertLess(np.abs(np.diff(ring)).max(), 0.02)
+
+
 class ElbowPadTest(unittest.TestCase):
     def test_extra_distance_peaks_at_the_elbow_and_eases_out(self):
         x = np.array([0.35, -0.35, 0.35 + tg.ELBOW[1], 0.35 - tg.ELBOW[1], 0.2, 0.6])

@@ -162,6 +162,8 @@ def contact_sheets(video, shots, folder):
             tile = cv2.resize(image, (320, 180))
             cv2.putText(tile, f"{f / fps:.2f}", (6, 20), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 255, 255), 2)
             tiles.append(tile)
+        if not tiles:
+            continue
         tiles += [np.zeros_like(tiles[0])] * (8 - len(tiles))
         sheet = np.vstack([np.hstack(tiles[:4]), np.hstack(tiles[4:])])
         cv2.imwrite(str(folder / f"{k:03d}_{s['kind']}_{s['startS']:.2f}.jpg"), sheet)

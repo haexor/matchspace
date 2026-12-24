@@ -68,8 +68,13 @@ def linear(code, gain=1):
     return np.minimum(.83, (np.array(list(bytes.fromhex(code[1:]))) / 255.) ** 2.2 * gain + .003)
 
 
+def same_but_motion(a, b):
+    """Whether two frame caches differ at most in the subject's motion, so that unchanged frames can be taken over."""
+    return {k: v for k, v in a.items() if k != "artifacts"} == {k: v for k, v in b.items() if k != "artifacts"}
+
+
 def artifact_fingerprint(out, info, motion):
-    """Hash the baked data and images that determine the rendered frames."""
+    """Hash the baked data and images that determine the rendered frames; motion None: only what all motions share."""
     files = {}
 
     def add(name, path):
@@ -80,7 +85,8 @@ def artifact_fingerprint(out, info, motion):
         mesh_path = out / f"mesh-{index}.npz"
         add(f"mesh-{index}.npz", mesh_path)
         variant = motion if index == info["subject"] else "original"
-        add(f"{variant}-{index}.npy", out / f"{variant}-{index}.npy")
+        if variant is not None:
+            add(f"{variant}-{index}.npy", out / f"{variant}-{index}.npy")
         with np.load(mesh_path) as data:
             for label in data["labels"].tolist():
                 if not label.startswith("Garment_"):
@@ -347,6 +353,7 @@ def render(opts, info):
     config = dict(width=opts.width, samples=opts.samples, sun=opts.sun, detail=opts.detail,
                   clip=hashlib.sha256((opts.out/"clip.json").read_bytes()).hexdigest(),
                   artifacts=artifact_fingerprint(opts.out, info, opts.motion),
+                  shared=artifact_fingerprint(opts.out, info, None),
                   renderer=hashlib.sha256(Path(__file__).read_bytes()).hexdigest())
     if opts.still is None:
         manifest = folder / "settings.json"
@@ -375,7 +382,7 @@ def render(opts, info):
                 continue
             other = opts.out / "side-corrected"
             if (prefix == "side-original" and i not in info["changed"] and (other/path.name).exists()
-                    and json.loads((other/"settings.json").read_text()) == config):
+                    and same_but_motion(json.loads((other/"settings.json").read_text()), config)):
                 path.hardlink_to(other/path.name)
                 continue
         camera.location = eye

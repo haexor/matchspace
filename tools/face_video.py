@@ -155,15 +155,16 @@ def collect(folder, cam, clip, detections, every=2) -> dict:
     frames = list(range(0, meta["frames"], every))
     cap = video_io.open_video(clip)
     out = {p: [] for p in ids}
+    clip_layout = fv.layout(cam)
     for k, (lens_index, *box) in enumerate(scene_reference.regions(meta, tracks, cam, body_girth.REGION_MARGIN)):
         cache = folder / "fidelity" / ("girth.npz" if k == 0 else f"girth-{veo_camera.LENSES[lens_index]}.npz")
-        video = body_girth.video_masks(clip, detections, lens_index, box, frames, ids, cache)
+        video = body_girth.video_masks(clip, detections, lens_index, box, frames, ids, cache, None, clip_layout)
         for f in frames:
             masks, assign, kp = video[f]
             wanted = [p for p, mi in assign.items() if mi is not None and frontal(kp[p])]
             if not wanted:
                 continue
-            image = fv.read_region(cap, fv.video_frames(f)[0], lens_index, box)
+            image = fv.read_region(cap, fv.used_frame(f, clip_layout), lens_index, box, clip_layout.lenses)
             for p in wanted:
                 out[p].append((f, head_measure(image, masks[assign[p]], kp[p], hair_lab[p])))
     return out

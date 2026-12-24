@@ -77,6 +77,29 @@ class LinkTest(unittest.TestCase):
         self.assertEqual(groups(il.link([a, b, c], looks, {}, FPS)), [["a"], ["b"], ["c"]])
 
 
+class CoveredFeetTest(unittest.TestCase):
+    """Someone in front covers the feet: the ground position jumps, the box in the picture does not."""
+    def box(self, name, first, last, x, box, lens=0):
+        return piece(name, {f: (x, 0.0, 0, lens, *box, 0) for f in range(first, last + 1)})
+
+    def linked(self, b):
+        return len(il.link([self.box("a", 0, 50, 0.0, (878, 299, 916, 372)), b], {}, {}, FPS)) == 1
+
+    def test_overlapping_box_in_the_next_frame_is_the_same_player(self):
+        self.assertTrue(self.linked(self.box("b", 51, 90, 2.7, (872, 296, 900, 350))))
+
+    def test_other_place_other_lens_or_later_is_not(self):
+        self.assertFalse(self.linked(self.box("b", 51, 90, 2.7, (920, 296, 950, 350))))
+        self.assertFalse(self.linked(self.box("b", 51, 90, 2.7, (872, 296, 900, 350), lens=1)))
+        self.assertFalse(self.linked(self.box("b", 54, 90, 5.0, (872, 296, 900, 350))))
+
+    def test_size_measured_with_covered_feet_does_not_count(self):
+        a, b = self.box("a", 0, 50, 0.0, (878, 299, 916, 372)), self.box("b", 51, 90, 2.7, (872, 296, 900, 350))
+        look = np.array([1.0, 0.0])
+        looks = {"a": il.Look(look, 50, 1.23), "b": il.Look(look, 40, 0.5)}
+        self.assertEqual(len(il.link([a, b], looks, {}, FPS)), 1)
+
+
 class ForbiddenTest(unittest.TestCase):
     def setUp(self):
         self.a = run(0, 50, (0, 0))

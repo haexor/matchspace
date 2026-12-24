@@ -1,9 +1,12 @@
+import json
+import tempfile
 import unittest
+from pathlib import Path
 
 import numpy as np
 
 from tests import helpers  # noqa: F401
-from replay_export import measure_boot, source_frames, validate
+from replay_export import measure_boot, snapshot, source_frames, validate
 
 
 class IntervalTest(unittest.TestCase):
@@ -15,6 +18,19 @@ class IntervalTest(unittest.TestCase):
         for first, count in ((-1, 125), (0, 0), (68, 126), (190, 110)):
             with self.subTest(first=first, count=count), self.assertRaises(ValueError):
                 source_frames(first, count, 299, [[193, 248]], 30)
+
+
+class SnapshotTest(unittest.TestCase):
+    def test_a_changed_input_changes_the_snapshot(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            meta = {"looks": {"file": "looks.json"}, "pitch": {"texture": {"file": "grass.jpg"}, "backdrop": {"walls": [{"file": "wall.jpg"}]}}}
+            for name in ("tracks.bin", "looks.json", "grass.jpg", "wall.jpg", "video.mkv", "camera.json"):
+                (folder / name).write_bytes(b"a")
+            (folder / "meta.json").write_text(json.dumps(meta))
+            before = snapshot(folder, folder / "video.mkv", folder / "camera.json")
+            (folder / "tracks.bin").write_bytes(b"b")
+            self.assertNotEqual(snapshot(folder, folder / "video.mkv", folder / "camera.json"), before)
 
 
 class SurfaceTest(unittest.TestCase):

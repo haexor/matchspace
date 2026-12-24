@@ -149,6 +149,27 @@ describe('garmentUv of a shirt with the collar band', () => {
   })
 })
 
+describe('garmentUv of the chest', () => {
+  it('reads one row of the sheet across the whole width below the neckline (straight lettering)', () => {
+    // front panel 0.3 m wide, 0.6 m long, its top edge a V 0.1 m deep; the sheet's shoulder line is nearly flat
+    const top = (x: number) => 1.2 - 0.1 * (1 - Math.min(1, Math.abs(x) / 0.1)), triangles: number[][][] = [], step = 0.01
+    for (let x = -0.15; x < 0.149; x += step) for (let k = 0; k < 60; k++) {
+      const y = (u: number, row: number) => 0.6 + ((top(u) - 0.6) * row) / 60
+      for (const z of [0.1, -0.1]) {
+        triangles.push([[x, y(x, k), z], [x + step, y(x + step, k), z], [x, y(x, k + 1), z]])
+        triangles.push([[x + step, y(x + step, k), z], [x + step, y(x + step, k + 1), z], [x, y(x, k + 1), z]])
+      }
+    }
+    const { p, n } = geometry(triangles, [0, 0, 1]), g = new THREE.BufferGeometry()
+    g.setAttribute('position', p); g.setAttribute('normal', n)
+    const shape = { ...SHAPE, collar: undefined, top: { front: [0.02, 0.02, 0.02], back: [0.02, 0.02, 0.02] } }
+    const uv = garmentUv('shirt', g, { ...KIT, shape }, CTX), rows: number[] = []
+    for (let i = 0; i < p.count; i++) if (p.getZ(i) > 0 && Math.abs(p.getY(i) - 0.93) < 0.003) rows.push(uv[i * 2 + 1]! * 1000 / 400)
+    expect(rows.length).toBeGreaterThan(10)
+    expect(Math.max(...rows) - Math.min(...rows)).toBeLessThan(0.02)      // 6 mm of height; column by column it was 0.09
+  })
+})
+
 describe('garmentUv of socks', () => {
   it('reads the leg inside its measured outline, not the half of the rectangle', () => {
     const legs = [0.1, -0.1].map((x) => new THREE.CylinderGeometry(0.05, 0.05, 0.3, 16, 4, true).translate(x, 0.25, 0).toNonIndexed())

@@ -27,7 +27,11 @@ description: "Task list for 032 practice scenes from broadcast footage"
 - [x] T003 Add `tools/frame_camera.py` (`at`, `views`, `lens_names`, `lens_height`; broadcast camera file with one view per frame, identity map) and the broadcast guard in `veo_camera._prepare` (veo_camera stays below 500 lines)
 - [x] T004 [P] Test and change `tools/video_io.py`: `frame_rate(path)` from the video file, Veo constant `30000/1001` only as fallback (`tests/test_video_io_rate.py`)
 - [x] T005 Migrate the scene chain from the hard-coded lens halves to `views` and from `VIDEO_FPS` to the file rate: `tools/veo_detect.py`, `tools/veo_keypoints.py`, `tools/veo_feet.py`, `tools/veo_body.py`, `tools/veo_ball.py`, `tools/ball_motion.py`, `tools/ball_gapfill.py`, `tools/ball_output.py`, `tools/scene_boxes.py`, `tools/scene_keypoints.py`, `tools/scene_poses.py`, `tools/scene_reference.py`, `tools/scene_overlay.py`
-- [ ] T006 Migrate the measuring and looks tools to `views`: `tools/fidelity_video.py`, `tools/fidelity_camera.py`, `tools/face_video.py`, `tools/photo_candidates.py`, `tools/keeper_role.py`, `tools/player_samples.py`, `tools/body_girth.py`, `tools/team_text.py`
+- [x] T006 Migrate the measuring and looks tools to `views`: `tools/fidelity_video.py`, `tools/fidelity_camera.py`, `tools/face_video.py`, `tools/photo_candidates.py`, `tools/keeper_role.py`, `tools/player_samples.py`, `tools/body_girth.py`, `tools/team_text.py`
+  - Done: `fidelity_video` (clip layout: frame rate and stacked lenses), `scene_reference.regions` (whole frame), `body_girth`, `keeper_role`, `face_video`, `player_samples` (`tests/test_broadcast_regions.py`).
+  - Replaced for broadcast: `photo_candidates` judges sides with a fixed 3D camera and a still background; `tools/broadcast_candidates.py` picks the crops from the 2D keypoints (`tests/test_broadcast_candidates.py`).
+  - Not needed: `team_text` averages a club's shared back print; professionals carry their own names, read from the close-ups.
+  - Moved to T036: `fidelity_camera` (render camera of the report).
 - [x] T007 Regression: rebuild the panorama scene `veo-szene-nah-ki` into a candidate folder and compare with the current one (tracks, poses, meta identical; FR-021); run the full pytest suite
 
 **Checkpoint**: the chain accepts a broadcast camera; panorama scenes unchanged.

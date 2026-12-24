@@ -101,8 +101,10 @@ def propose(closeups, meta, scene):
 def merge(old, new, scene):
     """New proposals for the scene; links of other scenes and confirmed links of this one stay (the owner's word is kept)."""
     kept = [link for link in old if link.get("scene") != scene or link.get("confirmed")]
-    taken = {link["player"] for link in kept if link.get("scene") == scene}
-    return kept + [link for link in new if link["player"] not in taken]
+    mine = [link for link in kept if link.get("scene") == scene]
+    taken = {link["player"] for link in mine}
+    used = {i for link in mine for i in link["items"]}      # one sighting is one person: not proposed for a second player
+    return kept + [link for link in new if link["player"] not in taken and used.isdisjoint(link["items"])]
 
 
 def confirm(links, scene, players):
@@ -120,7 +122,10 @@ def set_by_hand(links, scene, spec, by_id):
     unknown = [i for i in items if i not in by_id]
     if not player or not items or unknown:
         raise SystemExit(f"--set {spec}: give PLAYER=ITEM,ITEM with known sighting ids" + (f" (unknown: {unknown})" if unknown else ""))
-    links[:] = [link for link in links if not (link.get("scene") == scene and link["player"] == player)]
+    def replaced(link):   # the player's earlier link, and proposals that give one of these sightings to someone else
+        return link.get("scene") == scene and (link["player"] == player or not link["confirmed"] and not set(items).isdisjoint(link["items"]))
+
+    links[:] = [link for link in links if not replaced(link)]
     names = [by_id[i]["name"] for i in items if by_id[i].get("name")]
     numbers = {by_id[i]["number"] for i in items if by_id[i].get("number") is not None}
     links.append({"scene": scene, "player": player, "items": items, "number": numbers.pop() if len(numbers) == 1 else None,

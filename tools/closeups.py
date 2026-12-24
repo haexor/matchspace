@@ -51,6 +51,7 @@ MIN_FACE = 60.0         # px face width from which a face is kept
 NAME_SIMILAR = 0.8      # names at least this similar are one name (a misread letter)
 MIN_NAME = 3
 SHARP = 100.0           # Laplacian variance from which a back counts as sharp when the best back crop is chosen
+MIN_TEXT_PX = 8          # pixels: a print crop smaller than this in either direction is not read
 MIN_VOTE = 0.5          # share of the weight the winning reading needs, otherwise the field stays empty
 # TrOCR (printed) is fine-tuned on shop receipts: print it cannot read comes out as receipt words. They are never a back name.
 RECEIPT_WORDS = {"ITEM", "ITEMS", "AMOUNT", "CASH", "CASHIER", "TOTAL", "SUBTOTAL", "WWW", "CHANGE", "QTY", "PRICE", "TAX", "GST", "DATE",
@@ -244,8 +245,10 @@ class Readers:
         return r.boxes.xyxy.cpu().numpy(), r.keypoints.data.cpu().numpy()
 
     def text(self, bgr):
-        """TrOCR reading of one line: (text, confidence = product of the token probabilities)."""
-        px = self.proc(images=cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB), return_tensors="pt").pixel_values.to(self.device)
+        """TrOCR reading of one line: (text, confidence = product of the token probabilities); nothing for a crop under MIN_TEXT_PX."""
+        if min(bgr.shape[:2]) < MIN_TEXT_PX:   # a strip a few pixels high: nothing to read (and the processor takes 3 rows for colour channels)
+            return "", 0.0
+        px = self.proc(images=cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB), return_tensors="pt", input_data_format="channels_last").pixel_values.to(self.device)
         with self.torch.no_grad():
             out = self.ocr.generate(px, max_new_tokens=16, output_scores=True, return_dict_in_generate=True)
         conf = float(self.torch.stack([s.softmax(-1).max(-1).values[0] for s in out.scores]).prod()) if out.scores else 0.0
@@ -293,8 +296,9 @@ def observe(readers, image, frame):
             if number_box is not None:
                 text, conf = readers.text(padded(back, number_box, 0.15))
                 obs["numbers"].append(agreed((clean_number(text), conf), readers.number(back, number_box)))
-            obs["back"] = {"box": list(bb), "score": float(bb[2] - bb[0]) * min(sharpness(back) / SHARP, 1.0) * (1.0 if number_box is not None else 0.5),
-                           "image": back}
+            sharp = sharpness(back)
+            obs["back"] = {"box": list(bb), "score": float(bb[2] - bb[0]) * min(sharp / SHARP, 1.0) * (1.0 if number_box is not None else 0.5),
+                           "sharpness": round(sharp, 1), "image": back}
         elif side == "front" and (hb := head_box(kp, image.shape)) is not None:
             points = readers.face(image, hb)
             if points is not None:
@@ -391,6 +395,22 @@ def sightings(video, shots, readers, crops, every=EVERY, clusters=None, only=Non
     return items
 
 
+def carry_over(old, items, only=None):
+    """(items, links, lost) of a new run over an earlier result `old`: with `only` (shot indices) the sightings of the other shots stay; a
+    link the owner confirmed stays when each of its sightings is still the same one (frames and box), otherwise it is listed in lost."""
+    before = {i["id"]: i for i in old.get("items", [])}
+    if only is not None:
+        items = [i for i in before.values() if i["shot"] not in only] + items
+    now = {i["id"]: i for i in items}
+    confirmed = [link for link in old.get("links", []) if link.get("confirmed")]
+
+    def same(i):
+        return i in now and i in before and (now[i]["frames"], now[i]["box"]) == (before[i]["frames"], before[i]["box"])
+
+    links = [link for link in confirmed if all(same(i) for i in link["items"])]
+    return items, links, [link for link in confirmed if link not in links]
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("video")
@@ -408,8 +428,14 @@ def main(argv=None):
     crops = crops.parent / (crops.name + "-crops")
     crops.mkdir(parents=True, exist_ok=True)
     began = time.time()
+    old = json.loads(out.read_text()) if out.exists() else {}
     items = sightings(a.video, shots, Readers(), crops, a.every, clusters, only)
-    atomic_write.write_json(out, {"video": a.video, "every": a.every, "items": items, "links": []}, indent=1)
+    items, links, lost = carry_over(old, items, only)
+    if lost:
+        previous = out.with_suffix(".previous.json")
+        atomic_write.write_json(previous, old, indent=1)
+        print(f"\nconfirmed links whose sightings changed (kept in {previous}): {', '.join(link['player'] for link in lost)}")
+    atomic_write.write_json(out, {"video": a.video, "every": a.every, "items": items, "links": links}, indent=1)
     read = sum(1 for i in items if i["number"] is not None or i["name"] is not None)
     faces = sum(1 for i in items if i["face"] is not None)
     print(f"\n{len(items)} close-up sightings in {len(chosen_shots(shots, only))} shots, {faces} with a face, {read} with a number or name "

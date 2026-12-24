@@ -33,6 +33,8 @@ from scene_util import segments  # noqa: E402
 MERGE_SPEED = 8.0       # m/s: no player bridges a gap faster than this (as in jersey_identity)
 POSITION_NOISE = 1.5    # m: measurement noise of the ground position
 OVERLAP_S = 0.5         # s: two pieces of one person may be visible at the same time for this long (handover)
+HANDOVER_FRAMES = 2     # frames: a piece that begins this soon after the other ends can be judged by its box in the picture
+HANDOVER_IOU = 0.3      # ... which must overlap the last box this much: covered feet put the ground position metres off, the box hardly moves
 SPREAD = 2.0            # m/s: this fast the uncertainty of the expected position grows with the gap
 HEADING_S = 0.5         # s: running direction from the end of the piece
 PREDICT_S = 2.0         # s: the running direction is extrapolated for at most this long (after that everyone slows down)
@@ -237,15 +239,36 @@ def heading(p: Piece, fps: float) -> np.ndarray:
     return (p.at(end) - p.at(first)) / ((end - first) / fps)
 
 
+def box_overlap(a: Piece, b: Piece) -> float:
+    """Intersection over union of the last box of a and the first of b; 0 in different lenses or without boxes."""
+    ra, rb = a.frames[a.end], b.frames[b.start]
+    if min(len(ra), len(rb)) < 8 or ra[3] != rb[3]:
+        return 0.0
+    (ax1, ay1, ax2, ay2), (bx1, by1, bx2, by2) = ra[4:8], rb[4:8]
+    inter = max(0.0, min(ax2, bx2) - max(ax1, bx1)) * max(0.0, min(ay2, by2) - max(ay1, by1))
+    union = (ax2 - ax1) * (ay2 - ay1) + (bx2 - bx1) * (by2 - by1) - inter
+    return float(inter / union) if union > 0 else 0.0
+
+
+def reachable(a: Piece, b: Piece, fps: float) -> bool:
+    """Could the player get from the end of a to the start of b in time, judged by the ground positions?"""
+    gap = (b.start - a.end) / fps
+    return float(np.linalg.norm(b.at(b.start) - a.at(a.end))) <= MERGE_SPEED * gap + POSITION_NOISE
+
+
+def covered_feet(a: Piece, b: Piece, fps: float) -> bool:
+    """b follows a at once in the same place of the picture, but its ground position jumps: the feet are covered there."""
+    return 0 < b.start - a.end <= HANDOVER_FRAMES and not reachable(a, b, fps) and box_overlap(a, b) >= HANDOVER_IOU
+
+
 def path_cost(a: Piece, b: Piece, fps: float) -> float:
     """Distance of the start of b from the expected position in units of uncertainty; inf if unreachable."""
     gap = (b.start - a.end) / fps
     if gap <= 0:   # short handover: compare the positions of both at the same time
         f = min(a.frames, key=lambda f: abs(f - b.start))
         return float(np.linalg.norm(a.at(f) - b.at(b.start))) / POSITION_NOISE
-    d_end = float(np.linalg.norm(b.at(b.start) - a.at(a.end)))
-    if d_end > MERGE_SPEED * gap + POSITION_NOISE:
-        return math.inf
+    if not reachable(a, b, fps):
+        return 1.0 - box_overlap(a, b) if covered_feet(a, b, fps) else math.inf
     expected = a.at(a.end) + heading(a, fps) * min(gap, PREDICT_S)
     sigma = POSITION_NOISE + SPREAD * gap
     # The logarithm is the price of uncertainty: the longer the gap, the wider the expected position and the less
@@ -255,13 +278,14 @@ def path_cost(a: Piece, b: Piece, fps: float) -> float:
     return float(np.linalg.norm(b.at(b.start) - expected)) / sigma + math.log(sigma / POSITION_NOISE)
 
 
-def look_cost(look_a: Look | None, look_b: Look | None) -> float:
+def look_cost(look_a: Look | None, look_b: Look | None, size: bool = True) -> float:
+    """size: compare the body size too (it is measured on the ground, so not when the feet are covered)."""
     if look_a is None or look_b is None:
         return 0.0
     cost = 0.0
     if look_a.sure and look_b.sure:
         cost += LOOK_WEIGHT * (1.0 - float(np.dot(look_a.mean, look_b.mean)))
-    if math.isfinite(look_a.height_m) and math.isfinite(look_b.height_m):
+    if size and math.isfinite(look_a.height_m) and math.isfinite(look_b.height_m):
         cost += HEIGHT_WEIGHT * abs(look_a.height_m - look_b.height_m) / ((look_a.height_m + look_b.height_m) / 2)
     return cost
 
@@ -272,7 +296,7 @@ def link_cost(a: Piece, b: Piece, look_a: Look | None, look_b: Look | None, fps:
         return math.inf
     if len(set(a.frames) & set(b.frames)) > OVERLAP_S * fps or b.start < a.end - OVERLAP_S * fps:
         return math.inf   # visible at the same time, or b begins in the middle of a (also in a gap of a)
-    return BASE_COST + path_cost(a, b, fps) + look_cost(look_a, look_b)
+    return BASE_COST + path_cost(a, b, fps) + look_cost(look_a, look_b, size=not covered_feet(a, b, fps))
 
 
 def _chain_number(chain: Sequence[str], numbers: Mapping[str, int | None]) -> int | None:

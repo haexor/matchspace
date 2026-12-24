@@ -37,6 +37,17 @@ def fingerprint(path: Path) -> str:
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
+def snapshot(folder: Path, video: Path, camera: Path) -> dict:
+    """{file name: hash} of every input of an export."""
+    meta = json.loads((folder / "meta.json").read_text())
+    files = [folder / x for x in ("meta.json", "tracks.bin", meta["looks"]["file"], meta["pitch"]["texture"]["file"])]
+    files += sorted((folder / "poses").glob("*.bin")) + [video, camera]
+    files += [folder / wall["file"] for wall in meta["pitch"]["backdrop"]["walls"]]
+    if len({p.name for p in files}) != len(files):
+        raise ValueError("Duplicate input file names")
+    return {p.name: fingerprint(p) for p in files}
+
+
 def reference_map(cam: dict, target: np.ndarray, angle: float) -> np.ndarray:
     """Rectify the two calibrated lenses to a fixed pinhole camera centred on the play."""
     width, height = SIZE
@@ -133,7 +144,8 @@ BAKE = """({index, poses, names, textures}) => {
   const surfaces = []
   for (const [name, o] of meshes) {
     if (o.skeleton.bones.some((bone,i) => bone !== body.skeleton.bones[i])) throw Error(name+' skin differs')
-    const g=o.geometry, data={name, faces:pack(new Uint32Array(g.index.array))}
+    const g=o.geometry, corners=g.index?g.index.array:Array.from({length:g.attributes.position.count},(_,i)=>i)
+    const data={name, faces:pack(new Uint32Array(corners))}
     for (const key of ['position','normal','skinIndex','skinWeight','uv']) {
       const a=g.attributes[key]
       if (!a) continue
@@ -354,6 +366,7 @@ def main() -> None:
     if not out.is_relative_to(Path("data/work").resolve()) or out.is_relative_to(folder.resolve()):
         parser.error("Use a private data/work/ directory outside the input scene")
     out.mkdir(parents=True, exist_ok=True)
+    before = snapshot(folder, args.video, args.camera)   # before anything is read, so that a later change is seen at the end
     cam = veo_camera.load(args.camera)
     meta, _, pos, present, pose_data = check_motion.load(folder)
     if pose_data is None or meta["fps"] != FPS:
@@ -367,24 +380,19 @@ def main() -> None:
     span = slice(first, end)
     if subject not in slots or not present[span, [subject, ball]].all():
         raise ValueError("Missing subject or ball")
-    files = [folder / x for x in ("meta.json", "tracks.bin", meta["looks"]["file"], meta["pitch"]["texture"]["file"])]
-    files += sorted((folder / "poses").glob("*.bin")) + [args.video, args.camera]
     info = dict(scene=args.scene, player=args.player, first=first, count=args.count, fps=FPS,
                 motion=meta.get("motion", {}).get("version"),
                 camera=cam["position"].tolist(), target=[*pos[span, subject, :2].mean(axis=0), .85], angle=52,
                 contacts=[e for e in meta.get("ballContacts", []) if first <= e["frame"] < end])
     info["assets"] = os.path.relpath(folder, out)
-    files.extend(folder / wall["file"] for wall in meta["pitch"]["backdrop"]["walls"])
-    if len({p.name for p in files}) != len(files):
-        raise ValueError("Duplicate input file names")
-    info["fingerprints"] = {p.name: fingerprint(p) for p in files}
+    info["fingerprints"] = before
     motions = prepare(folder, out, info, meta, pos, present, pose_data, subject, ball, span)
     # Do not let a failed retry expose a half-written mesh cache to Blender.
     manifest = out / "clip.json"
     manifest.unlink(missing_ok=True)
     bake(args.web, out, meta, info, motions)
     reference(args.video, out, cam, info, meta)
-    if {p.name: fingerprint(p) for p in files} != info["fingerprints"]:
+    if snapshot(folder, args.video, args.camera) != before:
         raise ValueError("Scene changed during export")
     manifest.write_text(json.dumps(info, indent=2, allow_nan=False) + "\n")
 

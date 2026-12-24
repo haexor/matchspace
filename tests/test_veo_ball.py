@@ -118,5 +118,39 @@ class RestFillTest(unittest.TestCase):
         self.assertEqual(tuple(pos[70]), (30.0, 0.0))
 
 
+class GraphicsTest(unittest.TestCase):
+    def test_hits_on_the_score_bug_are_removed_before_anything_is_judged(self):
+        mask = np.zeros((100, 100), bool)
+        mask[:20, :40] = True
+        cands = [[[0, 10.0, 10.0, 0.9], [0, 60.0, 60.0, 0.7]], []]
+        self.assertEqual(vb.without_graphics(cands, mask), [[[0, 60.0, 60.0, 0.7]], []])
+        self.assertIs(vb.without_graphics(cands, None), cands)
+
+
+class SpareBallTest(unittest.TestCase):
+    L, W = 105.0, 68.0
+
+    def piece(self, points):
+        return [(f, np.array(p, float), 0.3, 0, 0.0, 0.0) for f, p in enumerate(points)]
+
+    def test_still_ball_behind_the_goal_line_is_a_spare_ball(self):
+        self.assertTrue(vb.spare_ball(self.piece([(53.4, 13.6), (53.5, 13.9), (53.3, 13.5), (53.4, 13.7)]), self.L, self.W))
+
+    def test_ball_on_the_pitch_is_not(self):
+        self.assertFalse(vb.spare_ball(self.piece([(42.0, -16.0), (42.1, -16.1), (42.0, -16.2)]), self.L, self.W))
+
+    def test_moving_ball_beside_the_pitch_is_not(self):
+        self.assertFalse(vb.spare_ball(self.piece([(53.4, 13.0), (54.0, 15.0), (54.5, 17.0)]), self.L, self.W))
+
+    def test_too_few_hits_are_not_judged(self):
+        self.assertFalse(vb.spare_ball(self.piece([(53.4, 13.6), (53.5, 13.9)]), self.L, self.W))
+
+    def test_piece_partly_on_the_pitch_is_not(self):
+        self.assertFalse(vb.spare_ball(self.piece([(52.6, 13.6), (52.7, 13.6), (53.4, 13.6)]), self.L, self.W))
+
+    def test_ball_resting_in_the_net_after_a_goal_is_the_match_ball(self):
+        self.assertFalse(vb.spare_ball(self.piece([(54.1, -0.4), (54.2, -0.3), (54.1, -0.5)]), self.L, self.W))
+
+
 if __name__ == "__main__":
     unittest.main()

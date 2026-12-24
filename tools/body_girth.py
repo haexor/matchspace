@@ -32,6 +32,7 @@ import body_collision  # noqa: E402
 import check_motion  # noqa: E402
 import fidelity_measure as fm  # noqa: E402
 import fidelity_video as fv  # noqa: E402
+import frame_camera  # noqa: E402
 import girth_measure as gm  # noqa: E402
 import provenance  # noqa: E402
 import scene_reference  # noqa: E402
@@ -90,7 +91,7 @@ def frame_samples(f, masks, assign, kp, shoulders, eye, mpp, torso) -> dict:
     return out
 
 
-def video_masks(clip, detections, lens_index, box, frames, ids, cache_path, model_loader=None):
+def video_masks(clip, detections, lens_index, box, frames, ids, cache_path, model_loader=None, clip_layout=fv.PANORAMA):
     """{frame: (masks, assign, kp)} for the scene frames, masks cached under a fingerprint (as fidelity_video.video_side)."""
     fp = fv.fingerprint(clip, detections, (lens_index, *box), frames)
     cached = None
@@ -106,10 +107,11 @@ def video_masks(clip, detections, lens_index, box, frames, ids, cache_path, mode
             masks = fv._unpack(cached[f"m{f}"], shape)
         else:
             model = model or (model_loader or fv._segmenter)()
-            masks = fv.detect_masks(model, fv.read_region(cap, fv.video_frames(f)[0], lens_index, box))
+            masks = fv.detect_masks(model, fv.read_region(cap, fv.used_frame(f, clip_layout), lens_index, box, clip_layout.lenses))
         arrays[f"m{f}"] = fv._pack(masks, shape)
         out[f] = (masks, fm.assign_masks(masks, kp), kp)
     if cached is None:
+        Path(cache_path).parent.mkdir(parents=True, exist_ok=True)   # a new scene has no fidelity/ folder yet
         atomic_write.save_npz(cache_path, fingerprint=np.array(fp), **arrays)
     return out
 
@@ -203,15 +205,17 @@ def measure(folder, cam, clip, detections, every=2, model_loader=None):
     jl, jr = names.index("lShoulder"), names.index("rShoulder")
     frames = list(range(0, meta["frames"], every))
     samples, kinds = {p: [] for p in ids}, {p: [] for p in ids}
+    clip_layout = fv.layout(cam)
     for k, (lens_index, *box) in enumerate(scene_reference.regions(meta, tracks, cam, REGION_MARGIN)):
         cache = folder / "fidelity" / ("girth.npz" if k == 0 else f"girth-{veo_camera.LENSES[lens_index]}.npz")
-        video = video_masks(clip, detections, lens_index, box, frames, ids, cache, model_loader)
+        video = video_masks(clip, detections, lens_index, box, frames, ids, cache, model_loader, clip_layout)
         for f in frames:
             masks, assign, kp = video[f]
             shoulders = {p: world[f, i, [jl, jr]] for i, p in enumerate(ids) if np.isfinite(world[f, i, [jl, jr]]).all()}
-            mpp = {p: float(appearance.metres_per_pixel(cam, lens_index, world[f, i, 0, :2][None])[0])
+            frame_cam = frame_camera.at(cam, fv.used_frame(f, clip_layout))
+            mpp = {p: float(appearance.metres_per_pixel(frame_cam, lens_index, world[f, i, 0, :2][None])[0])
                    for i, p in enumerate(ids) if np.isfinite(world[f, i, 0, :2]).all()}
-            for p, (kind, v) in frame_samples(f, masks, assign, kp, shoulders, cam["position"], mpp, torso).items():
+            for p, (kind, v) in frame_samples(f, masks, assign, kp, shoulders, frame_cam["position"], mpp, torso).items():
                 samples[p].append((f, v))
                 kinds[p].append((f, kind))
     return samples, kinds, ids
