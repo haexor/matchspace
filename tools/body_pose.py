@@ -13,6 +13,7 @@ whole lens image (focal length `focal`, principal point in the image centre), x 
 """
 import numpy as np
 
+import frame_camera
 from scene_util import segments, unit
 
 # MHR70 indices (sam_3d_body/metadata/mhr70.py)
@@ -68,7 +69,8 @@ def model_axes(body: dict, r: int, centre) -> np.ndarray:
 
 def world_joints(body: dict, entity_id: str, total: int, cam, rays, names: list, lens_names=("left", "right")) -> np.ndarray:
     """Joints (total, 20, 3) relative to the pelvis in world axes (x, y pitch, z up); NaN where no person was read.
-    body: content of veo_body.py with additionally ids (player per row by index); rays(cam, lens, pixel) -> directions (veo_camera.rays)."""
+    body: content of veo_body.py with additionally ids (player per row by index); rays(cam, lens, pixel) -> directions (veo_camera.rays);
+    cam: the camera, or a function frame -> camera for a moving one (tools/frame_camera.py of)."""
     out = np.full((total, len(names), 3), np.nan)
     ids = list(body["ids"])
     rows = np.flatnonzero(np.array([ids[p] for p in body["player"]]) == entity_id) if len(body["player"]) else []
@@ -79,7 +81,7 @@ def world_joints(body: dict, entity_id: str, total: int, cam, rays, names: list,
         lens = lens_names[int(body["lens"][r])]
         x0, y0, x1, y1 = body["box"][r]
         c = np.array([(x0 + x1) / 2, (y0 + y1) / 2])
-        d = rays(cam, lens, [c, c + [PIXEL_STEP, 0], c + [0, PIXEL_STEP]])
+        d = rays(frame_camera.of(cam, f), lens, [c, c + [PIXEL_STEP, 0], c + [0, PIXEL_STEP]])
         R = camera_axes(d[0], d[1], d[2]) @ model_axes(body, r, c).T
         joints = to_skeleton(body["kp3d"][r][None], names)[0]
         out[f] = (joints - joints[names.index("pelvis")]) @ R.T
@@ -107,7 +109,7 @@ def assign_rows(body: dict, tracks: dict, project, gate=ASSIGN_GATE, hip_height=
     With colours ((n, 2) chromaticity of the trunk per reading, tools/body_colour.py) and reference ({team: chromaticity of the shirt}, team = part of the identifier before the hyphen) the shirt colour counts too: the cost
     rises by colour_weight times the colour distance to the path. In a duel the model often reads the front person twice; by the hip alone it would
     sometimes fall to the wrong path, the colour assigns it to the right shirt.
-    tracks: {identifier: (total, 2) ground point}; project(lens, (n, 3) world points) -> (n, 2) pixels of the lens.
+    tracks: {identifier: (total, 2) ground point}; project(lens, (n, 3) world points, frame) -> (n, 2) pixels of the lens in that frame.
     Returns: (body with a new player per row (index in ids = identifiers of the paths) without the unassigned ones, number of reassigned rows, number of discarded rows)."""
     from scipy.optimize import linear_sum_assignment
     n = len(body["player"])
@@ -127,7 +129,7 @@ def assign_rows(body: dict, tracks: dict, project, gate=ASSIGN_GATE, hip_height=
         names = [i for i in ids if not np.isnan(tracks[i][f, 0])]
         if not names:
             continue
-        expected = np.asarray(project(lens, np.array([[*tracks[i][f], hip_height] for i in names])), float)
+        expected = np.asarray(project(lens, np.array([[*tracks[i][f], hip_height] for i in names]), f), float)
         cost = np.linalg.norm(hip[rows][:, None, :] - expected[None, :, :], axis=2) / height[rows][:, None]
         for a, r in enumerate(rows):   # at equal distance the path whose box it was wins
             if origin[body["player"][r]] in names:
@@ -199,14 +201,14 @@ def position_from_feet(body: dict, entity_id: str, total: int, cam, rays, joints
         f = int(body["frame"][r])
         if not 0 <= f < total or np.isnan(joints[f, 0, 0]):
             continue
-        name = lens_names[int(body["lens"][r])]
-        eye = np.asarray(cam["lenses"][name]["centre"], float)
+        name, view = lens_names[int(body["lens"][r])], frame_camera.of(cam, f)
+        eye = np.asarray(view["lenses"][name]["centre"], float)
         votes = []
         for joint, picks in FOOT_POINTS:
             rel = joints[f, index[joint]]
             if rel[2] > GROUND_Z:
                 continue
-            d = rays(cam, name, [body["kp2d"][r][list(picks)].mean(axis=0)])[0]
+            d = rays(view, name, [body["kp2d"][r][list(picks)].mean(axis=0)])[0]
             if d[2] >= -1e-6:
                 continue
             t = (rel[2] - eye[2]) / d[2]

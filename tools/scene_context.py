@@ -5,7 +5,10 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
+import numpy as np
+
 sys.path.insert(0, str(Path(__file__).parent))
+import frame_camera  # noqa: E402
 import veo_camera  # noqa: E402
 
 
@@ -52,6 +55,24 @@ class Run:
     @property
     def cam_pos(self) -> list:
         return self.cam["position"]
+
+    @property
+    def lenses(self) -> tuple:
+        """Lens names of one frame: left/right for the Veo panorama, the one view of a broadcast clip."""
+        return frame_camera.lens_names(self.cam)
+
+    def video_frame(self, fi) -> int:
+        """Video frame of scene frame fi (detections may be sparser than the video)."""
+        return int(self.frames[fi]["frame"])
+
+    @property
+    def video_frames(self) -> np.ndarray:
+        """Video frame of every scene frame."""
+        return np.array([fr["frame"] for fr in self.frames], int)
+
+    def at(self, fi) -> dict:
+        """The camera of scene frame fi (the same for every frame of a Veo scene)."""
+        return frame_camera.at(self.cam, self.video_frame(fi))
 
     def clock(self, label: str) -> None:
         print(f"  [{time.time() - self.began:.0f} s] {label}", flush=True)

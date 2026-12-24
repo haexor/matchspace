@@ -71,7 +71,9 @@
       "label": "Kamera",
       "free": "Frei",
       "follow": "Spieler folgen",
-      "firstPerson": "Ich-Perspektive"
+      "firstPerson": "Ich-Perspektive",
+      "broadcast": "Fernsehkamera",
+      "pathFailed": "Die Kamerabahn der Fernsehkamera konnte nicht geladen werden."
     },
     "player": {
       "label": "Spieler",

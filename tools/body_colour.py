@@ -7,6 +7,7 @@ trunk (shoulders to hips, shrunk towards the middle so that arms and background 
 import cv2
 import numpy as np
 
+import frame_camera
 import video_io
 
 L_SHOULDER, R_SHOULDER, L_HIP, R_HIP = 5, 6, 9, 10
@@ -38,21 +39,22 @@ def torso_rgb(image: np.ndarray, kp: np.ndarray) -> np.ndarray:
     return px.mean(axis=0) if len(px) >= MIN_AREA_PX // 2 else np.full(3, np.nan)
 
 
-def torso_chroma(video: str, body: dict) -> np.ndarray:
-    """Chromaticity (n, 2) of the trunk for each row of the body reading (body from tools/veo_body.py); NaN where it cannot be measured."""
+def torso_chroma(video: str, body: dict, lenses: int = 2) -> np.ndarray:
+    """Chromaticity (n, 2) of the trunk for each row of the body reading (body from tools/veo_body.py); NaN where it cannot be measured.
+    lenses: lens images stacked in a video frame (2 for the Veo panorama, 1 for a broadcast clip)."""
     n = len(body["player"])
     out = np.full((n, 2), np.nan)
     cap = video_io.open_video(video)
-    ratio = video_io.VIDEO_FPS / video_io.SCENE_FPS
+    ratio = video_io.frame_rate(video) / video_io.SCENE_FPS
     for f in np.unique(body["frame"]):
         cap.set(cv2.CAP_PROP_POS_FRAMES, int(round(f * ratio)))
         ok, image = cap.read()
         if not ok:
             continue
-        half = image.shape[0] // 2
+        views = frame_camera.lens_images(image, lenses)
         for r in np.flatnonzero(body["frame"] == f):
             li = int(body["lens"][r])
-            lens = cv2.cvtColor(image[li * half:(li + 1) * half], cv2.COLOR_BGR2RGB)
+            lens = cv2.cvtColor(views[li], cv2.COLOR_BGR2RGB)
             out[r] = chroma(torso_rgb(lens, body["kp2d"][r]))
     cap.release()
     return out

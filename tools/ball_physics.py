@@ -30,6 +30,7 @@ MAX_SPEED = 35.0       # m/s: no ball rolls faster; a "rolling" above it is a wr
 BOUNCE_TOL = 0.12      # m: how far a flight path may fall below the ground before it counts as impossible
 SPLIT_MIN_RMS = 0.05   # m: a split is only attempted at a larger residual error of a model
 SPLIT_GAIN = 0.5       # the split only counts if the residual error stays below this share
+MAX_GAIN = 0.7         # m/s: a rolling ball only gets slower; a larger gain in speed within a piece is a contact that was not seen
 NOISE_FLOOR_RAD = 1e-4 # rad: minimum noise of the ray direction
 
 
@@ -63,15 +64,22 @@ def _equations(origins, dirs, t, ranges, mode, t0):
             b = M @ (origins[i] + 0.5 * G * x[i] ** 2 * e3)
         else:
             Mxy = M[:, :2]
-            A = np.hstack([Mxy, Mxy * x[i], Mxy * 0.5 * x[i] ** 2])
+            A = np.hstack([Mxy, Mxy * x[i]] + ([Mxy * 0.5 * x[i] ** 2] if mode == "ground" else []))
             b = M @ (origins[i] - RADIUS * e3)
         rows_A.append(A)
         rows_b.append(b)
     return np.vstack(rows_A), np.concatenate(rows_b)
 
 
+def gains_speed(f: Fit, t) -> bool:
+    """The path gets faster along the way by more than MAX_GAIN (also after turning round): impossible for a ball that nobody touches."""
+    speed = np.linalg.norm(f.v + f.a * (np.linspace(t[0], t[-1], 25) - f.t0)[:, None], axis=1)
+    return bool((speed - np.minimum.accumulate(speed)).max() > MAX_GAIN)
+
+
 def fit(origins, dirs, t, ranges, mode: str) -> Fit | None:
-    """Fit a path to rays. origins, dirs (n, 3), t (n,) in seconds, ranges (n,) approximate distance (for the weighting)."""
+    """Fit a path to rays. origins, dirs (n, 3), t (n,) in seconds, ranges (n,) approximate distance (for the weighting).
+    mode: flight, ground (rolling, never getting faster) or steady (ground at constant velocity)."""
     origins, dirs, t = np.asarray(origins, float), np.asarray(dirs, float), np.asarray(t, float)
     if len(t) < MIN_OBS:
         return None
@@ -89,9 +97,14 @@ def fit(origins, dirs, t, ranges, mode: str) -> Fit | None:
         zs = np.sqrt(np.maximum([cov[2, 2] + (ti - t0) ** 2 * cov[5, 5] + 2 * (ti - t0) * cov[2, 5] for ti in t], 0.0))
         z_sigma = float(zs.max())
     else:
-        p0, v, a = np.append(theta[:2], RADIUS), np.append(theta[2:4], 0.0), np.append(theta[4:6], 0.0)
+        p0, v = np.append(theta[:2], RADIUS), np.append(theta[2:4], 0.0)
+        a = np.append(theta[4:6], 0.0) if mode == "ground" else np.zeros(3)
         z_sigma = 0.0
-    return Fit(mode, p0, v, a, t0, rms, z_sigma)
+    result = Fit("flight" if mode == "flight" else "ground", p0, v, a, t0, rms, z_sigma)
+    too_fast = np.linalg.norm(result.v + result.a * (t - t0)[:, None], axis=1).max() > MAX_SPEED    # a wrong track, not a hidden kick: choose() sorts it out
+    if mode == "ground" and not too_fast and gains_speed(result, t):
+        return fit(origins, dirs, t, ranges, "steady")
+    return result
 
 
 @dataclass

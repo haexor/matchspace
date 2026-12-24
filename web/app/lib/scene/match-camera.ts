@@ -4,8 +4,8 @@ import type { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import type { CameraMode } from '~/lib/query'
 import type { Track } from './track'
 
-/** Field of view (degrees) of each camera mode. */
-export const CAMERA_FOV: Record<CameraMode, number> = { free: 55, follow: 55, fp: 75 }
+/** Field of view (degrees) of each camera mode; null: the broadcast camera brings its own per frame (camera-path.ts). */
+export const CAMERA_FOV: Record<CameraMode, number | null> = { free: 55, follow: 55, fp: 75, broadcast: null }
 
 /** The angle in (-pi, pi] that stands for `angle`. */
 export const wrapAngle = (angle: number): number => Math.atan2(Math.sin(angle), Math.cos(angle))

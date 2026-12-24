@@ -17,6 +17,7 @@ from scipy.signal import savgol_filter
 
 sys.path.insert(0, str(Path(__file__).parent))
 import ball_output  # noqa: E402
+import frame_camera  # noqa: E402
 import track_file  # noqa: E402
 import track_limits  # noqa: E402
 import veo_camera  # noqa: E402
@@ -52,22 +53,24 @@ class Game:
     ball_inputs: tuple | None = None   # (position, height, detections) of the ball track before bridging: is bridged once more with the refined player positions
 
 
-def feet_on_ground(cam, eye, kp, lens, height):
-    """Ground point under the pelvis from keypoints (n, 17, 3); NaN where hips or ankles are not reliably detected.
+def feet_on_ground(cam, eye, kp, lens, height, frames=None):
+    """Ground point under the pelvis from keypoints (n, 17, 3); NaN where hips or ankles are not reliably detected. frames: video frame
+    per row, needed for a moving broadcast camera (tools/frame_camera.py).
 
     A foot in the air appears further away than it is. The distance to the camera therefore comes from the nearer
     of the two ankles (the standing one), the other counts at most 0.2 m."""
     out = np.full((len(kp), 2), np.nan)
     ankle_height, hip_height = 0.07 * height / 1.70, 0.51 * height
-    for li, name in enumerate(veo_camera.LENSES):
-        m = (lens == li) & (np.nan_to_num(kp[:, [11, 12, 15, 16], 2]) >= 0.5).all(axis=1)
-        if not m.any():
-            continue
-        reach = np.stack([np.linalg.norm(veo_camera.to_ground(cam, name, kp[m, a, :2], ankle_height)[0] - eye[:2], axis=1) for a in (15, 16)])
-        near, far = np.nanmin(reach, axis=0), np.nanmax(reach, axis=0)
-        distance = near + np.minimum((far - near) / 2, 0.2)
-        hips = veo_camera.to_ground(cam, name, (kp[m, 11, :2] + kp[m, 12, :2]) / 2, hip_height)[0] - eye[:2]
-        out[m] = eye[:2] + hips / np.maximum(np.linalg.norm(hips, axis=1, keepdims=True), 1e-9) * distance[:, None]
+    frames = np.zeros(len(kp), int) if frames is None else np.asarray(frames)
+    for li, name in enumerate(frame_camera.lens_names(cam)):
+        idx = np.flatnonzero((lens == li) & (np.nan_to_num(kp[:, [11, 12, 15, 16], 2]) >= 0.5).all(axis=1))
+        for view, part in frame_camera.groups(cam, frames[idx]) if len(idx) else ():
+            m = idx[part]
+            reach = np.stack([np.linalg.norm(veo_camera.to_ground(view, name, kp[m, a, :2], ankle_height)[0] - eye[:2], axis=1) for a in (15, 16)])
+            near, far = np.nanmin(reach, axis=0), np.nanmax(reach, axis=0)
+            distance = near + np.minimum((far - near) / 2, 0.2)
+            hips = veo_camera.to_ground(view, name, (kp[m, 11, :2] + kp[m, 12, :2]) / 2, hip_height)[0] - eye[:2]
+            out[m] = eye[:2] + hips / np.maximum(np.linalg.norm(hips, axis=1, keepdims=True), 1e-9) * distance[:, None]
     return out
 
 
@@ -166,7 +169,7 @@ def measure_positions(run, observed, joints, floor, game: Game) -> None:
         # More accurate than the bottom edge of the box (which often includes a neighbour) are the keypoints: lateral position
         # from the hip centre, distance to the camera from the foot that stands on the grass.
         if key in kp2d:
-            feet = feet_on_ground(cam, cam_pos, kp2d[key], b[:, 0], body.get(key, DEFAULT_HEIGHT))
+            feet = feet_on_ground(cam, cam_pos, kp2d[key], b[:, 0], body.get(key, DEFAULT_HEIGHT), run.video_frames)
             better = boxed[key] & ~np.isnan(feet[:, 0]) & (np.linalg.norm(feet - point, axis=1) < 3.0)
             point[better] = feet[better]
             refined += int(better.sum())

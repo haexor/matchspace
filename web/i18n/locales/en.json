@@ -71,7 +71,9 @@
       "label": "Camera",
       "free": "Free",
       "follow": "Follow player",
-      "firstPerson": "First person"
+      "firstPerson": "First person",
+      "broadcast": "Broadcast camera",
+      "pathFailed": "The broadcast camera path could not be loaded."
     },
     "player": {
       "label": "Player",

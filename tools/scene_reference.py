@@ -7,7 +7,7 @@ stays local next to the scene data (web/data/ is not in the repository); meta.js
 
 Usage:
     .venv/bin/python tools/scene_reference.py SCENE_DIR CAMERA.json VIDEO [--width 1280] [--margin 90]
-VIDEO is the scene clip (start = scene start).
+VIDEO is the scene clip (start = scene start). A broadcast scene (feature 032) shows the whole frame: its camera already follows the play.
 """
 import argparse
 import subprocess
@@ -19,6 +19,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
 import atomic_write  # noqa: E402
+import frame_camera  # noqa: E402
 import veo_camera  # noqa: E402
 from scene_overlay import load_scene  # noqa: E402
 import video_io  # noqa: E402
@@ -32,7 +33,10 @@ LENS_W, LENS_H = veo_camera.LENS_SIZE
 
 def regions(meta, tracks, cam, margin, least=MIN_LENS_POINTS):
     """[(lens, x0, y0, width, height)] in lens pixels, one per lens that shows the scene (at least `least` sampled points of players and
-    ball), the lens with the most points first: fixed crops that contain every player and the ball seen in that lens."""
+    ball), the lens with the most points first: fixed crops that contain every player and the ball seen in that lens. A broadcast
+    camera follows the play, so its region is the whole frame."""
+    if frame_camera.is_broadcast(cam):
+        return [(0, 0, 0, *cam["lensSize"])]
     pts = {0: [], 1: []}
     for e in range(tracks.shape[1]):
         for f in range(0, len(tracks), 5):
@@ -65,7 +69,7 @@ def region(meta, tracks, cam, margin):
     return regions(meta, tracks, cam, margin)[0]
 
 
-def render(video, out, lens, box, frames, width):
+def render(video, out, lens, box, frames, width, lenses=2):
     x0, y0, w, h = box
     height = int(round(width / ASPECT / 2)) * 2
     cap = video_io.open_video(video)
@@ -74,11 +78,10 @@ def render(video, out, lens, box, frames, width):
         ok, image = cap.read()
         if not ok:
             break
-        half = image.shape[0] // 2
-        images.append((image[:half], image[half:])[lens][y0:y0 + h, x0:x0 + w].copy())   # a view would keep every whole frame in memory
+        images.append(frame_camera.lens_images(image, lenses)[lens][y0:y0 + h, x0:x0 + w].copy())   # a view would keep every whole frame in memory
     if not images:
         raise SystemExit(f"no frames in {video}")
-    ratio = video_io.VIDEO_FPS / video_io.SCENE_FPS
+    ratio = video_io.frame_rate(video) / video_io.SCENE_FPS
     ff = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{width}x{height}", "-r", str(video_io.SCENE_FPS),
                            "-i", "-", "-c:v", "libx264", "-crf", "20", "-preset", "medium", "-pix_fmt", "yuv420p", "-an",
                            "-movflags", "+faststart", str(out)], stdin=subprocess.PIPE)
@@ -103,11 +106,11 @@ def main():
     cam = veo_camera.load(a.camera)
     lens, x0, y0, w, h = region(meta, tracks, cam, a.margin)
     out = scene / "original.mp4"
-    render(a.video, out, lens, (x0, y0, w, h), meta["frames"], a.width)
+    render(a.video, out, lens, (x0, y0, w, h), meta["frames"], a.width, len(frame_camera.lens_names(cam)))
     meta["reference"] = {"file": out.name, "startFrame": 0, "fps": meta["fps"],
                          "note": "Original crop, local only; frame n belongs to scene frame n"}
     atomic_write.write_json(scene / "meta.json", meta, ensure_ascii=False, indent=1)
-    print(f"-> {out} (lens {veo_camera.LENSES[lens]}, crop {w}x{h} at {x0},{y0})")
+    print(f"-> {out} (lens {frame_camera.lens_names(cam)[lens]}, crop {w}x{h} at {x0},{y0})")
 
 
 if __name__ == "__main__":

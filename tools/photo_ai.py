@@ -62,6 +62,45 @@ def number_of(player):
     return digits if 0 < len(digits) <= 2 else "?"   # IDs from 1000 on are not shirt numbers
 
 
+def kit_of(teams, entry):
+    """The kit description of a candidate: a goalkeeper's own (entry "kit", e.g. own-gk) when teams.json has it, otherwise his team's."""
+    return teams.get(entry.get("kit")) or teams.get(entry["team"])
+
+
+def case_of(player, entry, view, cand_dir):
+    """The facts of one job. A broadcast entry (tools/broadcast_candidates.py) may carry the number and back name read from its close-ups and
+    a close-up face; a panorama entry gives only the number of the player ID."""
+    case = {"id": f"{player}-{view}", "player": player, "team": entry["team"], "view": view, "number": number_of(player)}
+    if entry.get("source") == "broadcast":
+        case["source"] = "broadcast"
+        if entry.get("number") is not None:
+            case["number"] = str(entry["number"])
+        if entry.get("backName"):
+            case["backName"] = entry["backName"]
+        face = (entry.get("closeup") or {}).get("face")
+        if view != "back" and face and (Path(cand_dir) / player / face).exists():
+            case["face"] = True
+    return case
+
+
+def closeup_refs(cand_dir, player, entry, view):
+    """Close-up crops (feature 032) that go with a view as extra input: the face for every view but the back, the back print for the back."""
+    names = entry.get("closeup") or {}
+    want = ["back"] if view == "back" else ["face"]
+    return [(kind, Path(cand_dir) / player / names[kind]) for kind in want if names.get(kind) and (Path(cand_dir) / player / names[kind]).exists()]
+
+
+def with_closeups(prompt, refs, extra, first=None):
+    """Appends the close-up crops to the input images and says in the prompt what they are; image numbers continue after the others."""
+    if not extra:
+        return prompt, refs
+    n = (first or len(refs) + 2) - 1
+    what = {"face": "a sharp close-up photograph of the same player's face from the broadcast: the face, hair and skin tone of the result must be exactly this person's",
+            "back": "a sharp close-up of the same player's back from the broadcast: number, name lettering, font and kit must match it exactly"}
+    prompt += "\n" + " ".join(f"Image {n + i + 1} is {what[kind]}." for i, (kind, _) in enumerate(extra))
+    return prompt, list(refs) + [path for _, path in extra]
+
+
 def jobs(cand_dir, teams, views, only, folder=None):
     """All (player, view) jobs for which a crop exists, with prompt and checksum."""
     index = json.loads((Path(cand_dir) / "index.json").read_text())
@@ -69,14 +108,14 @@ def jobs(cand_dir, teams, views, only, folder=None):
     for player, entry in index.items():
         if only and player not in only:
             continue
-        team = teams.get(entry["team"])
+        team = kit_of(teams, entry)
         for v in views:
             src = Path(cand_dir) / player / f"{v}.png"
             if v not in entry["views"] or not src.exists():
                 continue
             if team is None:
                 sys.exit(f"Team {entry['team']!r} is missing in teams.json (shirt, shorts, socks, backText, extra, front).")
-            case = {"id": f"{player}-{v}", "player": player, "team": entry["team"], "view": v, "number": number_of(player)}
+            case = case_of(player, entry, v, cand_dir)
             prompt = bench.prompt_for(case, team)
             # front view: the generated back view of the same player as a second image, sides: front and back view, so that hair, face and build match
             refs = []
@@ -85,6 +124,7 @@ def jobs(cand_dir, teams, views, only, folder=None):
             elif folder and v in SIDES and {"back", "front"} & set(entry["views"]):   # else back and front are generated from this side, not the other way round
                 refs = [Path(folder) / player / "front.png", Path(folder) / player / "back.png"]
             refs = [r for r in refs if r.exists()]
+            extra = closeup_refs(cand_dir, player, entry, v)
             if v == "front" and refs:
                 prompt += ("\nImage 2 shows the same player from behind (already finished): his hair colour, hairstyle, hair length, skin tone, build and kit must match it exactly; "
                            "image 1 is the reference for the face and the front.")
@@ -92,6 +132,7 @@ def jobs(cand_dir, teams, views, only, folder=None):
                 names = {"front.png": "from the front", "back.png": "from behind"}
                 prompt += "\n" + " ".join(f"Image {i + 2} shows the same player {names[r.name]} (already finished)." for i, r in enumerate(refs)) + \
                           " His face, hair colour, hairstyle, hair length, skin tone, build and kit must match them exactly; image 1 is only the reference for the side."
+            prompt, refs = with_closeups(prompt, refs, extra)
             digest = hashlib.sha256(prompt.encode() + src.read_bytes() + b"".join(r.read_bytes() for r in refs)).hexdigest()[:16]
             out.append({"case": case, "prompt": prompt, "src": src, "refs": refs, "digest": digest})
     return out
@@ -108,7 +149,7 @@ def fill_jobs(cand_dir, teams, views, only, folder, stage):
         have = {v for v in ALL_VIEWS if (Path(folder) / player / f"{v}.png").exists()}
         if not have:
             continue
-        team = teams.get(entry["team"])
+        team = kit_of(teams, entry)
         for v in views:
             if v in entry["views"] or v in have:
                 continue
@@ -119,9 +160,10 @@ def fill_jobs(cand_dir, teams, views, only, folder, stage):
             refs = [Path(folder) / player / f"{r}.png" for r in REF_ORDER[v] if r in have]
             if not refs or team is None:
                 continue
-            case = {"id": f"{player}-{v}", "player": player, "team": entry["team"], "view": v, "number": number_of(player)}
+            case = case_of(player, entry, v, cand_dir)
             prompt = bench.prompt_for(case, team, crop=False)
             prompt += "\n" + " ".join(f"Image {i + 1} shows the same player {VIEW_NAME[r.stem]}." for i, r in enumerate(refs))
+            prompt, refs = with_closeups(prompt, refs, closeup_refs(cand_dir, player, entry, v), first=len(refs) + 1)
             digest = hashlib.sha256(prompt.encode() + b"".join(r.read_bytes() for r in refs)).hexdigest()[:16]
             out.append({"case": case, "prompt": prompt, "src": None, "refs": refs, "digest": digest})
     return out

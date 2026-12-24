@@ -2,12 +2,14 @@
 import type { CameraMode, LookMode } from '~/lib/query'
 import type { Track } from './track'
 
-export const CAMERA_MODES: readonly CameraMode[] = ['free', 'follow', 'fp']
+export const CAMERA_MODES: readonly CameraMode[] = ['free', 'follow', 'fp', 'broadcast']
 export const LOOK_MODES: readonly LookMode[] = ['body', 'sticks', 'simple']
 /** Playback speeds, as multiples of real time. */
 export const SPEEDS: readonly number[] = [0.25, 0.5, 1, 2, 4, 8]
 
 export const isCameraMode = (value: string): value is CameraMode => CAMERA_MODES.some((mode) => mode === value)
+/** The camera modes a scene offers: `broadcast` only with a camera path (meta.cameraPath). */
+export const offeredCameraModes = (hasCameraPath: boolean): CameraMode[] => CAMERA_MODES.filter((mode) => mode !== 'broadcast' || hasCameraPath)
 export const isLookMode = (value: string): value is LookMode => LOOK_MODES.some((look) => look === value)
 
 /** The speed a control value names; null for anything that is not one of SPEEDS. */

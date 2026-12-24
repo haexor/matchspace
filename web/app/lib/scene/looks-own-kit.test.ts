@@ -20,3 +20,19 @@ describe('a kit of the player\'s own (tools/keeper_role.py)', () => {
     expect(kit.shorts.getHexString()).toBe('ffffff')
   })
 })
+
+describe('a scene without video textures (broadcast)', () => {
+  const face = { file: 'faces/own-5.png', version: 'a1', rect: [0.1, 0.2, 0.3, 0.4], skin: [140, 108, 73] }
+  const looks = createLooks({ ...meta, looks: { players: { 'own-5': 0 }, face: { 'own-5': face } } } as never, '/')
+
+  it('still gives the figure its face and skin', () => {
+    const own = { kind: 'player', id: 'own-5', team: 'own' }
+    expect(looks.lookOf(own)).toBeNull()
+    expect(looks.faceLookOf(own)?.face.url).toContain('faces/own-5.png')
+    expect(looks.faceLookOf(own)?.skin).not.toBeNull()
+  })
+
+  it('gives nothing to a figure without a face', () => {
+    expect(looks.faceLookOf({ kind: 'player', id: 'own-9', team: 'own' })).toBeNull()
+  })
+})

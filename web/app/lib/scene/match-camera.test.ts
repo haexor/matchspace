@@ -47,6 +47,6 @@ describe('followOffset', () => {
 describe('field of view', () => {
   it('is wide only through the eyes of a player, so following looks the same from every mode before it', () => {
     expect(CAMERA_FOV.follow).toBe(CAMERA_FOV.free)
-    expect(CAMERA_FOV.fp).toBeGreaterThan(CAMERA_FOV.free)
+    expect(CAMERA_FOV.fp).toBeGreaterThan(CAMERA_FOV.free!)
   })
 })

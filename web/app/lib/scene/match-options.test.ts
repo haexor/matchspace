@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isCameraMode, isLookMode, parseSpeed, playerChoices } from './match-options'
+import { isCameraMode, isLookMode, offeredCameraModes, parseSpeed, playerChoices } from './match-options'
 import { parseMeta } from './meta'
 import { buildMeta } from './scene.fixture'
 
@@ -7,8 +7,14 @@ describe('match viewer choices', () => {
   it('accepts exactly the camera modes and look modes of the controls', () => {
     expect(['free', 'follow', 'fp'].every(isCameraMode)).toBe(true)
     expect(isCameraMode('top')).toBe(false)
+    expect(isCameraMode('broadcast')).toBe(true)
     expect(['body', 'sticks', 'simple'].every(isLookMode)).toBe(true)
     expect(isLookMode('')).toBe(false)
+  })
+
+  it('offers the broadcast camera only where the scene has a camera path', () => {
+    expect(offeredCameraModes(false)).toEqual(['free', 'follow', 'fp'])
+    expect(offeredCameraModes(true)).toEqual(['free', 'follow', 'fp', 'broadcast'])
   })
 
   it('maps a control value to a speed and refuses others', () => {

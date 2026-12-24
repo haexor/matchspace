@@ -98,6 +98,8 @@ export interface SceneMeta {
   light?: unknown
   /** tools/camera_look.py: the source camera's look (camera-look.ts readCameraLook). */
   cameraLook?: unknown
+  /** tools/camera_path.py: the broadcast camera of every frame (camera-path.ts readCameraPathMeta; feature 032). */
+  cameraPath?: unknown
 }
 
 /** Folder of the previous motion next to the scene (`meta.motion.previous`, e.g. "motion.previous/"); null when there is none or the

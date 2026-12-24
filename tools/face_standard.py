@@ -10,7 +10,8 @@ the one least used in the team so far. A player without a measurement gets the f
 likely: nothing says which), so team-mates differ. Skin tone only tints the face in the viewer: facial features are never chosen by it.
 
 Gate (FR-016a): the individual face (the image-AI face of tools/face_atlas.py) is used only when the video holds enough image
-information about the face: `looks.faceVideo.<p>` measured from at least MIN_FRAMES frontal frames. Otherwise the standard face is shown
+information about the face: `looks.faceVideo.<p>` measured from at least MIN_FRAMES frontal frames, or the face itself taken from a
+broadcast close-up (source closeup-video, feature 032). Otherwise the standard face is shown
 (`use: true`) with the reason, and the origin `faceDetail` is `default, standard-face`. Writes `looks.faceStandard.<p> = { face, shape,
 use, reason }`. Tests: tests/test_face_standard.py.
 """
@@ -54,7 +55,7 @@ def gate(meta: dict, player: str) -> tuple:
     looks = meta.get("looks", {})
     video = (looks.get("faceVideo") or {}).get(player) or {}
     individual = (looks.get("face") or {}).get(player) or {}
-    enough = video.get("source") == "video" and (video.get("frames") or 0) >= MIN_FRAMES
+    enough = (video.get("source") == "video" and (video.get("frames") or 0) >= MIN_FRAMES) or individual.get("source") == "closeup-video"
     if not individual.get("file"):
         return True, "no individual face"
     if not enough:

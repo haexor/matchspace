@@ -13,6 +13,10 @@ const SLEEVE_INSET = 0.75;
 // filled background (light streaks around the sleeve ends)
 const CUFF_INSET = 7;
 
+// Over this depth (m) below the top edge of the torso its columns go over to one height for the whole width: the top edge follows neckline and
+// shoulders column by column, and carried further down that difference bent the lettering on the chest into an arch
+const TOP_FADE = 0.14;
+
 // Width (m) of the columns in which garmentUv finds the top edge of a shirt (neckline, shoulders); between the column centres the edge is
 // interpolated (a stepwise edge put a staircase into the collar)
 const TOP_COLUMN = 0.005;
@@ -210,7 +214,9 @@ export function garmentUv(name, geometry, kit, ctx) {
         const taper = TORSO_READ - SHIRT_TAPER * Math.min(1, Math.max(0, (down - 0.7) / 0.3)) ** 2;
         const fx = 0.5 + imgSide * Math.min(1, Math.abs(x) / halfAt(y)) * taper * (BODY[1] - BODY[0]) / 2;
         const top = (sheetTop(kit.shape, fx, front, Boolean(band)) - 0.02) / 0.94, local = topOf[facing[i]](x);
-        const fy = top + Math.min(1, Math.max(0, (local - y) / Math.max(local - yBot, 1e-6))) * (1 - top);
+        const column = top + Math.min(1, Math.max(0, (local - y) / Math.max(local - yBot, 1e-6))) * (1 - top);
+        const q = Math.min(1, Math.max(0, (local - y) / TOP_FADE)), level = q * q * (3 - 2 * q);
+        const fy = column + level * (Math.min(1, Math.max(0, down)) - column);
         put(i, ...at(r, fx, 0.02 + 0.94 * fy));
       } else {
         const S = at(r, imgSide > 0 ? 1 - SLEEVE.s[0] : SLEEVE.s[0], SLEEVE.s[1]), C = at(r, imgSide > 0 ? 1 - SLEEVE.c[0] : SLEEVE.c[0], SLEEVE.c[1]);

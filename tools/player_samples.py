@@ -87,8 +87,8 @@ def collect(folder, cam, clip, detections, every=2, crop_every=12, out_dir=None)
     import body_girth
     import fidelity_measure as fm
     import fidelity_video as fv
+    import frame_camera
     import scene_reference
-    import veo_camera
     import video_io
     meta, tracks = scene_reference.load_scene(folder)
     ids = [e["id"] for e in meta["entities"] if e["kind"] == "player"]
@@ -99,16 +99,17 @@ def collect(folder, cam, clip, detections, every=2, crop_every=12, out_dir=None)
     out = {p: [] for p in ids}
     seen = set()
     turfs, turf_seen = [], set()
+    clip_layout = fv.layout(cam)
     for k, (lens_index, *box) in enumerate(scene_reference.regions(meta, tracks, cam, body_girth.REGION_MARGIN)):
-        lens = veo_camera.LENSES[lens_index]
+        lens = frame_camera.lens_names(cam)[lens_index]
         cache = folder / "fidelity" / ("girth.npz" if k == 0 else f"girth-{lens}.npz")
-        video = body_girth.video_masks(clip, detections, lens_index, box, frames, ids, cache)
+        video = body_girth.video_masks(clip, detections, lens_index, box, frames, ids, cache, None, clip_layout)
         for f in frames:
             masks, assign, kp = video[f]
             wanted = [p for p, mi in assign.items() if mi is not None and (p, f) not in seen]
             if not wanted and (f, lens) in turf_seen:
                 continue
-            image = fv.read_region(cap, fv.video_frames(f)[0], lens_index, box)
+            image = fv.read_region(cap, fv.used_frame(f, clip_layout), lens_index, box, clip_layout.lenses)
             lab = fm.to_lab(image)
             if (f, lens) not in turf_seen:
                 turf_lab, n = turf(image, masks, lab)

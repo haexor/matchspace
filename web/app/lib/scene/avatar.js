@@ -232,6 +232,7 @@ export async function loadAvatars(url, options = {}) {
    * (and, without video texture, the hair colour). look: video texture of the player { map, tile: [x, y], size: [width, height], rects, ranges, photo } or null (photo: face from the photo instead of from the model, carries eyes and brows itself; scenes with faceFromModel show the parts of the model).
    */
   function create(kit, number, seed = number ?? 0, look = null, outfit = null) {
+    if (look && !look.map) look = null;      // only a face, no video texture (looks.js faceLookOf): this figure cannot show it
     const root = new THREE.Group();
     const model = SkeletonUtils.clone(template);
     root.add(model);

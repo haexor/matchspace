@@ -41,6 +41,7 @@ import body_contact  # noqa: E402
 import motion_raw  # noqa: E402
 from scene_context import load_run  # noqa: E402
 from scene_keypoints import fill_gaps, floor_poses, gather_joints  # noqa: E402
+import frame_camera  # noqa: E402
 import scene_fill  # noqa: E402
 from scene_output import finish_scene, write_scene  # noqa: E402
 from scene_poses import fit_poses  # noqa: E402
@@ -62,7 +63,8 @@ def main(veo_dir, camera_path, align_path, video, start, det_path, base_dir, out
     if touched:
         print(f"Minimum distance {body_contact.MIN_DISTANCE} m between players: pushed apart in {touched} frames (by at most {biggest:.2f} m)", flush=True)
     carried = write_scene(run, game, result)
-    closed = scene_fill.fill_scene(out_dir, backup=False)      # nothing may vanish and reappear (tools/scene_fill.py)
+    panning = frame_camera.is_broadcast(run.cam)
+    closed = scene_fill.fill_scene(out_dir, backup=False, panning=panning, picture=scene_fill.empty_picture(run.cam, run.det) if panning else None)      # nothing may vanish and reappear (tools/scene_fill.py)
     motion_raw.merge(out_dir, closed["merged"])               # joined tracks keep the readings of both pieces
     print(f"Gaps closed (tools/scene_fill.py): {len(closed['merged'])} tracks joined, {len(closed['dropped'])} too short ones removed, {len(closed['filled'])} figures filled", flush=True)
     finish_scene(run, game, result, carried, closed["merged"])      # events, quality and the check cover the closed paths

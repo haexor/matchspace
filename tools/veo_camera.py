@@ -66,8 +66,10 @@ def _factor(r2, k):
 
 
 def _prepare(cam):
-    """Computes per lens the rotation world -> lens and the lens centre."""
+    """Computes per lens the rotation world -> lens and the lens centre. A broadcast camera keeps its frames as they are (tools/frame_camera.py)."""
     cam["position"] = np.asarray(cam["position"], float)
+    if cam.get("kind") == "broadcast":   # one view per frame: tools/frame_camera.py prepares each frame on demand
+        return cam
     to_camera = Rotation.from_rotvec(cam["rotation"]).as_matrix()
     for p in cam["lenses"].values():
         for key in ("R", "t", "K", "dist", "map"):
@@ -124,6 +126,11 @@ def to_ground(cam, lens, pixels, height=0.0):
 
 def load(path):
     return _prepare(json.loads(Path(path).read_text()))
+
+
+def prepare(cam):
+    """A camera from its JSON content (as load, without the file)."""
+    return _prepare(cam)
 
 
 def read_veo(path):

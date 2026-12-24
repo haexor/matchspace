@@ -15,7 +15,8 @@ class NothingToDrawTest(unittest.TestCase):
     def test_a_time_past_the_end_of_the_video_gives_no_tile(self):
         cap = mock.Mock()
         cap.read.return_value = (False, None)
-        with mock.patch.object(scene_overlay.video_io, "open_video", return_value=cap):
+        with mock.patch.object(scene_overlay.video_io, "open_video", return_value=cap), \
+                mock.patch.object(scene_overlay.video_io, "frame_rate", return_value=25.0):
             self.assertIsNone(scene_overlay.draw("scene", META, np.zeros((10, 1, 3)), {}, "clip.mp4", 9.0, None, 100))
         cap.release.assert_called_once()
 

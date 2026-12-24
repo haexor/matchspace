@@ -17,6 +17,7 @@ import cv2
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
+import frame_camera  # noqa: E402
 import track_file  # noqa: E402
 import veo_camera  # noqa: E402
 from synth_poses import BONES, JOINTS, NAMES  # noqa: E402
@@ -43,7 +44,7 @@ def pose_at(scene_dir, meta, frame, slot, n_slots):
 
 def lens_for(cam, point):
     width, height = cam["lensSize"]
-    for li, name in enumerate(veo_camera.LENSES):
+    for li, name in enumerate(frame_camera.lens_names(cam)):
         uv = veo_camera.project(cam, name, [point])[0]
         if not np.isnan(uv).any() and 0 <= uv[0] < width and 0 <= uv[1] < height:
             return li, uv
@@ -51,7 +52,7 @@ def lens_for(cam, point):
 
 
 def draw(scene_dir, meta, tracks, cam, video, t, focus, size):
-    ratio = video_io.VIDEO_FPS / video_io.SCENE_FPS
+    ratio = video_io.frame_rate(video) / video_io.SCENE_FPS
     f_out = min(int(round(t * video_io.SCENE_FPS)), meta["frames"] - 1)
     cap = video_io.open_video(video)
     cap.set(cv2.CAP_PROP_POS_FRAMES, int(round(f_out * ratio)))
@@ -59,7 +60,9 @@ def draw(scene_dir, meta, tracks, cam, video, t, focus, size):
     cap.release()
     if not ok:
         return None
-    half = image.shape[0] // 2
+    views = frame_camera.lens_images(image, len(frame_camera.lens_names(cam)))
+    cam = frame_camera.at(cam, int(round(f_out * ratio)))   # a broadcast camera moves: the camera of this video frame
+    half = views[0].shape[0]
     ents = meta["entities"]
     slots = [i for i, e in enumerate(ents) if e["kind"] == "player"]
     ball = next(i for i, e in enumerate(ents) if e["kind"] == "ball")
@@ -67,13 +70,13 @@ def draw(scene_dir, meta, tracks, cam, video, t, focus, size):
     li, uv = lens_for(cam, [centre[0], centre[1], 0.5])
     if li is None:
         return None
-    lens = (image[:half], image[half:])[li].copy()
+    lens = views[li].copy()
     scale = 3
     x0, y0 = int(np.clip(uv[0] - size / 2, 0, cam["lensSize"][0] - size)), int(np.clip(uv[1] - size / 2, 0, half - size))
     crop = cv2.resize(lens[y0:y0 + size, x0:x0 + size], None, fx=scale, fy=scale, interpolation=cv2.INTER_CUBIC)
 
     def px(points):
-        q = veo_camera.project(cam, veo_camera.LENSES[li], points)
+        q = veo_camera.project(cam, frame_camera.lens_names(cam)[li], points)
         return (q - [x0, y0]) * scale
 
     for slot, ent in enumerate(slots):

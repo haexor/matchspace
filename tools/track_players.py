@@ -28,6 +28,7 @@ import numpy as np
 from scipy.optimize import linear_sum_assignment
 
 sys.path.insert(0, str(Path(__file__).parent))
+import frame_camera  # noqa: E402
 import veo_camera  # noqa: E402
 import video_io  # noqa: E402
 
@@ -41,7 +42,8 @@ COLOUR_COST = 4.0     # extra cost for a different shirt colour
 CONFIRM = 5           # hits from which a track counts; they must lie in the first CONFIRM_WITHIN frames
 CONFIRM_WITHIN = 8
 DUPLICATE = 0.6       # m: two tracks that run this close over DUPLICATE_S follow the same person
-DUPLICATE_S = 0.5
+DUPLICATE_S = 0.5     # (and in at most half of those frames both had a box of their own: otherwise two players run side by side)
+DUPLICATE_SHARE = 0.5   # ... and close for at least this share of the younger track's life
 MAX_COAST = 1.0       # s without a detection until a track ends
 STITCH_GAP = 3.0      # s: gaps between two pieces this long are still connected
 STITCH_SPEED = 5.0    # m/s: this fast the player could bridge the gap on average
@@ -53,12 +55,12 @@ def detections(det, cam):
     L, W = cam["pitch"]["length"], cam["pitch"]["width"]
     out = []
     for fr in det["frames"]:
-        rows = []
-        for li, lens in enumerate(veo_camera.LENSES):
+        rows, view = [], frame_camera.at(cam, fr["frame"])
+        for li, lens in enumerate(frame_camera.lens_names(det)):
             b = np.array(fr[lens], float).reshape(-1, 6)
             if not len(b):
                 continue
-            g, _ = veo_camera.to_ground(cam, lens, np.column_stack([(b[:, 0] + b[:, 2]) / 2, b[:, 3]]))
+            g, _ = veo_camera.to_ground(view, lens, np.column_stack([(b[:, 0] + b[:, 2]) / 2, b[:, 3]]))
             for j in range(len(b)):
                 if np.isnan(g[j, 0]) or abs(g[j, 0]) > L / 2 + MARGIN or abs(g[j, 1]) > W / 2 + MARGIN:
                     continue
@@ -181,9 +183,15 @@ def track(det, cam):
                     continue
                 if np.hypot(*(ta.x[:2] - tb.x[:2])) < DUPLICATE and (ta.colour() == tb.colour() or min(ta.colour(), tb.colour()) < 0):
                     key = id(tb)
-                    ta.near[key] = ta.near.get(key, 0) + 1
-                    if ta.near[key] >= DUPLICATE_S * fps:
-                        old, young = (ta, tb) if ta.first <= tb.first else (tb, ta)
+                    close, both = ta.near.get(key, (0, 0))
+                    both += ta.last == fi and tb.last == fi     # each had a box of its own in this frame: two persons side by side
+                    close += 1
+                    ta.near[key] = (close, both)
+                    old, young = (ta, tb) if ta.first <= tb.first else (tb, ta)
+                    # a duplicate follows the same person almost from its start; a track that ran on its own for long is a player who
+                    # met another one, and would lose everything it saw where the older track saw someone else
+                    lived = fi - young.first + 1
+                    if close >= DUPLICATE_S * fps and both <= close / 2 and close >= DUPLICATE_SHARE * lived:
                         for f, r in young.items.items():
                             if r is not None and old.items.get(f) is None:
                                 old.items[f] = r
@@ -227,9 +235,10 @@ def stitch(tracks, fps):
         del pieces[b]
 
 
-def track_hues(video, result, samples=24):
+def track_hues(video, result, samples=24, cam=None):
     """Mean hue of the upper body per track (OpenCV hue, red signed around 0), from up to
-    samples frames per track. Separates, for example, red shirts from orange bibs."""
+    samples frames per track. Separates, for example, red shirts from orange bibs. cam tells how the lenses lie in the video frame
+    (default: the Veo panorama)."""
     import cv2
     want = {}
     for k, tr in enumerate(result):
@@ -238,7 +247,6 @@ def track_hues(video, result, samples=24):
             want.setdefault(f, []).append((k, tr["frames"][f]))
     hues = [[] for _ in result]
     cap = video_io.open_video(video)
-    half = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT)) // 2
     f = 0
     while want:
         ok, image = cap.read()
@@ -248,7 +256,7 @@ def track_hues(video, result, samples=24):
             li = int(r[3])
             x1, y1, x2, y2 = r[4:8]
             w, h = x2 - x1, y2 - y1
-            crop = image[li * half:(li + 1) * half][int(y1 + 0.18 * h):int(y1 + 0.5 * h) + 1, int(x1 + 0.25 * w):int(x2 - 0.25 * w) + 1]
+            crop = frame_camera.views(cam or {}, image)[li][1][int(y1 + 0.18 * h):int(y1 + 0.5 * h) + 1, int(x1 + 0.25 * w):int(x2 - 0.25 * w) + 1]
             if crop.size == 0:
                 continue
             hsv = cv2.cvtColor(crop, cv2.COLOR_BGR2HSV).reshape(-1, 3)

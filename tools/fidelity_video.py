@@ -7,6 +7,7 @@ the same numbers; a mask belongs to the player whose confident keypoints of the 
 never the render). Masks and assignments are cached in `fidelity/video.npz` under a fingerprint of clip, detections, model, region and
 moments. Tests: tests/test_fidelity_report.py.
 """
+from collections import namedtuple
 import hashlib
 import json
 from pathlib import Path
@@ -18,6 +19,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).parent))
 import atomic_write  # noqa: E402
 import fidelity_measure as fm  # noqa: E402
+import frame_camera  # noqa: E402
 import video_io  # noqa: E402
 
 MOMENTS = 10
@@ -25,19 +27,33 @@ YOLO_SIZE = 1280
 YOLO_CONF = 0.25
 MODEL = Path(__file__).resolve().parent.parent / "models" / "yolo11x-seg.pt"
 
+Layout = namedtuple("Layout", "fps lenses frames", defaults=[None])   # how a clip holds the scene: rate, lens images per frame, length if known
+PANORAMA = Layout(video_io.VIDEO_FPS, 2)
+
+
+def layout(cam):
+    """The clip layout of a camera: the Veo panorama (29.97 fps, two lenses stacked) or a broadcast clip (its own rate, one view)."""
+    return Layout(float(cam["fps"]), 1, len(cam["frames"])) if frame_camera.is_broadcast(cam) else PANORAMA
+
+
+def used_frame(frame, clip_layout):
+    """The clip frame the scene uses for a scene frame. A clip with another frame rate can end a moment before the scene does: its last frame then."""
+    used = video_frames(frame, clip_layout.fps)[0]
+    return used if clip_layout.frames is None else min(used, clip_layout.frames - 1)
+
 
 def default_moments(frames, count=MOMENTS):
     """`count` frames spread evenly over the scene."""
     return sorted({int(round((k + 0.5) * frames / count)) for k in range(count)})
 
 
-def check_moments(moments, frames, clip_frames):
+def check_moments(moments, frames, clip_frames, video_fps=video_io.VIDEO_FPS):
     """Sorted unique moments; ValueError for a frame outside the scene or without its twin in the clip."""
     out = sorted({int(f) for f in moments})
     for f in out:
         if not 0 <= f < frames:
             raise ValueError(f"moment {f} is outside the scene (0..{frames - 1})")
-        if max(video_frames(f)) >= clip_frames:
+        if max(video_frames(f, video_fps)) >= clip_frames:
             raise ValueError(f"moment {f}: its twin frame is not in the clip")
     return out
 
@@ -51,15 +67,14 @@ def video_frames(frame, video_fps=video_io.VIDEO_FPS, scene_fps=video_io.SCENE_F
     return used, twin
 
 
-def read_region(cap, video_frame, lens_index, box):
-    """Region crop (BGR) of one raw clip frame (the two lenses lie above each other)."""
+def read_region(cap, video_frame, lens_index, box, lenses=2):
+    """Region crop (BGR) of one raw clip frame; `lenses` lens images lie above each other (Veo 2, broadcast 1)."""
     cap.set(cv2.CAP_PROP_POS_FRAMES, int(video_frame))
     ok, image = cap.read()
     if not ok:
         raise ValueError(f"clip frame {video_frame} is not readable")
-    half = image.shape[0] // 2
     x0, y0, w, h = box
-    return (image[:half], image[half:])[lens_index][y0:y0 + h, x0:x0 + w].copy()
+    return frame_camera.lens_images(image, lenses)[lens_index][y0:y0 + h, x0:x0 + w].copy()
 
 
 def detect_masks(model, crop):
@@ -117,7 +132,7 @@ def _unpack(packed, shape):
     return [m[:n].reshape(shape).astype(bool) for m in np.unpackbits(packed, axis=1)]
 
 
-def video_side(clip, detections, lens_index, box, moments, entity_ids, cache_path, model_loader=None):
+def video_side(clip, detections, lens_index, box, moments, entity_ids, cache_path, model_loader=None, clip_layout=PANORAMA):
     """{frame: {videoFrame, twinFrame, image, twin, masks, twinMasks, assign, twinAssign, kp}} for every moment."""
     region = (lens_index, *box)
     fp = fingerprint(clip, detections, region, moments)
@@ -132,8 +147,9 @@ def video_side(clip, detections, lens_index, box, moments, entity_ids, cache_pat
     model = None
     out, arrays, assigns = {}, {}, {}
     for f in moments:
-        used, twin = video_frames(f)
-        image, twin_image = read_region(cap, used, lens_index, box), read_region(cap, twin, lens_index, box)
+        used, twin = video_frames(f, clip_layout.fps)
+        image = read_region(cap, used, lens_index, box, clip_layout.lenses)
+        twin_image = read_region(cap, twin, lens_index, box, clip_layout.lenses)
         kp = keypoints_at(players, entity_ids, f, lens_index, box)
         if cached is not None:
             masks, twin_masks = _unpack(cached[f"m{f}"], shape), _unpack(cached[f"t{f}"], shape)

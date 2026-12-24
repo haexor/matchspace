@@ -87,3 +87,8 @@ def resample_keypoints(kp, lens, n_out, ratio):
     none = ~(ok_a | ok_b) | np.isnan(out[:, 0, 0])
     out[none], lens_out[none] = np.nan, np.nan
     return out, lens_out
+
+
+def runs(mask):
+    """Contiguous True sections as [(from, to)] (inclusive)."""
+    return [(a, b - 1) for a, b in segments(mask, 1)]

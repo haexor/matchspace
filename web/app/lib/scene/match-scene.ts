@@ -9,6 +9,7 @@ import { LEVELS } from './quality'
 import type { Quality } from './quality'
 import type { CameraMode, LookMode, MatchQuery } from '~/lib/query'
 import { createBallTrail } from './ball-trail'
+import type { CameraPath } from './camera-path'
 import { createContactShadows } from './contact-shadows'
 import type { FidelityScene } from './fidelity-hook'
 import { createLighting } from './lighting'
@@ -36,6 +37,8 @@ export interface MatchSceneOptions {
   /** The cloth of the kit (feature 025): whether it starts on and what to do when its engine cannot be loaded; null or missing: the kit
    *  stays bound (the level does not offer it, or the fidelity report, whose frames must not depend on the frames before). */
   cloth?: { on: boolean, onFailed: (cause: unknown) => void } | null
+  /** The broadcast camera of the scene (camera-path.ts); null or missing: the `broadcast` mode is not offered and falls back to `free`. */
+  cameraPath?: CameraPath | null
 }
 
 export interface MatchSceneCallbacks {
@@ -124,6 +127,7 @@ export function createMatchScene(stage: Stage, track: Track, options: MatchScene
   const avatars = new Map<number, Avatar>()
   void options.avatars.then((loaded) => { factory = loaded })
   const fidelity = options.fidelity ?? null
+  const cameraPath = options.cameraPath ?? null
   const cloth = options.cloth && !fidelity ? createClothDriver({ ...options.cloth, limit: CLOTH_PLAYERS }) : null
   const trial = { dx: 0, dy: 0, hidden: false } // fidelity: shift of every player (pitch metres), players and ball hidden
   const ahead = new THREE.Vector3()
@@ -149,14 +153,20 @@ export function createMatchScene(stage: Stage, track: Track, options: MatchScene
     rig.selectionChanged()
     emit()
   }
-  function setMode(mode: CameraMode): void {
+  function setMode(wanted: CameraMode): void {
+    const mode = wanted === 'broadcast' && !cameraPath ? 'free' : wanted
+    if (state.mode === 'broadcast' && mode !== 'broadcast') {
+      // the orbit goes on around the point the broadcast camera looked at, instead of jumping back to its old target
+      camera.getWorldDirection(ahead)
+      controls.target.copy(camera.position).addScaledVector(ahead, ahead.y < -1e-3 ? -camera.position.y / ahead.y : 60)
+    }
     state.mode = mode
-    if (mode !== 'free' && state.selected < 0) {
+    if ((mode === 'follow' || mode === 'fp') && state.selected < 0) {
       select(actors.list.findIndex((a, i) => a.kind === 'player' && track.sample(i, t, tmp)))
     }
-    controls.enabled = mode !== 'fp'
+    controls.enabled = mode === 'free' || mode === 'follow'
     rig.modeChanged()
-    camera.fov = CAMERA_FOV[mode]
+    camera.fov = CAMERA_FOV[mode] ?? camera.fov
     camera.updateProjectionMatrix()
     emit()
   }
@@ -262,8 +272,12 @@ export function createMatchScene(stage: Stage, track: Track, options: MatchScene
     marker.visible = !!target && state.mode !== 'fp' && q.labels
     if (target) marker.position.set(target.x, 0.03, target.z)
 
-    if (fidelity) {
-      // the camera is the report's; the shadow is fitted around where its view meets the ground
+    if (state.mode === 'broadcast' && cameraPath && !fidelity) {
+      cameraPath.apply(camera, t, camera.aspect)
+      camera.updateProjectionMatrix()
+    }
+    if (fidelity || state.mode === 'broadcast') {
+      // the camera is the report's or the broadcast's; the shadow is fitted around where its view meets the ground
       camera.getWorldDirection(ahead)
       const s = ahead.y < -1e-3 ? -camera.position.y / ahead.y : 60
       tmp.copy(camera.position).addScaledVector(ahead, s)
