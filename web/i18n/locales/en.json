@@ -51,7 +51,7 @@
       "line": "Frame time {ms} ms · {gpu}",
       "waiting": "Frame time: measuring … · {gpu}"
     },
-    "help": "Click a player to select · Space: play/pause · ←/→: 5 s · ,/.: single frame · First person: drag to look around",
+    "help": "W A S D or drag: move over the pitch (Shift: faster) · wheel or two fingers: zoom · right mouse button or turning two fingers: rotate · two fingers up/down: tilt · click a player: follow · Space: play/pause · ←/→: 5 s · ,/.: single frame",
     "reference": {
       "tag": "Original (Veo video, local only)",
       "toggle": "Original",

@@ -20,6 +20,10 @@ Pages: `/` (match viewer), `/player` (single player), `/squad` (every figure of 
 opens it on `/player`), `/play` (play preview), `/compare` (a player's motion with the previous one as a ghost), `/fidelity`
 (report of `tools/fidelity_report.py`), `/review` (review tool, only behind `tools/review_server.py`).
 
+Moving in `/`: W A S D (Shift: faster) or dragging moves over the pitch, the wheel zooms towards the pointer, the right mouse
+button turns and tilts. On a touch screen one finger moves, two fingers zoom, turn and tilt (both up or down). A click on a player
+follows them; moving away goes back to the free camera.
+
 URL parameters of `/`: `?match=game1` (folder under `web/data/`), `&t=600` (start time in
 seconds), `&mode=free|follow|fp`, `&player=own-9`, `&look=body|sticks|simple` (body model,
 stick skeleton or simple figure), `&zoom=0.5` (camera distance when following), `&orbit=90` and
