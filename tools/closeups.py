@@ -288,7 +288,7 @@ def observe(readers, image, frame):
         obs = {"frame": frame, "box": [round(float(v), 1) for v in box], "side": side, "lab": shirt_lab(image, kp),
                "numbers": [], "names": [], "face": None, "back": None}
         if side == "back" and (bb := back_box(kp, image.shape)) is not None:
-            back = image[bb[1]:bb[3], bb[0]:bb[2]]
+            back = image[bb[1]:bb[3], bb[0]:bb[2]].copy()   # a view would keep the whole frame in memory until the video is done
             name_box, number_box = text_parts(back)
             if name_box is not None:
                 text, conf = readers.text(padded(back, name_box, 0.3))
@@ -309,7 +309,7 @@ def observe(readers, image, frame):
                     frontal = frontal_score(points)
                     obs["face"] = {"box": [round(float(v), 1) for v in (x0, y0, x1, y1)], "frontal": round(frontal, 3),
                                    "widthPx": round(width, 1), "score": frontal * min(width / 200, 1.0),
-                                   "image": image[hb[1]:hb[3], hb[0]:hb[2]]}
+                                   "image": image[hb[1]:hb[3], hb[0]:hb[2]].copy()}
         seen.append(obs)
     return seen
 

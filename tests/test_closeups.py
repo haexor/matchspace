@@ -206,6 +206,38 @@ class CarryOverTest(unittest.TestCase):
         self.assertEqual(([i["id"] for i in items], [x["player"] for x in links]), (["a", "b"], ["own-9"]))
 
 
+class FrameMemoryTest(unittest.TestCase):
+    """The observations of a whole video stay in memory: their crops must not hold on to the frames."""
+
+    class Readers:
+        def __init__(self, person, points):
+            self.person, self.points = person, points
+
+        def persons(self, image):
+            return np.float32([[0, 0, 640, 700]]), self.person[None]
+
+        def text(self, bgr):
+            return "", 0.0
+
+        def number(self, back, box):
+            return None, 0.0
+
+        def face(self, image, box):
+            return self.points
+
+    def test_the_back_crop_is_a_copy(self):
+        frame = np.zeros((720, 1280, 3), np.uint8)
+        obs, = C.observe(self.Readers(keypoints((200, 200), (400, 200)), None), frame, 0)
+        self.assertFalse(np.shares_memory(obs["back"]["image"], frame))
+
+    def test_the_face_crop_is_a_copy(self):
+        frame = np.zeros((720, 1280, 3), np.uint8)
+        person = keypoints((420, 400), (180, 400), face={0: (300, 200), 1: (330, 170), 2: (270, 170), 3: (370, 190), 4: (230, 190)})
+        points = np.random.default_rng(0).uniform((200, 100), (400, 300), (468, 2)).astype(np.float32)
+        obs, = C.observe(self.Readers(person, points), frame, 0)
+        self.assertFalse(np.shares_memory(obs["face"]["image"], frame))
+
+
 class ShotChoiceTest(unittest.TestCase):
     def test_only_close_ups_and_replays(self):
         shots = [{"kind": "main"}, {"kind": "closeup"}, {"kind": "replay"}, {"kind": "other"}]
