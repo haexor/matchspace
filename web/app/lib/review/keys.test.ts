@@ -18,11 +18,17 @@ describe('keepsKey', () => {
     expect(keepsKey(focused('input'), 'Enter')).toBe(false)
   })
 
-  it('takes the other shortcuts on a button, but not in fields, selects and switches', () => {
+  it('takes the other shortcuts on a button, but not in fields and selects', () => {
     expect(keepsKey(focused('button'), 'v')).toBe(false)
     expect(keepsKey(focused('input'), 'v')).toBe(true)
-    // a switch is a button too: Space and Enter are its own
-    expect(keepsKey(focused('[role=switch]', 'button'), ' ')).toBe(true)
     expect(keepsKey(focused('[role=combobox]'), 'ArrowLeft')).toBe(true)
+  })
+
+  it('leaves only Space and Enter to a switch: after a click on one the shortcuts still work', () => {
+    const onSwitch = focused('[role=switch]', 'button')
+    expect(keepsKey(onSwitch, ' ')).toBe(true)
+    expect(keepsKey(onSwitch, 'Enter')).toBe(true)
+    expect(keepsKey(onSwitch, 'v')).toBe(false)
+    expect(keepsKey(onSwitch, 'ArrowRight')).toBe(false)
   })
 })
