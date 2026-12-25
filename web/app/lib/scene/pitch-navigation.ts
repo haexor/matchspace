@@ -1,5 +1,5 @@
-// Moving over the pitch as over a map: W A S D, dragging with the left button or one finger, zooming towards the pointer,
-// and two fingers to zoom, turn and tilt. Turning with the right button stays with the OrbitControls the page passes in.
+// Moving over the pitch as over a map: W A S D, dragging with the right button or one finger, zooming towards the pointer,
+// turning and tilting with the left button, and two fingers to zoom, turn and tilt.
 import * as THREE from 'three'
 import type { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import type { CameraMode } from '~/lib/query'
@@ -106,11 +106,13 @@ interface Pointer {
   /** Now, and as of the last frame (pixels in the window). */
   at: THREE.Vector2
   before: THREE.Vector2
+  /** A mouse drag that turns the view instead of moving it. */
+  turns: boolean
 }
 
 export function createPitchNavigation(camera: THREE.PerspectiveCamera, controls: OrbitControls, canvas: HTMLElement, options: NavigationOptions) {
-  // the right and middle buttons turn; everything else is handled here
-  controls.mouseButtons = { LEFT: null, MIDDLE: THREE.MOUSE.ROTATE, RIGHT: THREE.MOUSE.ROTATE }
+  // all input is handled here; the controls only turn, tilt and keep their limits
+  controls.mouseButtons = { LEFT: null, MIDDLE: null, RIGHT: null }
   controls.touches = { ONE: null, TWO: null }
   controls.enableZoom = false
 
@@ -133,14 +135,10 @@ export function createPitchNavigation(camera: THREE.PerspectiveCamera, controls:
   const toFree = () => { if (options.mode() !== 'free') options.release() }
 
   const onDown = (e: PointerEvent) => {
-    if (e.pointerType !== 'touch' && e.button !== 0) {
-      if (options.mode() === 'broadcast') options.release() // the OrbitControls take the same press from here
-      return
-    }
     // a capture that fails (the pointer is already gone) only loses the drag outside the canvas
     try { canvas.setPointerCapture(e.pointerId) } catch { /* see above */ }
     const at = new THREE.Vector2(e.clientX, e.clientY)
-    pointers.set(e.pointerId, { at, before: at.clone() })
+    pointers.set(e.pointerId, { at, before: at.clone(), turns: e.pointerType !== 'touch' && e.button !== 2 })
     dragging = false
   }
   const onMove = (e: PointerEvent) => { pointers.get(e.pointerId)?.at.set(e.clientX, e.clientY) }
@@ -158,6 +156,7 @@ export function createPitchNavigation(camera: THREE.PerspectiveCamera, controls:
     const pixels = e.deltaY * (e.deltaMode === WheelEvent.DOM_DELTA_LINE ? WHEEL_LINE_PIXELS : 1)
     zoom(new THREE.Vector2(e.clientX, e.clientY), Math.exp(pixels * (e.ctrlKey && Math.abs(pixels) < 50 ? PINCH_WHEEL_SPEED : WHEEL_SPEED)))
   }
+  const onContextMenu = (e: Event) => e.preventDefault() // the right button moves
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.ctrlKey || e.metaKey || e.altKey || !WALK_KEYS.has(e.code) || ignoresKeys(e.target, e.code)) return
     keys.add(e.code)
@@ -186,7 +185,13 @@ export function createPitchNavigation(camera: THREE.PerspectiveCamera, controls:
       if (!dragging && first.at.distanceTo(first.before) <= DRAG_START) return
       if (!dragging) {
         dragging = true
-        toFree()
+        // turning keeps following the player, moving does not
+        if (!first.turns || options.mode() !== 'follow') toFree()
+      }
+      if (first.turns) {
+        const perPixel = (2 * Math.PI) / canvas.clientHeight
+        controls.rotateLeft((first.at.x - first.before.x) * perPixel)
+        controls.rotateUp((first.at.y - first.before.y) * perPixel)
       } else {
         ground(first.before, from).sub(ground(first.at, to))
         shift(view, from.x, from.z)
@@ -195,7 +200,8 @@ export function createPitchNavigation(camera: THREE.PerspectiveCamera, controls:
     first.before.copy(first.at)
   }
 
-  canvas.addEventListener('pointerdown', onDown, true) // before the OrbitControls
+  canvas.addEventListener('pointerdown', onDown)
+  canvas.addEventListener('contextmenu', onContextMenu)
   window.addEventListener('pointermove', onMove)
   window.addEventListener('pointerup', onUp)
   window.addEventListener('pointercancel', onUp)
@@ -215,7 +221,8 @@ export function createPitchNavigation(camera: THREE.PerspectiveCamera, controls:
       if (options.mode() === 'free') keepInside(view, options.bounds)
     },
     dispose(): void {
-      canvas.removeEventListener('pointerdown', onDown, true)
+      canvas.removeEventListener('pointerdown', onDown)
+      canvas.removeEventListener('contextmenu', onContextMenu)
       window.removeEventListener('pointermove', onMove)
       window.removeEventListener('pointerup', onUp)
       window.removeEventListener('pointercancel', onUp)

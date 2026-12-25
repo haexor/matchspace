@@ -51,7 +51,7 @@
       "line": "Bildzeit {ms} ms · {gpu}",
       "waiting": "Bildzeit: wird gemessen … · {gpu}"
     },
-    "help": "W A S D oder ziehen: über das Feld bewegen (Umschalt: schneller) · Mausrad oder zwei Finger: Zoom · rechte Maustaste oder zwei Finger drehen: Blickrichtung · zwei Finger hoch/runter: neigen · Spieler anklicken: folgen · Leertaste: Start/Stopp · ←/→: 5 s · ,/.: Einzelbild",
+    "help": "W A S D oder rechte Maustaste/ein Finger: über das Feld bewegen (Umschalt: schneller) · Mausrad oder zwei Finger: Zoom · linke Maustaste oder zwei Finger drehen: Blickrichtung · zwei Finger hoch/runter: neigen · Spieler anklicken: folgen · Leertaste: Start/Stopp · ←/→: 5 s · ,/.: Einzelbild",
     "reference": {
       "tag": "Original (Veo-Video, nur lokal)",
       "toggle": "Original",
