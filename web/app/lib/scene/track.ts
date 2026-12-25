@@ -209,6 +209,9 @@ export async function loadTrack(base: string, fetchFn: Fetcher, options: TrackOp
 
   const clamp = (f: number) => Math.min(frames - 1, Math.max(0, f))
 
+  /** Height as stored; players of the own tracking carry the missing marker there (or its clamped neighbour): they are on the ground. */
+  const height = (i: number) => (data[i]! <= missing + 1 ? 0 : data[i]!)
+
   function sample(entity: number, t: number, out: Point): boolean {
     const f0 = clamp(Math.floor(t))
     const f1 = Math.min(frames - 1, f0 + 1)
@@ -218,7 +221,7 @@ export async function loadTrack(base: string, fetchFn: Fetcher, options: TrackOp
     const a = data[i1] === missing ? 0 : t - f0
     const x = data[i0] + (data[i1] - data[i0]) * a
     const y = data[i0 + 1] + (data[i1 + 1] - data[i0 + 1]) * a
-    const z = data[i0 + 2] + (data[i1 + 2] - data[i0 + 2]) * a
+    const z = height(i0 + 2) + (height(i1 + 2) - height(i0 + 2)) * a
     out.set(x * scale, z * scale, -y * scale) // pitch: x length, y width, z up
     return true
   }
