@@ -44,17 +44,19 @@ describe('ignoresKeys', () => {
   const inside = (matches: boolean) => ({ closest: () => (matches ? {} : null) }) as unknown as EventTarget
 
   it('ignores key presses that start in controls with keys of their own', () => {
-    expect(ignoresKeys(inside(true))).toBe(true)
+    expect(ignoresKeys(inside(true), 'KeyW')).toBe(true)
   })
 
-  it('counts a switch as such a control (Space turns it)', () => {
+  it('leaves only Space to a switch: after a click on one the figure still runs', () => {
     const element = { closest: (selector: string) => (selector.split(', ').includes('[role=switch]') ? {} : null) } as unknown as EventTarget
-    expect(ignoresKeys(element)).toBe(true)
+    expect(ignoresKeys(element, 'Space')).toBe(true)
+    expect(ignoresKeys(element, 'KeyW')).toBe(false)
+    expect(ignoresKeys(element, 'ShiftLeft')).toBe(false)
   })
 
   it('handles the page, the canvas and nothing', () => {
-    expect(ignoresKeys(inside(false))).toBe(false)
-    expect(ignoresKeys(null)).toBe(false)
-    expect(ignoresKeys({} as EventTarget)).toBe(false) // window has no closest
+    expect(ignoresKeys(inside(false), 'Space')).toBe(false)
+    expect(ignoresKeys(null, 'Space')).toBe(false)
+    expect(ignoresKeys({} as EventTarget, 'Space')).toBe(false) // window has no closest
   })
 })
