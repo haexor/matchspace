@@ -106,12 +106,12 @@ def shots_from_cuts(cuts, n):
 
 
 def classify(shot, green, persons_px, persons_n, fps):
-    """Kind of one shot from its median pitch green, median person height and person count (None: not measured)."""
+    """Kind of one shot from its median pitch green, median person height (None: nobody measured) and person count (None: not counted)."""
     if shot.get("transition") or shot["end"] - shot["start"] < round(0.6 * fps):
         return "transition"
     if green < 0.15:
         return "other"
-    if persons_px is not None and (persons_px > MAIN_PERSON_PX or persons_n < MAIN_PERSONS):
+    if persons_n is not None and (persons_n < MAIN_PERSONS or persons_px > MAIN_PERSON_PX):
         return "closeup"
     return "main" if green >= MAIN_GREEN else "closeup"
 
@@ -125,7 +125,7 @@ def mark_replays(shots):
 
 
 def person_sizes(video, shots):
-    """Median person height and count on three frames per shot, stands at the top left out."""
+    """Median person height and count on three frames per shot, stands at the top left out; count None: no frame was readable."""
     from ultralytics import YOLO
     model = YOLO("models/yolo11m.pt")
     cap = video_io.open_video(video)
@@ -141,7 +141,7 @@ def person_sizes(video, shots):
             boxes = boxes[boxes[:, 1] > 0.08 * image.shape[0]]
             heights += list(boxes[:, 3] - boxes[:, 1])
             counts.append(len(boxes))
-        out.append((float(np.median(heights)) if heights else None, int(np.median(counts)) if counts else 0))
+        out.append((float(np.median(heights)) if heights else None, int(np.median(counts)) if counts else None))
     cap.release()
     return out
 
@@ -174,12 +174,12 @@ def main(video, out, sheet=None, persons=True):
     hists, greys, greens, fps, size = read_features(video)
     n = len(hists)
     shots = shots_from_cuts(find_cuts(hists, greys), n)
-    sizes = person_sizes(video, shots) if persons else [(None, 0)] * len(shots)
+    sizes = person_sizes(video, shots) if persons else [(None, None)] * len(shots)
     for s, (px, count) in zip(shots, sizes):
         s["green"] = round(float(np.median(greens[s["start"]:s["end"]])), 3)
         s["personPx"] = None if px is None else round(px, 1)
         s["persons"] = count
-        s["kind"] = classify(s, s["green"], px, count, fps) if persons else classify(s, s["green"], None, count, fps)
+        s["kind"] = classify(s, s["green"], px, count, fps)
         s["startS"], s["endS"] = round(s["start"] / fps, 3), round(s["end"] / fps, 3)
         s.pop("transition")
     shots = mark_replays(shots)

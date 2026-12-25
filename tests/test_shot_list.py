@@ -100,6 +100,12 @@ class Kinds(unittest.TestCase):
     def test_large_persons_are_a_closeup(self):
         self.assertEqual(sl.classify(self.shot(), 0.6, 300.0, 2, 25.0), "closeup")
 
+    def test_a_picture_without_any_person_is_not_the_main_camera(self):
+        self.assertEqual(sl.classify(self.shot(), 0.7, None, 0, 25.0), "closeup")
+
+    def test_without_the_person_detector_the_colour_decides(self):
+        self.assertEqual(sl.classify(self.shot(), 0.7, None, None, 25.0), "main")
+
     def test_no_pitch_is_other(self):
         self.assertEqual(sl.classify(self.shot(), 0.05, None, 0, 25.0), "other")
 
