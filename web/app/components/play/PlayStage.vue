@@ -66,7 +66,7 @@ async function build(stage: Stage): Promise<FrameCallback> {
 
   const keys = new Set<string>()
   const onKeyDown = (e: KeyboardEvent) => {
-    if (ignoresKeys(e.target)) return
+    if (ignoresKeys(e.target, e.code)) return
     keys.add(e.code)
     if (e.code === 'Space') e.preventDefault()
   }
