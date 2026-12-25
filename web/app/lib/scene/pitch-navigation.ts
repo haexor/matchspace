@@ -50,7 +50,9 @@ export function groundPoint(camera: THREE.PerspectiveCamera, ndc: THREE.Vector2,
 /** Scales the distance to `anchor`, which keeps its place in the picture; `scale` below 1 comes closer. Distances stay within `limits`. */
 export function zoomAbout(view: View, anchor: THREE.Vector3, scale: number, limits: { min: number, max: number }): void {
   const distance = view.position.distanceTo(view.target)
-  const lowest = LOWEST_CAMERA / Math.max(LOWEST_CAMERA, view.position.y - anchor.y)
+  // towards an anchor near the ground the camera stops above it; at a higher anchor (a player) it cannot get too low
+  const above = view.position.y - anchor.y
+  const lowest = anchor.y < LOWEST_CAMERA && above > 0 ? Math.min(1, (LOWEST_CAMERA - anchor.y) / above) : 0
   const k = Math.max(lowest, Math.min(limits.max / distance, Math.max(limits.min / distance, scale)))
   view.position.sub(anchor).multiplyScalar(k).add(anchor)
   view.target.sub(anchor).multiplyScalar(k).add(anchor)
@@ -149,6 +151,10 @@ export function createPitchNavigation(camera: THREE.PerspectiveCamera, controls:
     pointers.delete(e.pointerId)
     dragging = false
   }
+  const onCancel = (e: PointerEvent) => { // its position may be 0, 0: not a movement
+    pointers.delete(e.pointerId)
+    dragging = false
+  }
   const onWheel = (e: WheelEvent) => {
     e.preventDefault()
     if (options.mode() === 'fp') return
@@ -166,7 +172,11 @@ export function createPitchNavigation(camera: THREE.PerspectiveCamera, controls:
 
   function applyPointers(): void {
     const [first, second] = [...pointers.values()]
-    if (!first || options.mode() === 'fp') return // through the eyes of a player a drag looks around (match-scene.ts)
+    if (!first) return
+    if (options.mode() === 'fp') { // through the eyes of a player a drag looks around (match-scene.ts)
+      for (const pointer of pointers.values()) pointer.before.copy(pointer.at)
+      return
+    }
     if (second) {
       if (options.mode() === 'broadcast') options.release()
       const { scale, turn, tilt } = pinch([first.before, second.before], [first.at, second.at])
@@ -204,7 +214,7 @@ export function createPitchNavigation(camera: THREE.PerspectiveCamera, controls:
   canvas.addEventListener('contextmenu', onContextMenu)
   window.addEventListener('pointermove', onMove)
   window.addEventListener('pointerup', onUp)
-  window.addEventListener('pointercancel', onUp)
+  window.addEventListener('pointercancel', onCancel)
   canvas.addEventListener('wheel', onWheel, { passive: false })
   window.addEventListener('keydown', onKeyDown)
   window.addEventListener('keyup', onKeyUp)
@@ -225,7 +235,7 @@ export function createPitchNavigation(camera: THREE.PerspectiveCamera, controls:
       canvas.removeEventListener('contextmenu', onContextMenu)
       window.removeEventListener('pointermove', onMove)
       window.removeEventListener('pointerup', onUp)
-      window.removeEventListener('pointercancel', onUp)
+      window.removeEventListener('pointercancel', onCancel)
       canvas.removeEventListener('wheel', onWheel)
       window.removeEventListener('keydown', onKeyDown)
       window.removeEventListener('keyup', onKeyUp)

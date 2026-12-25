@@ -55,6 +55,12 @@ describe('zoomAbout', () => {
     zoomAbout(low.view, new THREE.Vector3(0, 0, -10), 0.01, LIMITS)
     expect(low.view.position.y).toBeGreaterThan(0.3)
   })
+
+  it('comes closer to a player also from a level camera', () => {
+    const { view } = looking([0, 1, 12], [0, 1, 0])
+    zoomAbout(view, new THREE.Vector3(0, 1, 0), 0.5, LIMITS)
+    expect(view.position.toArray()).toEqual([0, 1, 6])
+  })
 })
 
 describe('walk', () => {
