@@ -33,6 +33,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
 import atomic_write  # noqa: E402
+from scene_util import box_iou  # noqa: E402
 import video_io  # noqa: E402
 
 REPO = Path(__file__).resolve().parent.parent
@@ -119,13 +120,6 @@ def sharpness(image):
     h, w = image.shape[:2]
     grey = cv2.cvtColor(cv2.resize(image, (max(int(w * 200 / h), 1), 200), interpolation=cv2.INTER_AREA), cv2.COLOR_BGR2GRAY)
     return float(cv2.Laplacian(grey, cv2.CV_64F).var())
-
-
-def iou(a, b):
-    x0, y0, x1, y1 = max(a[0], b[0]), max(a[1], b[1]), min(a[2], b[2]), min(a[3], b[3])
-    inter = max(x1 - x0, 0) * max(y1 - y0, 0)
-    union = (a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - inter
-    return inter / union if union > 0 else 0.0
 
 
 # ---------------------------------------------------------------- print on the back
@@ -324,7 +318,7 @@ def link(observations):
             obs["step"] = step
             best, best_iou = None, LINK_IOU
             for i, t in enumerate(open_tracks):
-                if i not in taken and (v := iou(t[-1]["box"], obs["box"])) >= best_iou:
+                if i not in taken and (v := box_iou(t[-1]["box"], obs["box"])) >= best_iou:
                     best, best_iou = i, v
             if best is None:
                 tracks.append([obs])

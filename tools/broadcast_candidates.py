@@ -26,6 +26,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).parent))
 import atomic_write  # noqa: E402
 from scene_overlay import load_scene  # noqa: E402
+from scene_util import box_iou  # noqa: E402
 import video_io  # noqa: E402
 
 VIEWS = ("back", "front", "left", "right")
@@ -82,19 +83,12 @@ def overlap(box, others):
     return best
 
 
-def iou(a, b):
-    ix = max(0.0, min(a[2], b[2]) - max(a[0], b[0]))
-    iy = max(0.0, min(a[3], b[3]) - max(a[1], b[1]))
-    union = (a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - ix * iy
-    return ix * iy / union if union > 0 else 0.0
-
-
 def others_of(box, people):
     """(the detected people of the frame except the one that is this player, his own box or None)."""
     if not people:
         return [], None
-    own = max(range(len(people)), key=lambda i: iou(box, people[i]))
-    if iou(box, people[own]) < 0.3:
+    own = max(range(len(people)), key=lambda i: box_iou(box, people[i]))
+    if box_iou(box, people[own]) < 0.3:
         return list(people), None
     return [b for i, b in enumerate(people) if i != own], people[own]
 
