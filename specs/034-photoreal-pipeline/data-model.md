@@ -15,6 +15,10 @@ All files lie in the output folder of a scene, `data/work/figures/<scene>/`, whi
 | `photos/<player>/` | folder or link with `front.png` and `back.png` | `who.py` |
 | `<player>/learned.npz` | learned movement at 25 per second: `root`, `body` (rotation vectors of SMPL-X in pitch axes), `betas`, `readings`. Only `readings` for a player hardly seen | `learned_motion.py` |
 | `<player>/motion_seen.npz` | movement solved from what was seen: `root`, `body`, `hip`, `hip0`, `scale`, `joints`, `sole`, `low`, `error`, `seen`, `qual`, `blind` | `solve_motion.py` |
+| `<player>/fill.npz` | `root`, `body`, `hip` with the unseen stretches filled, `use` where | `fill_motion.py` |
+| `<player>/motion.npz` | the finished movement, fields as `motion_seen.npz` | `solve_motion.py --filled` |
+| `spacing.npz` | per player how far to move them on the ground (m) | `spacing.py` |
+| `check.json` | per player the numbers a viewer would notice, `over` names the limits that are passed | `check.py` |
 | `new/` | best crops of players without pictures, `index.json` and `teams.json` for `tools/photo_ai.py` | `who.py` |
 
 Later stories add their files here. Rules: a missing value is NaN, except in `scene/`, whose integer files use the markers named in its `meta.json`. Lengths in space are metres, the pitch centre is the origin, z points up.
