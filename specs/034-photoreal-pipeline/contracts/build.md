@@ -12,7 +12,7 @@ The scene file is JSON. Paths are relative to the folder the command runs in, no
 | `camera` | yes | calibration of the panorama (`tools/veo_camera.py`) |
 | `video` | yes | recording of the scene |
 | `detections` | yes | detections of the clip. The files of the ball search and the number reader lie beside it |
-| `teams` | yes | kit descriptions of both teams (`tools/team_detect.py`) |
+| `teams` | yes | kit descriptions of both teams (`tools/team_detect.py`); by hand also `own-gk`, `opponent-gk` and `referee`, without which goalkeepers and referees get no new pictures |
 | `match` | yes | name of the match. Scenes with the same name show the same players |
 
 Keys of later stories are added with them. An unknown or missing key is an error that names the key.

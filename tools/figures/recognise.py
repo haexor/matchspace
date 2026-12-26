@@ -22,6 +22,7 @@ MIN_READINGS = 4          # frames a part must be measured in
 MIN_WEIGHT = 1.5          # of all parts together: below it two players cannot be compared
 UNKNOWN = 2.0             # distance of two players who cannot be compared
 SAME_NUMBER = 0.2         # factor on the distance of two players with the same number
+CLEAR = 0.5               # share of the readings one number needs to count as the same number
 NEW = 1.0                 # cost of staying new
 MARGIN = 0.3              # a sure pair is at least this much better than every assignment without it
 EXCLUDED = 9.0            # distance of a pair that is ruled out
@@ -55,7 +56,7 @@ def compare_numbers(a: dict, b: dict) -> int:
     amount, top = read.sum(axis=1), read.argmax(axis=1)
     if amount.min() < 1.2:
         return 0
-    if top[0] == top[1] and amount.min() >= 2:
+    if top[0] == top[1] and amount.min() >= 2 and (read.max(axis=1) / amount).min() > CLEAR:
         return -1
     alike = read[0] @ read[1] / np.linalg.norm(read[0]) / np.linalg.norm(read[1])
     half_hidden = str(top[0]) in str(top[1]) or str(top[1]) in str(top[0])      # a half-hidden 15 reads as 1 or 5
@@ -156,12 +157,16 @@ def settle(new: Sequence[str], known: Sequence[str], costs: np.ndarray, details:
     return result
 
 
-def recognise(new: Traits, scenes: Mapping[str, Traits], people: Sequence[Sequence[str]]) -> dict[str, Match]:
-    """Players of a new scene against the people of earlier ones (group): looks averaged over the scenes, readings of the number added up."""
+def recognise(new: Traits, scenes: Mapping[str, Traits], people: Sequence[Sequence[str]], confirmed: Mapping[str, str] | None = None) -> dict[str, Match]:
+    """Players of a new scene against the people of earlier ones (group): looks averaged over the scenes, readings of the number added up.
+    confirmed: {player: first name of the person a human named}; neither of the two is offered to anybody else."""
+    confirmed = confirmed or {}
     light = {scene: light_between(new, traits) for scene, traits in scenes.items()}
     names, known = list(new), [members[0] for members in people]
     costs, details = np.full((len(names), len(known)), EXCLUDED), {}
     for j, members in enumerate(people):
+        if members[0] in confirmed.values():
+            continue
         seen = [(scene, scenes[scene][player]) for scene, player in (name.split("/", 1) for name in members)]
         numbers: dict[str, float] = {}
         for _, traits in seen:
@@ -169,7 +174,7 @@ def recognise(new: Traits, scenes: Mapping[str, Traits], people: Sequence[Sequen
                 numbers[number] = numbers.get(number, 0) + value
         person = {"numbers": numbers, "number": next((t["number"] for _, t in seen if t["number"]), None)}
         for i, name in enumerate(names):
-            if not all(comparable(new[name], t) for _, t in seen):
+            if name in confirmed or not all(comparable(new[name], t) for _, t in seen):
                 continue
             same_referee = only_referee(new, new[name]) and all(only_referee(scenes[scene], t) for scene, t in seen)
             numbers_say = -1 if same_referee else compare_numbers(new[name], person)

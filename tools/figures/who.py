@@ -4,7 +4,8 @@
     .venv/bin/python tools/figures/who.py SCENE.json          (after traits.py)
 
 photos/PLAYER links to a folder with front.png and back.png. Links that exist stay (set by hand or by an earlier run). new/ holds what tools/photo_ai.py needs for the
-players without pictures: PLAYER/VIEW.png, index.json, teams.json and overview.png to look at. This step never orders pictures, it prints the command.
+players without pictures: PLAYER/VIEW.png, index.json, teams.json and overview.png to look at. This step never orders pictures, it prints the command. Goalkeepers and
+referees wear a kit of their own: they are laid out only when the file of the teams describes it (TEAM-gk, referee).
 who.json says per player what was found. Pairs a person confirmed lie in data/work/figures/people/MATCH.json as lists of "scene/player" and come first.
 Tests: tests/test_figures_who.py.
 """
@@ -41,7 +42,7 @@ class Match:
 
     def links(self) -> list[tuple[str, str]]:
         by_step = [(f"{scene}/{player}", known) for scene, players in self.found.items() for player, entry in players.items() for known in entry["known"]]
-        return by_step + [(a, b) for people in self.confirmed for a in people for b in people if a < b]
+        return [(a, b) for people in self.confirmed for a in people for b in people if a < b] + by_step      # what a person said comes first
 
     def of(self, name: str) -> dict:
         """The traits of "scene/player"."""
@@ -124,15 +125,24 @@ def picture_name(player: str, new: dict[str, dict], numbers: dict[str, int | Non
     return player if name != player and (name in new or twice) else name
 
 
+def picture_folders(names: list[str]) -> set[Path]:
+    """Where the pictures of these "scene/player" really lie."""
+    return {(scene_file.OUTPUT / scene / "photos" / player).resolve() for scene, player in (name.split("/", 1) for name in names)}
+
+
 def known_pictures(names: list[str]) -> Path | None:
     """The picture folder of a person from other scenes, one whose name holds the shirt number first."""
-    folders = {(scene_file.OUTPUT / scene / "photos" / player).resolve() for scene, player in (name.split("/", 1) for name in names)}
 
     def without_number(folder: Path) -> bool:
         last = folder.name.split("-")[-1]
         return not (last.isdigit() and len(last) < 3)
 
-    return min((f for f in folders if has_pictures(f)), key=lambda f: (without_number(f), str(f)), default=None)
+    return min((f for f in picture_folders(names) if has_pictures(f)), key=lambda f: (without_number(f), str(f)), default=None)
+
+
+def kit_key(traits: dict) -> str:
+    """Key of the player's kit in the file of the teams (tools/photo_ai.py knows the same names)."""
+    return f"{traits['team']}-gk" if traits["keeper"] else str(traits["team"])
 
 
 def link(target: Path, folder: Path) -> None:
@@ -141,11 +151,21 @@ def link(target: Path, folder: Path) -> None:
     folder.symlink_to(target.resolve(), target_is_directory=True)
 
 
+def laid_out(folder: Path) -> dict[str, str]:
+    """{player: name of their folder} of the last lay_out."""
+    index = folder / "index.json"
+    return {entry["player"]: name for name, entry in json.loads(index.read_text()).items()} if index.exists() else {}
+
+
 def lay_out(config: scene_file.SceneFile, players: dict[str, str], new: dict[str, dict], who: dict[str, dict]) -> None:
     """Writes new/ for tools/photo_ai.py. players: {player: name of the folder}."""
     folder, index, crops = config.out / "new", {}, {}
     folder.mkdir(exist_ok=True)
     teams = json.loads(config.teams.read_text())
+    bare = {player: kit_key(new[player]) for player in players if kit_key(new[player]) not in teams}
+    if bare:
+        print(f"no kit in {config.teams} for {', '.join(f'{player} ({key})' for player, key in bare.items())}: describe it there to get pictures of them")
+    players = {player: name for player, name in players.items() if player not in bare}
     for player, name in players.items():
         crops[player] = best_views.best(config.player_dir(player))
         shutil.rmtree(folder / name, ignore_errors=True)
@@ -154,32 +174,39 @@ def lay_out(config: scene_file.SceneFile, players: dict[str, str], new: dict[str
             cv2.imwrite(str(folder / name / f"{view}.png"), crop.picture)
         team, wears, tights = new[player]["team"], who[player]["sleeves"], wears_tights(new[player])
         index[name] = {"player": player, "team": team, "views": {view: crop.note() for view, crop in crops[player].items()}}
-        if team in teams:
-            kit = f"{team}-{wears}" + "-tights" * tights
-            teams[kit] = {**teams[team], "extra": SLEEVES[wears] + TIGHTS * tights}
-            index[name]["kit"] = kit
+        kit = f"{kit_key(new[player])}-{wears}" + "-tights" * tights
+        teams[kit] = {**teams[kit_key(new[player])], "extra": SLEEVES[wears] + TIGHTS * tights}
+        index[name]["kit"] = kit
         if who[player]["number"]:
             index[name]["number"] = who[player]["number"]
-    cv2.imwrite(str(folder / "overview.png"), best_views.overview(crops))
+    if players:
+        cv2.imwrite(str(folder / "overview.png"), best_views.overview(crops))
     atomic_write.write_json(folder / "index.json", index, trailing_newline=True, indent=1)
     atomic_write.write_json(folder / "teams.json", teams, trailing_newline=True, indent=1, ensure_ascii=False)
-    print(f"{len(players)} without pictures: {', '.join(players)}\nlook at {folder / 'overview.png'}, then order (this costs money):\n"
-          f"  .venv/bin/python tools/photo_ai.py run {folder} {folder / 'teams.json'} --output {folder / 'ai'} --views back,front")
+    if not players:
+        return
+    print(f"{len(players)} without pictures: {', '.join(players)}\nlook at {folder / 'overview.png'}, then order (this costs money):")
+    from_the_side = [name for name, entry in index.items() if not {"front", "back"} & set(entry["views"])]      # front and back are drawn from the side view
+    for names, views in (([name for name in index if name not in from_the_side], "back,front"), (from_the_side, "back,front,left,right")):
+        if names:
+            print(f"  .venv/bin/python tools/photo_ai.py run {folder} {folder / 'teams.json'} --output {folder / 'ai'} --views {views} --players {' '.join(names)}")
 
 
 def identify(config: scene_file.SceneFile) -> dict[str, dict]:
     """{player: number, known (names in other scenes), perhaps, distance, lead, sleeves, sleeves_measured} without touching any picture."""
     new, match = json.loads((config.out / "traits.json").read_text()), earlier_scenes(config.match, config.name)
     people = recognise.group(match.traits, match.links())
-    found = recognise.recognise(new, match.traits, people) if people else {player: recognise.Match() for player in new}
-    groups = {members[0]: members for members in people}
+    groups, confirmed = {members[0]: members for members in people}, {}
+    for player in new:
+        friends = {name for group in match.confirmed if f"{config.name}/{player}" in group for name in group}
+        first = next((members[0] for members in people if friends & set(members)), None)
+        if first:
+            confirmed[player] = first
+    found = recognise.recognise(new, match.traits, people, confirmed) if people else {player: recognise.Match() for player in new}
     who = {}
     for player, result in found.items():
-        myself = f"{config.name}/{player}"
-        friends = {name for group in match.confirmed if myself in group for name in group}
-        confirmed = next((members for members in people if friends & set(members)), None)
-        members = confirmed or groups.get(result.best, [])
-        sure = bool(confirmed) or result.sure
+        members = groups.get(confirmed.get(player, result.best), [])
+        sure = player in confirmed or result.sure
         near = not sure and result.distance is not None and result.distance < recognise.NEW
         who[player] = {"number": read_number(new[player], [match.of(name) for name in members] if sure else []), "known": members if sure else [],
                        "perhaps": members if near else [], "distance": result.distance, "lead": result.lead}
@@ -195,19 +222,25 @@ def main(argv=None) -> int:
     new, who = json.loads((config.out / "traits.json").read_text()), identify(config)
     numbers, missing = {player: entry["number"] for player, entry in who.items()}, {}
     config.photos.mkdir(parents=True, exist_ok=True)
+    drawn, last = config.out / "new" / "ai", laid_out(config.out / "new")
     for player, entry in who.items():
-        name, folder, known = picture_name(player, new, numbers), config.photos / player, known_pictures(entry["known"])
-        ordered = config.out / "new" / "ai" / name
+        folder, known = config.photos / player, known_pictures(entry["known"])
         if has_pictures(folder):
-            entry["pictures"] = "present"
-        elif has_pictures(ordered):
-            link(ordered, folder)
+            shown = folder.resolve()
+            somebody_else = known and config.out.resolve() not in shown.parents and shown not in picture_folders(entry["known"])
+            entry["pictures"] = "present, of somebody else" if somebody_else else "present"
+        elif folder.is_dir() and not folder.is_symlink():
+            entry["pictures"] = "incomplete"          # put there by hand: not touched
+        elif player in last and has_pictures(drawn / last[player]):
+            link(drawn / last[player], folder)
             entry["pictures"] = "new"
         elif known:
             link(known, folder)
             entry["pictures"] = "taken over"
         else:
-            entry["pictures"], missing[player] = "missing", name
+            name = picture_name(player, new, numbers)
+            taken = (drawn / name).exists() and last.get(player) != name       # pictures of somebody who had this number in an earlier run
+            entry["pictures"], missing[player] = "missing", player if taken else name
         print(f"{player}: pictures {entry['pictures']}, number {entry['number']}, sleeves {entry['sleeves']}{'' if entry['sleeves_measured'] else ' (guessed)'}, "
               f"known as {', '.join(entry['known']) or '-'}, perhaps {', '.join(entry['perhaps']) or '-'}")
     atomic_write.write_json(config.out / "who.json", {"match": config.match, "players": who}, trailing_newline=True, indent=1)

@@ -26,6 +26,10 @@ class NumberTest(unittest.TestCase):
         self.assertEqual(rc.compare_numbers(player(numbers={"7": 0.5}), player(numbers={"9": 8})), 0)
         self.assertEqual(rc.compare_numbers(player(numbers={"0": 30}), player(numbers={"9": 8})), 0)      # nothing readable is no number
 
+    def test_readings_that_contradict_each_other_settle_nothing(self):
+        torn = {"0": 0.9, "7": 1.1, "9": 1.0, "4": 0.4}
+        self.assertEqual(rc.compare_numbers(player(numbers=torn), player(numbers=torn)), 0)
+
     def test_a_half_hidden_number_rules_nobody_out(self):
         self.assertEqual(rc.compare_numbers(player(numbers={"15": 8}), player(numbers={"5": 8})), 0)
 

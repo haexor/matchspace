@@ -76,9 +76,16 @@ class StepTest(unittest.TestCase):
         config.teams.write_text(json.dumps({"own": {"shirt": "red", "extra": ""}}))
         return config
 
-    def run_step(self):
+    @staticmethod
+    def rewrite(scene, name, **changes):
+        path = scene_file.OUTPUT / scene / "traits.json"
+        content = json.loads(path.read_text())
+        content[name] |= changes
+        path.write_text(json.dumps(content))
+
+    def run_step(self, view="back"):
         output = io.StringIO()
-        with (mock.patch.object(scene_file, "load", return_value=self.config), mock.patch.object(best_views, "best", return_value={"back": self.crop}),
+        with (mock.patch.object(scene_file, "load", return_value=self.config), mock.patch.object(best_views, "best", return_value={view: self.crop}),
               contextlib.redirect_stdout(output)):
             who.main(["second.json"])
         content = json.loads((self.config.out / "who.json").read_text())
@@ -99,9 +106,11 @@ class StepTest(unittest.TestCase):
     def test_ordered_pictures_are_linked_and_existing_links_stay(self):
         self.config.photos.mkdir()
         (self.config.photos / "a").symlink_to(self.pictures.resolve())
+        self.run_step()
         self.fill(self.config.out / "new/ai/own-8")
+        self.rewrite("second", "c", number=9)                      # the number was read differently since
         found, _ = self.run_step()
-        self.assertEqual((found["a"]["pictures"], found["c"]["pictures"]), ("present", "new"))
+        self.assertEqual((found["a"]["pictures"], found["c"]["pictures"]), ("present, of somebody else", "new"))
         self.assertEqual((self.config.photos / "a").resolve(), self.pictures.resolve())
 
     def test_a_confirmed_pair_comes_before_the_comparison(self):
@@ -109,6 +118,37 @@ class StepTest(unittest.TestCase):
         (who.PEOPLE / "home-1.json").write_text(json.dumps([["first/x", "second/c"]]))
         found, _ = self.run_step()
         self.assertEqual((found["c"]["known"], found["c"]["pictures"]), (["first/x"], "taken over"))
+        self.assertEqual(found["a"]["known"], [])                  # looks like x, but x is somebody else now
+
+    def test_what_a_person_said_comes_before_an_earlier_run(self):
+        match = who.Match(found={"second": {"a": {"known": ["first/x"]}}}, confirmed=[["first/y", "second/a"]])
+        self.assertEqual(match.links(), [("first/y", "second/a"), ("second/a", "first/x")])
+
+    def test_a_folder_put_there_by_hand_is_not_touched(self):
+        (self.config.photos / "a").mkdir(parents=True)
+        (self.config.photos / "a/front.png").write_text("mine")
+        found, _ = self.run_step()
+        self.assertEqual(found["a"]["pictures"], "incomplete")
+        self.assertEqual((self.config.photos / "a/front.png").read_text(), "mine")
+
+    def test_a_kit_nobody_described_is_named_and_not_ordered(self):
+        self.rewrite("second", "c", keeper=True)
+        _, output = self.run_step()
+        self.assertIn("c (own-gk)", output)
+        self.assertEqual(list(json.loads((self.config.out / "new/index.json").read_text())), ["b"])
+        self.config.teams.write_text(json.dumps({"own": {"shirt": "red"}, "own-gk": {"shirt": "blue"}}))
+        self.run_step()
+        kit = json.loads((self.config.out / "new/index.json").read_text())["own-8"]["kit"]
+        self.assertEqual(json.loads((self.config.out / "new/teams.json").read_text())[kit]["shirt"], "blue")
+
+    def test_side_views_are_ordered_when_there_is_nothing_else(self):
+        self.assertNotIn("left", self.run_step()[1])
+        self.assertIn("--views back,front,left,right --players b own-8", self.run_step(view="left")[1])
+
+    def test_the_folder_of_somebody_who_had_the_number_before_is_left_alone(self):
+        self.fill(self.config.out / "new/ai/own-8")
+        self.run_step()
+        self.assertEqual(who.laid_out(self.config.out / "new")["c"], "c")
 
     def test_scenes_of_another_match_are_not_asked(self):
         path = scene_file.OUTPUT / "first/who.json"

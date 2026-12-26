@@ -85,6 +85,14 @@ class MeasureTest(unittest.TestCase):
 
 
 class NumbersTest(unittest.TestCase):
+    def test_tracks_joined_one_after_the_other_belong_to_the_last_one(self):
+        meta = {"entities": [{"id": "a"}, {"id": "b", "number": 7, "joined": ["d"]}, {"id": "c", "number": 7}, {"id": "e", "number": 8}],
+                "joined": [{"kept": "b", "dropped": "c"}, {"kept": "a", "dropped": "b"}]}
+        self.assertEqual(traits.joined_names(meta), {"a": "a", "b": "a", "c": "a", "d": "a", "e": "e"})
+        self.assertEqual([traits.safe_number(meta, p) for p in "ae"], [7, 8])
+        meta["entities"][2]["number"] = 9
+        self.assertIsNone(traits.safe_number(meta, "a"))
+
     def test_readings_of_joined_tracks_add_up(self):
         with tempfile.TemporaryDirectory() as folder:
             detections = Path(folder) / "clip.det.json"

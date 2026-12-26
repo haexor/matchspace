@@ -107,9 +107,19 @@ def measure(folder: Path) -> dict[str, dict]:
 def joined_names(meta: dict) -> dict[str, str]:
     """{name of a track: player it belongs to in the scene}, for tracks that were joined while tracking (entity "joined") or afterwards (meta "joined")."""
     names = {name: e["id"] for e in meta["entities"] for name in (e["id"], *(e.get("joined") or []))}
-    for pair in meta.get("joined") or []:
-        names[pair["dropped"]] = pair["kept"]
+    later = {pair["dropped"]: pair["kept"] for pair in meta.get("joined") or []}
+    for name, player in names.items():
+        while player in later:      # a kept track may itself have been joined to another one
+            player = later[player]
+        names[name] = player
     return names
+
+
+def safe_number(meta: dict, player: str) -> int | None:
+    """The shirt number of all tracks that were joined to `player`; None when none was read or they contradict each other."""
+    names = joined_names(meta)
+    numbers = {e["number"] for e in meta["entities"] if e.get("number") and names[e["id"]] == player}
+    return numbers.pop() if len(numbers) == 1 else None
 
 
 def number_sums(detections: Path, meta: dict) -> dict[str, np.ndarray]:
@@ -142,7 +152,7 @@ def main(argv=None) -> int:
     entities, sums, result = {e["id"]: e for e in meta["entities"]}, number_sums(config.detections, meta), {}
     for player in args.players:
         entity, parts = entities[player], measure(config.player_dir(player))
-        result[player] = {"team": entity.get("team"), "keeper": entity.get("role") == "goalkeeper", "number": entity.get("number"), **parts,
+        result[player] = {"team": entity.get("team"), "keeper": entity.get("role") == "goalkeeper", "number": safe_number(meta, player), **parts,
                           "numbers": listed(sums.get(player))}
         print(player, *(f"{part} {np.round(value['rgb']).astype(int).tolist()}" for part, value in parts.items()), result[player]["numbers"], flush=True)
     atomic_write.write_json(config.out / "traits.json", result, trailing_newline=True, indent=1)
