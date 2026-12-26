@@ -45,14 +45,14 @@ Tests are part of every story (FR-004, FR-006). A story is finished when its fil
 
 ## Phase 7: User Story 5 — watch the scene (P5)
 
-- [ ] T050 [US5] Scene description, surroundings and light in tools/figures/page_scene.py, surroundings.py, scene_light.py, tests in tests/test_figures_page.py
-- [ ] T051 [US5] Figure layer in web/app/lib/scene/splat/ with unit tests
-- [ ] T052 [US5] Page web/app/pages/photoreal.vue from the shared stage, texts in web/i18n/locales/
+- [x] T050 [US5] Scene description, surroundings and light in tools/figures/page_scene.py, surroundings.py, ground_picture.py, ball_look.py, tests in tests/test_figures_page.py, test_figures_ground.py, test_figures_surroundings.py
+- [x] T051 [US5] Figure layer in web/app/lib/scene/splat/ with unit tests
+- [x] T052 [US5] Page web/app/pages/photoreal.vue from the shared stage, texts in web/i18n/locales/
 - [ ] T053 [US5] Compare the page with the video on three local scenes
 
 ## Phase 8: Polish
 
-- [ ] T060 Describe the pipeline in README.md
+- [x] T060 Describe the pipeline in README.md
 
 ## Dependencies
 

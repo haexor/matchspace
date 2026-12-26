@@ -21,6 +21,7 @@ Steps in order:
     check         one line per player with what a viewer would notice
     figure        the figure fitted to the pictures
     export        figures and movement for the browser
+    page          ground, surroundings and ball for the page, and who has no figure yet
 
 A step whose files exist is skipped. To repeat it, move its files away. A failure is noted in failed.json with the end of its log, and the build stops there. When only
 single players fail, it goes on with the others. Exit code 1 when anything failed. Tests: tests/test_figures_build.py.
@@ -254,12 +255,20 @@ class Build:
                         [self.config.out / "web" / f"{player}.json" for player in players], again=True)
         return any((self.config.out / "web" / f"{player}.json").exists() for player in players)
 
+    def page(self) -> bool:
+        """Written anew every time: figures and the ball may have changed. --players does not limit it, the page tells who is missing."""
+        web = self.config.out / "web"
+        good = self.runner.run("page", [*self._script("page_scene.py"), "--players", ",".join(self.everybody())], [web / "scene.json"], again=True)
+        if good:
+            print("\n".join((self.config.out / "logs/page.log").read_text().splitlines()[-2:]))
+        return good
+
 
 STEPS: dict[str, Callable[[Build], bool]] = {
     "scene": Build.scene, "views": Build.views, "bodies": Build.bodies, "observations": Build.observations, "who": Build.who,
     "cut": Build.cut, "photo-pose": Build.photo_pose, "colours": Build.colours, "shape": Build.shape,
     "learned": Build.learned, "motion": Build.motion, "fill": Build.fill, "spacing": Build.spacing, "ball": Build.ball, "check": Build.check,
-    "figure": Build.figure, "export": Build.export,
+    "figure": Build.figure, "export": Build.export, "page": Build.page,
 }
 
 

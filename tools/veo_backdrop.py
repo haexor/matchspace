@@ -63,9 +63,33 @@ def goal_patch(cam, start, end, w, h, side):
     return mask
 
 
+def from_lenses(cam, background, points):
+    """Colours (n, 3) the panorama shows at world points (n, 3), blended where both lenses see them, and the weight (n,): 0 where neither does."""
+    size = cam["lensSize"]
+    toward = points - cam["position"][None]
+    toward /= np.linalg.norm(toward, axis=1, keepdims=True)
+    out, total = np.zeros((len(points), 3), np.float32), np.zeros(len(points), np.float32)
+    for li, lens in enumerate(veo_camera.LENSES):
+        uv = np.nan_to_num(veo_camera.project(cam, lens, points), nan=-1e4)
+        inside = (uv[:, 0] >= 0) & (uv[:, 0] <= size[0] - 1) & (uv[:, 1] >= 0) & (uv[:, 1] <= size[1] - 1)
+        # Cross-check: at the edge of the image field the camera model yields pixels that actually look elsewhere.
+        back = veo_camera.rays(cam, lens, uv[inside])
+        back /= np.linalg.norm(back, axis=1, keepdims=True)
+        inside[inside] = (back * toward[inside]).sum(axis=1) > np.cos(np.radians(1.0))
+        at = np.flatnonzero(inside)
+        dist = np.minimum.reduce([uv[at, 0], size[0] - 1 - uv[at, 0], uv[at, 1], size[1] - 1 - uv[at, 1]])
+        weight = np.clip(dist, 0, 120).astype(np.float32)
+        lens_image = background[li * size[1]:(li + 1) * size[1]]
+        for part in (np.array_split(np.arange(len(at)), len(at) // 30000 + 1) if len(at) else []):          # OpenCV maps at most 32767 rows
+            u, v = uv[at[part]].astype(np.float32).T
+            colour = cv2.remap(lens_image, u[:, None], v[:, None], cv2.INTER_LINEAR)[:, 0].astype(np.float32)
+            out[at[part]] += colour * weight[part, None]
+        total[at] += weight
+    return out / np.maximum(total, 1e-6)[:, None], total
+
+
 def wall_image(cam, background, start, end, sky, goal=0):
     """Image of a vertical surface from start to end. Returns: image and its height in metres."""
-    size = cam["lensSize"]
     start, end = np.asarray(start, float), np.asarray(end, float)
     w = int(round(np.linalg.norm(end - start) * PX_PER_M))
     h = int(round(HEIGHT * PX_PER_M))
@@ -73,25 +97,10 @@ def wall_image(cam, background, start, end, sky, goal=0):
     up = HEIGHT * (1 - (np.arange(h) + 0.5) / h)
     xy = start[None] + (end - start)[None] * along[:, None]
     grid = np.column_stack([np.tile(xy, (h, 1)), np.repeat(up, w)])
-    toward = grid - cam["position"][None]
-    toward /= np.linalg.norm(toward, axis=1, keepdims=True)
-    out = np.zeros((h, w, 3), np.float32)
-    total = np.zeros((h, w), np.float32)
-    for li, lens in enumerate(veo_camera.LENSES):
-        uv = np.nan_to_num(veo_camera.project(cam, lens, grid), nan=-1e4)
-        inside = (uv[:, 0] >= 0) & (uv[:, 0] <= size[0] - 1) & (uv[:, 1] >= 0) & (uv[:, 1] <= size[1] - 1)
-        # Cross-check: at the edge of the image field the camera model yields pixels that actually look elsewhere.
-        back = veo_camera.rays(cam, lens, uv[inside])
-        back /= np.linalg.norm(back, axis=1, keepdims=True)
-        inside[inside] = (back * toward[inside]).sum(axis=1) > np.cos(np.radians(1.0))
-        uv, inside = uv.reshape(h, w, 2), inside.reshape(h, w)
-        dist = np.minimum.reduce([uv[..., 0], size[0] - 1 - uv[..., 0], uv[..., 1], size[1] - 1 - uv[..., 1]])
-        weight = np.clip(np.where(inside, dist, 0), 0, 120).astype(np.float32)
-        lens_image = background[li * size[1]:(li + 1) * size[1]]
-        out += cv2.remap(lens_image, uv[..., 0].astype(np.float32), uv[..., 1].astype(np.float32), cv2.INTER_LINEAR).astype(np.float32) * weight[..., None]
-        total += weight
+    out, total = from_lenses(cam, background, grid)
+    out, total = out.reshape(h, w, 3), total.reshape(h, w)
     covered = total > 0
-    out = (out / np.maximum(total, 1e-6)[..., None]).astype(np.uint8)
+    out = out.astype(np.uint8)
     if goal:
         out = cv2.inpaint(out, goal_patch(cam, start, end, w, h, goal) & (covered * 255).astype(np.uint8), 5, cv2.INPAINT_TELEA)
     # Above what the camera sees nothing is known: the surface ends just above it. In that
