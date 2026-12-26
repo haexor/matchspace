@@ -96,8 +96,8 @@ def surplus_height(lowest: np.ndarray) -> np.ndarray:
 
 
 def jumps(trunk: np.ndarray, limit: float = 0.15, longest: int = 3) -> list[tuple[int, int]]:
-    """Stretches [(from, to)] (to exclusive) of up to `longest` frames in which the trunk jumps away and back. trunk (frames, points, 3) relative to the hip. In
-    this order each stretch can be replaced by the blend of its two neighbours."""
+    """Stretches [(from, to)] (to exclusive) of up to `longest` frames in which the trunk jumps away and back. trunk (frames, points, 3) relative to the place
+    of the hip on the ground. In this order each stretch can be replaced by the blend of its two neighbours."""
     trunk, found = trunk.copy(), []
     for length in range(1, longest + 1):
         for start in range(1, len(trunk) - length):

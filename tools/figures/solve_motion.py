@@ -246,7 +246,8 @@ class Solver:
 
     @torch.no_grad()
     def take_out_jumps(self) -> None:
-        trunk = (self.pose()[2] - self.place[:, None])[:, TRUNK].cpu().numpy()
+        ground = self.place[:, None] * gpu([1, 1, 0])        # the height counts too: nobody sinks to their knees for two frames
+        trunk = (self.pose()[2] - ground)[:, TRUNK].cpu().numpy()
         for start, end in rules.jumps(trunk):
             weight = gpu(rules.between(end - start))[:, None]
 
