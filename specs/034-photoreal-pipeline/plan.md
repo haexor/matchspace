@@ -76,7 +76,8 @@ tools/figures/
   scene_file.py     reads and checks the scene file, paths and players of a scene
   join_tracks.py  player_views.py  read_bodies.py  observations.py       story 1
   traits.py  recognise.py  best_views.py  who.py                         story 2
-  learned_motion.py  solve_motion.py  fill_motion.py  spacing.py  check.py   story 3, movement
+  learned_motion.py  motion_rules.py  solve_motion.py  fill_motion.py
+  spacing.py  check.py                                                   story 3, movement
   ball_rays.py  ball_flight.py  ball_ground.py  ball_path.py             story 3, ball
   cut_out.py  photo_pose.py  avatar.py  fit_figure.py  export_figure.py  story 4
   page_scene.py  surroundings.py  scene_light.py                         story 5

@@ -21,4 +21,20 @@ This table is a summary for planning and no legal advice. The licence texts of t
 **SAM 3D Body** is already used by `tools/veo_body.py`. Install it as its own README says into `models/sam-3d-body/` and unlock the weights at Hugging Face. The pipeline looks for its Python at
 `models/sam-3d-body/.venv-sam/bin/python`. `FIGURES_SAM_PYTHON` names another place.
 
-The setup of GVHMR and LHM++ follows with the steps that use them.
+**GVHMR** gives the learned movement. The movement solver runs in the same environment. Put the code into `models/gvhmr/src/` and the environment into `models/gvhmr/venv/`:
+
+```text
+git clone https://github.com/zju3dv/GVHMR models/gvhmr/src && git -C models/gvhmr/src checkout ee960bb6e2ea2d381aa97f08e9b71ef320b624b1
+cd models/gvhmr && uv venv --python 3.10 venv
+P="uv pip install --python venv/bin/python"
+$P torch==2.3.0 torchvision==0.18.0 --index-url https://download.pytorch.org/whl/cu121
+$P numpy==1.23.5 timm==0.9.12 lightning==2.3.0 hydra-core==1.3 hydra-zen hydra_colorlog rich einops opencv-python scikit-image termcolor \
+   imageio==2.34.1 av==13.0.0 joblib trimesh smplx==0.1.28 scipy tqdm matplotlib ffmpeg-python tensorboardX ultralytics==8.2.42 setuptools wheel
+$P https://dl.fbaipublicfiles.com/pytorch3d/packaging/wheels/py310_cu121_pyt230/pytorch3d-0.7.6-cp310-cp310-linux_x86_64.whl
+```
+
+Then place these weights below `models/gvhmr/src/inputs/checkpoints/` as `docs/INSTALL.md` of GVHMR describes: `gvhmr/gvhmr_siga24_release.ckpt`,
+`hmr2/epoch=10-step=25000.ckpt` and `body_models/smplx/SMPLX_NEUTRAL.npz` (after signing up at the SMPL-X site). The other weights named there are not used.
+`FIGURES_GVHMR_HOME` names another folder than `models/gvhmr`.
+
+The setup of LHM++ follows with the step that uses it.

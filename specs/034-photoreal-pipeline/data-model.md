@@ -13,6 +13,8 @@ All files lie in the output folder of a scene, `data/work/figures/<scene>/`, whi
 | `traits.json` | per player: team, goalkeeper, safe number, number readings, colour of hair, face, arms, knees, socks and boots | `traits.py` |
 | `who.json` | `match`; per player `known` (the same person in other scenes) and `pictures` (`present`, `present, of somebody else` when the link shows a person other than the known one, `taken over`, `new`, `missing`, `incomplete` when the folder was put there by hand and a picture is absent) | `who.py` |
 | `photos/<player>/` | folder or link with `front.png` and `back.png` | `who.py` |
+| `<player>/learned.npz` | learned movement at 25 per second: `root`, `body` (rotation vectors of SMPL-X in pitch axes), `betas`, `readings`. Only `readings` for a player hardly seen | `learned_motion.py` |
+| `<player>/motion_seen.npz` | movement solved from what was seen: `root`, `body`, `hip`, `hip0`, `scale`, `joints`, `sole`, `low`, `error`, `seen`, `qual`, `blind` | `solve_motion.py` |
 | `new/` | best crops of players without pictures, `index.json` and `teams.json` for `tools/photo_ai.py` | `who.py` |
 
 Later stories add their files here. Rules: a missing value is NaN, except in `scene/`, whose integer files use the markers named in its `meta.json`. Lengths in space are metres, the pitch centre is the origin, z points up.
