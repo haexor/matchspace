@@ -425,6 +425,23 @@ its own browser (`playwright install chromium`) and the graphics of the machine.
   `web/models/Xbot.glb`; they come from the three.js examples and originally from Mixamo (Adobe);
   the terms for passing them on have not been checked.
 
+## Photorealistic players (feature 034)
+
+A finished scene from the Veo panorama can be shown with photorealistic figures: Gaussian splats made from two pictures per player, moved by
+what the video shows. It needs a CUDA graphics card with 8 GB and three models from other projects. Their setup and licences (some allow only
+non-commercial use) are in [docs/photoreal-models.md](docs/photoreal-models.md).
+
+```bash
+# SCENE.json names scene, camera, video, detections and teams (specs/034-photoreal-pipeline/contracts/build.md)
+.venv/bin/python tools/figures/build.py data/work/figures/SCENE.json
+# then http://127.0.0.1:8765/photoreal?match=SCENE
+```
+
+The command can be stopped and started again, and `--only STEP,...` or `--players ID,...` limit it. Expect about ten minutes per player. It never
+orders pictures: for players without any, `data/work/figures/SCENE/logs/who.log` holds the command of the image AI, which costs money and is
+started by a person. Until every player has a figure, the page says who is missing. Pictures, figures and the pictures of the surroundings show
+real people and stay in the git-ignored `data/work/`.
+
 ## How close is the scene to the video (feature 019)
 
 The fidelity report renders a scene with the real viewer from the video's lens and measures it against the raw clip at chosen moments

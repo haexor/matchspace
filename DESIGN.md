@@ -72,7 +72,7 @@ The font and weights are haex-ui's; MatchSpace adds none.
 | `ShadcnSheet` | a side panel over the scene (squad origins) | – | – | `@haex-space/ui` |
 | `ShadcnPopover` | a small panel from a button (camera look) | – | – | `@haex-space/ui` |
 | `ShadcnSonnerToaster` | the one toast outlet of the app | – | mounted once in `web/app/app.vue` | `@haex-space/ui` |
-| `TransportBar` | play, pause, seek, speed, frame step under a scene | – | keyboard: see section 6; the camera select offers the broadcast camera only where the scene has a camera path (`meta.cameraPath`) | `web/app/components/viewer/TransportBar.vue` |
+| `TransportBar` | play, pause, seek, speed, frame step under a scene | – | keyboard: see section 6; the camera select offers the broadcast camera only where the scene has a camera path (`meta.cameraPath`); `modes` limits it to the cameras a page has | `web/app/components/viewer/TransportBar.vue` |
 | `SceneInfo` | title, loading text, source line and `OpenAnyway` over the viewer scene | – | shows the loading state of the stage | `web/app/components/viewer/SceneInfo.vue` |
 | `ThemeSwitch` | choosing the light or the dark theme | – | in the bar of every page (Document layout: at the end of the header) | `web/app/components/ThemeSwitch.vue` |
 | `QualityHint` | a standing hint when the page draws too slowly for its quality level | – | `role="status"`; not a toast | `web/app/components/QualityHint.vue` |
@@ -89,7 +89,7 @@ It is not built locally in a page.
 
 | Layout | Use it for | Regions | Path |
 | ------ | ---------- | ------- | ---- |
-| Stage | pages with a 3D scene: viewer (`index`), `compare`, `play`, `player`, `squad` | full-window scene; translucent bars over it at the top and bottom (`StageBar`, `at="top"` or `"bottom"`); `overlay` slot centred on the stage for hints and empty states | `web/app/components/layout/StageLayout.vue`, `web/app/components/layout/StageBar.vue` |
+| Stage | pages with a 3D scene: viewer (`index`), `compare`, `play`, `player`, `squad`, `photoreal` | full-window scene; translucent bars over it at the top and bottom (`StageBar`, `at="top"` or `"bottom"`); `overlay` slot centred on the stage for hints and empty states | `web/app/components/layout/StageLayout.vue`, `web/app/components/layout/StageBar.vue` |
 | Document | pages without a scene: `fidelity`, `review` | `header` slot; then a centred column that scrolls with the page, or with the `sidebar` slot a sidebar and a content area that fill the window and scroll each on their own (review) | `web/app/components/layout/DocumentLayout.vue` |
 
 A page uses one of these layouts and defines no outer structure of its own. A bar over a scene is a

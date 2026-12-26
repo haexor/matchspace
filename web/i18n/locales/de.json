@@ -197,6 +197,14 @@
       "passing": "Passspiel"
     }
   },
+  "photoreal": {
+    "title": "MatchSpace – Fotorealistische Szene",
+    "loading": "Lade Spieler {done} von {all} …",
+    "incomplete": "Unvollständige Szene: Für {count} Spieler auf dem Feld gibt es noch keine Figur ({names}).",
+    "error": "Die Szene {scene} konnte nicht geladen werden: {message}",
+    "surroundings": "Umgebung",
+    "clock": "{time} s"
+  },
   "review": {
     "title": "MatchSpace – strittige Stellen",
     "scene": {

@@ -2,6 +2,7 @@
 // viewer's world, so the scene can be seen as the broadcast showed it (camera mode `broadcast`). The broadcast picture is 16:9; on a canvas
 // of another shape the whole 16:9 picture stays visible and the rest of the canvas shows more of the scene around it.
 import * as THREE from 'three'
+import { readFile } from '~/lib/scene/read-file'
 
 export const CAMERA_PATH_FORMAT = 'pos3-quat4-fovy1-f32'
 /** Aspect of the broadcast picture. */
@@ -71,7 +72,5 @@ export function parseCameraPath(buffer: ArrayBuffer, meta: CameraPathMeta): Came
 export async function loadCameraPath(base: string, value: unknown, fetchFn: typeof fetch = fetch): Promise<CameraPath | null> {
   const meta = readCameraPathMeta(value)
   if (!meta) return null
-  const response = await fetchFn(base + meta.file, { cache: 'no-cache' })
-  if (!response.ok) throw new Error(`${meta.file}: ${response.status} ${response.statusText}`)
-  return parseCameraPath(await response.arrayBuffer(), meta)
+  return parseCameraPath(await readFile(base + meta.file, (response) => response.arrayBuffer(), fetchFn), meta)
 }

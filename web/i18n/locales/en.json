@@ -197,6 +197,14 @@
       "passing": "Passing"
     }
   },
+  "photoreal": {
+    "title": "MatchSpace – Photorealistic scene",
+    "loading": "Loading player {done} of {all} …",
+    "incomplete": "Incomplete scene: {count} players on the pitch have no figure yet ({names}).",
+    "error": "The scene {scene} could not be loaded: {message}",
+    "surroundings": "Surroundings",
+    "clock": "{time} s"
+  },
   "review": {
     "title": "MatchSpace – disputed spots",
     "scene": {
