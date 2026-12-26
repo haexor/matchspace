@@ -6,8 +6,9 @@
 Runs in the environment of GVHMR, which brings SMPL-X along (docs/photoreal-models.md), and needs a GPU. The first run writes PLAYER/motion_seen.npz. fill_motion.py then
 says how a player moves where nobody sees them, and --filled solves those players again from there and writes PLAYER/motion.npz. Both files, per scene frame: root and
 body (21) rotation vectors in pitch axes, hip (3) place of the hip centre in m, joints (22, 3), sole (4, 3) heel and toe left and right, low height of the lowest point
-of the body, seen, qual trust in the reading 0-1, blind out of sight, error of the picture in units of observations.py; hip0 (3) hip centre of the unmoved model and scale,
-so that model * scale + hip - scale * hip0 lies on the pitch. A player whose file exists is skipped. The rules without a GPU: motion_rules.py.
+of the body, seen, qual trust in the reading 0-1, blind out of sight, error of the picture in units of observations.py (NaN where nothing was read); hip0 (3) hip centre
+of the unmoved model and scale, so that model * scale + hip - scale * hip0 lies on the pitch. A player whose file exists is skipped. The rules without a GPU:
+motion_rules.py.
 """
 import argparse
 import shutil
@@ -269,7 +270,9 @@ class Solver:
             error = (self.project(points) - self.pixels).norm(dim=-1)[:, IN_PICTURE].mean(1)
             root, size = matrix_to_axis_angle(rotation_6d_to_matrix(self.root)), torch.exp(self.size)
         arrays = {"root": root, "body": self.body, "hip": self.place, "hip0": hip[:, 0], "joints": joints, "sole": soles, "error": error}
-        return {**{name: values.detach().cpu().numpy() for name, values in arrays.items()}, "scale": float(size), "low": self.lowest(), "seen": self.seen,
+        found = {name: values.detach().cpu().numpy() for name, values in arrays.items()}
+        found["error"][~self.seen] = np.nan
+        return {**found, "scale": float(size), "low": self.lowest(), "seen": self.seen,
                 "qual": self.quality, "blind": self.blind}
 
 

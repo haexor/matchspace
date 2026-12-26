@@ -29,7 +29,7 @@ cd models/gvhmr && uv venv --python 3.10 venv
 P="uv pip install --python venv/bin/python"
 $P torch==2.3.0 torchvision==0.18.0 --index-url https://download.pytorch.org/whl/cu121
 $P numpy==1.23.5 timm==0.9.12 lightning==2.3.0 hydra-core==1.3 hydra-zen hydra_colorlog rich einops opencv-python scikit-image termcolor \
-   imageio==2.34.1 av==13.0.0 joblib trimesh smplx==0.1.28 scipy tqdm matplotlib ffmpeg-python tensorboardX ultralytics==8.2.42 setuptools wheel
+   imageio==2.34.1 av==13.0.0 joblib trimesh smplx==0.1.28 scipy tqdm matplotlib ffmpeg-python tensorboardX wis3d==1.0.1 ultralytics==8.2.42 setuptools wheel
 $P https://dl.fbaipublicfiles.com/pytorch3d/packaging/wheels/py310_cu121_pyt230/pytorch3d-0.7.6-cp310-cp310-linux_x86_64.whl
 ```
 
