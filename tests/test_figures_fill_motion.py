@@ -89,6 +89,15 @@ class FillTest(unittest.TestCase):
         library = fm.Library(fm.pieces_of(walker(0.0)))
         filler = fm.Filler(library, motion, track, np.tile([0.0, 30.0], (FRAMES, 1)))
         self.assertAlmostEqual(filler._wanted_heading(track[0], track[0], 0, FRAMES, track[0], 0.0), np.pi / 2)
+        filler.fill(50, FRAMES)
+        facing = fm.heading(filler.root[49:])
+        self.assertGreater(facing[-1], np.radians(60))                      # turns there although nobody in the examples turns
+        self.assertLess(np.abs(np.diff(facing)).max(), np.radians(6))
+
+    def test_a_jump_in_the_last_frame_belongs_to_the_gap_before_it(self):
+        blind, place = np.zeros(100, bool), np.zeros((100, 2))
+        blind[70:90], place[99] = True, (2, 0)
+        self.assertEqual(fm.gaps(blind, place), [(70, 100)])
 
 
 if __name__ == "__main__":

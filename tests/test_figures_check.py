@@ -42,6 +42,11 @@ class MeasureTest(unittest.TestCase):
         self.assertEqual((values["glide"], values["both"], values["hover"]), (100, 0, 20))
         self.assertAlmostEqual(values["off"], 100 / len(check.LIMBS), places=1)
 
+    def test_the_pace_of_a_short_scene_is_not_smoothed_away(self):
+        motion, readings = runner()
+        short = {name: values[:5] for name, values in motion.items()}
+        self.assertEqual(check.measure(short, readings[:5])["speed"], 4.0)
+
     def test_a_player_nobody_saw_has_numbers_too(self):
         motion, readings = runner()
         motion["seen"][:] = False

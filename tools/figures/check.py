@@ -12,6 +12,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
+from scipy.ndimage import uniform_filter1d
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 import atomic_write  # noqa: E402
@@ -45,7 +46,7 @@ def measure(motion: dict, readings: np.ndarray) -> dict[str, float]:
     seen, soles, joints = motion["seen"], motion["sole"], motion["joints"]
     speed = np.linalg.norm(np.gradient(soles[..., :2], axis=0), axis=-1) * FPS
     step = np.gradient(motion["hip"][:, :2], axis=0)
-    pace = np.linalg.norm(np.stack([np.convolve(column, np.ones(9) / 9, "same") for column in step.T], axis=1), axis=1) * FPS
+    pace = np.linalg.norm(uniform_filter1d(step, 9, axis=0), axis=1) * FPS
     slides = (soles[..., 2] < LOW) & (speed > SLIDE)
     feet = np.stack([slides[:, :2].any(axis=1), slides[:, 2:].any(axis=1)], axis=1)
     running = pace > RUN

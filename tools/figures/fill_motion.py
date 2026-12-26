@@ -29,7 +29,7 @@ MEET = 12                    # frames of blending into the first frame that is s
 ARRIVE = 40                  # frames in which the place is led to where the player is seen again
 MIN_PIECE, MIN_GAP = 20, 10  # frames
 POSE = 5.0                   # weight of the pose against the path
-PULL = 0.04                  # share of the distance to the path that is taken off per frame
+PULL = 0.04                  # share of the distance to the path, and of the turn that is missing, that is taken off per frame
 JUMP, NEAR = 0.45, 10        # m per frame, frames: a reading that jumps this close to a gap belongs to the gap
 MAX_TURN = 1.2               # rad within half a second
 RUNNING, MOVING = 2.0, 0.5   # m/s: from here on a player looks where they run; below they look at the ball
@@ -45,6 +45,11 @@ def heading(root: np.ndarray) -> np.ndarray:
     """Direction (rad) in which the body faces, for rotation vectors (n, 3)."""
     ahead = Rotation.from_rotvec(root).apply([0, 0, 1.0])
     return np.arctan2(ahead[..., 1], ahead[..., 0])
+
+
+def shortest(angle: float) -> float:
+    """The same turn between -pi and pi."""
+    return (angle + np.pi) % (2 * np.pi) - np.pi
 
 
 def turned(vectors: np.ndarray, angle) -> np.ndarray:
@@ -151,7 +156,7 @@ def gaps(blind: np.ndarray, place: np.ndarray) -> list[tuple[int, int]]:
     out = []
     for start, end in segments(blind, MIN_GAP):
         before = [f for f in range(max(1, start - NEAR), min(start + 1, count)) if step[f - 1] > JUMP]
-        after = [f for f in range(end, min(count - 1, end + NEAR)) if step[f - 1] > JUMP or step[f] > JUMP]
+        after = [f for f in range(end, min(count, end + NEAR)) if (step[f - 1:f + 1] > JUMP).any()]
         out.append((min(before, default=start), max(after, default=end - 1) + 1))
     return out
 
@@ -213,7 +218,7 @@ class Filler:
             if current is None or since >= EVERY or current[1] + 1 >= len(self.library.pieces[current[0]]) - 1:
                 way = np.concatenate([turned(ahead(frame + h) - place, -direction) for h in AHEAD])
                 wanted = self._wanted_heading(ahead(frame), ahead(frame + AHEAD[-1]), frame, end, place, direction)
-                rotate = np.clip((wanted - direction + np.pi) % (2 * np.pi) - np.pi, -MAX_TURN, MAX_TURN)
+                rotate = np.clip(shortest(wanted - direction), -MAX_TURN, MAX_TURN)
                 chosen = self.library.best(way, rotate, pose, current)
                 if current is not None and chosen[0] == current[0] and abs(chosen[1] - current[1] - 1) <= 1:
                     chosen = chosen[0], min(current[1] + 1, len(self.library.pieces[chosen[0]]) - 1)
@@ -227,6 +232,8 @@ class Filler:
             following = min(i + 1, len(piece) - 1)
             if frame == began:
                 turn = direction - piece.heading[i]
+            missing = shortest(self._wanted_heading(ahead(frame), ahead(frame + AHEAD[-1]), frame, end, place, direction) - direction)
+            turn += PULL * np.clip(missing, -MAX_TURN, MAX_TURN)
             root = (Rotation.from_euler("z", turn) * Rotation.from_rotvec(piece.root[i])).as_rotvec()
             body, height = piece.body[i], piece.hip[i, 2] / piece.size * float(self.motion["scale"])
             weight = min(1, (frame - began + 1) / BLEND)
