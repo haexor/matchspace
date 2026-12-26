@@ -113,6 +113,16 @@ class FlightTest(unittest.TestCase):
         self.assertGreater(chain._touch(np.array([0, 0, 1.5]), 1.0)[0], 100)
         self.assertEqual(chain._touch(np.array([0, 0, br.RADIUS]), 1.0), [0, 0, 0])
 
+    def test_throws_that_share_the_finds_around_the_contact_can_be_solved(self):
+        known = bf.Known(FPS, np.zeros(FRAMES, bool), lambda time: np.zeros(3), lambda time: np.full((1, 2), np.nan))
+        parameters = np.r_[self.PLACE, self.SPEED]
+        for overlap in range(5):
+            throws = [bf.Throw(parameters, 1.0, 20, 40), bf.Throw(parameters, 2.0, 40 - overlap, 70)]
+            chain = bf.Chain(throws, finds(np.zeros((0, 3)), np.zeros(0, int)), known)
+            self.assertTrue(all(low < high for low, high in chain.windows))
+        with mock.patch.object(bf, "STARTS", 1):
+            chain.solve()
+
     def test_throws_close_in_time_belong_together(self):
         one, two, three = (bf.Throw(np.zeros(6), 0.0, a, b) for a, b in ((0, 20), (30, 50), (90, 99)))
         self.assertEqual([len(chain) for chain in bf.chains([one, two, three], FPS)], [2, 1])

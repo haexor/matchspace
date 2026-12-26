@@ -3,8 +3,8 @@
 
     models/lhmpp/venv/bin/python tools/figures/fit_figure.py SCENE.json --players ID,... --home models/lhmpp [--shape]
 
---shape runs only the network: PLAYER/network.pt holds its figure and PLAYER/shape.npy the body shape, which the movement needs (solve_motion.py). A movement solved with
-another shape is deleted. Without --shape follows the fit, about six minutes per player: PLAYER/figure.npz holds everything export_figure.py needs, without the model:
+--shape runs only the network: PLAYER/network.pt holds its figure and PLAYER/shape.npy the body shape, which the movement needs (solve_motion.py). A movement, figure
+and ball made with another shape are deleted. Without --shape follows the fit, about six minutes per player: PLAYER/figure.npz holds everything export_figure.py needs, without the model:
 standing (n, 3) and points (n, 3) places with arms down and with straight arms, covariance (n, 6), colour (n, 3), opacity (n,), weights (n, 55) of the bones, and joints,
 parents, hands of the skeleton. fit.png shows the pictures beside the figure, turn.png the figure from eight sides before and after the fit.
 A player whose files exist is skipped. Runs in the environment of LHM++ (docs/photoreal-models.md).
@@ -29,7 +29,7 @@ from figures import scene_file  # noqa: E402
 from figures.avatar import DEVICE, WEIGHTS, Lhm, Network, draw  # noqa: E402  (before torch: it sets its environment)
 import torch  # noqa: E402
 import torch.nn.functional as F  # noqa: E402
-from figures.cut_out import VIEWS, forget_movement  # noqa: E402
+from figures.cut_out import VIEWS, forget_old_shape  # noqa: E402
 
 NETWORK_SIZE = 504, 840              # width, height of the pictures the network takes
 MARGIN = 1.06                        # height of that picture in body heights
@@ -289,7 +289,7 @@ def make_network(lhm: Lhm, folder: Path) -> None:
     with contextlib.suppress(FileNotFoundError):
         (folder / "shape.npy").unlink()           # last file of this step: it tells that the others are complete
     atomic_write.atomic_write(folder / "network.pt", lambda file: torch.save(vars(network), file))
-    forget_movement(folder)
+    forget_old_shape(folder)
     atomic_write.atomic_write(folder / "shape.npy", lambda file: np.save(file, network.betas.cpu().numpy()))
 
 

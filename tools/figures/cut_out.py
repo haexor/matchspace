@@ -30,7 +30,7 @@ GREEN_CLOTH = 0.4                    # share of green pixels from which cloth is
 YELLOWISH = 1.25                     # so much more red than blue has grass, but not the usual green cloth
 SPILL = 1.02                         # green is at most so much brighter than the brighter of red and blue
 MADE_FROM_PICTURES = ("cut_front.png", "cut_back.png", "photo_pose.npz", "shape.npy", "network.pt", "figure.npz")
-MOVEMENT = ("motion_seen.npz", "fill.npz", "motion.npz")
+MADE_FROM_SHAPE = ("motion_seen.npz", "fill.npz", "motion.npz", "figure.npz")
 
 
 def share_of_person(alpha: np.ndarray) -> np.ndarray:
@@ -81,10 +81,11 @@ def forget_old_pictures(folder: Path, current: dict[str, str]) -> bool:
     return True
 
 
-def forget_movement(folder: Path) -> None:
-    """Deletes the solved movement: it belongs to one body shape, and the player gets another."""
-    for name in MOVEMENT:
+def forget_old_shape(folder: Path) -> None:
+    """Deletes the solved movement and the fitted figure: they belong to one body shape, and the player gets another."""
+    for name in MADE_FROM_SHAPE:
         (folder / name).unlink(missing_ok=True)
+    (folder.parent / "ball.npy").unlink(missing_ok=True)              # its throws begin and end at the players
 
 
 def cut(photos: Path, folder: Path, session) -> None:
