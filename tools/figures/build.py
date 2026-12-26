@@ -12,12 +12,15 @@ Steps in order:
     cut           the player cut out of their two pictures
     photo-pose    how the player stands in them
     colours       shirt, hair and light as the video shows them
+    shape         first figure and body shape from the pictures
     learned       learned human movement for what one camera cannot see
     motion        the whole movement of each player
     fill          stretches nobody saw, with movement seen elsewhere in the scene
     spacing       nobody stands inside somebody else
     ball          high, resting and rolling balls the search of the scene lost
     check         one line per player with what a viewer would notice
+    figure        the figure fitted to the pictures
+    export        figures and movement for the browser
 
 A step whose files exist is skipped. To repeat it, move its files away. A failure is noted in failed.json with the end of its log, and the build stops there. When only
 single players fail, it goes on with the others. Exit code 1 when anything failed. Tests: tests/test_figures_build.py.
@@ -209,11 +212,15 @@ class Build:
             self.runner.run("colours", [*self._script("colours.py"), "--players", ",".join(players)], [self.config.out / "colours.json"], again=True)
         return True
 
-    def _solved(self, step: str, script: str, needs: str, output: str, *options: str) -> bool:
+    def _solved(self, step: str, script: str, needs: str, output: str, *options: str, model: tuple[str, str] = GVHMR_HOME) -> bool:
         def command() -> list[object]:
-            home = model_home(*GVHMR_HOME)
+            home = model_home(*model)
             return [home / "venv/bin/python", HERE / script, self.scene_path, "--home", home, *options]
         return self._each(step, command, needs, output, gpu=True)
+
+    def shape(self) -> bool:
+        self._solved("shape", "fit_figure.py", "photo_pose.npz", "shape.npy", "--shape", model=LHM_HOME)
+        return True
 
     def learned(self) -> bool:
         return self._solved("learned", "learned_motion.py", "obs.npz", "learned.npz")
@@ -236,11 +243,26 @@ class Build:
         print((self.config.out / "logs/check.log").read_text(), end="")
         return good
 
+    def figure(self) -> bool:
+        return self._solved("figure", "fit_figure.py", "shape.npy", "figure.npz", model=LHM_HOME)
 
-STEPS: dict[str, Callable[[Build], bool]] = {"scene": Build.scene, "views": Build.views, "bodies": Build.bodies, "observations": Build.observations,
-                                             "who": Build.who, "cut": Build.cut, "photo-pose": Build.photo_pose, "colours": Build.colours, "learned": Build.learned,
-                                             "motion": Build.motion, "fill": Build.fill, "spacing": Build.spacing,
-                                             "ball": Build.ball, "check": Build.check}
+    def export(self) -> bool:
+        """The script itself knows whose files are out of date, so it is asked every time."""
+        players = [player for player in self._have("figure.npz") if player in self._have("motion.npz")]
+        if not players:
+            print("no player has both a figure and a movement")
+            return False
+        self.runner.run("export", [*self._script("export_figure.py"), "--players", ",".join(players)],
+                        [self.config.out / "web" / f"{player}.json" for player in players], again=True)
+        return any((self.config.out / "web" / f"{player}.json").exists() for player in players)
+
+
+STEPS: dict[str, Callable[[Build], bool]] = {
+    "scene": Build.scene, "views": Build.views, "bodies": Build.bodies, "observations": Build.observations, "who": Build.who,
+    "cut": Build.cut, "photo-pose": Build.photo_pose, "colours": Build.colours, "shape": Build.shape,
+    "learned": Build.learned, "motion": Build.motion, "fill": Build.fill, "spacing": Build.spacing, "ball": Build.ball, "check": Build.check,
+    "figure": Build.figure, "export": Build.export,
+}
 
 
 def step_names(text: str) -> list[str]:
@@ -257,16 +279,20 @@ def main(argv=None) -> int:
     parser.add_argument("--only", type=step_names, default=list(STEPS))
     parser.add_argument("--players", type=lambda text: text.split(","))
     args = parser.parse_args(argv)
+    stopped = None
     try:
         build = Build(scene_file.load(args.scene), args.scene, args.players)
         for name, step in STEPS.items():
             if name in args.only and not step(build):
+                stopped = name
                 break
     except (scene_file.SceneFileError, FileNotFoundError) as error:
         print(error, file=sys.stderr)
         return 1
     print("failed:", ", ".join(build.runner.failures) or "none")
-    return int(build.runner.failed_now)
+    if stopped:
+        print("stopped at:", stopped)         # also when the step found nobody to work on, which is no entry in failed.json
+    return int(build.runner.failed_now or stopped is not None)
 
 
 if __name__ == "__main__":
