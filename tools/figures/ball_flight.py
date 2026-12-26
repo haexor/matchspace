@@ -205,7 +205,8 @@ class Chain:
         self.after = after[0] / fps if len(after) and after[0] - last < ANCHOR * fps else None
         start, end = first / fps, last / fps
         early, late = start - 0.5 if self.before is None else self.before, end + 0.5 if self.after is None else self.after
-        self.windows = [(min(start, early) - 0.3, start + 0.05), *((a.last / fps - 0.05, b.first / fps + 0.05) for a, b in zip(throws, throws[1:])),
+        between = [sorted((a.last / fps, b.first / fps)) for a, b in zip(throws, throws[1:])]      # both can explain the finds around the contact
+        self.windows = [(min(start, early) - 0.3, start + 0.05), *((low - 0.05, high + 0.05) for low, high in between),
                         (end - 0.05, max(end, late) + 0.3)]
         self.usual_end = (end + (end + 0.1 if self.after is None else self.after)) / 2
         self.seen = [finds.take(np.flatnonzero((finds.frame >= t.first) & (finds.frame <= t.last) & t.explains(finds, FINE))) for t in throws]
