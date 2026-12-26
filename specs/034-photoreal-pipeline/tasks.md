@@ -33,7 +33,7 @@ Tests are part of every story (FR-004, FR-006). A story is finished when its fil
 - [x] T032 [US3] Fill unseen stretches in tools/figures/fill_motion.py, tests in tests/test_figures_fill_motion.py
 - [x] T033 [US3] Spacing and check in tools/figures/spacing.py and tools/figures/check.py, tests in tests/test_figures_check.py
 - [x] T034 [US3] Ball in tools/figures/ball_rays.py, ball_flight.py, ball_ground.py, ball_path.py, tests in tests/test_figures_ball.py
-- [ ] T035 [US3] Compare movement, check and ball with the prototype on three local scenes
+- [x] T035 [US3] Compare movement, check and ball with the prototype on three local scenes
 
 ## Phase 6: User Story 4 — figure from two pictures (P4)
 
@@ -41,14 +41,14 @@ Tests are part of every story (FR-004, FR-006). A story is finished when its fil
 - [x] T041 [P] [US4] Cut out and pose of the pictures in tools/figures/cut_out.py and tools/figures/photo_pose.py, tests in tests/test_figures_cut_out.py
 - [x] T042 [US4] Figure and fit in tools/figures/avatar.py and tools/figures/fit_figure.py
 - [x] T043 [US4] Export for the browser in tools/figures/export_figure.py, tests of the file format in tests/test_figures_export.py
-- [ ] T044 [US4] Look at rebuilt figures from eight angles beside the prototype's
+- [x] T044 [US4] Look at rebuilt figures from eight angles beside the prototype's
 
 ## Phase 7: User Story 5 — watch the scene (P5)
 
 - [x] T050 [US5] Scene description, surroundings and light in tools/figures/page_scene.py, surroundings.py, ground_picture.py, ball_look.py, tests in tests/test_figures_page.py, test_figures_ground.py, test_figures_surroundings.py
 - [x] T051 [US5] Figure layer in web/app/lib/scene/splat/ with unit tests
 - [x] T052 [US5] Page web/app/pages/photoreal.vue from the shared stage, texts in web/i18n/locales/
-- [ ] T053 [US5] Compare the page with the video on three local scenes
+- [x] T053 [US5] Compare the page with the video on three local scenes
 
 ## Phase 8: Polish
 
