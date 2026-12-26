@@ -9,6 +9,6 @@ All files lie in the output folder of a scene, `data/work/figures/<scene>/`, whi
 | `<player>/view.npz` | camera of these pictures at the times of the video (`v*`) and at 25 per second (`s*`): `W` rotation, `C` place, `K` focal length and centre, `lens`, `d` distance; `fps` | `player_views.py` |
 | `tvcam.npz`, `real.mp4` | camera that follows the ball, and the video seen through it | `player_views.py` |
 | `<player>/body.npz` | body readings: `frame`, `kp3d` (70 points, m), `kp2d` (pixels), `cam_t` | `read_bodies.py` |
-| `<player>/obs.npz` | the player's readings at 25 per second: `rel` (points around the hip, pitch axes), `k2`, `occluded`, `height`, `syn` (pose of the scene), `track`, camera `W C K dist`, `view_scale`, `view_frame` | `observations.py` |
+| `<player>/obs.npz` | the player's readings at 25 per second: `rel` (points around the hip, pitch axes), `k2`, `occluded`, `height`, `syn` (pose of the scene), `track`, camera `W C K`, `view_scale`, `view_frame` | `observations.py` |
 
 Later stories add their files here. Rules: a missing value is NaN. Lengths are metres, the pitch centre is the origin, z points up.

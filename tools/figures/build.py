@@ -1,0 +1,166 @@
+#!/usr/bin/env python3
+"""Builds the photoreal figures of a panorama scene, step by step (specs/034-photoreal-pipeline).
+
+    .venv/bin/python tools/figures/build.py SCENE.json [--only STEP,...] [--players ID,...]
+
+Steps in order: scene (copy with one track per person, goalkeepers), views (an own camera per player), bodies (body readings in them), observations (what they say
+at the scene frames). A step whose files exist is skipped; to repeat it, move its files away. A failure is noted in failed.json with the end of its log, and
+the build stops there; when only single players fail, it goes on with the others. Exit code 1 when anything failed. Tests: tests/test_figures_build.py.
+"""
+import argparse
+import fcntl
+import json
+import os
+import subprocess
+import sys
+import time
+from collections.abc import Callable, Sequence
+from contextlib import nullcontext
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent.parent))
+import atomic_write  # noqa: E402
+import veo_camera  # noqa: E402
+from figures import scene_file  # noqa: E402
+
+HERE = Path(__file__).resolve().parent
+SAM_PYTHON = "FIGURES_SAM_PYTHON", "models/sam-3d-body/.venv-sam/bin/python"
+LOG_END = 600     # characters of a log that failed.json keeps
+
+
+class Runner:
+    """Runs the steps of one scene as processes: skips finished ones, writes a log each and keeps failed.json."""
+
+    def __init__(self, out: Path) -> None:
+        self.out = out
+        (out / "logs").mkdir(parents=True, exist_ok=True)
+        self.failures: dict[str, str] = json.loads((out / "failed.json").read_text()) if (out / "failed.json").exists() else {}
+        self.failed_now = False
+
+    def _note(self, name: str, problem: str | None) -> None:
+        self.failures.pop(name, None)
+        if problem is not None:
+            self.failures[name] = problem
+            self.failed_now = True
+        atomic_write.write_json(self.out / "failed.json", self.failures, trailing_newline=True, indent=1, ensure_ascii=False)
+
+    def run(self, name: str, command: Sequence[object], outputs: Sequence[Path], gpu: bool = False) -> bool:
+        """True when all `outputs` exist afterwards. A step that writes no file of its own (no outputs) leaves a marker beside its log.
+        gpu: waits until no other step of any scene uses the GPU."""
+        marker = self.out / "logs" / f"{name}.done"
+        if all(path.exists() for path in outputs or [marker]):
+            return True
+        log, start = self.out / "logs" / f"{name}.log", time.time()
+        with open(log, "w") as target, (open(self.out.parent / "gpu.lock", "w") if gpu else nullcontext()) as lock:
+            if lock is not None:
+                fcntl.flock(lock, fcntl.LOCK_EX)
+            try:
+                code = subprocess.run([str(part) for part in command], stdout=target, stderr=subprocess.STDOUT).returncode
+            except OSError as error:
+                target.write(f"cannot be started: {error}\n")
+                code = -1
+        absent = [str(path) for path in outputs if not path.exists()]
+        good = code == 0 and not absent
+        problem = None if good else log.read_text(errors="replace")[-LOG_END:] + (f"\nnot written: {', '.join(absent)}" if absent else "")
+        self._note(name, problem)
+        if good and not outputs:
+            marker.touch()
+        print(f"{time.strftime('%H:%M:%S')} {name} {'ok' if good else 'FAILED'} {time.time() - start:.0f} s", flush=True)
+        return good
+
+
+def model_python(variable: str, default: str) -> str:
+    """Python of a model's environment. FileNotFoundError names the variable to set (docs/photoreal-models.md)."""
+    path = os.environ.get(variable, default)
+    if not Path(path).exists():
+        raise FileNotFoundError(f"{path} not found: set up the model as in docs/photoreal-models.md or point {variable} to its Python")
+    return path
+
+
+def has_goalkeepers(config: scene_file.SceneFile) -> bool:
+    entities = json.loads((config.scene / "meta.json").read_text())["entities"]
+    return any(e.get("role") == "goalkeeper" and e.get("kit") for e in entities)
+
+
+class Build:
+    """The steps of one scene. Every step may rely on the files of the steps before it."""
+
+    def __init__(self, config: scene_file.SceneFile, scene_path: str, wanted: list[str] | None) -> None:
+        self.config, self.scene_path, self.wanted = config, scene_path, wanted
+        self.runner = Runner(config.out)
+
+    def _script(self, name: str) -> list[object]:
+        return [sys.executable, HERE / name, self.scene_path]
+
+    def players(self) -> list[str]:
+        """The players on the pitch, nearest first, limited to the ones asked for."""
+        everybody = scene_file.on_pitch(scene_file.read_scene(self.config.scene), veo_camera.load(self.config.camera)["position"])
+        unknown = sorted(set(self.wanted or []) - set(everybody))
+        if unknown:
+            raise SystemExit(f"not on the pitch in this scene: {', '.join(unknown)}")
+        return [p for p in everybody if not self.wanted or p in self.wanted]
+
+    def _have(self, name: str) -> list[str]:
+        """The players whose file `name` exists."""
+        return [player for player in self.players() if (self.config.player_dir(player) / name).exists()]
+
+    def _each(self, step: str, command: Sequence[object], needs: str, output: str, gpu: bool = False) -> bool:
+        """A step that turns the file `needs` of each player into `output`. A player who fails is noted, and the next steps go on without them."""
+        ready = self._have(needs)
+        if ready:
+            self.runner.run(step, [*command, "--players", ",".join(ready)], [self.config.player_dir(player) / output for player in ready], gpu=gpu)
+        return bool(self._have(output))
+
+    def scene(self) -> bool:
+        config = self.config
+        if not self.runner.run("scene", self._script("join_tracks.py"), [config.scene / "meta.json"]):
+            return False
+        if has_goalkeepers(config):
+            return True
+        command = [sys.executable, HERE.parent / "keeper_role.py", config.scene, config.camera, config.video, config.detections,
+                   "--every", 10]       # it runs on the CPU, and colours need no more pictures
+        return self.runner.run("goalkeepers", command, [])
+
+    def views(self) -> bool:
+        players = self.players()
+        outputs = [self.config.out / "real.mp4", *(self.config.player_dir(player) / "view.npz" for player in players)]
+        return self.runner.run("views", [*self._script("player_views.py"), "--players", ",".join(players)], outputs)
+
+    def bodies(self) -> bool:
+        return self._each("bodies", [model_python(*SAM_PYTHON), HERE / "read_bodies.py", self.scene_path], "view.npz", "body.npz", gpu=True)
+
+    def observations(self) -> bool:
+        return self._each("observations", self._script("observations.py"), "body.npz", "obs.npz")
+
+
+STEPS: dict[str, Callable[[Build], bool]] = {"scene": Build.scene, "views": Build.views, "bodies": Build.bodies, "observations": Build.observations}
+
+
+def step_names(text: str) -> list[str]:
+    names = text.split(",")
+    unknown = sorted(set(names) - set(STEPS))
+    if unknown:
+        raise argparse.ArgumentTypeError(f"unknown steps: {', '.join(unknown)} (known: {', '.join(STEPS)})")
+    return names
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("scene")
+    parser.add_argument("--only", type=step_names, default=list(STEPS))
+    parser.add_argument("--players", type=lambda text: text.split(","))
+    args = parser.parse_args(argv)
+    try:
+        build = Build(scene_file.load(args.scene), args.scene, args.players)
+        for name, step in STEPS.items():
+            if name in args.only and not step(build):
+                break
+    except (scene_file.SceneFileError, FileNotFoundError) as error:
+        print(error, file=sys.stderr)
+        return 1
+    print("failed:", ", ".join(build.runner.failures) or "none")
+    return int(build.runner.failed_now)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
