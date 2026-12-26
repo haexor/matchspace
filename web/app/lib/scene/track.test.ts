@@ -52,6 +52,16 @@ describe('loadTrack: positions', () => {
     expect(p.z).toBeCloseTo(0)
   })
 
+  it('puts a player without a measured height on the ground', async () => {
+    for (const unmeasured of [MISSING, MISSING + 1]) {
+      const values = rows(10).map((row) => row.map((q): [number, number, number] | null => q && [q[0], q[1], unmeasured]))
+      const track = await loadTrack(BASE, stubFetch({ [`${BASE}meta.json`]: buildMeta(), [`${BASE}tracks.bin`]: trackBuffer(values) }))
+      const p = { x: 0, y: 9, z: 0, set(x: number, y: number, z: number) { Object.assign(this, { x, y, z }) } }
+      expect(track.sample(0, 0.5, p)).toBe(true)
+      expect(p.y).toBe(0)
+    }
+  })
+
   it('numbers the players for the pose rows, not the ball', async () => {
     const track = await loadTrack(BASE, scene())
     expect([...track.playerSlots]).toEqual([[0, 0], [1, 1]])

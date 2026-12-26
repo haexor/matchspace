@@ -51,7 +51,7 @@
       "line": "Bildzeit {ms} ms · {gpu}",
       "waiting": "Bildzeit: wird gemessen … · {gpu}"
     },
-    "help": "Spieler anklicken zum Auswählen · Leertaste: Start/Stopp · ←/→: 5 s · ,/.: Einzelbild · Ich-Perspektive: ziehen zum Umsehen",
+    "help": "W A S D oder rechte Maustaste/ein Finger: über das Feld bewegen (Umschalt: schneller) · Mausrad oder zwei Finger: Zoom · linke Maustaste oder zwei Finger drehen: Blickrichtung · zwei Finger hoch/runter: neigen · Spieler anklicken: auswählen, in der freien Kamera auch folgen · Leertaste: Start/Stopp · ←/→: 5 s · ,/.: Einzelbild",
     "reference": {
       "tag": "Original (Veo-Video, nur lokal)",
       "toggle": "Original",

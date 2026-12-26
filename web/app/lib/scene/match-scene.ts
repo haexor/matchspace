@@ -16,6 +16,7 @@ import { createLighting } from './lighting'
 import { createBallRoller, createActors, placeLabel } from './match-actors'
 import { CAMERA_FOV, createCameraRig } from './match-camera'
 import type { PovPose } from './match-camera'
+import { createPitchNavigation, releaseDistance } from './pitch-navigation'
 import type { MatchState } from './match-options'
 import { createShadowFit } from './match-shadow'
 import { createSkeletons } from './match-skeleton'
@@ -78,6 +79,9 @@ export interface MatchScene {
   /** The fidelity report's handle (fidelity=1 only). */
   fidelity: FidelityScene | null
 }
+
+/** How far beyond the lines the free camera's centre may go (metres). */
+const PITCH_MARGIN = 5
 
 /** A pointer movement of more than this (pixels, summed over both axes) is a drag, not a click. */
 const DRAG_PIXELS = 4
@@ -155,10 +159,10 @@ export function createMatchScene(stage: Stage, track: Track, options: MatchScene
   }
   function setMode(wanted: CameraMode): void {
     const mode = wanted === 'broadcast' && !cameraPath ? 'free' : wanted
-    if (state.mode === 'broadcast' && mode !== 'broadcast') {
-      // the orbit goes on around the point the broadcast camera looked at, instead of jumping back to its old target
+    if ((state.mode === 'broadcast' || state.mode === 'fp') && mode !== state.mode) {
+      // the free camera goes on around the ground this one looked at, instead of jumping back to its old target
       camera.getWorldDirection(ahead)
-      controls.target.copy(camera.position).addScaledVector(ahead, ahead.y < -1e-3 ? -camera.position.y / ahead.y : 60)
+      controls.target.copy(camera.position).addScaledVector(ahead, releaseDistance(camera.position.y, ahead.y))
     }
     state.mode = mode
     if ((mode === 'follow' || mode === 'fp') && state.selected < 0) {
@@ -175,17 +179,28 @@ export function createMatchScene(stage: Stage, track: Track, options: MatchScene
     rig.topView()
   }
 
-  // ---------- Pointer: a click selects a player, dragging rotates (in first person: look around) ----------
+  const navigation = fidelity ? null : createPitchNavigation(camera, controls, renderer.domElement, {
+    bounds: { x: track.length / 2 + PITCH_MARGIN, z: track.width / 2 + PITCH_MARGIN },
+    mode: () => state.mode,
+    release: () => setMode('free'),
+  })
+
+  // ---------- Pointer: a click selects a player; in first person dragging looks around ----------
   const raycaster = new THREE.Raycaster()
   const canvas = renderer.domElement
   let down: { x: number, y: number, moved: boolean } | null = null
-  const onDown = (e: PointerEvent) => { down = { x: e.clientX, y: e.clientY, moved: false } }
+  const onDown = (e: PointerEvent) => {
+    if (e.isPrimary) down = { x: e.clientX, y: e.clientY, moved: false }
+    else if (down) down.moved = true // a second finger: not a tap
+  }
   const onMove = (e: PointerEvent) => {
-    if (!down) return
+    if (!down || !e.isPrimary) return
     if (Math.abs(e.clientX - down.x) + Math.abs(e.clientY - down.y) > DRAG_PIXELS) down.moved = true
     if (state.mode === 'fp' && e.buttons) rig.look(e.movementX, e.movementY)
   }
+  const onCancel = () => { down = null }
   const onUp = (e: PointerEvent) => {
+    if (!e.isPrimary) return
     if (down && !down.moved && e.target === canvas) {
       const r = canvas.getBoundingClientRect()
       const ndc = new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1)
@@ -201,11 +216,14 @@ export function createMatchScene(stage: Stage, track: Track, options: MatchScene
   canvas.addEventListener('pointerdown', onDown)
   window.addEventListener('pointermove', onMove)
   window.addEventListener('pointerup', onUp)
+  window.addEventListener('pointercancel', onCancel)
 
   stage.onDispose(() => {
     canvas.removeEventListener('pointerdown', onDown)
     window.removeEventListener('pointermove', onMove)
     window.removeEventListener('pointerup', onUp)
+    window.removeEventListener('pointercancel', onCancel)
+    navigation?.dispose()
     controls.dispose()
     actors.dispose()
     skeletons?.dispose()
@@ -221,6 +239,7 @@ export function createMatchScene(stage: Stage, track: Track, options: MatchScene
   function update(dtRaw: number): void {
     const dt = Math.min(0.1, dtRaw)
     if (state.playing) setTime(t + dt * fps * state.speed)
+    navigation?.update(dt)
 
     for (const [i, actor] of actors.list.entries()) {
       actor.group.visible = track.sample(i, t, actor.group.position) && !trial.hidden
