@@ -19,7 +19,8 @@ The scene file is JSON. Paths are relative to the folder the command runs in, no
 An unknown or missing key is an error that names the key.
 
 Exit code 0: every requested step finished. Exit code 1: at least one failed. `failed.json` holds the end of the log per failure, `logs/` the full
-logs. A step whose files exist is skipped. To repeat a step, move its files away.
+logs. A step whose files exist is skipped. To repeat a step, move its files away. A player whose two pictures were already used in another scene
+takes over what was made from them there: the cut pictures, the body shape and the figure.
 
 The step `who` never orders pictures. It writes the crops of players without pictures to `new/` and prints the command that orders them. When the
 pictures are there, run `--only who` again. A person can confirm pairs in `data/work/figures/people/MATCH.json`: a list of pairs
