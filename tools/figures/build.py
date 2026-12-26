@@ -277,16 +277,20 @@ def main(argv=None) -> int:
     parser.add_argument("--only", type=step_names, default=list(STEPS))
     parser.add_argument("--players", type=lambda text: text.split(","))
     args = parser.parse_args(argv)
+    stopped = None
     try:
         build = Build(scene_file.load(args.scene), args.scene, args.players)
         for name, step in STEPS.items():
             if name in args.only and not step(build):
+                stopped = name
                 break
     except (scene_file.SceneFileError, FileNotFoundError) as error:
         print(error, file=sys.stderr)
         return 1
     print("failed:", ", ".join(build.runner.failures) or "none")
-    return int(build.runner.failed_now)
+    if stopped:
+        print("stopped at:", stopped)         # also when the step found nobody to work on, which is no entry in failed.json
+    return int(build.runner.failed_now or stopped is not None)
 
 
 if __name__ == "__main__":

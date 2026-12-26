@@ -5,7 +5,7 @@
 
 web/PLAYER.bin holds the splats in four levels of detail, web/PLAYER.bones where each bone is in each frame, web/PLAYER.json describes both
 (specs/034-photoreal-pipeline/contracts/figure-files.md). Needs figure.npz (fit_figure.py), motion.npz, spacing.npz and colours.json. PLAYER.json notes what it was made
-from: a player is written again as soon as one of these changes. Tests: tests/test_figures_export.py.
+from: a player is written again as soon as one of these or the frame rate changes, or when a file is missing. Tests: tests/test_figures_export.py.
 """
 import argparse
 import hashlib
@@ -97,8 +97,8 @@ def bone_places(figure: dict, motion: dict) -> np.ndarray:
     return np.einsum("ab,fjbc->fjac", TO_VIEWER, np.concatenate([scale * turn, move[..., None]], axis=3))
 
 
-def made_from(folder: Path, shift: np.ndarray, measured: dict, player: str) -> str:
-    note = hashlib.sha256(json.dumps([FORMAT, {**measured, "players": measured["players"].get(player)}], sort_keys=True).encode())
+def made_from(folder: Path, fps: float, shift: np.ndarray, measured: dict, player: str) -> str:
+    note = hashlib.sha256(json.dumps([FORMAT, fps, {**measured, "players": measured["players"].get(player)}], sort_keys=True).encode())
     note.update(np.asarray(shift, float).tobytes())
     for name in ("figure.npz", "motion.npz"):
         note.update((folder / name).read_bytes())
@@ -107,8 +107,9 @@ def made_from(folder: Path, shift: np.ndarray, measured: dict, player: str) -> s
 
 def export(folder: Path, web: Path, player: str, fps: float, shift: np.ndarray, measured: dict) -> str:
     """Writes the three files. shift (frames, 2): spacing.npz. Returns what was done."""
-    note, description = made_from(folder, shift, measured, player), web / f"{player}.json"
-    if description.exists() and json.loads(description.read_text()).get("madeFrom") == note:
+    note, description = made_from(folder, fps, shift, measured, player), web / f"{player}.json"
+    complete = all((web / f"{player}.{ending}").exists() for ending in ("json", "bin", "bones"))
+    if complete and json.loads(description.read_text()).get("madeFrom") == note:
         return "unchanged"
     with np.load(folder / "figure.npz") as content:
         figure = dict(content)

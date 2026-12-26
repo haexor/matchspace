@@ -140,6 +140,15 @@ class CommandTest(unittest.TestCase):
                 self.assertEqual(build.main([str(path)]), 1)
             self.assertIn("missing keys", errors.getvalue())
 
+    def test_a_step_with_nobody_to_work_on_is_no_success(self):
+        fake = mock.Mock(runner=mock.Mock(failures={}, failed_now=False))
+        with mock.patch.object(build, "Build", return_value=fake), mock.patch.object(build.scene_file, "load"), \
+                contextlib.redirect_stdout(io.StringIO()) as output:
+            for good, code in ((True, 0), (False, 1)):
+                with mock.patch.dict(build.STEPS, {"export": lambda _, good=good: good}):
+                    self.assertEqual(build.main(["scene.json", "--only", "export"]), code)
+        self.assertIn("stopped at: export", output.getvalue())
+
 
 if __name__ == "__main__":
     unittest.main()
