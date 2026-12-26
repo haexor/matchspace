@@ -3,9 +3,15 @@
 
     .venv/bin/python tools/figures/build.py SCENE.json [--only STEP,...] [--players ID,...]
 
-Steps in order: scene (copy with one track per person, goalkeepers), views (an own camera per player), bodies (body readings in them), observations (what they say
-at the scene frames). A step whose files exist is skipped; to repeat it, move its files away. A failure is noted in failed.json with the end of its log, and
-the build stops there; when only single players fail, it goes on with the others. Exit code 1 when anything failed. Tests: tests/test_figures_build.py.
+Steps in order:
+    scene         copy with one track per person, goalkeepers
+    views         a camera of their own per player
+    bodies        body readings in these views
+    observations  what the readings say at the scene frames
+    who           pictures of players known from other scenes, crops for the others
+
+A step whose files exist is skipped. To repeat it, move its files away. A failure is noted in failed.json with the end of its log, and the build stops there. When only
+single players fail, it goes on with the others. Exit code 1 when anything failed. Tests: tests/test_figures_build.py.
 """
 import argparse
 import fcntl
@@ -44,11 +50,11 @@ class Runner:
             self.failed_now = True
         atomic_write.write_json(self.out / "failed.json", self.failures, trailing_newline=True, indent=1, ensure_ascii=False)
 
-    def run(self, name: str, command: Sequence[object], outputs: Sequence[Path], gpu: bool = False) -> bool:
+    def run(self, name: str, command: Sequence[object], outputs: Sequence[Path], gpu: bool = False, again: bool = False) -> bool:
         """True when all `outputs` exist afterwards. A step that writes no file of its own (no outputs) leaves a marker beside its log.
-        gpu: waits until no other step of any scene uses the GPU."""
+        gpu: waits until no other step of any scene uses the GPU. again: runs also when everything exists."""
         marker = self.out / "logs" / f"{name}.done"
-        if all(path.exists() for path in outputs or [marker]):
+        if not again and all(path.exists() for path in outputs or [marker]):
             return True
         log, start = self.out / "logs" / f"{name}.log", time.time()
         with open(log, "w") as target, (open(self.out.parent / "gpu.lock", "w") if gpu else nullcontext()) as lock:
@@ -92,9 +98,13 @@ class Build:
     def _script(self, name: str) -> list[object]:
         return [sys.executable, HERE / name, self.scene_path]
 
+    def everybody(self) -> list[str]:
+        """The players on the pitch, nearest first."""
+        return scene_file.on_pitch(scene_file.read_scene(self.config.scene), veo_camera.load(self.config.camera)["position"])
+
     def players(self) -> list[str]:
-        """The players on the pitch, nearest first, limited to the ones asked for."""
-        everybody = scene_file.on_pitch(scene_file.read_scene(self.config.scene), veo_camera.load(self.config.camera)["position"])
+        """The players on the pitch, limited to the ones asked for."""
+        everybody = self.everybody()
         unknown = sorted(set(self.wanted or []) - set(everybody))
         if unknown:
             raise SystemExit(f"not on the pitch in this scene: {', '.join(unknown)}")
@@ -140,8 +150,19 @@ class Build:
     def observations(self) -> bool:
         return self._each("observations", lambda: self._script("observations.py"), "body.npz", "obs.npz")
 
+    def who(self) -> bool:
+        """Looks are compared within a whole team, so --players does not limit this step. who.json is made again every time: new pictures or scenes may
+        have come."""
+        traits = self.config.out / "traits.json"
+        observed = [player for player in self.everybody() if (self.config.player_dir(player) / "obs.npz").exists()]
+        changed = traits.exists() and set(observed) != set(json.loads(traits.read_text()))
+        if not self.runner.run("traits", [*self._script("traits.py"), "--players", ",".join(observed)], [traits], again=changed):
+            return False
+        return self.runner.run("who", self._script("who.py"), [self.config.out / "who.json"], again=True)
 
-STEPS: dict[str, Callable[[Build], bool]] = {"scene": Build.scene, "views": Build.views, "bodies": Build.bodies, "observations": Build.observations}
+
+STEPS: dict[str, Callable[[Build], bool]] = {"scene": Build.scene, "views": Build.views, "bodies": Build.bodies, "observations": Build.observations,
+                                             "who": Build.who}
 
 
 def step_names(text: str) -> list[str]:

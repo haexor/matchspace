@@ -10,5 +10,9 @@ All files lie in the output folder of a scene, `data/work/figures/<scene>/`, whi
 | `tvcam.npz`, `real.mp4` | camera that follows the ball, and the video seen through it | `player_views.py` |
 | `<player>/body.npz` | body readings: `frame`, `kp3d` (70 points, m), `kp2d` (pixels), `cam_t` | `read_bodies.py` |
 | `<player>/obs.npz` | the player's readings at 25 per second: `rel` (points around the hip, pitch axes), `k2`, `occluded`, `height`, `syn` (pose of the scene), `track`, camera `W C K`, `view_scale`, `view_frame`. `k2`, `K` and `height` are in pixels of the view scaled so that a player is 110 high; times `view_scale` they are pixels of `view/` | `observations.py` |
+| `traits.json` | per player: team, goalkeeper, safe number, number readings, colour of hair, face, arms, knees, socks and boots | `traits.py` |
+| `who.json` | `match`; per player `known` (the same person in other scenes) and `pictures` (`present`, `present, of somebody else` when the link shows a person other than the known one, `taken over`, `new`, `missing`, `incomplete` when the folder was put there by hand and a picture is absent) | `who.py` |
+| `photos/<player>/` | folder or link with `front.png` and `back.png` | `who.py` |
+| `new/` | best crops of players without pictures, `index.json` and `teams.json` for `tools/photo_ai.py` | `who.py` |
 
 Later stories add their files here. Rules: a missing value is NaN, except in `scene/`, whose integer files use the markers named in its `meta.json`. Lengths in space are metres, the pitch centre is the origin, z points up.

@@ -17,8 +17,8 @@ class LoadTest(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.folder = Path(folder.name)
-        self.content = {}
-        for key in scene_file.REQUIRED:
+        self.content = {"match": "home-1"}
+        for key in scene_file.INPUTS:
             (self.folder / key).touch()
             self.content[key] = str(self.folder / key)
 
@@ -50,6 +50,11 @@ class LoadTest(unittest.TestCase):
             self.content["source"] = str(self.folder / "link")
             with self.assertRaisesRegex(scene_file.SceneFileError, "source is the output"):
                 scene_file.load(self.write(self.content))
+
+    def test_the_name_of_the_match_cannot_leave_the_folder(self):
+        for name in ("../other", "", 7):
+            with self.subTest(name), self.assertRaisesRegex(scene_file.SceneFileError, "match"):
+                scene_file.load(self.write({**self.content, "match": name}))
 
     def test_rejects_broken_json_and_other_content(self):
         for text in ("{", "[]"):

@@ -12,11 +12,17 @@ The scene file is JSON. Paths are relative to the folder the command runs in, no
 | `camera` | yes | calibration of the panorama (`tools/veo_camera.py`) |
 | `video` | yes | recording of the scene |
 | `detections` | yes | detections of the clip. The files of the ball search and the number reader lie beside it |
+| `teams` | yes | kit descriptions of both teams (`tools/team_detect.py`); by hand also `own-gk`, `opponent-gk` and `referee`, without which goalkeepers and referees get no new pictures |
+| `match` | yes | name of the match. Scenes with the same name show the same players |
 
 Keys of later stories are added with them. An unknown or missing key is an error that names the key.
 
 Exit code 0: every requested step finished. Exit code 1: at least one failed. `failed.json` holds the end of the log per failure, `logs/` the full
 logs. A step whose files exist is skipped. To repeat a step, move its files away.
+
+The step `who` never orders pictures. It writes the crops of players without pictures to `new/` and prints the command that orders them. When the
+pictures are there, run `--only who` again. A person can confirm pairs in `data/work/figures/people/MATCH.json`: a list of pairs
+`["scene/player", "scene/player"]`. Confirmed pairs come before the comparison.
 
 The models are found through `FIGURES_SAM_PYTHON`, `FIGURES_GVHMR_HOME` and `FIGURES_LHM_HOME`. Their defaults lie under `models/`. A
 missing one stops the step that needs it and names the variable.

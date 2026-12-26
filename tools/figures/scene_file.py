@@ -4,6 +4,7 @@ A scene file is JSON (specs/034-photoreal-pipeline/contracts/build.md). Its path
 data/work/figures/NAME/. The source scene is only read. The steps work on the copy in the output folder. Tests: tests/test_figures_scene_file.py.
 """
 import json
+import re
 import sys
 import traceback
 from collections.abc import Callable, Iterable
@@ -17,7 +18,8 @@ import self_collision  # noqa: E402
 import track_file  # noqa: E402
 
 OUTPUT = Path("data/work/figures")
-REQUIRED = ("source", "camera", "video", "detections")
+INPUTS = ("source", "camera", "video", "detections", "teams")     # paths that must exist
+REQUIRED = (*INPUTS, "match")
 
 
 class SceneFileError(ValueError):
@@ -33,6 +35,8 @@ class SceneFile:
     camera: Path
     video: Path
     detections: Path
+    teams: Path          # kit descriptions for the image AI (tools/team_detect.py)
+    match: str           # scenes with the same name show the same players
 
     @property
     def name(self) -> str:
@@ -46,6 +50,11 @@ class SceneFile:
     def scene(self) -> Path:
         """The scene copy the steps work on (join_tracks.py)."""
         return self.out / "scene"
+
+    @property
+    def photos(self) -> Path:
+        """Per player a folder or link with front.png and back.png (who.py)."""
+        return self.out / "photos"
 
     def player_dir(self, player: str) -> Path:
         return self.out / player
@@ -63,11 +72,13 @@ def load(path) -> SceneFile:
     missing, unknown = sorted(set(REQUIRED) - set(content)), sorted(set(content) - set(REQUIRED))
     if missing or unknown:
         raise SceneFileError(f"{path}: " + "; ".join(f"{what} keys: {', '.join(keys)}" for what, keys in (("missing", missing), ("unknown", unknown)) if keys))
-    inputs = {key: Path(content[key]) for key in REQUIRED}
+    if not isinstance(content["match"], str) or not re.fullmatch(r"[\w.-]+", content["match"]):
+        raise SceneFileError(f"{path}: match must be a name of letters, digits, dots, dashes and underscores")
+    inputs = {key: Path(content[key]) for key in INPUTS}
     absent = [f"{key} ({value})" for key, value in inputs.items() if not value.exists()]
     if absent:
         raise SceneFileError(f"{path}: not found: {', '.join(absent)}")
-    config = SceneFile(path, **inputs)
+    config = SceneFile(path, **inputs, match=content["match"])
     if config.source.resolve() == config.scene.resolve():
         raise SceneFileError(f"{path}: source is the output folder {config.scene}, which the steps change")
     return config
