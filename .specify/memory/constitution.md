@@ -50,8 +50,18 @@ deliver; additional cameras are the planned answer to its limits.
 ### VII. Appearance Comes from the Video
 
 Player appearance MUST be derived from the video. AI-generated images MUST be used unchanged: no
-averaging across images and no matching them to the video. The only adjustments allowed are the
-per-player skin tone taken from the video and a global colour adjustment.
+averaging across images and no matching them to the video. The only adjustments allowed take
+their values from the video:
+
+- the skin tone, per player
+- the kit colours (shirt, shorts and socks), per team and per goalkeeper
+- the brightness of the hair, per player
+- a global colour adjustment
+
+They change colour and brightness only, never shapes, faces, patterns, numbers or crests.
+
+Rationale: the image AI has its own light, so shirts and hair come out brighter than in the
+match. The video shows how they really looked.
 
 ### VIII. English Everywhere, Text Through i18n
 
@@ -92,4 +102,4 @@ adding a principle or materially expanding guidance, PATCH for clarifications an
 
 Every plan and every `/speckit-analyze` run checks compliance with this constitution.
 
-**Version**: 1.0.0 | **Ratified**: 2026-12-07 | **Last Amended**: 2026-12-07
+**Version**: 1.1.0 | **Ratified**: 2026-12-07 | **Last Amended**: 2026-12-26
