@@ -13,6 +13,9 @@ All files lie in the output folder of a scene, `data/work/figures/<scene>/`, whi
 | `traits.json` | per player: team, goalkeeper, safe number, number readings, colour of hair, face, arms, knees, socks and boots | `traits.py` |
 | `who.json` | `match`; per player `known` (the same person in other scenes) and `pictures` (`present`, `present, of somebody else` when the link shows a person other than the known one, `taken over`, `new`, `missing`, `incomplete` when the folder was put there by hand and a picture is absent) | `who.py` |
 | `photos/<player>/` | folder or link with `front.png` and `back.png` | `who.py` |
+| `<player>/cut_front.png`, `cut_back.png`, `pictures.json` | the player cut out of their pictures, with alpha, and the checksums of these pictures. A replaced picture deletes everything made from the old one | `cut_out.py` |
+| `<player>/photo_pose.npz` | body readings of both pictures: `front_` and `back_` with `kp3d`, `kp2d`, `cam_t`, `focal` | `photo_pose.py` |
+| `colours.json` | `skin` and `white`: light of the scene on skin and white cloth; per player `shirt` (RGB) and `hair` (brightness), as the page shows them | `colours.py` |
 | `<player>/learned.npz` | learned movement at 25 per second: `root`, `body` (rotation vectors of SMPL-X in pitch axes), `betas`, `readings`. Only `readings` for a player hardly seen | `learned_motion.py` |
 | `<player>/motion_seen.npz` | movement solved from what was seen: `root`, `body`, `hip`, `hip0`, `scale`, `joints`, `sole`, `low`, `error`, `seen`, `qual`, `blind` | `solve_motion.py` |
 | `<player>/fill.npz` | `root`, `body`, `hip` with the unseen stretches filled, `use` where | `fill_motion.py` |

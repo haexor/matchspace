@@ -26,6 +26,13 @@ NEAR = 45.0                   # m: farther away every second video frame says as
 FIELDS = {"kp3d": "pred_keypoints_3d", "kp2d": "pred_keypoints_2d", "cam_t": "pred_cam_t"}
 
 
+def load_estimator(code: str):
+    """The model, from the folder with its code. Its weights come from Hugging Face."""
+    sys.path.insert(0, code)
+    from sam_3d_body import SAM3DBodyEstimator, load_sam_3d_body_hf
+    return SAM3DBodyEstimator(*load_sam_3d_body_hf(REPO))
+
+
 def read_player(estimator, folder: Path) -> dict[str, np.ndarray]:
     """All readings of the player whose view lies in `folder`."""
     import torch
@@ -57,9 +64,7 @@ def main(argv=None) -> int:
     todo = [player for player in args.players if not (config.player_dir(player) / "body.npz").exists()]
     if not todo:
         return 0
-    sys.path.insert(0, args.code)
-    from sam_3d_body import SAM3DBodyEstimator, load_sam_3d_body_hf
-    estimator = SAM3DBodyEstimator(*load_sam_3d_body_hf(REPO))
+    estimator = load_estimator(args.code)
 
     def work(player: str) -> None:
         start = time.time()

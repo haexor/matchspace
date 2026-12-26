@@ -37,8 +37,8 @@ Tests are part of every story (FR-004, FR-006). A story is finished when its fil
 
 ## Phase 6: User Story 4 — figure from two pictures (P4)
 
-- [ ] T040 [US4] Colour correction, only after the owner's decision on principle VII
-- [ ] T041 [P] [US4] Cut out and pose of the pictures in tools/figures/cut_out.py and tools/figures/photo_pose.py, tests in tests/test_figures_cut_out.py
+- [x] T040 [US4] Colours from the video in tools/figures/colours.py, tests in tests/test_figures_colours.py (principle VII extended by the owner on 2026-12-26)
+- [x] T041 [P] [US4] Cut out and pose of the pictures in tools/figures/cut_out.py and tools/figures/photo_pose.py, tests in tests/test_figures_cut_out.py
 - [ ] T042 [US4] Figure and fit in tools/figures/avatar.py and tools/figures/fit_figure.py
 - [ ] T043 [US4] Export for the browser in tools/figures/export_figure.py, tests of the file format in tests/test_figures_export.py
 - [ ] T044 [US4] Look at rebuilt figures from eight angles beside the prototype's
