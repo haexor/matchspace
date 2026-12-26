@@ -8,6 +8,7 @@ from scene_util import runs
 
 MIN_REST = 0.5            # s
 WITHOUT_GAP = 0.8         # share of its frames in which a resting ball is found
+PAUSE = 1.0               # s without a find after which a ball at the same place rests there anew
 REST_SCORE = 0.25         # a mark on the pitch looks less like a ball
 KNOWN = 0.3               # a rest the path of the scene explains to this share is no news
 NEAR_PATH = 6.0           # m: the path passes this close before or after the rest
@@ -40,14 +41,18 @@ def resting(sightings: br.Sightings, ball: np.ndarray, agrees: np.ndarray, clock
     """A ball that rests looks like a mark on the pitch to the search. But it is found without a gap and gone once it is played. Writes the places into `ball`
     (frames, 3), marks the frames in `agrees` and returns the stretches [(from, to)] of the scene (inclusive)."""
     finds, left, out = sightings.still, np.ones(len(sightings.still), bool), []
+    rests: list[np.ndarray] = []
     while left.any():
         k = int(np.flatnonzero(left)[0])
         mark = np.flatnonzero(left & br.same_mark(finds, k))
         left[mark] = False
+        if finds.frame[mark].min() <= 3 and finds.frame[mark].max() >= clock.video_frames - 4:       # always there: a mark on the pitch
+            continue
+        rests += _split(finds, mark, PAUSE * clock.video_fps)
+    for mark in rests:
         frames = np.unique(finds.frame[mark])
         first, last = int(frames[0]), int(frames[-1])
-        always = first <= 3 and last >= clock.video_frames - 4
-        if len(frames) < MIN_REST * clock.video_fps or len(frames) < WITHOUT_GAP * (last - first + 1) or np.median(finds.score[mark]) < REST_SCORE or always:
+        if len(frames) < MIN_REST * clock.video_fps or len(frames) < WITHOUT_GAP * (last - first + 1) or np.median(finds.score[mark]) < REST_SCORE:
             continue
         place = _place(finds, mark)
         if abs(place[0]) > half_pitch[0] or abs(place[1]) > half_pitch[1] or agrees[first:last + 1].mean() > KNOWN:
@@ -65,6 +70,12 @@ def resting(sightings: br.Sightings, ball: np.ndarray, agrees: np.ndarray, clock
         agrees[first:last + 1] = True
         out.append((start, end))
     return out
+
+
+def _split(finds: br.Finds, mark: np.ndarray, pause: float) -> list[np.ndarray]:
+    """The finds of one place, apart wherever nothing was found there for more than `pause` frames."""
+    mark = mark[np.argsort(finds.frame[mark], kind="stable")]
+    return np.split(mark, np.flatnonzero(np.diff(finds.frame[mark]) > pause) + 1)
 
 
 def _place(finds: br.Finds, mark: np.ndarray) -> np.ndarray:
@@ -102,9 +113,9 @@ def link(frames: np.ndarray, places: np.ndarray, worth: np.ndarray, fps: float) 
 
 
 def calm(path: np.ndarray, reach: int = 4) -> np.ndarray:
-    """Path (n, 2) without the jitter of the single finds."""
+    """Path (n, 2) without the jitter of the single finds. Both ends stay where they are."""
     weight = np.exp(-0.5 * (np.arange(-reach, reach + 1) / CALM) ** 2)
-    padded = np.pad(path, ((reach, reach), (0, 0)), "edge")
+    padded = np.pad(path, ((reach, reach), (0, 0)), "reflect", reflect_type="odd")
     return np.column_stack([np.convolve(column, weight / weight.sum(), "valid") for column in padded.T])
 
 

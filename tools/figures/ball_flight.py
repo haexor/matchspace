@@ -34,6 +34,7 @@ NEXT = 0.7                       # s: throws this close follow each other
 ANCHOR = 0.8                     # s: the path of the scene counts as beginning or end when it is known this close
 REACH, HEAD = 0.6, 2.4           # m: a player reaches the ball this far aside and this high
 LOW = 0.35                       # m: up to here the ball touches the grass, not a player
+NOBODY = 100.0                   # m: how far away a player is when nobody is known at that moment
 STARTS = 7                       # moments of the first contact from which the solve starts
 PARAMETERS = 8                   # of a throw: place (3), speed (3), lift, side
 
@@ -221,7 +222,8 @@ class Chain:
 
     def _touch(self, place: np.ndarray, time: float) -> list[float]:
         """A throw changes at a player who can reach the ball, or on the grass."""
-        away = np.nanmin(np.hypot(*(self.known.players(time) - place[:2]).T))
+        away = np.hypot(*(self.known.players(time) - place[:2]).T)
+        away = np.nanmin(away) if np.isfinite(away).any() else NOBODY
         return [max(0, away - REACH) / 0.1 if place[2] > LOW else 0, min(0, place[2] - br.RADIUS) / 0.02, max(0, place[2] - HEAD) / 0.05]
 
     def _end(self, place: np.ndarray, time: float, anchored: bool) -> np.ndarray:

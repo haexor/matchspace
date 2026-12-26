@@ -107,6 +107,12 @@ class FlightTest(unittest.TestCase):
         self.assertFalse(bf.possible(np.r_[self.PLACE, 5 * self.SPEED]))
         self.assertFalse(bf.possible(np.r_[0, 0, 40, self.SPEED]))
 
+    def test_without_a_known_player_a_throw_changes_only_on_the_grass(self):
+        known = bf.Known(FPS, np.zeros(FRAMES, bool), lambda time: np.zeros(3), lambda time: np.full((2, 2), np.nan))
+        chain = bf.Chain([bf.Throw(np.zeros(6), 1.0, 20, 40)], finds(np.zeros((0, 3)), np.zeros(0, int)), known)
+        self.assertGreater(chain._touch(np.array([0, 0, 1.5]), 1.0)[0], 100)
+        self.assertEqual(chain._touch(np.array([0, 0, br.RADIUS]), 1.0), [0, 0, 0])
+
     def test_throws_close_in_time_belong_together(self):
         one, two, three = (bf.Throw(np.zeros(6), 0.0, a, b) for a, b in ((0, 20), (30, 50), (90, 99)))
         self.assertEqual([len(chain) for chain in bf.chains([one, two, three], FPS)], [2, 1])
@@ -123,6 +129,16 @@ class GroundTest(unittest.TestCase):
         np.testing.assert_allclose(ball[:50], np.tile(place, (50, 1)), atol=1e-6)
         self.assertTrue(agrees[:50].all())
 
+    def test_a_ball_that_comes_back_to_its_place_rests_twice(self):
+        place, away = np.array([5.0, -10, br.RADIUS]), np.array([8.0, -10, br.RADIUS])
+        frames = np.r_[10:35, 65:90]
+        still = finds(np.tile(place, (50, 1)), frames)
+        ball = np.tile(away, (FRAMES, 1))
+        agrees = np.zeros(FRAMES, bool)
+        self.assertEqual(sorted(bg.resting(sightings(still, still=still), ball, agrees, CLOCK, HALF_PITCH)), [(10, 34), (65, 89)])
+        np.testing.assert_allclose(ball[40:60], np.tile(away, (20, 1)))
+        self.assertEqual(np.flatnonzero(agrees).tolist(), frames.tolist())
+
     def test_a_mark_that_is_always_there_stays_a_mark(self):
         place = np.array([5.0, -10, br.RADIUS])
         still = finds(np.tile(place, (FRAMES, 1)), np.arange(FRAMES))
@@ -137,6 +153,7 @@ class GroundTest(unittest.TestCase):
         scene, places = bg.rolling(sightings(both), truth, 20, 60, CLOCK, HALF_PITCH)
         self.assertEqual((scene[0], scene[-1]), (20, 60))
         self.assertLess(np.linalg.norm(places - truth[20:61, :2], axis=1).max(), 0.4)
+        np.testing.assert_allclose(places[[0, -1]], truth[[20, 60], :2], atol=1e-6)
 
     def test_too_few_finds_give_no_rolling_ball(self):
         truth = ground_path((-15, -5), (15, 0))
