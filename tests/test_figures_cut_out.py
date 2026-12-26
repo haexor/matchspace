@@ -119,6 +119,14 @@ class PicturesTest(unittest.TestCase):
             self.assertTrue(player.joinpath("figure.npz").samefile(old / "figure.npz"))
             self.assertFalse(player.joinpath("turn.png").samefile(old / "turn.png"))
 
+    def test_a_finished_figure_is_preferred_to_one_that_still_has_its_network(self):
+        with tempfile.TemporaryDirectory() as folder:
+            output = Path(folder)
+            self.player(output, "a/b", made=[name for name in cut_out.MADE_FROM_PICTURES if name != "figure.npz"])
+            self.player(output, "old/b", made=[name for name in cut_out.MADE_FROM_PICTURES if name != "network.pt"])
+            self.assertEqual(self.run_step(output), [])
+            self.assertEqual((output / "new/a/figure.npz").read_text(), "old/b")
+
     def test_a_disk_without_hard_links_gets_copies(self):
         with tempfile.TemporaryDirectory() as folder:
             output = Path(folder)

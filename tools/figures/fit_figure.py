@@ -289,11 +289,12 @@ def run_network(lhm: Lhm, folder: Path) -> Network:
 
 def network_before_fit(lhm: Lhm, folder: Path) -> Network:
     """For a figure that is fitted again after network.pt was deleted. The model and the fit together do not fit on 8 GB."""
-    network = run_network(lhm, folder)
-    lhm.model.to("cpu")
-    lhm.renderer.to(DEVICE)
-    torch.cuda.empty_cache()
-    return network
+    try:
+        return run_network(lhm, folder)
+    finally:                                      # also after a failure: the next player needs the memory
+        lhm.model.to("cpu")
+        lhm.renderer.to(DEVICE)
+        torch.cuda.empty_cache()
 
 
 def make_network(lhm: Lhm, folder: Path) -> None:

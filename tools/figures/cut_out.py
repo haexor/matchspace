@@ -96,10 +96,10 @@ def forget_old_shape(folder: Path) -> None:
 
 
 def twin(folder: Path, current: dict[str, str], output: Path) -> Path | None:
-    """The player with the same pictures in any scene below `output` for whom most has been made from them. None when nobody has the same ones."""
+    """The player with the same pictures in any scene below `output` with a finished figure, or else for whom most has been made. None when nobody has the same ones."""
     others = [note.parent for note in sorted(output.glob("*/*/pictures.json")) if note.parent.resolve() != folder.resolve() and cut_from(note.parent) == current]
     others = [other for other in others if all((other / f"cut_{view}.png").exists() for view in VIEWS)]
-    return max(others, key=lambda other: sum((other / name).exists() for name in MADE_FROM_PICTURES), default=None)
+    return max(others, key=lambda other: ((other / "figure.npz").exists(), sum((other / name).exists() for name in MADE_FROM_PICTURES)), default=None)
 
 
 def take_over(folder: Path, other: Path) -> list[str]:
