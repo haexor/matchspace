@@ -36,7 +36,9 @@ class MeasureTest(unittest.TestCase):
         motion["sole"][:, :2, 0] = motion["hip"][:, :1]    # the left foot glides along
         motion["low"][20:40] = 0.1
         motion["joints"][:, 18, 2] = 1.7                   # an upper arm points up instead of down
+        motion["joints"][:6, 15, 2] = 0.1                  # upside down
         values = check.measure(motion, readings)
+        self.assertEqual(values["upside"], 10)
         self.assertEqual((values["glide"], values["both"], values["hover"]), (100, 0, 20))
         self.assertAlmostEqual(values["off"], 100 / len(check.LIMBS), places=1)
 
