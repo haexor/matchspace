@@ -25,7 +25,7 @@ Checked before research and after design against `.specify/memory/constitution.m
 - **IV** The motion solver limits knees, elbows and neck and keeps every body part above the grass. The check reports the rest.
 - **V** `tools/player_spacing.py` leaves out forearms, hands and feet, so grips stay possible. It is used unchanged.
 - **VI** Panorama scenes of home matches only. The broadcast path is not moved.
-- **VII** The owner extended the principle on 2026-12-26 (version 1.1.0): kit colours per team and per goalkeeper and the brightness of
+- **VII** The owner extended the principle on 2026-12-26 (version 1.1.0, pull request #123, which is merged before this story): kit colours per team and per goalkeeper and the brightness of
   the hair may follow the video. `colours.py` changes nothing else. The prototype also repainted the pictures of goalkeepers who wore
   the shirt of the field players. That is left out: such a player needs new pictures, for which `who.py` already asks with the right kit.
 - **VIII** English code, switches and files. The prototype's page with German text is not moved. Story 5 builds a Nuxt page

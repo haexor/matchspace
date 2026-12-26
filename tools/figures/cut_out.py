@@ -27,6 +27,7 @@ LOW = 0.3                            # share of the picture above which there is
 # shares of the person from head to feet: where cloth is looked at, and where it stays when it is green
 CLOTH = {"shirt": ((0.18, 0.45), (0.0, 0.56)), "shorts": ((0.47, 0.60), (0.44, 0.70)), "socks": ((0.75, 0.90), (0.70, 0.96))}
 GREEN_CLOTH = 0.4                    # share of green pixels from which cloth is green
+YELLOWISH = 1.25                     # so much more red than blue has grass, but not the usual green cloth
 SPILL = 1.02                         # green is at most so much brighter than the brighter of red and blue
 MADE_FROM_PICTURES = ("cut_front.png", "cut_back.png", "photo_pose.npz", "shape.npy", "network.pt", "figure.pt")
 
@@ -40,25 +41,27 @@ def share_of_person(alpha: np.ndarray) -> np.ndarray:
 
 
 def green_cloth(picture: np.ndarray, alpha: np.ndarray) -> np.ndarray:
-    """Rows (rows, 1) in which the player wears green."""
+    """Per row (rows, 1) how many times more red than blue a pixel may have and still be cloth: 0 where the player wears no green."""
     down = share_of_person(alpha)
     red, green, blue = np.moveaxis(picture.astype(float), -1, 0)
-    looks_green, out = (green > red * 1.25) & (green > blue * 1.1), np.zeros_like(down, bool)
+    looks_green, out = (green > red * 1.25) & (green > blue * 1.1), np.zeros_like(down)
     for (first, last), (start, end) in CLOTH.values():
         there = (alpha > 0.5) & (down > first) & (down < last)
         if there.any() and looks_green[there].mean() > GREEN_CLOTH:
-            out |= (down >= start) & (down < end)
+            cloth = there & looks_green
+            own = np.median(red[cloth] / np.maximum(blue[cloth], 1))            # above YELLOWISH only for yellow-green cloth
+            out[(down >= start) & (down < end)] = max(YELLOWISH, 1.15 * own)
     return out
 
 
 def without_grass(picture: np.ndarray, colours: np.ndarray, alpha: np.ndarray) -> np.ndarray:
     """RGBA (h, w, 4) 0 to 255. picture: the RGB picture, colours: RGB of the person alone, alpha: (h, w) 0 to 1. Green cloth is no grass."""
     red, green, blue = np.moveaxis(picture.astype(float), -1, 0)
-    cloth, low = green_cloth(picture, alpha), np.arange(len(picture))[:, None] > len(picture) * LOW
-    grass = low & (green > DARKEST_GRASS) & (green > red * 1.04) & (green > blue * 1.3) & (~cloth | (red > blue * 1.25))          # the green of grass is yellowish
+    limit, low = green_cloth(picture, alpha), np.arange(len(picture))[:, None] > len(picture) * LOW
+    grass = low & (green > DARKEST_GRASS) & (green > red * 1.04) & (green > blue * 1.3) & ((limit == 0) | (red > blue * limit))          # the green of grass is yellowish
     out = np.dstack([colours.astype(float), np.where(grass, 0, alpha) * 255])
     lit = np.minimum(out[..., 1], np.maximum(out[..., 0], out[..., 2]) * SPILL)
-    out[..., 1] = np.where(cloth & (out[..., 0] < out[..., 2] * 1.25), out[..., 1], lit)
+    out[..., 1] = np.where((limit > 0) & (out[..., 0] < out[..., 2] * limit), out[..., 1], lit)
     return out.clip(0, 255).astype(np.uint8)
 
 
@@ -73,6 +76,7 @@ def forget_old_pictures(folder: Path, current: dict[str, str]) -> bool:
         return not all((folder / f"cut_{view}.png").exists() for view in VIEWS)
     for name in MADE_FROM_PICTURES:
         (folder / name).unlink(missing_ok=True)
+    (folder.parent / "colours.json").unlink(missing_ok=True)          # its light was measured on the pictures of the whole scene
     return True
 
 

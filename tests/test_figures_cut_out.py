@@ -35,6 +35,12 @@ class GrassTest(unittest.TestCase):
         self.assertEqual(out[80, 60].tolist(), [*GREEN, 255])
         self.assertTrue((out[118:126, 42:50, 3] == 0).all())
 
+    def test_a_yellow_green_shirt_stays(self):
+        image, alpha = picture((50, 150, 30))
+        out = cut_out.without_grass(image, image, alpha)
+        self.assertEqual([out[row, 60].tolist() for row in (50, 80)], [[50, 150, 30, 255]] * 2)
+        self.assertTrue((out[118:126, 42:50, 3] == 0).all())
+
     def test_green_socks_stay(self):
         image, alpha = picture(legs=(42, 77, 35))
         out = cut_out.without_grass(image, image, alpha)

@@ -181,6 +181,8 @@ class Build:
         """The players with a front and a back picture. Only they get a figure."""
         return [player for player in self.players() if who.has_pictures(self.config.photos / player)]
 
+    # The movement needs no pictures: when cut, photo_pose or colours fail, that is noted and the next steps go on.
+
     def cut(self) -> bool:
         """The script itself knows which pictures are new or were replaced, so it is asked every time."""
         players = self.pictured()
@@ -192,16 +194,18 @@ class Build:
         outputs = [self.config.player_dir(player) / f"cut_{view}.png" for player in players for view in cut_out.VIEWS]
         command = [model_home(*LHM_HOME) / "venv/bin/python", HERE / "cut_out.py", self.scene_path, "--players", ",".join(players)]
         self.runner.run("cut", command, outputs, again=True)
-        return bool(self._have("pictures.json"))
+        return True
 
     def photo_pose(self) -> bool:
-        read = self._each("photo-pose", lambda: [model_python(*SAM_PYTHON), HERE / "photo_pose.py", self.scene_path], "pictures.json", "photo_pose.npz", gpu=True)
-        return read or not self.pictured()
+        self._each("photo-pose", lambda: [model_python(*SAM_PYTHON), HERE / "photo_pose.py", self.scene_path], "pictures.json", "photo_pose.npz", gpu=True)
+        return True
 
     def colours(self) -> bool:
         """A shirt colour is taken from a whole team, so --players does not limit this step."""
         players = [player for player in self.everybody() if (self.config.player_dir(player) / "photo_pose.npz").exists()]
-        return not players or self.runner.run("colours", [*self._script("colours.py"), "--players", ",".join(players)], [self.config.out / "colours.json"], again=True)
+        if players:
+            self.runner.run("colours", [*self._script("colours.py"), "--players", ",".join(players)], [self.config.out / "colours.json"], again=True)
+        return True
 
     def _solved(self, step: str, script: str, needs: str, output: str, *options: str) -> bool:
         def command() -> list[object]:

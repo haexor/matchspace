@@ -95,6 +95,9 @@ class Painter:
     def in_front(self, by: float) -> np.ndarray:
         return self.z > np.median(self.z[self.head]) + by
 
+    def face(self) -> np.ndarray:
+        return self.head & self.skin & self.in_front(0.03) & self.lower_than(FOREHEAD)
+
     def paint(self, share: np.ndarray, colours: np.ndarray, final: bool = True) -> None:
         self.colours += share[:, None] * (colours - self.colours)
         if final:
@@ -115,6 +118,11 @@ class Painter:
         like = chest & (unlike(cloth) < 0.35)
         cloth = np.median(self.before[like], axis=0) if like.any() else cloth
         share = ramp(-unlike(cloth), -0.5, -0.3) * ramp(self.brightest, 0.06, 0.14) * self.lower_than(NECK) * self.above_soles
+        face = self.face()
+        if face.any():                          # a shirt nearly as reddish as skin: what is closer to the face than to the shirt is no cloth
+            skin = np.median(self.before[face], axis=0)
+            if np.linalg.norm(cloth / cloth.max() - skin / skin.max()) < 0.5:
+                share = share * (unlike(cloth) < unlike(skin))
         self.paint(share, self.before * (np.array(wanted) / 255 / np.maximum(cloth, 0.03)).clip(0.05, 1.8))
 
     def hair(self, wanted: float) -> None:
@@ -123,7 +131,7 @@ class Painter:
         if self.skin[cap].mean() > 0.5:         # bald
             return
         own = np.median(self.light[cap])
-        face = self.head & self.skin & self.in_front(0.03) & self.lower_than(FOREHEAD)
+        face = self.face()
         between = (own + (np.median(self.light[face]) if face.any() else 0.6)) / 2
         front = self.in_front(0.04) & self.lower_than(FOREHEAD)
         dark = ramp(-self.light, -between - 0.04, -between + 0.04)

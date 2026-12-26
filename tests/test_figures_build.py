@@ -115,7 +115,7 @@ class EachPlayerTest(unittest.TestCase):
                 (self.out / "photos" / player / f"{view}.png").touch()
         self.build.runner.run = mock.Mock()
         with contextlib.redirect_stdout(io.StringIO()) as output, mock.patch.object(build, "model_home", return_value=Path("home")):
-            self.assertFalse(self.build.cut())
+            self.assertTrue(self.build.cut())             # it failed for the one player with pictures: the movement of the others goes on
         self.assertEqual(self.build.runner.run.call_args.args[1][-1], "a")
         self.assertIn("no figure: b, c", output.getvalue())
 

@@ -56,6 +56,10 @@ class RecolourTest(unittest.TestCase):
         for part, colour in {"face": SKIN, "legs": SKIN, "shorts": WHITE, "hair": HAIR, "shirt": SHIRT, "socks": SHIRT, "boots": SHIRT, **wanted}.items():
             np.testing.assert_allclose(painted[part], colour, atol=0.01, err_msg=part)
 
+    def test_bare_legs_are_no_part_of_a_shirt_nearly_as_reddish_as_skin(self):
+        orange = np.array([150, 60, 45]) / 255
+        self.check(self.paint(cloth=(0.75, 0.40, 0.30), shirt=[150, 60, 45]), shirt=orange, socks=orange)
+
     def test_shirt_and_socks_get_the_colour_of_the_video(self):
         red = np.array([150, 30, 20]) / 255
         self.check(self.paint(shirt=[150, 30, 20]), shirt=red, socks=red)
