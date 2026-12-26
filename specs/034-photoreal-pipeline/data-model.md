@@ -16,12 +16,16 @@ All files lie in the output folder of a scene, `data/work/figures/<scene>/`, whi
 | `<player>/cut_front.png`, `cut_back.png`, `pictures.json` | the player cut out of their pictures, with alpha, and the checksums of these pictures. A replaced picture deletes everything made from the old one | `cut_out.py` |
 | `<player>/photo_pose.npz` | body readings of both pictures: `front_` and `back_` with `kp3d`, `kp2d`, `cam_t`, `focal` | `photo_pose.py` |
 | `colours.json` | `skin` and `white`: light of the scene on skin and white cloth; per player `shirt` (RGB) and `hair` (brightness), as the page shows them | `colours.py` |
+| `<player>/network.pt`, `shape.npy` | the figure as the network makes it, and the body shape (10 values of SMPL-X). A new shape deletes the solved movement | `fit_figure.py --shape` |
 | `<player>/learned.npz` | learned movement at 25 per second: `root`, `body` (rotation vectors of SMPL-X in pitch axes), `betas`, `readings`. Only `readings` for a player hardly seen | `learned_motion.py` |
 | `<player>/motion_seen.npz` | movement solved from what was seen: `root`, `body`, `hip`, `hip0`, `scale`, `joints`, `sole`, `low`, `error`, `seen`, `qual`, `blind` | `solve_motion.py` |
 | `<player>/fill.npz` | `root`, `body`, `hip` with the unseen stretches filled, `use` where | `fill_motion.py` |
 | `<player>/motion.npz` | the finished movement, fields as `motion_seen.npz` | `solve_motion.py --filled` |
-| `spacing.npz` | per player how far to move them on the ground (m) | `spacing.py` |
+| `spacing.npz` | per player and frame how far to move them on the ground (m) | `spacing.py` |
 | `ball.npy` | the ball (frames, 3), z above the grass | `ball_path.py` |
+| `<player>/figure.npz` | the fitted figure: `standing` (places with the arms down), `points` (with straight arms), `covariance`, `colour`, `opacity`, `weights` of the 55 bones, and the skeleton `joints`, `parents`, `hands` | `fit_figure.py` |
+| `<player>/fit.png`, `turn.png` | the pictures beside the figure, and the figure from eight sides before and after the fit, to look at | `fit_figure.py` |
+| `web/<player>.json`, `.bin`, `.bones` | figure and movement for the browser ([contract](contracts/figure-files.md)) | `export_figure.py` |
 | `check.json` | per player the numbers a viewer would notice, `over` names the limits that are passed | `check.py` |
 | `new/` | best crops of players without pictures, `index.json` and `teams.json` for `tools/photo_ai.py` | `who.py` |
 
