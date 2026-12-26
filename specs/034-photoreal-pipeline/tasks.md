@@ -21,10 +21,10 @@ Tests are part of every story (FR-004, FR-006). A story is finished when its fil
 
 ## Phase 4: User Story 2 — who is who (P2)
 
-- [ ] T020 [P] [US2] Measure traits in tools/figures/traits.py, tests in tests/test_figures_traits.py
-- [ ] T021 [P] [US2] Pair people between scenes in tools/figures/recognise.py, tests in tests/test_figures_recognise.py
-- [ ] T022 [US2] Best crops and hand-over to the image AI in tools/figures/best_views.py and tools/figures/who.py, tests in tests/test_figures_who.py
-- [ ] T023 [US2] Compare with the confirmed pairs of three local scenes
+- [x] T020 [P] [US2] Measure traits in tools/figures/traits.py, tests in tests/test_figures_traits.py
+- [x] T021 [P] [US2] Pair people between scenes in tools/figures/recognise.py, tests in tests/test_figures_recognise.py
+- [x] T022 [US2] Best crops and hand-over to the image AI in tools/figures/best_views.py and tools/figures/who.py, tests in tests/test_figures_who.py
+- [x] T023 [US2] Compare with the confirmed pairs of three local scenes
 
 ## Phase 5: User Story 3 — movement and ball (P3)
 
