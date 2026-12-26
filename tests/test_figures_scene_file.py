@@ -42,7 +42,7 @@ class LoadTest(unittest.TestCase):
         rail = {"y": -30.5, "height": 1, "post": 2.4, "first": -8}
         self.assertIsNone(scene_file.load(self.write(self.content)).rail)
         self.assertEqual(scene_file.load(self.write({**self.content, "rail": rail})).rail, rail)
-        for wrong in ({**rail, "post": 0}, {"y": -30.5}, {**rail, "y": "far"}):
+        for wrong in ({**rail, "post": 0}, {"y": -30.5}, {**rail, "y": "far"}, {**rail, "y": float("inf")}, {**rail, "first": float("nan")}):
             with self.subTest(wrong), self.assertRaisesRegex(scene_file.SceneFileError, "rail"):
                 scene_file.load(self.write({**self.content, "rail": wrong}))
 

@@ -38,6 +38,10 @@ class GroundTest(unittest.TestCase):
         np.testing.assert_allclose(out[200, 100], np.array(GRASS) / 2)
         self.assertGreater(out[200, 440].min(), 170)
 
+    def test_grass_in_bright_sun_is_no_line(self):
+        image = np.zeros((40, 40, 3), np.float32) + (120, 180, 125)
+        np.testing.assert_allclose(ground_picture.in_light(image, 1.3)[20, 20], np.array((120, 180, 125)) * 1.3)
+
     def test_the_light_is_read_at_the_same_places_of_the_video(self):
         height, turn = 30.0, np.diag([1.0, -1, -1])                   # looks straight down, x to the right
         camera = {"C": np.array([[0, 0, height]]), "W": turn[None], "K": np.array([[300.0, 300, 200, 100]])}

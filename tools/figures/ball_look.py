@@ -42,7 +42,7 @@ def colours(pixels: list[np.ndarray]) -> dict | None:
         second = found[strongest]
     else:
         second = found = values[dark]
-    if not len(found):
+    if not len(found) or not light.any():
         return None
     share = float(np.clip(len(found) / (len(found) + light.sum()), *SHARE))
     return {"light": np.percentile(values[light], 60, axis=0).round().tolist(), "second": np.median(second, 0).round().tolist(), "share": round(share, 2)}

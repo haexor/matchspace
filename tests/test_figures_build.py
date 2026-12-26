@@ -135,6 +135,14 @@ class EachPlayerTest(unittest.TestCase):
             self.build.scene()
         self.assertTrue(marker.exists())           # the same copy: once is enough
 
+    def test_the_page_is_written_without_any_figure(self):
+        page = mock.Mock(return_value=True)
+        with mock.patch.dict(build.STEPS, {"page": page}), mock.patch.object(build, "Build", return_value=self.build), \
+                mock.patch.object(build.scene_file, "load"), contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(build.main(["scene.json", "--only", "figure,export,page"]), 1)
+        page.assert_called_once()
+        self.assertIn("no player", self.build.runner.failures["export"])
+
     def test_the_build_stops_when_nobody_is_left(self):
         self.assertFalse(self.step("sys.exit(1)")[0])
         self.assertFalse(self.build._each("next", lambda: python(""), "body.npz", "obs.npz"))

@@ -43,6 +43,10 @@ class BallTest(unittest.TestCase):
             self.assertIsNone(ball_look.ball_pixels(ball_picture(), u, v, RADIUS))
 
 
+    def test_a_ball_without_a_light_pixel_has_no_colours(self):
+        self.assertIsNone(ball_look.colours([np.full((50, 3), 30.0)] * ball_look.FEWEST))
+
+
 class DescriptionTest(unittest.TestCase):
     def test_positions_are_those_of_the_viewer(self):
         self.assertEqual(page_scene.to_viewer(np.array([[1, 2, 3], [np.nan] * 3])), [[1, 3, -2], None])

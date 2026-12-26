@@ -19,7 +19,7 @@ LIGHT_FRAMES = 12
 
 
 def line_mask(picture: np.ndarray) -> np.ndarray:
-    return (picture.min(2) > LINE).astype(np.uint8)
+    return ((picture.min(2) > LINE) & ~is_grass(picture)).astype(np.uint8)          # grass in bright sun is no line
 
 
 def is_grass(picture: np.ndarray, more: float = GREEN) -> np.ndarray:
