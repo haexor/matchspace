@@ -437,8 +437,8 @@ non-commercial use) are in [docs/photoreal-models.md](docs/photoreal-models.md).
 # then http://127.0.0.1:8765/photoreal?match=SCENE
 ```
 
-The command can be stopped and started again, and `--only STEP,...` or `--players ID,...` limit it. Expect about ten minutes per player. A player
-whose pictures were used in an earlier scene brings the figure along and takes about half of that. It never orders pictures: for players without
+The command can be stopped and started again, and `--only STEP,...` or `--players ID,...` limit it. For ten seconds of play expect about eight minutes per
+player. A player whose pictures were used in an earlier scene brings the figure along and takes about a minute and a half. It never orders pictures: for players without
 any, `data/work/figures/SCENE/logs/who.log` holds the command of the image AI, which costs money and is started by a person. Until every player
 has a figure, the page says who is missing. Pictures, figures and the pictures of the surroundings show real people and stay in the git-ignored
 `data/work/`.

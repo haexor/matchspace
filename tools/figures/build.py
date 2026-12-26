@@ -213,11 +213,12 @@ class Build:
             self.runner.run("colours", [*self._script("colours.py"), "--players", ",".join(players)], [self.config.out / "colours.json"], again=True)
         return True
 
-    def _solved(self, step: str, script: str, needs: str, output: str, *options: str, model: tuple[str, str] = GVHMR_HOME) -> bool:
+    def _solved(self, step: str, script: str, needs: str, output: str, *options: str, model: tuple[str, str] = GVHMR_HOME,
+                gpu: bool = True) -> bool:
         def command() -> list[object]:
             home = model_home(*model)
             return [home / "venv/bin/python", HERE / script, self.scene_path, "--home", home, *options]
-        return self._each(step, command, needs, output, gpu=True)
+        return self._each(step, command, needs, output, gpu=gpu)
 
     def shape(self) -> bool:
         self._solved("shape", "fit_figure.py", "photo_pose.npz", "shape.npy", "--shape", model=LHM_HOME)
@@ -227,11 +228,11 @@ class Build:
         return self._solved("learned", "learned_motion.py", "obs.npz", "learned.npz")
 
     def motion(self) -> bool:
-        return self._solved("motion", "solve_motion.py", "learned.npz", "motion_seen.npz")
+        return self._solved("motion", "solve_motion.py", "learned.npz", "motion_seen.npz", gpu=False)
 
     def fill(self) -> bool:
         return (self._each("fill", lambda: self._script("fill_motion.py"), "motion_seen.npz", "fill.npz")
-                and self._solved("motion-filled", "solve_motion.py", "fill.npz", "motion.npz", "--filled"))
+                and self._solved("motion-filled", "solve_motion.py", "fill.npz", "motion.npz", "--filled", gpu=False))
 
     def spacing(self) -> bool:
         return self.runner.run("spacing", self._script("spacing.py"), [self.config.out / "spacing.npz"], again=True)
