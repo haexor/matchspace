@@ -4,8 +4,8 @@
     .venv/bin/python tools/figures/check.py SCENE.json
 
 glide % of the running frames in which a foot slides on the grass, both % in which both do, hover longest stretch (frames) in which nothing touches the ground, image error
-in units of observations.py, off % of the limbs that point elsewhere than read, speed m/s, upside % of the frames with the head below the hips. Also seen %, lean % of
-frames lying, height m. Writes check.json. The exit code is 0 also when a limit is passed: a person decides. Tests: tests/test_figures_check.py.
+in units of observations.py, off % of the limbs that point elsewhere than read, speed m/s, jump longest way of the hip from one frame to the
+next in m, upside % of the frames with the head below the hips. Also seen %, lean % of frames lying, height m. Writes check.json. The exit code is 0 also when a limit is passed: a person decides. Tests: tests/test_figures_check.py.
 """
 import argparse
 import sys
@@ -21,7 +21,7 @@ from figures import scene_file  # noqa: E402
 from figures.motion_rules import FPS  # noqa: E402
 from scene_util import segments  # noqa: E402
 
-LIMITS = {"glide": 5, "both": 2, "hover": 12, "image": 3, "off": 8, "speed": 10, "upside": 0}
+LIMITS = {"glide": 5, "both": 2, "hover": 12, "image": 3, "off": 8, "speed": 10, "jump": 0.45, "upside": 0}
 RUN = 1.8                       # m/s: sliding shows when a player runs
 MIN_RUN = 10                    # frames: with fewer the whole scene counts
 UPSIDE = 0.2                    # m: a head this far below the hips, which no fall brings about
@@ -57,6 +57,7 @@ def measure(motion: dict, readings: np.ndarray) -> dict[str, float]:
             "hover": max((end - start for start, end in segments(motion["low"] > LOW, 1)), default=0),
             "image": round(float(np.median(motion["error"][seen])), 1) if seen.any() else 0.0, "off": round(percent(np.array(off)), 1),
             "speed": round(float(np.percentile(pace, 99)), 1), "lean": round(percent(angle(trunk, np.tile([0, 0, 1.0], (len(trunk), 1))) > LYING)),
+            "jump": round(float(np.linalg.norm(np.diff(motion["hip"][:, :2], axis=0), axis=1).max(initial=0)), 2),
             "upside": round(percent(joints[:, 15, 2] < joints[:, 0, 2] - UPSIDE), 1),
             "height": round(float((joints[:, 15, 2] - soles[..., 2].min(axis=1)).max()), 2)}
 

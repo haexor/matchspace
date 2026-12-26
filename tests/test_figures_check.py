@@ -42,6 +42,11 @@ class MeasureTest(unittest.TestCase):
         self.assertEqual((values["glide"], values["both"], values["hover"]), (100, 0, 20))
         self.assertAlmostEqual(values["off"], 100 / len(check.LIMBS), places=1)
 
+    def test_a_player_who_is_suddenly_somewhere_else_is_noticed(self):
+        motion, readings = runner()
+        motion["hip"][30:, 0] += 1.5
+        self.assertAlmostEqual(check.measure(motion, readings)["jump"], 1.66)
+
     def test_the_pace_of_a_short_scene_is_not_smoothed_away(self):
         motion, readings = runner()
         short = {name: values[:5] for name, values in motion.items()}
