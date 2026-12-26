@@ -17,7 +17,7 @@ Tests are part of every story (FR-004, FR-006). A story is finished when its fil
 - [x] T011 [P] [US1] Virtual cameras and views in tools/figures/player_views.py, tests in tests/test_figures_player_views.py
 - [x] T012 [US1] Body readings in the views in tools/figures/read_bodies.py
 - [x] T013 [US1] Readings that belong to the player, at 25 per second in tools/figures/observations.py, tests in tests/test_figures_observations.py
-- [ ] T014 [US1] Compare with the prototype on three local scenes and note the result in the pull request
+- [x] T014 [US1] Compare with the prototype on three local scenes and note the result in the pull request
 
 ## Phase 4: User Story 2 — who is who (P2)
 
@@ -32,7 +32,7 @@ Tests are part of every story (FR-004, FR-006). A story is finished when its fil
 - [x] T031 [US3] Solve the movement in tools/figures/solve_motion.py, the rules without a GPU in tools/figures/motion_rules.py, tests in tests/test_figures_motion_rules.py
 - [x] T032 [US3] Fill unseen stretches in tools/figures/fill_motion.py, tests in tests/test_figures_fill_motion.py
 - [x] T033 [US3] Spacing and check in tools/figures/spacing.py and tools/figures/check.py, tests in tests/test_figures_check.py
-- [ ] T034 [US3] Ball in tools/figures/ball_rays.py, ball_flight.py, ball_ground.py, ball_path.py, tests in tests/test_figures_ball.py
+- [x] T034 [US3] Ball in tools/figures/ball_rays.py, ball_flight.py, ball_ground.py, ball_path.py, tests in tests/test_figures_ball.py
 - [ ] T035 [US3] Compare movement, check and ball with the prototype on three local scenes
 
 ## Phase 6: User Story 4 — figure from two pictures (P4)
