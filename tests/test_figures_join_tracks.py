@@ -30,6 +30,14 @@ class JoinTest(unittest.TestCase):
         self.assertAlmostEqual(scene.path("a")[90, 1], 0.5)
         self.assertLess(np.abs(np.diff(scene.path("a")[:, 1])).max(), 0.1)     # no jump at the hand-over
 
+    def test_a_person_led_as_three_tracks_becomes_one_in_any_order(self):
+        filled = {"a": [[35, 99]], "b": [[0, 29], [70, 99]], "c": [[0, 64]]}
+        for order in ("abc", "acb", "cba"):
+            with self.subTest(order), tempfile.TemporaryDirectory() as folder:
+                self.source, self.target = Path(folder) / "source", Path(folder) / "target"
+                joined, scene = self.join({name: PATH for name in order}, filled)
+                self.assertEqual((len(joined), len(scene.present()), scene.meta["filled"]), (2, 1, {}))
+
     def test_what_nobody_saw_stays_marked_as_filled(self):
         _, scene = self.join({"a": PATH, "b": PATH}, {"a": [[50, 99]], "b": [[0, 59]]})
         self.assertEqual(scene.meta["filled"], {"a": [[50, 59]]})

@@ -4,6 +4,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import numpy as np
 
@@ -41,6 +42,14 @@ class LoadTest(unittest.TestCase):
         self.content["video"] = str(self.folder / "gone.mp4")
         with self.assertRaisesRegex(scene_file.SceneFileError, "not found: video"):
             scene_file.load(self.write(self.content))
+
+    def test_the_output_cannot_be_the_source(self):
+        with mock.patch.object(scene_file, "OUTPUT", self.folder / "out"):
+            (self.folder / "out/first-half/scene").mkdir(parents=True)
+            (self.folder / "link").symlink_to(self.folder / "out/first-half/scene")
+            self.content["source"] = str(self.folder / "link")
+            with self.assertRaisesRegex(scene_file.SceneFileError, "source is the output"):
+                scene_file.load(self.write(self.content))
 
     def test_rejects_broken_json_and_other_content(self):
         for text in ("{", "[]"):

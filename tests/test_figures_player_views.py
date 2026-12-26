@@ -1,6 +1,9 @@
+import contextlib
+import io
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import cv2
 import numpy as np
@@ -58,6 +61,35 @@ class CameraTest(unittest.TestCase):
         _, view = pv.player_cameras(self.cam, self.scene, "runner", self.scene.times)
         rows, columns = np.nonzero(pv.render(self.cam, panorama, view, 0, pv.VIEW)[..., 2] > 128)
         self.assertLess(np.hypot(rows.mean() - 256, columns.mean() - 192), 6)     # half a pixel of the panorama is about four here
+
+
+class PicturesTest(unittest.TestCase):
+    """Two players and a video of three frames; render is replaced, only the files count."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.folder = Path(folder.name)
+        (self.folder / "a").mkdir()
+        self.cameras = {"b": (self.folder / "missing", None), "a": (self.folder / "a", None)}
+        patch = mock.patch.object(pv, "render", return_value=np.zeros((8, 8, 3), np.uint8))
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def run_video(self, length, frames=3):
+        capture = mock.Mock(read=mock.Mock(side_effect=[(True, None)] * frames + [(False, None)]))
+        with contextlib.redirect_stderr(io.StringIO()) as errors:
+            return list(pv.pictures({}, capture, length, self.cameras, None, np.array([0, 1, 1, 2]))), errors
+
+    def test_a_player_whose_picture_cannot_be_written_is_left_out(self):
+        shown, errors = self.run_video(3)
+        self.assertEqual((len(shown), list(self.cameras)), (4, ["a"]))
+        self.assertEqual(len(list((self.folder / "a").iterdir())), 3)
+        self.assertIn("cannot write", errors.getvalue())
+
+    def test_a_video_that_ends_early_is_an_error(self):
+        with self.assertRaisesRegex(OSError, "after 3 of 5"):
+            self.run_video(5)
 
 
 if __name__ == "__main__":

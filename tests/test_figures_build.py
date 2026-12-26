@@ -76,7 +76,7 @@ class EachPlayerTest(unittest.TestCase):
     def step(self, code: str) -> tuple[bool, str]:
         program = f"import sys, pathlib; out = pathlib.Path({str(self.out)!r}); players = sys.argv[2].split(','); " + code
         with contextlib.redirect_stdout(io.StringIO()) as output:
-            return self.build._each("bodies", python(program), "view.npz", "body.npz"), output.getvalue()
+            return self.build._each("bodies", lambda: python(program), "view.npz", "body.npz"), output.getvalue()
 
     def test_a_player_who_fails_is_noted_and_the_others_go_on(self):
         good, output = self.step("(out / 'a/body.npz').touch(); sys.exit('b: ' + ' '.join(players))")
@@ -86,9 +86,28 @@ class EachPlayerTest(unittest.TestCase):
         self.assertIn("b: a b", self.build.runner.failures["bodies"])      # c has no view and was not asked for
         self.assertEqual(self.build._have("body.npz"), ["a"])
 
+    def test_finished_work_needs_no_model(self):
+        for player in "ab":
+            (self.out / player / "body.npz").touch()
+        with mock.patch.dict("os.environ", {"FIGURES_SAM_PYTHON": "/no/python"}):
+            self.assertTrue(self.build.bodies())
+            (self.out / "b/body.npz").unlink()
+            with self.assertRaises(FileNotFoundError):
+                self.build.bodies()
+
+    def test_views_go_on_with_the_players_who_have_one(self):
+        self.build.runner.run = mock.Mock(return_value=False)
+        self.assertFalse(self.build.views())             # the ball's camera is missing
+        for name in ("real.mp4", "tvcam.npz"):
+            (self.out / name).touch()
+        self.assertTrue(self.build.views())
+        command, outputs = self.build.runner.run.call_args.args[1:]
+        self.assertEqual(command[-1], "c")
+        self.assertIn(self.out / "tvcam.npz", outputs)
+
     def test_the_build_stops_when_nobody_is_left(self):
         self.assertFalse(self.step("sys.exit(1)")[0])
-        self.assertFalse(self.build._each("next", python(""), "body.npz", "obs.npz"))
+        self.assertFalse(self.build._each("next", lambda: python(""), "body.npz", "obs.npz"))
 
 
 class CommandTest(unittest.TestCase):

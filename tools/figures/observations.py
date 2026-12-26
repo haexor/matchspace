@@ -63,7 +63,8 @@ def stand_upright(points: np.ndarray, xy: np.ndarray, fps: float = 25.0) -> np.n
     if np.isnan(xy).all():
         return points
     out = points.copy()
-    smooth = np.stack([np.convolve(np.pad(column, 12, mode="edge"), np.ones(25) / 25, "valid") for column in xy.T], axis=1)
+    frames = np.arange(len(xy))
+    smooth = np.stack([np.convolve(np.pad(column, 12, mode="edge"), np.ones(25) / 25, "valid") for column in player_views.path_at(xy, frames, frames).T], axis=1)
     pace = np.linalg.norm(np.gradient(smooth, axis=0), axis=1) * fps
     weight = np.clip((0.9 - pace) / 0.5, 0, 1)[:, None]
     down = np.array([0, 0, -1.0])
@@ -95,7 +96,7 @@ def without_falls(points: np.ndarray) -> np.ndarray:
         return points
     low = np.nan_to_num(height, nan=9.0) < 0.8 * np.nanmedian(height)
     out = points.copy()
-    out[np.convolve(low, np.ones(17), "same") > 0] = np.nan
+    out[np.convolve(np.pad(low, 8), np.ones(17), "valid") > 0] = np.nan
     return out
 
 
@@ -146,8 +147,10 @@ def at_moments(times: np.ndarray, moments: np.ndarray) -> tuple[np.ndarray, np.n
     """How to bring values at `times` to `moments`: index before, index after, weight of the later one, and where that is allowed."""
     after = np.clip(np.searchsorted(times, moments, side="right"), 1, len(times) - 1)
     a, b = times[after - 1], times[after]
-    allowed = (b - a < MAX_GAP) & (moments >= times[0] - BEFORE) & (moments <= times[-1] + AFTER)
-    return after - 1, after, np.clip((moments - a) / (b - a), 0, 1), allowed
+    weight = np.clip((moments - a) / (b - a), 0, 1)
+    at_reading = np.minimum(weight, 1 - weight) < 1e-6       # needs only this one reading, however far away the next one is
+    allowed = ((b - a < MAX_GAP) | at_reading) & (moments >= times[0] - BEFORE) & (moments <= times[-1] + AFTER)
+    return after - 1, after, weight, allowed
 
 
 def of_somebody_else(points: np.ndarray, step: float = 0.25, short: int = 6) -> list[int]:

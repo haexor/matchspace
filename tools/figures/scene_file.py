@@ -67,7 +67,10 @@ def load(path) -> SceneFile:
     absent = [f"{key} ({value})" for key, value in inputs.items() if not value.exists()]
     if absent:
         raise SceneFileError(f"{path}: not found: {', '.join(absent)}")
-    return SceneFile(path, **inputs)
+    config = SceneFile(path, **inputs)
+    if config.source.resolve() == config.scene.resolve():
+        raise SceneFileError(f"{path}: source is the output folder {config.scene}, which the steps change")
+    return config
 
 
 @dataclass

@@ -25,12 +25,11 @@ def write_video(path, frames: Iterable[np.ndarray], fps, crf=12) -> None:
     frames = iter(frames)
     first = next(frames)
     h, w = first.shape[:2]
-    ff = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{w}x{h}", "-r", str(fps), "-i", "-",
-                           "-c:v", "libx264", "-crf", str(crf), "-preset", "medium", "-pix_fmt", "yuv420p", "-an", str(path)], stdin=subprocess.PIPE)
-    for image in chain([first], frames):
-        ff.stdin.write(image.tobytes())
-    ff.stdin.close()
-    if ff.wait() != 0:
+    with subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{w}x{h}", "-r", str(fps), "-i", "-",
+                           "-c:v", "libx264", "-crf", str(crf), "-preset", "medium", "-pix_fmt", "yuv420p", "-an", str(path)], stdin=subprocess.PIPE) as ff:
+        for image in chain([first], frames):
+            ff.stdin.write(image.tobytes())
+    if ff.returncode != 0:
         raise OSError(f"ffmpeg could not write {path}")
 
 

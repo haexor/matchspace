@@ -11,6 +11,7 @@ import argparse
 import json
 import shutil
 import sys
+from itertools import permutations
 from pathlib import Path
 
 import numpy as np
@@ -63,9 +64,11 @@ def join(meta: dict, raw: np.ndarray, poses: np.ndarray) -> list[dict]:
     seen = seen_frames(meta, raw)
     slot = {k: i for i, k in enumerate(seen)}
     filled, joined = meta.setdefault("filled", {}), []
-    for a in seen:
-        for b in seen:
-            if a == b or entities[a].get("team") != entities[b].get("team") or (raw[:, [a, b], 0] == missing).any():
+    again = True
+    while again:      # a joined track is longer and may now reach a third one
+        again = False
+        for a, b in permutations(seen, 2):
+            if entities[a].get("team") != entities[b].get("team") or (raw[:, [a, b], 0] == missing).any():
                 continue
             distance = np.linalg.norm((raw[:, a, :2].astype(float) - raw[:, b, :2]) * meta["tracks"]["scale"], axis=1)
             frame = hand_over(seen[a], seen[b], distance)
@@ -84,6 +87,7 @@ def join(meta: dict, raw: np.ndarray, poses: np.ndarray) -> list[dict]:
             gaps = [[first, last] for first, last in scene_util.runs(~seen[a])]
             if gaps:
                 filled[entities[a]["id"]] = gaps
+            again = True
     meta["joined"] = joined
     return joined
 

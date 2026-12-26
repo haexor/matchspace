@@ -22,8 +22,8 @@ them, and body readings in these views that belong to them and not to somebody p
 
 **Acceptance Scenarios**
 
-1. Given a scene and its calibrated camera, when the step runs, each player on the pitch has a view and readings at 25
-   frames per second.
+1. Given a scene and its calibrated camera, when the step runs, each player on the pitch has a view with one picture per
+   video frame, and readings at the 25 frames per second of the scene.
 2. Given two players who cross, a reading counts only for the player whose path it fits best.
 3. Given one person who was tracked as two, the scene copy leads them as one and the source scene stays unchanged.
 

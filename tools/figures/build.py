@@ -104,11 +104,13 @@ class Build:
         """The players whose file `name` exists."""
         return [player for player in self.players() if (self.config.player_dir(player) / name).exists()]
 
-    def _each(self, step: str, command: Sequence[object], needs: str, output: str, gpu: bool = False) -> bool:
-        """A step that turns the file `needs` of each player into `output`. A player who fails is noted, and the next steps go on without them."""
-        ready = self._have(needs)
-        if ready:
-            self.runner.run(step, [*command, "--players", ",".join(ready)], [self.config.player_dir(player) / output for player in ready], gpu=gpu)
+    def _each(self, step: str, command: Callable[[], Sequence[object]], needs: str, output: str, gpu: bool = False) -> bool:
+        """A step that turns the file `needs` of each player into `output`. A player who fails is noted, and the next steps go on without them.
+        command is only asked for when somebody is unfinished, so finished work does not need the model."""
+        finished = self._have(output)
+        open_ = [player for player in self._have(needs) if player not in finished]
+        if open_:
+            self.runner.run(step, [*command(), "--players", ",".join(open_)], [self.config.player_dir(player) / output for player in open_], gpu=gpu)
         return bool(self._have(output))
 
     def scene(self) -> bool:
@@ -122,15 +124,19 @@ class Build:
         return self.runner.run("goalkeepers", command, [])
 
     def views(self) -> bool:
-        players = self.players()
-        outputs = [self.config.out / "real.mp4", *(self.config.player_dir(player) / "view.npz" for player in players)]
-        return self.runner.run("views", [*self._script("player_views.py"), "--players", ",".join(players)], outputs)
+        """One pass through the video for all players. A player who fails is noted, and the next steps go on without them."""
+        players, finished = self.players(), self._have("view.npz")
+        players = [player for player in players if player not in finished] or players
+        of_the_ball = [self.config.out / "real.mp4", self.config.out / "tvcam.npz"]
+        outputs = [*of_the_ball, *(self.config.player_dir(player) / "view.npz" for player in players)]
+        self.runner.run("views", [*self._script("player_views.py"), "--players", ",".join(players)], outputs)
+        return all(path.exists() for path in of_the_ball) and bool(self._have("view.npz"))
 
     def bodies(self) -> bool:
-        return self._each("bodies", [model_python(*SAM_PYTHON), HERE / "read_bodies.py", self.scene_path], "view.npz", "body.npz", gpu=True)
+        return self._each("bodies", lambda: [model_python(*SAM_PYTHON), HERE / "read_bodies.py", self.scene_path], "view.npz", "body.npz", gpu=True)
 
     def observations(self) -> bool:
-        return self._each("observations", self._script("observations.py"), "body.npz", "obs.npz")
+        return self._each("observations", lambda: self._script("observations.py"), "body.npz", "obs.npz")
 
 
 STEPS: dict[str, Callable[[Build], bool]] = {"scene": Build.scene, "views": Build.views, "bodies": Build.bodies, "observations": Build.observations}

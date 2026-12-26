@@ -10,9 +10,9 @@ follows the ball at the scene frames, real.mp4 the video seen through it. Tests:
 """
 import argparse
 import sys
+import traceback
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
-from itertools import count
 from pathlib import Path
 
 import cv2
@@ -136,38 +136,54 @@ def ball_camera(cam: dict, scene: scene_file.Scene) -> ViewCamera:
     return follow(cam, np.column_stack([path, np.full(len(path), TV_AIM)]), lambda d: TV_FOCAL, TV_VIEW)
 
 
-def pictures(cam: dict, capture: cv2.VideoCapture, cameras: dict[str, tuple[Path, ViewCamera]], tv: ViewCamera, wanted: np.ndarray) -> Iterator[np.ndarray]:
-    """Goes through the video once: writes every player's picture of every frame and yields the ball camera's picture for each scene frame.
-    cameras: {player: (folder, camera)}; wanted: video frame of each scene frame."""
-    for i in count():
+def write_picture(path: Path, picture: np.ndarray) -> None:
+    if not cv2.imwrite(str(path), picture, [cv2.IMWRITE_JPEG_QUALITY, 96]):
+        raise OSError(f"cannot write {path}")
+
+
+def pictures(cam: dict, capture: cv2.VideoCapture, length: int, cameras: dict[str, tuple[Path, ViewCamera]], tv: ViewCamera,
+             wanted: np.ndarray) -> Iterator[np.ndarray]:
+    """Goes through the video of `length` frames once: writes every player's picture of every frame and yields the ball camera's picture for each scene
+    frame. cameras: {player: (folder, camera)}, a player whose picture fails is taken out; wanted: video frame of each scene frame."""
+    for i in range(length):
         ok, panorama = capture.read()
         if not ok:
-            return
-        for folder, view in cameras.values():
-            cv2.imwrite(str(folder / f"{i:04d}.jpg"), render(cam, panorama, view, i, VIEW), [cv2.IMWRITE_JPEG_QUALITY, 96])
+            raise OSError(f"the video ends after {i} of {length} frames")
+        for player, (folder, view) in list(cameras.items()):
+            try:
+                write_picture(folder / f"{i:04d}.jpg", render(cam, panorama, view, i, VIEW))
+            except Exception:      # whatever goes wrong with one player must not stop the others
+                traceback.print_exc()
+                del cameras[player]
         for k in np.flatnonzero(wanted == i):
             yield render(cam, panorama, tv, k, TV_VIEW)
 
 
-def write_views(config: scene_file.SceneFile, players: list[str] | None = None) -> None:
-    """All files of this step. A player's view.npz comes last, so where it exists the pictures are complete."""
+def write_views(config: scene_file.SceneFile, players: list[str] | None = None) -> list[str]:
+    """All files of this step. A player's view.npz comes last, so where it exists the pictures are complete. Returns the players who failed."""
     scene, cam = scene_file.read_scene(config.scene), veo_camera.load(config.camera)
     capture = video_io.open_video(config.video)
     rate, length = capture.get(cv2.CAP_PROP_FPS), int(capture.get(cv2.CAP_PROP_FRAME_COUNT))
-    cameras, at_scene = {}, {}
-    for player in players or scene.present():
+    wanted = np.round(scene.times * rate).astype(int)
+    if wanted[-1] > length:
+        raise OSError(f"{config.video} has {length} frames, the scene needs {wanted[-1] + 1}")
+    cameras, at_scene, players = {}, {}, players or scene.present()
+
+    def prepare(player: str) -> None:
         view, at_scene[player] = player_cameras(cam, scene, player, np.arange(length) / rate)
         folder = config.player_dir(player) / "view"
         folder.mkdir(parents=True, exist_ok=True)
         cameras[player] = folder, view
         print(player, "distance m %.0f-%.0f" % (view.d.min(), view.d.max()), flush=True)
+    scene_file.for_each(players, prepare)
     tv = ball_camera(cam, scene)
     atomic_write.save_npz(config.out / "tvcam.npz", **tv.fields())
     unfinished = config.out / "real.part.mp4"
-    video_io.write_video(unfinished, pictures(cam, capture, cameras, tv, np.round(scene.times * rate).astype(int)), scene.meta["fps"], crf=16)
+    video_io.write_video(unfinished, pictures(cam, capture, length, cameras, tv, np.minimum(wanted, length - 1)), scene.meta["fps"], crf=16)
     unfinished.replace(config.out / "real.mp4")
     for player, (folder, view) in cameras.items():
         atomic_write.save_npz(folder.with_suffix(".npz"), **view.fields("v"), **at_scene[player].fields("s"), fps=rate)
+    return [player for player in players if player not in cameras]
 
 
 def main(argv=None) -> int:
@@ -176,8 +192,10 @@ def main(argv=None) -> int:
     parser.add_argument("--players", type=lambda text: text.split(","))
     args = parser.parse_args(argv)
     cv2.setNumThreads(4)
-    write_views(scene_file.load(args.scene), args.players)
-    return 0
+    failed = write_views(scene_file.load(args.scene), args.players)
+    if failed:
+        print("failed:", ", ".join(failed), file=sys.stderr)
+    return int(bool(failed))
 
 
 if __name__ == "__main__":

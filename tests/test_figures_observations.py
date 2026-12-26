@@ -88,6 +88,18 @@ class PoseRuleTest(unittest.TestCase):
         self.assertGreater(thigh @ shank / np.linalg.norm(thigh) / np.linalg.norm(shank), np.cos(np.radians(10)))
         np.testing.assert_array_equal(ob.stand_upright(bent, fs.line((0, 0), (20, 0))), bent)     # someone who runs keeps their pose
 
+    def test_a_missing_place_leaves_the_frames_around_it_alone(self):
+        path = np.zeros((100, 2))
+        path[50] = np.nan
+        self.assertFalse(np.isnan(ob.stand_upright(self.points, path)).any())
+
+    def test_a_scene_may_be_shorter_than_the_margin_of_a_fall(self):
+        np.testing.assert_array_equal(ob.without_falls(self.points[:9]), self.points[:9])
+
+    def test_a_reading_at_the_edge_of_a_gap_counts(self):
+        *_, allowed = ob.at_moments(np.array([0, 0.04, 0.24, 0.28]), np.array([0.04, 0.12, 0.24]))
+        self.assertEqual(allowed.tolist(), [True, False, True])
+
     def test_a_fall_is_left_out(self):
         fallen = self.points.copy()
         fallen[40:50] *= [1, 1, 0.3]

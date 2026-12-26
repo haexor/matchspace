@@ -1,13 +1,17 @@
 """Opening a video (tools/video_io.py)."""
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import cv2
 import numpy as np
 
 from tests import helpers  # noqa: F401  (makes tools/ importable)
 import video_io
+
+REAL_POPEN = subprocess.Popen
 
 
 class OpenVideoTest(unittest.TestCase):
@@ -31,6 +35,17 @@ class OpenVideoTest(unittest.TestCase):
             self.addCleanup(cap.release)
             self.assertTrue(cap.read()[0] and cap.read()[0])
             self.assertFalse(cap.read()[0])
+
+    def test_a_failing_source_ends_the_encoder(self):
+        def frames():
+            yield np.zeros((32, 32, 3), np.uint8)
+            raise ValueError("no picture")
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(video_io.subprocess, "Popen") as popen:
+            started = []
+            popen.side_effect = lambda *args, **kwargs: started.append(REAL_POPEN(*args, **kwargs)) or started[-1]
+            with self.assertRaisesRegex(ValueError, "no picture"):
+                video_io.write_video(Path(tmp) / "x.mp4", frames(), 25)
+            self.assertIsNotNone(started[0].returncode)
 
 
 if __name__ == "__main__":
