@@ -100,6 +100,10 @@ class PoseRuleTest(unittest.TestCase):
         *_, allowed = ob.at_moments(np.array([0, 0.04, 0.24, 0.28]), np.array([0.04, 0.12, 0.24]))
         self.assertEqual(allowed.tolist(), [True, False, True])
 
+    def test_a_reading_all_by_itself_does_not_count(self):
+        *_, allowed = ob.at_moments(np.array([0.04, 0.6, 0.64]), np.array([0.04, 0.6, 0.64]))
+        self.assertEqual(allowed.tolist(), [False, True, True])
+
     def test_a_fall_is_left_out(self):
         fallen = self.points.copy()
         fallen[40:50] *= [1, 1, 0.3]

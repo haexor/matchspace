@@ -148,7 +148,9 @@ def at_moments(times: np.ndarray, moments: np.ndarray) -> tuple[np.ndarray, np.n
     after = np.clip(np.searchsorted(times, moments, side="right"), 1, len(times) - 1)
     a, b = times[after - 1], times[after]
     weight = np.clip((moments - a) / (b - a), 0, 1)
-    at_reading = np.minimum(weight, 1 - weight) < 1e-6       # needs only this one reading, however far away the next one is
+    close = np.diff(times) < MAX_GAP
+    backed = np.r_[False, close] | np.r_[close, False]       # a reading all by itself is often wrong, even upside down
+    at_reading = (np.minimum(weight, 1 - weight) < 1e-6) & np.where(weight < 0.5, backed[after - 1], backed[after])
     allowed = ((b - a < MAX_GAP) | at_reading) & (moments >= times[0] - BEFORE) & (moments <= times[-1] + AFTER)
     return after - 1, after, weight, allowed
 
