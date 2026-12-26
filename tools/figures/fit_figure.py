@@ -3,11 +3,11 @@
 
     models/lhmpp/venv/bin/python tools/figures/fit_figure.py SCENE.json --players ID,... --home models/lhmpp [--shape]
 
---shape runs only the network: PLAYER/network.pt holds its figure and PLAYER/shape.npy the body shape, which the movement needs (solve_motion.py). A movement, figure
-and ball made with another shape are deleted. Without --shape follows the fit, about six minutes per player: PLAYER/figure.npz holds everything export_figure.py needs, without the model:
-standing (n, 3) and points (n, 3) places with arms down and with straight arms, covariance (n, 6), colour (n, 3), opacity (n,), weights (n, 55) of the bones, and joints,
-parents, hands of the skeleton. fit.png shows the pictures beside the figure, turn.png the figure from eight sides before and after the fit.
-A player whose files exist is skipped. Runs in the environment of LHM++ (docs/photoreal-models.md).
+--shape runs only the network: PLAYER/network.pt holds its figure until the fit is done, and PLAYER/shape.npy the body shape, which the movement needs (solve_motion.py).
+A movement, figure and ball made with another shape are deleted. Without --shape follows the fit, about six minutes per player: PLAYER/figure.npz holds everything
+export_figure.py needs, without the model: standing (n, 3) and points (n, 3) places with arms down and with straight arms, covariance (n, 6), colour (n, 3), opacity (n,),
+weights (n, 55) of the bones, and joints, parents, hands of the skeleton. fit.png shows the pictures beside the figure, turn.png the figure from eight sides before and
+after the fit. A player whose files exist is skipped. Runs in the environment of LHM++ (docs/photoreal-models.md).
 """
 import argparse
 import contextlib
@@ -283,9 +283,23 @@ def picture_row(path: Path, pictures: list[torch.Tensor], columns: int, scale: f
     cv2.imwrite(str(path), cv2.resize(image[..., ::-1], None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA))
 
 
+def run_network(lhm: Lhm, folder: Path) -> Network:
+    return lhm.network(*(for_network(cut_picture(folder, view)) for view in VIEWS))
+
+
+def network_before_fit(lhm: Lhm, folder: Path) -> Network:
+    """For a figure that is fitted again after network.pt was deleted. The model and the fit together do not fit on 8 GB."""
+    try:
+        return run_network(lhm, folder)
+    finally:                                      # also after a failure: the next player needs the memory
+        lhm.model.to("cpu")
+        lhm.renderer.to(DEVICE)
+        torch.cuda.empty_cache()
+
+
 def make_network(lhm: Lhm, folder: Path) -> None:
     """Writes network.pt and shape.npy."""
-    network = lhm.network(*(for_network(cut_picture(folder, view)) for view in VIEWS))
+    network = run_network(lhm, folder)
     with contextlib.suppress(FileNotFoundError):
         (folder / "shape.npy").unlink()           # last file of this step: it tells that the others are complete
     atomic_write.atomic_write(folder / "network.pt", lambda file: torch.save(vars(network), file))
@@ -297,7 +311,8 @@ def fit_player(lhm: Lhm, folder: Path) -> None:
     """Writes figure.npz, fit.png and turn.png."""
     torch.manual_seed(0)
     random.seed(0)
-    network = Network(**torch.load(folder / "network.pt", map_location=DEVICE))
+    kept = folder / "network.pt"
+    network = Network(**torch.load(kept, map_location=DEVICE)) if kept.exists() else network_before_fit(lhm, folder)
     count, standing = len(network.query), network.query + network.splats["offset"]
     head, trunk = height_shares(standing)
     network.splats["colour"] = without_specks(standing, network.splats["colour"], head)
@@ -319,6 +334,7 @@ def fit_player(lhm: Lhm, folder: Path) -> None:
     arrays = {name: value.cpu().numpy() for name, value in {**rest, "colour": result["colour"], "opacity": result["opacity"][:, 0]}.items()}
     arrays["weights"] = arrays["weights"].astype(np.float16)
     atomic_write.save_npz(folder / "figure.npz", **arrays)
+    kept.unlink(missing_ok=True)                 # half a gigabyte that nobody needs any more
 
 
 def main(argv=None) -> int:

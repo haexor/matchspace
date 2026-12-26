@@ -5,11 +5,15 @@
 
 Runs in the environment of LHM++, which brings rembg along (docs/photoreal-models.md). PLAYER/cut_front.png and cut_back.png have the size of the picture and an alpha
 channel. Grass left between hand and shorts is taken out, and so is the green light of the grass on skin and cloth. pictures.json holds the checksums of the pictures: when
-one was replaced, everything made from the old ones is deleted and made again, so that no figure mixes two pictures. Tests: tests/test_figures_cut_out.py.
+one was replaced, everything made from the old ones is deleted and made again, so that no figure mixes two pictures.
+A figure depends on nothing but the two pictures: the light and the kit colours of a scene come in with the export. So when another scene has made something from the same
+pictures, it is taken over from there. The files are hard links where the disk allows it, and need no space of their own then. Tests: tests/test_figures_cut_out.py.
 """
 import argparse
 import hashlib
 import json
+import os
+import shutil
 import sys
 from pathlib import Path
 
@@ -30,6 +34,7 @@ GREEN_CLOTH = 0.4                    # share of green pixels from which cloth is
 YELLOWISH = 1.25                     # so much more red than blue has grass, but not the usual green cloth
 SPILL = 1.02                         # green is at most so much brighter than the brighter of red and blue
 MADE_FROM_PICTURES = ("cut_front.png", "cut_back.png", "photo_pose.npz", "shape.npy", "network.pt", "figure.npz")
+PREVIEWS = ("fit.png", "turn.png")                # written with figure.npz
 MADE_FROM_SHAPE = ("motion_seen.npz", "fill.npz", "motion.npz", "figure.npz")
 
 
@@ -70,15 +75,17 @@ def checksums(photos: Path) -> dict[str, str]:
     return {view: hashlib.sha256((photos / f"{view}.png").read_bytes()).hexdigest() for view in VIEWS}
 
 
-def forget_old_pictures(folder: Path, current: dict[str, str]) -> bool:
-    """Deletes what was made from other pictures than `current`. Returns whether the player has to be cut out."""
+def cut_from(folder: Path) -> dict[str, str] | None:
+    """The checksums of the pictures the files of this player were made from."""
     note = folder / "pictures.json"
-    if note.exists() and json.loads(note.read_text()) == current:
-        return not all((folder / f"cut_{view}.png").exists() for view in VIEWS)
-    for name in MADE_FROM_PICTURES:
+    return json.loads(note.read_text()) if note.exists() else None
+
+
+def forget_old_pictures(folder: Path) -> None:
+    """Deletes what was made from the pictures the player had before. The note goes first: whoever reads it, another scene too, can rely on the files beside it."""
+    for name in ("pictures.json", *MADE_FROM_PICTURES):
         (folder / name).unlink(missing_ok=True)
     (folder.parent / "colours.json").unlink(missing_ok=True)          # its light was measured on the pictures of the whole scene
-    return True
 
 
 def forget_old_shape(folder: Path) -> None:
@@ -86,6 +93,30 @@ def forget_old_shape(folder: Path) -> None:
     for name in MADE_FROM_SHAPE:
         (folder / name).unlink(missing_ok=True)
     (folder.parent / "ball.npy").unlink(missing_ok=True)              # its throws begin and end at the players
+
+
+def twin(folder: Path, current: dict[str, str], output: Path) -> Path | None:
+    """The player with the same pictures in any scene below `output` with a finished figure, or else for whom most has been made. None when nobody has the same ones."""
+    others = [note.parent for note in sorted(output.glob("*/*/pictures.json")) if note.parent.resolve() != folder.resolve() and cut_from(note.parent) == current]
+    others = [other for other in others if all((other / f"cut_{view}.png").exists() for view in VIEWS)]
+    return max(others, key=lambda other: ((other / "figure.npz").exists(), sum((other / name).exists() for name in MADE_FROM_PICTURES)), default=None)
+
+
+def take_over(folder: Path, other: Path) -> list[str]:
+    """Links what `other` has made from the pictures into `folder`, where nothing made from pictures is left, and returns the names. Every step replaces its files as a
+    whole, so a link never changes the other scene. The previews are written in place and therefore copied."""
+    names = [name for name in MADE_FROM_PICTURES if (other / name).exists()]
+    if "shape.npy" in names:
+        forget_old_shape(folder)
+    for name in names:
+        try:
+            os.link(other / name, folder / name)
+        except OSError:                           # another disk, or one without hard links
+            shutil.copy2(other / name, folder / name)
+    for name in PREVIEWS:
+        if "figure.npz" in names and (other / name).exists():
+            shutil.copy2(other / name, folder / name)
+    return names
 
 
 def cut(photos: Path, folder: Path, session) -> None:
@@ -113,7 +144,16 @@ def main(argv=None) -> int:
         nonlocal session
         photos, folder = config.photos / player, config.player_dir(player)
         current = checksums(photos)
-        if not forget_old_pictures(folder, current):
+        folder.mkdir(parents=True, exist_ok=True)
+        if cut_from(folder) != current:
+            forget_old_pictures(folder)
+            other = twin(folder, current, scene_file.OUTPUT)
+            if other:
+                names = take_over(folder, other)
+                atomic_write.write_json(folder / "pictures.json", current, trailing_newline=True, indent=1)
+                print(f"{player}: same pictures as {other.parent.name}/{other.name}, taken over: {', '.join(names)}", flush=True)
+                return
+        elif all((folder / f"cut_{view}.png").exists() for view in VIEWS):
             return
         if session is None:
             from rembg import new_session
