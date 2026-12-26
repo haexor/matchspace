@@ -3,17 +3,20 @@
 
     models/gvhmr/venv/bin/python tools/figures/solve_motion.py SCENE.json --players ID,... --home models/gvhmr [--filled]
 
-Runs in the environment of GVHMR, which brings SMPL-X along (docs/photoreal-models.md), and needs a GPU. The first run writes PLAYER/motion_seen.npz. fill_motion.py then
-says how a player moves where nobody sees them, and --filled solves those players again from there and writes PLAYER/motion.npz. Both files, per scene frame: root and
-body (21) rotation vectors in pitch axes, hip (3) place of the hip centre in m, joints (22, 3), sole (4, 3) heel and toe left and right, low height of the lowest point
-of the body, seen, qual trust in the reading 0-1, blind out of sight, error of the picture in units of observations.py (NaN where nothing was read); hip0 (3) hip centre
-of the unmoved model and scale, so that model * scale + hip - scale * hip0 lies on the pitch. A player whose file exists is skipped. The rules without a GPU:
-motion_rules.py.
+Runs in the environment of GVHMR, which brings SMPL-X along (docs/photoreal-models.md). Its pieces of work are too small for a GPU: every player gets one core. The
+first run writes PLAYER/motion_seen.npz. fill_motion.py then says how a player moves where nobody sees them, and --filled solves those players again from there and
+writes PLAYER/motion.npz. Both files, per scene frame: root and body (21) rotation vectors in pitch axes, hip (3) place of the hip centre in m, joints (22, 3), sole (4,
+3) heel and toe left and right, low height of the lowest point of the body, seen, qual trust in the reading 0-1, blind out of sight, error of the picture in units of
+observations.py (NaN where nothing was read); hip0 (3) hip centre of the unmoved model and scale, so that model * scale + hip - scale * hip0 lies on the pitch. A player
+whose file exists is skipped. The rules without the body model: motion_rules.py.
 """
 import argparse
+import multiprocessing
+import os
 import shutil
 import sys
 import time
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -25,14 +28,17 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 import atomic_write  # noqa: E402
 import body_pose as bp  # noqa: E402
 from figures import motion_rules as rules, scene_file  # noqa: E402
+from figures.body_points import Body, JOINTS  # noqa: E402
 
 FPS = rules.FPS
-# MHR70 point -> SMPL-X joint (eyes are 1 and 2 in MHR70)
+WORKERS = max(1, (os.cpu_count() or 2) // 2)       # players solved at the same time; the rest of the computer stays usable
+# MHR70 point -> SMPL-X joint (eyes are 1 and 2 in MHR70). From SKIN_JOINT on they are points of the skin.
 JOINT = {bp.NOSE: 55, 1: 57, 2: 56, bp.L_EAR: 59, bp.R_EAR: 58, bp.L_SHOULDER: 16, bp.R_SHOULDER: 17, bp.L_ELBOW: 18, bp.R_ELBOW: 19, bp.L_KNEE: 4, bp.R_KNEE: 5,
          bp.L_ANKLE: 7, bp.R_ANKLE: 8, bp.L_BIG_TOE: 60, bp.L_SMALL_TOE: 61, bp.L_HEEL: 62, bp.R_BIG_TOE: 63, bp.R_SMALL_TOE: 64, bp.R_HEEL: 65, bp.R_WRIST: 21,
          bp.L_WRIST: 20, bp.L_HIP: 1, bp.R_HIP: 2, bp.NECK: 12}
 POINTS = list(JOINT)
 IN_PICTURE = [p not in (bp.L_HIP, bp.R_HIP, bp.NECK) for p in POINTS]       # hips and neck lie elsewhere in the two body models
+SKIN_JOINT = 55
 SOLES = [8846, 5770, 8634, 8463]        # vertices: left heel, left toe, right heel, right toe
 # joints that stay above the grass, and how far the surface of the body lies from each (m)
 SURFACE = {1: 0.11, 2: 0.11, 4: 0.055, 5: 0.055, 6: 0.12, 12: 0.07, 15: 0.10, 18: 0.045, 19: 0.045, 20: 0.035, 21: 0.035}
@@ -43,7 +49,7 @@ HIP_HEIGHT = 0.93                       # m: where the solve starts
 # body_pose holds the joints 1 to 21, so joint n is entry n - 1
 KNEE_TURN, L_ELBOW_TURN, R_ELBOW_TURN, NECK_TURN, HEAD_TURN = [3, 4], 17, 18, 11, 14
 ELBOW_TURN = [L_ELBOW_TURN, R_ELBOW_TURN]
-TURNS, JOINTS = 21, 22
+TURNS = JOINTS - 1
 
 # weights per joint: how closely the learned pose is followed, how calmly a joint turns, and the acceleration (m/s^2) that is still normal for it
 FOLLOW = (3.0, {8.0: (0, 1, 3, 4), 6.0: (15, 16, 17, 18), 1.0: (19, 20), 1.5: (6, 7, 9, 10)})
@@ -60,11 +66,11 @@ def spread(rule: tuple[float, dict], count: int) -> torch.Tensor:
     out = torch.full((count,), default)
     for value, joints in special.items():
         out[list(joints)] = value
-    return out.cuda()
+    return out
 
 
-def gpu(values) -> torch.Tensor:
-    return torch.tensor(np.asarray(values), device="cuda").float()
+def tensor(values) -> torch.Tensor:
+    return torch.tensor(np.asarray(values)).float()
 
 
 def robust(error: torch.Tensor, limit: float) -> torch.Tensor:
@@ -80,15 +86,24 @@ def turn6(vectors: torch.Tensor) -> torch.Tensor:
     return matrix_to_rotation_6d(axis_angle_to_matrix(vectors))
 
 
+def load_model(home: Path) -> torch.nn.Module:
+    folder = home / "src/inputs/checkpoints/body_models"
+    return smplx.create(str(folder), "smplx", gender="neutral", use_pca=False, num_betas=10, flat_hand_mean=True)
+
+
 class Solver:
     """One player. The unknowns are the turn of the root, the pose, the place of the hip and the size of the body."""
 
-    def __init__(self, models: Path, obs: dict, learned: dict, betas: np.ndarray, first: dict | None = None, fill: dict | None = None) -> None:
+    def __init__(self, model: torch.nn.Module, obs: dict, learned: dict, betas: np.ndarray, first: dict | None = None, fill: dict | None = None) -> None:
         """obs: obs.npz, learned: learned.npz, first and fill: motion_seen.npz and fill.npz when solved again."""
         self.frames = frames = len(obs["track"])
-        self.model = smplx.create(str(models), "smplx", gender="neutral", use_pca=False, num_betas=10, flat_hand_mean=True, batch_size=frames).cuda()
-        self.betas = gpu(betas).reshape(1, -1)[:, :10]
-        self.camera = {name: gpu(obs[name]) for name in "WCK"}
+        on_skin = model.vertex_joint_selector.extra_joints_idxs.tolist()
+        read = [on_skin[joint - SKIN_JOINT] for joint in JOINT.values() if joint >= SKIN_JOINT]
+        self.model = Body(model, tensor(betas).reshape(1, -1)[:, :10], [*SOLES, *read])
+        # places of the points to compare with the readings among the joints, the soles and the other points of the skin
+        behind = iter(range(JOINTS + len(SOLES), JOINTS + len(SOLES) + len(read)))
+        self.compared = [joint if joint < SKIN_JOINT else next(behind) for joint in JOINT.values()]
+        self.camera = {name: tensor(obs[name]) for name in "WCK"}
         self._read(obs, "root" in learned, first, fill)
         self._start(learned, first, fill)
 
@@ -100,21 +115,21 @@ class Solver:
         self.filled = fill["use"] if fill else np.zeros(self.frames, bool)
         blind = rules.out_of_sight(self.seen) & (in_scene | has_learned)
         self.quality = np.where(self.seen & ~self.filled, np.clip(1.2 - np.nan_to_num(obs["occluded"]), 0.3, 1), 0)
-        self.points = gpu(rules.fill_gaps(points, self.seen) if self.seen.any() else np.nan_to_num(scene_pose))
-        self.pixels = gpu(np.nan_to_num(obs["k2"][:, POINTS]))
+        self.points = tensor(rules.fill_gaps(points, self.seen) if self.seen.any() else np.nan_to_num(scene_pose))
+        self.pixels = tensor(np.nan_to_num(obs["k2"][:, POINTS]))
         known = np.where(blind[:, None], ~np.isnan(scene_pose).any(axis=2), True) & ~self.filled[:, None]
         self.blind = blind | self.filled
         importance = [0.1 if p in (bp.L_HIP, bp.R_HIP) else 0.3 if p == bp.NECK else 1.0 for p in POINTS]
-        self.weight3 = gpu(np.where(self.blind, 0.8, self.quality)[:, None] * known * importance)
-        self.weight2 = gpu(self.quality[:, None] * IN_PICTURE)
+        self.weight3 = tensor(np.where(self.blind, 0.8, self.quality)[:, None] * known * importance)
+        self.weight2 = tensor(self.quality[:, None] * IN_PICTURE)
         path = first["hip"][:, :2].copy() if first else rules.fill_gaps(obs["track"], ~np.isnan(obs["track"][:, 0]))
         height = first["hip"][:, 2:].copy() if first else np.full((self.frames, 1), HIP_HEIGHT)
         if fill:
             path[self.filled], height[self.filled] = fill["hip"][self.filled, :2], fill["hip"][self.filled, 2:]
-        self.path, self.height = gpu(path), gpu(height)
+        self.path, self.height = tensor(path), tensor(height)
         # out of sight the learned pose is only a guess; the movement of a filled stretch is a better one
-        self.follow = gpu(np.where(self.blind & in_scene, 0.08 if has_learned else 0.02, 1.0) * np.where(self.filled, 2.0, 1.0))
-        self.in_fill = gpu(self.filled)
+        self.follow = tensor(np.where(self.blind & in_scene, 0.08 if has_learned else 0.02, 1.0) * np.where(self.filled, 2.0, 1.0))
+        self.in_fill = tensor(self.filled)
 
     def _start(self, learned: dict, first: dict | None, fill: dict | None) -> None:
         if "root" in learned:
@@ -124,15 +139,15 @@ class Solver:
             body[:, L_ELBOW_TURN, 1], body[:, R_ELBOW_TURN, 1], body[:, KNEE_TURN, 0] = -0.7, 0.7, 0.3
         if fill:
             body[self.filled], root[self.filled] = fill["body"][self.filled], fill["root"][self.filled]
-        self.learned_body, self.learned_root = axis_angle_to_matrix(gpu(body)), axis_angle_to_matrix(gpu(root))
+        self.learned_body, self.learned_root = axis_angle_to_matrix(tensor(body)), axis_angle_to_matrix(tensor(root))
         if first:
             use = self.filled
             body, root = np.where(use[:, None, None], body, first["body"]), np.where(use[:, None], root, first["root"])
-        self.root = turn6(gpu(root)).requires_grad_()
-        self.body = gpu(body).requires_grad_()
+        self.root = turn6(tensor(root)).requires_grad_()
+        self.body = tensor(body).requires_grad_()
         self.place = torch.cat([self.path, self.height], 1).requires_grad_()
-        self.size = torch.zeros(1, device="cuda", requires_grad=True)
-        self.reading_size = torch.zeros(1, device="cuda", requires_grad=True)
+        self.size = torch.zeros(1, requires_grad=True)
+        self.reading_size = torch.zeros(1, requires_grad=True)
         self.follow_joint, self.calm, self.acceleration = spread(FOLLOW, TURNS), spread(CALM, TURNS), spread(ACCELERATION, JOINTS)
 
     def _upright(self) -> np.ndarray:
@@ -140,17 +155,14 @@ class Solver:
         aside = torch.nn.functional.normalize(self.points[:, left] - self.points[:, right], dim=1)
         up = (self.points[:, left] + self.points[:, right]) / 2
         up = torch.nn.functional.normalize(up - (up * aside).sum(1, keepdim=True) * aside, dim=1)
-        return matrix_to_axis_angle(torch.stack([aside, up, torch.cross(aside, up, dim=1)], -1)).cpu().numpy()
+        return matrix_to_axis_angle(torch.stack([aside, up, torch.cross(aside, up, dim=1)], -1)).numpy()
 
     def pose(self) -> tuple[torch.Tensor, ...]:
         """Points to compare with the readings, soles and joints on the pitch, and the hip centre of the unmoved model."""
-        out = self.model(global_orient=matrix_to_axis_angle(rotation_6d_to_matrix(self.root)), body_pose=self.body.reshape(self.frames, -1),
-                         betas=self.betas.expand(self.frames, -1))
-        hip = (out.joints[:, 1:2] + out.joints[:, 2:3]) / 2
-
-        def on_pitch(points: torch.Tensor) -> torch.Tensor:
-            return (points - hip) * torch.exp(self.size) + self.place[:, None]
-        return on_pitch(out.joints[:, list(JOINT.values())]), on_pitch(out.vertices[:, SOLES]), on_pitch(out.joints[:, :JOINTS]), hip
+        joints, skin = self.model(rotation_6d_to_matrix(self.root), self.body)
+        hip = (joints[:, 1:2] + joints[:, 2:3]) / 2
+        placed = (torch.cat([joints, skin], 1) - hip) * torch.exp(self.size) + self.place[:, None]
+        return placed[:, self.compared], placed[:, JOINTS:JOINTS + len(SOLES)], placed[:, :JOINTS], hip
 
     def project(self, points: torch.Tensor) -> torch.Tensor:
         local = (points - self.camera["C"][:, None]) @ self.camera["W"].transpose(1, 2)
@@ -159,7 +171,7 @@ class Solver:
     @staticmethod
     def surface_height(joints: torch.Tensor) -> torch.Tensor:
         """Height (frames, parts) of the lower surface of knees, hips, trunk, arms and head."""
-        return joints[:, list(SURFACE), 2] - gpu(list(SURFACE.values()))
+        return joints[:, list(SURFACE), 2] - tensor(list(SURFACE.values()))
 
     # ------------------------------------------------------------ what makes a movement wrong
 
@@ -220,7 +232,7 @@ class Solver:
     def solve(self, iterations: int, rate: float, no_glide: float, standing: np.ndarray | None = None, limit: float = 4.0) -> None:
         optimiser = torch.optim.Adam([{"params": [self.root, self.body], "lr": rate}, {"params": [self.place], "lr": rate * 0.7},
                                       {"params": [self.size, self.reading_size], "lr": rate * 0.2}])
-        on_grass = None if standing is None else gpu(standing)
+        on_grass = None if standing is None else tensor(standing)
         for step in range(iterations):
             if step == int(iterations * 0.7):
                 for group in optimiser.param_groups:
@@ -238,22 +250,22 @@ class Solver:
     @torch.no_grad()
     def lowest(self) -> np.ndarray:
         _, soles, joints, _ = self.pose()
-        return torch.cat([soles[..., 2], self.surface_height(joints)], 1).min(1).values.cpu().numpy()
+        return torch.cat([soles[..., 2], self.surface_height(joints)], 1).min(1).values.numpy()
 
     @torch.no_grad()
     def land(self) -> None:
-        self.place[:, 2] -= gpu(np.where(self.filled, 0, rules.surplus_height(self.lowest())))
+        self.place[:, 2] -= tensor(np.where(self.filled, 0, rules.surplus_height(self.lowest())))
 
     @torch.no_grad()
     def standing(self) -> np.ndarray:
-        return rules.standing_soles(self.pose()[1].cpu().numpy(), self.place.cpu().numpy()[:, :2])[0]
+        return rules.standing_soles(self.pose()[1].numpy(), self.place.numpy()[:, :2])[0]
 
     @torch.no_grad()
     def take_out_jumps(self) -> None:
-        ground = self.place[:, None] * gpu([1, 1, 0])        # the height counts too: nobody sinks to their knees for two frames
-        trunk = (self.pose()[2] - ground)[:, TRUNK].cpu().numpy()
+        ground = self.place[:, None] * tensor([1, 1, 0])        # the height counts too: nobody sinks to their knees for two frames
+        trunk = (self.pose()[2] - ground)[:, TRUNK].numpy()
         for start, end in rules.jumps(trunk):
-            weight = gpu(rules.between(end - start))[:, None]
+            weight = tensor(rules.between(end - start))[:, None]
 
             def blend(values: torch.Tensor, w: torch.Tensor) -> torch.Tensor:
                 return values[start - 1] * (1 - w) + values[end] * w
@@ -273,7 +285,7 @@ class Solver:
             error = (self.project(points) - self.pixels).norm(dim=-1)[:, IN_PICTURE].mean(1)
             root, size = matrix_to_axis_angle(rotation_6d_to_matrix(self.root)), torch.exp(self.size)
         arrays = {"root": root, "body": self.body, "hip": self.place, "hip0": hip[:, 0], "joints": joints, "sole": soles, "error": error}
-        found = {name: values.detach().cpu().numpy() for name, values in arrays.items()}
+        found = {name: values.detach().numpy() for name, values in arrays.items()}
         found["error"][~self.seen] = np.nan
         return {**found, "scale": float(size), "low": self.lowest(), "seen": self.seen,
                 "qual": self.quality, "blind": self.blind}
@@ -284,7 +296,7 @@ def read(path: Path) -> dict:
         return dict(content)
 
 
-def solve_player(folder: Path, models: Path, filled: bool) -> str:
+def solve_player(folder: Path, model: torch.nn.Module, filled: bool) -> str:
     """Writes motion_seen.npz, or motion.npz when `filled`. Returns what was done."""
     fill = read(folder / "fill.npz") if filled else None
     if fill is not None and not fill["use"].any():
@@ -294,11 +306,22 @@ def solve_player(folder: Path, models: Path, filled: bool) -> str:
     learned = read(folder / "learned.npz")
     shape = folder / "shape.npy"                 # body shape from the pictures of the player (fit_figure.py)
     betas = np.load(shape) if shape.exists() else learned.get("betas", np.zeros(10))
-    solver = Solver(models, read(folder / "obs.npz"), learned, betas, read(folder / "motion_seen.npz") if filled else None, fill)
+    solver = Solver(model, read(folder / "obs.npz"), learned, betas, read(folder / "motion_seen.npz") if filled else None, fill)
     result = solver.run()
     atomic_write.save_npz(folder / ("motion.npz" if filled else "motion_seen.npz"), **result)
     good = result["qual"] > 0.8
     return f"size {result['scale']:.2f}, error in the picture {np.median(result['error'][good]) if good.any() else np.nan:.1f}, unseen {int(result['blind'].sum())} frames"
+
+
+def keep(model: torch.nn.Module) -> None:
+    """The body model for all players this process solves."""
+    global shared_model
+    shared_model = model
+
+
+def work(folder: Path, filled: bool) -> str:
+    start = time.time()
+    return f"{solve_player(folder, shared_model, filled)}, {time.time() - start:.0f} s"
 
 
 def main(argv=None) -> int:
@@ -308,14 +331,15 @@ def main(argv=None) -> int:
     parser.add_argument("--home", default="models/gvhmr", help="folder with src/ (GVHMR with SMPL-X among its weights)")
     parser.add_argument("--filled", action="store_true", help="solve again with the movement of fill_motion.py")
     args = parser.parse_args(argv)
-    config = scene_file.load(args.scene)
-
-    def work(player: str) -> None:
-        folder, start = config.player_dir(player), time.time()
-        if not (folder / ("motion.npz" if args.filled else "motion_seen.npz")).exists():
-            line = solve_player(folder, Path(args.home) / "src/inputs/checkpoints/body_models", args.filled)
-            print(f"{player}: {line}, {time.time() - start:.0f} s", flush=True)
-    return scene_file.for_each(args.players, work)
+    config, output = scene_file.load(args.scene), "motion.npz" if args.filled else "motion_seen.npz"
+    todo = [player for player in args.players if not (config.player_dir(player) / output).exists()]
+    if not todo:
+        return 0
+    torch.set_num_threads(1)
+    model = load_model(Path(args.home))                  # read once: the processes share its memory
+    with ProcessPoolExecutor(min(len(todo), WORKERS), multiprocessing.get_context("fork"), initializer=keep, initargs=(model,)) as pool:
+        lines = {player: pool.submit(work, config.player_dir(player), args.filled) for player in todo}
+        return scene_file.for_each(todo, lambda player: print(f"{player}: {lines[player].result()}", flush=True))
 
 
 if __name__ == "__main__":
