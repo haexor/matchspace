@@ -147,6 +147,8 @@ class Build:
 
     def scene(self) -> bool:
         config = self.config
+        if not (config.scene / "meta.json").exists():      # a new copy knows no goalkeepers yet, whatever the marker of an older one says
+            (config.out / "logs/goalkeepers.done").unlink(missing_ok=True)
         if not self.runner.run("scene", self._script("join_tracks.py"), [config.scene / "meta.json"]):
             return False
         if has_goalkeepers(config):

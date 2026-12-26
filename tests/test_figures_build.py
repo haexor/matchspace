@@ -119,6 +119,22 @@ class EachPlayerTest(unittest.TestCase):
         self.assertEqual(self.build.runner.run.call_args.args[1][-1], "a")
         self.assertIn("no figure: b, c", output.getvalue())
 
+    def test_goalkeepers_are_looked_for_again_in_a_new_copy_of_the_scene(self):
+        self.build.config.scene = self.out / "scene"
+        marker, meta = self.out / "logs/goalkeepers.done", self.out / "scene/meta.json"
+        marker.touch()
+        meta.parent.mkdir()
+
+        def run(name, command, outputs):
+            meta.write_text('{"entities": []}')
+            return True
+        with mock.patch.object(self.build.runner, "run", side_effect=run):
+            self.build.scene()
+            self.assertFalse(marker.exists())
+            marker.touch()
+            self.build.scene()
+        self.assertTrue(marker.exists())           # the same copy: once is enough
+
     def test_the_build_stops_when_nobody_is_left(self):
         self.assertFalse(self.step("sys.exit(1)")[0])
         self.assertFalse(self.build._each("next", lambda: python(""), "body.npz", "obs.npz"))
