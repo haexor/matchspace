@@ -28,8 +28,8 @@ Tests are part of every story (FR-004, FR-006). A story is finished when its fil
 
 ## Phase 5: User Story 3 — movement and ball (P3)
 
-- [ ] T030 [US3] Learned movement in tools/figures/learned_motion.py
-- [ ] T031 [US3] Solve the movement in tools/figures/solve_motion.py, tests of the parts without a GPU in tests/test_figures_solve_motion.py
+- [x] T030 [US3] Learned movement in tools/figures/learned_motion.py, tests in tests/test_figures_learned_motion.py
+- [x] T031 [US3] Solve the movement in tools/figures/solve_motion.py, the rules without a GPU in tools/figures/motion_rules.py, tests in tests/test_figures_motion_rules.py
 - [ ] T032 [US3] Fill unseen stretches in tools/figures/fill_motion.py, tests in tests/test_figures_fill_motion.py
 - [ ] T033 [US3] Spacing and check in tools/figures/spacing.py and tools/figures/check.py, tests in tests/test_figures_check.py
 - [ ] T034 [US3] Ball in tools/figures/ball_rays.py, ball_flight.py, ball_ground.py, ball_path.py, tests in tests/test_figures_ball.py

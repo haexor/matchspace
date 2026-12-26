@@ -9,6 +9,8 @@ Steps in order:
     bodies        body readings in these views
     observations  what the readings say at the scene frames
     who           pictures of players known from other scenes, crops for the others
+    learned       learned human movement for what one camera cannot see
+    motion        the whole movement of each player
 
 A step whose files exist is skipped. To repeat it, move its files away. A failure is noted in failed.json with the end of its log, and the build stops there. When only
 single players fail, it goes on with the others. Exit code 1 when anything failed. Tests: tests/test_figures_build.py.
@@ -31,6 +33,7 @@ from figures import scene_file  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 SAM_PYTHON = "FIGURES_SAM_PYTHON", "models/sam-3d-body/.venv-sam/bin/python"
+GVHMR_HOME = "FIGURES_GVHMR_HOME", "models/gvhmr"       # folder with src/ and venv/
 LOG_END = 600     # characters of a log that failed.json keeps
 
 
@@ -81,6 +84,14 @@ def model_python(variable: str, default: str) -> str:
     if not Path(path).exists():
         raise FileNotFoundError(f"{path} not found: set up the model as in docs/photoreal-models.md or point {variable} to its Python")
     return path
+
+
+def model_home(variable: str, default: str) -> Path:
+    """Folder of a model with src/ and venv/. FileNotFoundError names the variable to set."""
+    home = Path(os.environ.get(variable, default))
+    if not (home / "venv/bin/python").exists():
+        raise FileNotFoundError(f"{home}/venv/bin/python not found: set up the model as in docs/photoreal-models.md or point {variable} to its folder")
+    return home
 
 
 def has_goalkeepers(config: scene_file.SceneFile) -> bool:
@@ -160,9 +171,21 @@ class Build:
             return False
         return self.runner.run("who", self._script("who.py"), [self.config.out / "who.json"], again=True)
 
+    def _solved(self, step: str, script: str, needs: str, output: str, *options: str) -> bool:
+        def command() -> list[object]:
+            home = model_home(*GVHMR_HOME)
+            return [home / "venv/bin/python", HERE / script, self.scene_path, "--home", home, *options]
+        return self._each(step, command, needs, output, gpu=True)
+
+    def learned(self) -> bool:
+        return self._solved("learned", "learned_motion.py", "obs.npz", "learned.npz")
+
+    def motion(self) -> bool:
+        return self._solved("motion", "solve_motion.py", "learned.npz", "motion_seen.npz")
+
 
 STEPS: dict[str, Callable[[Build], bool]] = {"scene": Build.scene, "views": Build.views, "bodies": Build.bodies, "observations": Build.observations,
-                                             "who": Build.who}
+                                             "who": Build.who, "learned": Build.learned, "motion": Build.motion}
 
 
 def step_names(text: str) -> list[str]:
