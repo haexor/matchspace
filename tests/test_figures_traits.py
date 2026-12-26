@@ -47,7 +47,8 @@ class PartsTest(unittest.TestCase):
         for part, pixels in traits.body_parts(*figure()):
             medians.setdefault(part, []).append(np.median(pixels, axis=0).tolist())
         self.assertEqual({part: values[0] for part, values in medians.items()},
-                         {"boot": [*BOOT], "arm": [*BLACK], "upper": [*BLACK], "sock": [*SHIRT], "knee": [*SKIN], "hair": [90, 60, 30], "face": [*SKIN]})
+                         {"boot": [*BOOT], "arm": [*BLACK], "upper": [*BLACK], "sock": [*SHIRT], "knee": [*SKIN], "hair": [90, 60, 30], "face": [*SKIN],
+                          "shirt": [*SHIRT], "shorts": [*SKIN]})
         self.assertEqual(len(medians["boot"]), 2)
 
     def test_a_far_away_person_is_not_measured(self):

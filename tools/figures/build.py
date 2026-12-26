@@ -9,6 +9,9 @@ Steps in order:
     bodies        body readings in these views
     observations  what the readings say at the scene frames
     who           pictures of players known from other scenes, crops for the others
+    cut           the player cut out of their two pictures
+    photo-pose    how the player stands in them
+    colours       shirt, hair and light as the video shows them
     learned       learned human movement for what one camera cannot see
     motion        the whole movement of each player
     fill          stretches nobody saw, with movement seen elsewhere in the scene
@@ -33,11 +36,12 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 import atomic_write  # noqa: E402
 import veo_camera  # noqa: E402
-from figures import scene_file  # noqa: E402
+from figures import cut_out, scene_file, who  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 SAM_PYTHON = "FIGURES_SAM_PYTHON", "models/sam-3d-body/.venv-sam/bin/python"
 GVHMR_HOME = "FIGURES_GVHMR_HOME", "models/gvhmr"       # folder with src/ and venv/
+LHM_HOME = "FIGURES_LHM_HOME", "models/lhmpp"           # the same
 LOG_END = 600     # characters of a log that failed.json keeps
 
 
@@ -173,6 +177,32 @@ class Build:
             return False
         return self.runner.run("who", self._script("who.py"), [self.config.out / "who.json"], again=True)
 
+    def pictured(self) -> list[str]:
+        """The players with a front and a back picture. Only they get a figure."""
+        return [player for player in self.players() if who.has_pictures(self.config.photos / player)]
+
+    def cut(self) -> bool:
+        """The script itself knows which pictures are new or were replaced, so it is asked every time."""
+        players = self.pictured()
+        bare = [player for player in self.players() if player not in players]
+        if bare:
+            print("without pictures, no figure:", ", ".join(bare))
+        if not players:
+            return True
+        outputs = [self.config.player_dir(player) / f"cut_{view}.png" for player in players for view in cut_out.VIEWS]
+        command = [model_home(*LHM_HOME) / "venv/bin/python", HERE / "cut_out.py", self.scene_path, "--players", ",".join(players)]
+        self.runner.run("cut", command, outputs, again=True)
+        return bool(self._have("pictures.json"))
+
+    def photo_pose(self) -> bool:
+        read = self._each("photo-pose", lambda: [model_python(*SAM_PYTHON), HERE / "photo_pose.py", self.scene_path], "pictures.json", "photo_pose.npz", gpu=True)
+        return read or not self.pictured()
+
+    def colours(self) -> bool:
+        """A shirt colour is taken from a whole team, so --players does not limit this step."""
+        players = [player for player in self.everybody() if (self.config.player_dir(player) / "photo_pose.npz").exists()]
+        return not players or self.runner.run("colours", [*self._script("colours.py"), "--players", ",".join(players)], [self.config.out / "colours.json"], again=True)
+
     def _solved(self, step: str, script: str, needs: str, output: str, *options: str) -> bool:
         def command() -> list[object]:
             home = model_home(*GVHMR_HOME)
@@ -202,7 +232,8 @@ class Build:
 
 
 STEPS: dict[str, Callable[[Build], bool]] = {"scene": Build.scene, "views": Build.views, "bodies": Build.bodies, "observations": Build.observations,
-                                             "who": Build.who, "learned": Build.learned, "motion": Build.motion, "fill": Build.fill, "spacing": Build.spacing,
+                                             "who": Build.who, "cut": Build.cut, "photo-pose": Build.photo_pose, "colours": Build.colours, "learned": Build.learned,
+                                             "motion": Build.motion, "fill": Build.fill, "spacing": Build.spacing,
                                              "ball": Build.ball, "check": Build.check}
 
 

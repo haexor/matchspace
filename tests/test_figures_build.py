@@ -105,6 +105,20 @@ class EachPlayerTest(unittest.TestCase):
         self.assertEqual(command[-1], "c")
         self.assertIn(self.out / "tvcam.npz", outputs)
 
+    def test_only_players_with_both_pictures_are_cut_out(self):
+        self.build.config.photos = self.out / "photos"
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertTrue(self.build.cut() and self.build.photo_pose())             # no pictures at all: the movement is solved nevertheless
+        for player, views in (("a", ("front", "back")), ("b", ("front",))):
+            (self.out / "photos" / player).mkdir(parents=True)
+            for view in views:
+                (self.out / "photos" / player / f"{view}.png").touch()
+        self.build.runner.run = mock.Mock()
+        with contextlib.redirect_stdout(io.StringIO()) as output, mock.patch.object(build, "model_home", return_value=Path("home")):
+            self.assertFalse(self.build.cut())
+        self.assertEqual(self.build.runner.run.call_args.args[1][-1], "a")
+        self.assertIn("no figure: b, c", output.getvalue())
+
     def test_the_build_stops_when_nobody_is_left(self):
         self.assertFalse(self.step("sys.exit(1)")[0])
         self.assertFalse(self.build._each("next", lambda: python(""), "body.npz", "obs.npz"))

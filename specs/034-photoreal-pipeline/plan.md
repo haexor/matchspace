@@ -25,10 +25,9 @@ Checked before research and after design against `.specify/memory/constitution.m
 - **IV** The motion solver limits knees, elbows and neck and keeps every body part above the grass. The check reports the rest.
 - **V** `tools/player_spacing.py` leaves out forearms, hands and feet, so grips stay possible. It is used unchanged.
 - **VI** Panorama scenes of home matches only. The broadcast path is not moved.
-- **VII — open, owner decides.** The prototype changes the colours of figures beyond what the principle allows. It allows
-  the skin tone per player and one global colour adjustment. The prototype also sets the shirt colour per team, the hair
-  brightness per player, and dyes the kit of a goalkeeper whose picture shows the outfield kit. This part (T040) is not
-  started before the owner either amends the principle or drops the correction. The rest of story 4 does not depend on it.
+- **VII** The owner extended the principle on 2026-12-26 (version 1.1.0): kit colours per team and per goalkeeper and the brightness of
+  the hair may follow the video. `colours.py` changes nothing else. The prototype also repainted the pictures of goalkeepers who wore
+  the shirt of the field players. That is left out: such a player needs new pictures, for which `who.py` already asks with the right kit.
 - **VIII** English code, switches and files. The prototype's page with German text is not moved. Story 5 builds a Nuxt page
   with haex-ui and i18n.
 - **IX** Pictures come from the existing `tools/photo_ai.py`, started by a person.
@@ -79,7 +78,7 @@ tools/figures/
   learned_motion.py  motion_rules.py  solve_motion.py  fill_motion.py
   spacing.py  check.py                                                   story 3, movement
   ball_rays.py  ball_flight.py  ball_ground.py  ball_path.py             story 3, ball
-  cut_out.py  photo_pose.py  avatar.py  fit_figure.py  export_figure.py  story 4
+  cut_out.py  photo_pose.py  colours.py  avatar.py  fit_figure.py  export_figure.py  story 4
   page_scene.py  surroundings.py  scene_light.py                         story 5
 web/app/pages/photoreal.vue  web/app/lib/scene/splat/                    story 5
 tests/test_figures_*.py

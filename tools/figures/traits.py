@@ -5,7 +5,7 @@
 
 Boots, hair, face, forearms, upper arms, knees and socks are measured in the player's own view at the points of the body readings, in every third frame in which
 nobody covers them. The shirt number is the sum of everything the number reader saw, not only a safe reading. traits.json: {player: {team, keeper, number, numbers,
-PART: {rgb, lab, spread, n, dark}}}. Tests: tests/test_figures_traits.py.
+PART: {rgb, lab, spread, n, dark}}}. Shirt and shorts are measured for colours.py, a comparison leaves them out. Tests: tests/test_figures_traits.py.
 """
 import argparse
 import json
@@ -54,6 +54,14 @@ def to_lab(rgb) -> np.ndarray:
     return cv2.cvtColor(np.asarray(rgb, np.float32).reshape(1, -1, 3) / 255, cv2.COLOR_RGB2LAB)[0]
 
 
+def trunk_middle(image: np.ndarray, points: np.ndarray) -> np.ndarray:
+    """Pixels (n, 3) of the middle of chest and belly."""
+    corners = points[[bp.L_SHOULDER, bp.R_SHOULDER, bp.R_HIP, bp.L_HIP]]
+    centre, mask = corners.mean(axis=0), np.zeros(image.shape[:2], np.uint8)
+    cv2.fillConvexPoly(mask, np.round(centre + (corners - centre) * 0.6).astype(np.int32), 1)
+    return image[mask > 0]
+
+
 def body_parts(image: np.ndarray, points: np.ndarray) -> list[tuple[str, np.ndarray]]:
     """(part, its pixels) of one person in an RGB picture; both sides of the body one after the other. points: MHR70 (70, 2) in pixels."""
     trunk = np.linalg.norm(points[[bp.L_SHOULDER, bp.R_SHOULDER]].mean(axis=0) - points[[bp.L_HIP, bp.R_HIP]].mean(axis=0))
@@ -65,6 +73,8 @@ def body_parts(image: np.ndarray, points: np.ndarray) -> list[tuple[str, np.ndar
         for a, b in sides:
             pixels = tube(image, points[a], points[b], trunk * width, start, end)
             out.append((part, without_grass(pixels) if part == "boot" else pixels))
+    out += [("shirt", trunk_middle(image, points)), ("shorts", tube(image, points[bp.L_HIP], points[bp.L_KNEE], trunk * 0.07, 0.36, 0.4)),
+            ("shorts", tube(image, points[bp.R_HIP], points[bp.R_KNEE], trunk * 0.07, 0.36, 0.4))]
     ears = points[[bp.L_EAR, bp.R_EAR]].mean(axis=0)
     up = (ears - points[bp.NECK]) / (np.linalg.norm(ears - points[bp.NECK]) + 1e-6)
     out.append(("hair", without_grass(tube(image, ears + up * trunk * 0.18, ears + up * trunk * 0.24, trunk * 0.07, 0, 1))))
