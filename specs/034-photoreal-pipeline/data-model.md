@@ -18,6 +18,7 @@ All files lie in the output folder of a scene, `data/work/figures/<scene>/`, whi
 | `<player>/fill.npz` | `root`, `body`, `hip` with the unseen stretches filled, `use` where | `fill_motion.py` |
 | `<player>/motion.npz` | the finished movement, fields as `motion_seen.npz` | `solve_motion.py --filled` |
 | `spacing.npz` | per player how far to move them on the ground (m) | `spacing.py` |
+| `ball.npy` | the ball (frames, 3), z above the grass | `ball_path.py` |
 | `check.json` | per player the numbers a viewer would notice, `over` names the limits that are passed | `check.py` |
 | `new/` | best crops of players without pictures, `index.json` and `teams.json` for `tools/photo_ai.py` | `who.py` |
 

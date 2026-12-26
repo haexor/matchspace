@@ -13,6 +13,7 @@ Steps in order:
     motion        the whole movement of each player
     fill          stretches nobody saw, with movement seen elsewhere in the scene
     spacing       nobody stands inside somebody else
+    ball          high, resting and rolling balls the search of the scene lost
     check         one line per player with what a viewer would notice
 
 A step whose files exist is skipped. To repeat it, move its files away. A failure is noted in failed.json with the end of its log, and the build stops there. When only
@@ -193,6 +194,9 @@ class Build:
     def spacing(self) -> bool:
         return self.runner.run("spacing", self._script("spacing.py"), [self.config.out / "spacing.npz"], again=True)
 
+    def ball(self) -> bool:
+        return self.runner.run("ball", self._script("ball_path.py"), [self.config.out / "ball.npy"])
+
     def check(self) -> bool:
         good = self.runner.run("check", self._script("check.py"), [self.config.out / "check.json"], again=True)
         print((self.config.out / "logs/check.log").read_text(), end="")
@@ -201,7 +205,7 @@ class Build:
 
 STEPS: dict[str, Callable[[Build], bool]] = {"scene": Build.scene, "views": Build.views, "bodies": Build.bodies, "observations": Build.observations,
                                              "who": Build.who, "learned": Build.learned, "motion": Build.motion, "fill": Build.fill, "spacing": Build.spacing,
-                                             "check": Build.check}
+                                             "ball": Build.ball, "check": Build.check}
 
 
 def step_names(text: str) -> list[str]:
