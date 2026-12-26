@@ -61,7 +61,7 @@ def paving_ends(usual: np.ndarray) -> int:
 def cleanest(ground: Ground, first: int, last: int) -> np.ndarray:
     """The stretch of the rows first to last that is seen completely and differs least from the usual colour of its rows."""
     colour, seen, width = ground.colour[first:last], ground.seen[first:last], metres(STRETCH)
-    off = np.abs(colour - ground.usual[first:last, None]).mean(2)
+    off = np.nan_to_num(np.abs(colour - ground.usual[first:last, None]).mean(2))       # a hardly seen row has no usual colour: it counts as unseen below
 
     def cost(start: int) -> float:
         part = slice(start, start + width)
