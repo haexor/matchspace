@@ -38,6 +38,7 @@ SOLES = [8846, 5770, 8634, 8463]        # vertices: left heel, left toe, right h
 SURFACE = {1: 0.11, 2: 0.11, 4: 0.055, 5: 0.055, 6: 0.12, 12: 0.07, 15: 0.10, 18: 0.045, 19: 0.045, 20: 0.035, 21: 0.035}
 TRUNK = [3, 6, 9, 12, 15, 16, 17]
 NECK, HEAD = 12, 15
+PUSH = 20.0                             # m/s^2: the whole body is not pushed along the ground harder than this
 HIP_HEIGHT = 0.93                       # m: where the solve starts
 # body_pose holds the joints 1 to 21, so joint n is entry n - 1
 KNEE_TURN, L_ELBOW_TURN, R_ELBOW_TURN, NECK_TURN, HEAD_TURN = [3, 4], 17, 18, 11, 14
@@ -173,7 +174,9 @@ class Solver:
     def _restless(self, joints: torch.Tensor) -> torch.Tensor:
         acceleration = (joints[2:] - 2 * joints[1:-1] + joints[:-2]) * FPS ** 2 / self.acceleration[None, :, None]
         turning = self.body[2:] - 2 * self.body[1:-1] + self.body[:-2]
-        return 3 * robust(squared(acceleration), 4.0).mean() + 30 * (squared(turning) * self.calm).sum(1).mean()
+        push = torch.nn.functional.relu(((self.place[2:] - 2 * self.place[1:-1] + self.place[:-2])[:, :2] * FPS ** 2).norm(dim=1) / PUSH - 1)
+        pushed = torch.nn.functional.huber_loss(push, torch.zeros_like(push), delta=1.0)        # not robust: nobody is suddenly somewhere else
+        return 3 * robust(squared(acceleration), 4.0).mean() + 30 * (squared(turning) * self.calm).sum(1).mean() + 40 * pushed
 
     def _unlike_people(self, joints: torch.Tensor) -> torch.Tensor:
         """Far from the learned pose, or against the joints: elbows and knees bend one way only, hardly sideways and with little twist."""
