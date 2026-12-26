@@ -84,10 +84,18 @@ function shift(view: View, x: number, z: number): void {
   view.target.z += z
 }
 
-/** Brings the view back when its centre has left the bounds. */
-export function keepInside(view: View, bounds: { x: number, z: number }): void {
+/** Stops the view's centre at the bounds. A centre that was already outside at `before` may stay there, but not go further out. */
+export function keepInside(view: View, bounds: { x: number, z: number }, before: THREE.Vector3): void {
   const { x, z } = view.target
-  shift(view, THREE.MathUtils.clamp(x, -bounds.x, bounds.x) - x, THREE.MathUtils.clamp(z, -bounds.z, bounds.z) - z)
+  const within = (value: number, bound: number, was: number) => THREE.MathUtils.clamp(value, Math.min(-bound, was), Math.max(bound, was))
+  shift(view, within(x, bounds.x, before.x) - x, within(z, bounds.z, before.z) - z)
+}
+
+/** How far ahead (metres) the free camera turns and walks around when it takes over at `height` with the viewing direction's `down` (y): the
+ *  ground it looks at, but nearer in a flat view, where the ground is far away and turning would swing the camera across the pitch. */
+export function releaseDistance(height: number, down: number): number {
+  const reach = Math.max(5, height * 6)
+  return down < 0 ? Math.min(reach, -height / down) : reach
 }
 
 /** What two fingers did since the last frame: distance ratio, turn on the screen (radians, clockwise) and the shared movement. */
@@ -124,12 +132,14 @@ export function createPitchNavigation(camera: THREE.PerspectiveCamera, controls:
   const from = new THREE.Vector3()
   const to = new THREE.Vector3()
   const ndc = new THREE.Vector2()
+  /** The view's centre after the last update in the free camera; null: another mode placed it since. */
+  let settled: THREE.Vector3 | null = null
   let dragging = false
 
   const ground = (at: THREE.Vector2, out: THREE.Vector3) => {
     const r = canvas.getBoundingClientRect()
     ndc.set(((at.x - r.left) / r.width) * 2 - 1, 1 - ((at.y - r.top) / r.height) * 2)
-    return groundPoint(camera, ndc, controls.target.y, out)
+    return groundPoint(camera, ndc, 0, out)
   }
   /** What a zoom or turn at `at` keeps in place: the followed player, else the ground there. */
   const anchor = (at: THREE.Vector2) => (options.mode() === 'follow' ? from.copy(controls.target) : ground(at, from))
@@ -159,8 +169,10 @@ export function createPitchNavigation(camera: THREE.PerspectiveCamera, controls:
     e.preventDefault()
     if (options.mode() === 'fp') return
     if (options.mode() === 'broadcast') options.release()
-    const pixels = e.deltaY * (e.deltaMode === WheelEvent.DOM_DELTA_LINE ? WHEEL_LINE_PIXELS : 1)
-    zoom(new THREE.Vector2(e.clientX, e.clientY), Math.exp(pixels * (e.ctrlKey && Math.abs(pixels) < 50 ? PINCH_WHEEL_SPEED : WHEEL_SPEED)))
+    const steps = e.deltaY * (e.deltaMode === WheelEvent.DOM_DELTA_LINE ? WHEEL_LINE_PIXELS : 1)
+    const pinching = e.ctrlKey && Math.abs(steps) < 50
+    const pixels = e.deltaMode === WheelEvent.DOM_DELTA_PAGE && !pinching ? e.deltaY * canvas.clientHeight : steps
+    zoom(new THREE.Vector2(e.clientX, e.clientY), Math.exp(pixels * (pinching ? PINCH_WHEEL_SPEED : WHEEL_SPEED)))
   }
   const onContextMenu = (e: Event) => e.preventDefault() // the right button moves
   const onKeyDown = (e: KeyboardEvent) => {
@@ -171,14 +183,18 @@ export function createPitchNavigation(camera: THREE.PerspectiveCamera, controls:
   const onBlur = () => keys.clear() // a key released in another window never reports back
 
   function applyPointers(): void {
-    const [first, second] = [...pointers.values()]
+    const [first, second, ...others] = [...pointers.values()]
+    for (const other of others) other.before.copy(other.at) // so that it does not jump when it takes over
     if (!first) return
     if (options.mode() === 'fp') { // through the eyes of a player a drag looks around (match-scene.ts)
       for (const pointer of pointers.values()) pointer.before.copy(pointer.at)
       return
     }
     if (second) {
-      if (options.mode() === 'broadcast') options.release()
+      if (options.mode() === 'broadcast') {
+        if ([first, second].every((p) => p.at.distanceTo(p.before) <= DRAG_START)) return // a tap with two fingers
+        options.release()
+      }
       const { scale, turn, tilt } = pinch([first.before, second.before], [first.at, second.at])
       const middle = first.at.clone().add(second.at).multiplyScalar(0.5)
       if (options.mode() === 'free') {
@@ -228,7 +244,12 @@ export function createPitchNavigation(camera: THREE.PerspectiveCamera, controls:
         toFree()
         walk(view, camera, keys, dt)
       }
-      if (options.mode() === 'free') keepInside(view, options.bounds)
+      if (options.mode() !== 'free') {
+        settled = null
+        return
+      }
+      keepInside(view, options.bounds, settled ?? view.target)
+      settled = (settled ?? new THREE.Vector3()).copy(view.target)
     },
     dispose(): void {
       canvas.removeEventListener('pointerdown', onDown)

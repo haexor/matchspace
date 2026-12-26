@@ -16,7 +16,7 @@ import { createLighting } from './lighting'
 import { createBallRoller, createActors, placeLabel } from './match-actors'
 import { CAMERA_FOV, createCameraRig } from './match-camera'
 import type { PovPose } from './match-camera'
-import { createPitchNavigation } from './pitch-navigation'
+import { createPitchNavigation, releaseDistance } from './pitch-navigation'
 import type { MatchState } from './match-options'
 import { createShadowFit } from './match-shadow'
 import { createSkeletons } from './match-skeleton'
@@ -162,8 +162,7 @@ export function createMatchScene(stage: Stage, track: Track, options: MatchScene
     if ((state.mode === 'broadcast' || state.mode === 'fp') && mode !== state.mode) {
       // the free camera goes on around the ground this one looked at, instead of jumping back to its old target
       camera.getWorldDirection(ahead)
-      ahead.y = Math.min(ahead.y, -camera.position.y / 60) // at most about 60 m away, also for a view to the horizon
-      controls.target.copy(camera.position).addScaledVector(ahead, -camera.position.y / ahead.y)
+      controls.target.copy(camera.position).addScaledVector(ahead, releaseDistance(camera.position.y, ahead.y))
     }
     state.mode = mode
     if ((mode === 'follow' || mode === 'fp') && state.selected < 0) {

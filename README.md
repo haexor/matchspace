@@ -21,8 +21,8 @@ opens it on `/player`), `/play` (play preview), `/compare` (a player's motion wi
 (report of `tools/fidelity_report.py`), `/review` (review tool, only behind `tools/review_server.py`).
 
 Moving in `/`: W A S D (Shift: faster) or dragging with the right mouse button moves over the pitch, the wheel zooms towards the
-pointer, the left mouse button turns and tilts. On a touch screen one finger moves, two fingers zoom, turn and tilt (both up or down). A click on a player
-follows them; moving away goes back to the free camera.
+pointer (while following: towards the player), the left mouse button turns and tilts. On a touch screen one finger moves, two fingers zoom, turn and tilt (both up or down). A click on a player
+selects them and, from the free camera, follows them; moving away goes back to the free camera.
 
 URL parameters of `/`: `?match=game1` (folder under `web/data/`), `&t=600` (start time in
 seconds), `&mode=free|follow|fp`, `&player=own-9`, `&look=body|sticks|simple` (body model,

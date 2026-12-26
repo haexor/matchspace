@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
-import { groundPoint, keepInside, pinch, turnAbout, walk, zoomAbout } from './pitch-navigation'
+import { groundPoint, keepInside, pinch, releaseDistance, turnAbout, walk, zoomAbout } from './pitch-navigation'
 
 const LIMITS = { min: 2, max: 250 }
 
@@ -116,11 +116,34 @@ describe('pinch and turn', () => {
   })
 })
 
+describe('releaseDistance', () => {
+  it('is the ground ahead, but near in a flat or rising view', () => {
+    expect(releaseDistance(20, -0.5)).toBe(40)
+    expect(releaseDistance(1.7, -0.01)).toBeCloseTo(10.2)
+    expect(releaseDistance(1.7, 0.2)).toBeCloseTo(10.2)
+  })
+})
+
 describe('keepInside', () => {
   it('brings the centre back to the edge without changing the direction', () => {
     const { view } = looking([100, 10, 20], [90, 0, 0])
-    keepInside(view, { x: 60, z: 40 })
+    keepInside(view, { x: 60, z: 40 }, new THREE.Vector3(60, 0, 0))
     expect(view.target.toArray()).toEqual([60, 0, 0])
     expect(view.position.toArray()).toEqual([70, 10, 20])
+  })
+
+  it('does not pull a view that begins outside, and lets it only come back', () => {
+    const { view } = looking([0, 2, 0], [0, 0, 60])
+    const before = view.target.clone()
+    keepInside(view, { x: 60, z: 40 }, before)
+    expect(view.position.z).toBe(0)
+    view.target.z += 5
+    view.position.z += 5
+    keepInside(view, { x: 60, z: 40 }, before)
+    expect(view.position.z).toBe(0)
+    view.target.z -= 5
+    view.position.z -= 5
+    keepInside(view, { x: 60, z: 40 }, before)
+    expect(view.position.z).toBe(-5)
   })
 })

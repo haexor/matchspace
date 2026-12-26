@@ -19,7 +19,7 @@ function setup(start: CameraMode) {
   const navigation = createPitchNavigation(camera, controls, canvas as unknown as HTMLElement, {
     bounds: { x: 50, z: 40 }, mode: () => state.mode, release: () => { state.mode = 'free' },
   })
-  const pointer = (type: string, x: number, y: number, init: { button?: number, pointerType?: string } = {}) => {
+  const pointer = (type: string, x: number, y: number, init: { button?: number, pointerType?: string, pointerId?: number } = {}) => {
     const event = Object.assign(new Event(type), { pointerId: 1, pointerType: 'mouse', button: 0, clientX: x, clientY: y, ...init })
     ;(type === 'pointerdown' ? canvas : window).dispatchEvent(event)
   }
@@ -65,6 +65,31 @@ describe('mouse', () => {
 })
 
 describe('touch', () => {
+  const finger = (pointerId: number) => ({ pointerId, pointerType: 'touch' })
+
+  it('leaves the broadcast camera with a pinch, not with a tap of two fingers', () => {
+    const s = setup('broadcast')
+    s.pointer('pointerdown', 300, 300, finger(1))
+    s.pointer('pointerdown', 500, 300, finger(2))
+    s.navigation.update(0.016)
+    expect(s.state.mode).toBe('broadcast')
+    s.pointer('pointermove', 560, 300, finger(2))
+    s.navigation.update(0.016)
+    expect(s.state.mode).toBe('free')
+  })
+
+  it('does not jump when a third finger takes over', () => {
+    const s = setup('free')
+    for (const [id, x] of [[1, 200], [2, 400], [3, 600]] as const) s.pointer('pointerdown', x, 300, finger(id))
+    s.pointer('pointermove', 600, 500, finger(3))
+    s.navigation.update(0.016)
+    s.pointer('pointerup', 200, 300, finger(1))
+    s.pointer('pointerup', 400, 300, finger(2))
+    s.navigation.update(0.016)
+    expect(s.controls.target.length()).toBeCloseTo(0)
+    expect(s.camera.position.y).toBeCloseTo(20)
+  })
+
   it('stays where it is when the browser cancels a touch at 0, 0', () => {
     const s = setup('free')
     const touch = { pointerType: 'touch' }
