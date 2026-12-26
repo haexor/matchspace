@@ -119,6 +119,23 @@ class PicturesTest(unittest.TestCase):
             self.assertTrue(player.joinpath("figure.npz").samefile(old / "figure.npz"))
             self.assertFalse(player.joinpath("turn.png").samefile(old / "turn.png"))
 
+    def test_a_disk_without_hard_links_gets_copies(self):
+        with tempfile.TemporaryDirectory() as folder:
+            output = Path(folder)
+            self.player(output, "old/b", made=cut_out.MADE_FROM_PICTURES)
+            with mock.patch.object(cut_out.os, "link", side_effect=OSError):
+                self.assertEqual(self.run_step(output), [])
+            self.assertEqual((output / "new/a/figure.npz").read_text(), "old/b")
+
+    def test_a_stopped_exchange_leaves_no_note_of_the_old_pictures(self):
+        with tempfile.TemporaryDirectory() as folder:
+            output = Path(folder)
+            self.player(output, "old/b", b"two", cut_out.MADE_FROM_PICTURES)
+            player = self.player(output, "new/a", b"one", cut_out.MADE_FROM_PICTURES)
+            with mock.patch.object(cut_out, "take_over", side_effect=KeyboardInterrupt), self.assertRaises(KeyboardInterrupt):
+                self.run_step(output, b"two")
+            self.assertFalse((player / "pictures.json").exists())
+
     def test_without_a_shape_the_movement_stays(self):
         with tempfile.TemporaryDirectory() as folder:
             output = Path(folder)

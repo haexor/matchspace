@@ -7,7 +7,7 @@ Runs in the environment of LHM++, which brings rembg along (docs/photoreal-model
 channel. Grass left between hand and shorts is taken out, and so is the green light of the grass on skin and cloth. pictures.json holds the checksums of the pictures: when
 one was replaced, everything made from the old ones is deleted and made again, so that no figure mixes two pictures.
 A figure depends on nothing but the two pictures: the light and the kit colours of a scene come in with the export. So when another scene has made something from the same
-pictures, it is taken over from there. The files are hard links and need no space of their own. Tests: tests/test_figures_cut_out.py.
+pictures, it is taken over from there. The files are hard links where the disk allows it, and need no space of their own then. Tests: tests/test_figures_cut_out.py.
 """
 import argparse
 import hashlib
@@ -82,8 +82,8 @@ def cut_from(folder: Path) -> dict[str, str] | None:
 
 
 def forget_old_pictures(folder: Path) -> None:
-    """Deletes what was made from the pictures the player had before."""
-    for name in MADE_FROM_PICTURES:
+    """Deletes what was made from the pictures the player had before. The note goes first: whoever reads it, another scene too, can rely on the files beside it."""
+    for name in ("pictures.json", *MADE_FROM_PICTURES):
         (folder / name).unlink(missing_ok=True)
     (folder.parent / "colours.json").unlink(missing_ok=True)          # its light was measured on the pictures of the whole scene
 
@@ -109,7 +109,10 @@ def take_over(folder: Path, other: Path) -> list[str]:
     if "shape.npy" in names:
         forget_old_shape(folder)
     for name in names:
-        os.link(other / name, folder / name)
+        try:
+            os.link(other / name, folder / name)
+        except OSError:                           # another disk, or one without hard links
+            shutil.copy2(other / name, folder / name)
     for name in PREVIEWS:
         if "figure.npz" in names and (other / name).exists():
             shutil.copy2(other / name, folder / name)
