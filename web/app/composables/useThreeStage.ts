@@ -39,6 +39,8 @@ export interface StageOptions {
   quality?: Quality
   /** The camera look's passes (022 US4). Only the match view sets it; every other page keeps the plain picture. */
   film?: boolean
+  /** false: no edge smoothing by the graphics card. Splats have soft edges of their own, and with it each of their many layers costs more. */
+  antialias?: boolean
 }
 
 /**
@@ -87,7 +89,7 @@ export function useThreeStage(
   }
 
   async function start(el: HTMLElement) {
-    const r = new THREE.WebGLRenderer({ antialias: true })
+    const r = new THREE.WebGLRenderer({ antialias: options.antialias ?? true })
     renderer = r
     r.setPixelRatio(Math.min(window.devicePixelRatio, 2))
     r.toneMapping = THREE.NeutralToneMapping

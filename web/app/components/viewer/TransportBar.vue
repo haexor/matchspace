@@ -17,6 +17,8 @@ const props = defineProps<{
   hasReference: boolean
   /** The scene has the broadcast camera's path: the camera select offers it. */
   hasCameraPath: boolean
+  /** The cameras the page offers, when it does not have all of them. */
+  modes?: readonly CameraMode[]
 }>()
 const frame = defineModel<number>('frame', { required: true })
 const speed = defineModel<string>('speed', { required: true })
@@ -40,7 +42,7 @@ const lookLabels = computed<Record<LookMode, string>>(() => ({
   sticks: t('viewer.look.sticks'),
   simple: t('viewer.look.simple'),
 }))
-const modeOptions = computed(() => offeredCameraModes(props.hasCameraPath).map((value) => ({ value, label: modeLabels.value[value] })))
+const modeOptions = computed(() => offeredCameraModes(props.hasCameraPath).filter((value) => !props.modes || props.modes.includes(value)).map((value) => ({ value, label: modeLabels.value[value] })))
 const playerOptions = computed(() => [{ value: '-1', label: t('viewer.player.none') }, ...props.players])
 const lookOptions = computed(() => LOOK_MODES.map((value) => ({ value, label: lookLabels.value[value] })))
 
