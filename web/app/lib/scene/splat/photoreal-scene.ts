@@ -131,6 +131,7 @@ export async function createPhotorealScene(
   controls.target.copy(middle)
   camera.position.set(middle.x + 3, 6, middle.z + 26)
   if (state.mode === 'broadcast' && !path) state.mode = 'free'
+  if (state.mode === 'follow' && !players.length) state.mode = 'free' // nobody has a figure yet
   if (state.mode === 'follow' && state.selected < 0) state.selected = 0
   for (const figure of crowd.figures) figure.setTime(time)
   placeCamera()
