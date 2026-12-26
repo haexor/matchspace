@@ -11,6 +11,9 @@ Steps in order:
     who           pictures of players known from other scenes, crops for the others
     learned       learned human movement for what one camera cannot see
     motion        the whole movement of each player
+    fill          stretches nobody saw, with movement seen elsewhere in the scene
+    spacing       nobody stands inside somebody else
+    check         one line per player with what a viewer would notice
 
 A step whose files exist is skipped. To repeat it, move its files away. A failure is noted in failed.json with the end of its log, and the build stops there. When only
 single players fail, it goes on with the others. Exit code 1 when anything failed. Tests: tests/test_figures_build.py.
@@ -181,9 +184,22 @@ class Build:
     def motion(self) -> bool:
         return self._solved("motion", "solve_motion.py", "learned.npz", "motion_seen.npz")
 
+    def fill(self) -> bool:
+        return (self._each("fill", lambda: self._script("fill_motion.py"), "motion_seen.npz", "fill.npz")
+                and self._solved("motion-filled", "solve_motion.py", "fill.npz", "motion.npz", "--filled"))
+
+    def spacing(self) -> bool:
+        return self.runner.run("spacing", self._script("spacing.py"), [self.config.out / "spacing.npz"], again=True)
+
+    def check(self) -> bool:
+        good = self.runner.run("check", self._script("check.py"), [self.config.out / "check.json"], again=True)
+        print((self.config.out / "logs/check.log").read_text(), end="")
+        return good
+
 
 STEPS: dict[str, Callable[[Build], bool]] = {"scene": Build.scene, "views": Build.views, "bodies": Build.bodies, "observations": Build.observations,
-                                             "who": Build.who, "learned": Build.learned, "motion": Build.motion}
+                                             "who": Build.who, "learned": Build.learned, "motion": Build.motion, "fill": Build.fill, "spacing": Build.spacing,
+                                             "check": Build.check}
 
 
 def step_names(text: str) -> list[str]:
