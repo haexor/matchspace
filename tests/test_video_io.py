@@ -1,5 +1,6 @@
 """Opening a video (tools/video_io.py)."""
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -40,12 +41,14 @@ class OpenVideoTest(unittest.TestCase):
         def frames():
             yield np.zeros((32, 32, 3), np.uint8)
             raise ValueError("no picture")
-        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(video_io.subprocess, "Popen") as popen:
-            started = []
-            popen.side_effect = lambda *args, **kwargs: started.append(REAL_POPEN(*args, **kwargs)) or started[-1]
-            with self.assertRaisesRegex(ValueError, "no picture"):
-                video_io.write_video(Path(tmp) / "x.mp4", frames(), 25)
-            self.assertIsNotNone(started[0].returncode)
+        started = []
+
+        def start(_, **options):      # stands in for ffmpeg, which is not installed everywhere: reads until its input ends
+            started.append(REAL_POPEN([sys.executable, "-c", "import sys; sys.stdin.buffer.read()"], **options))
+            return started[-1]
+        with mock.patch.object(video_io.subprocess, "Popen", start), self.assertRaisesRegex(ValueError, "no picture"):
+            video_io.write_video("x.mp4", frames(), 25)
+        self.assertIsNotNone(started[0].returncode)
 
 
 if __name__ == "__main__":
