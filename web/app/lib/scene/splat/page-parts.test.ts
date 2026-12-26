@@ -1,6 +1,8 @@
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
 import { ballAt, patternLimit } from './ball'
+import { createFigure } from './figure'
+import { FRAME_VALUES, readFigure } from './files'
 import { parsePhotorealQuery } from './options'
 import { posts, wallPlace } from './surroundings'
 
@@ -39,4 +41,10 @@ describe('parsePhotorealQuery', () => {
     expect(parsePhotorealQuery({ mode: 'fp' }).mode).toBe('broadcast')
     expect(parsePhotorealQuery({ mode: 'follow', surroundings: '0' })).toMatchObject({ mode: 'follow', surroundings: false })
   })
+})
+
+it('keeps room for the largest level, also when a coarser one has more splats', () => {
+  const description = { levels: [{ n: 1, offset: 0 }, { n: 3, offset: 36 }], frames: 1, hip: [[0, 0]] as Array<[number, number]> }
+  const data = readFigure('a', description, new ArrayBuffer(4 * 36), new Float32Array(FRAME_VALUES).buffer)
+  expect(createFigure(data, new THREE.Vector2(1, 1), 1).spare).toHaveLength(3)
 })

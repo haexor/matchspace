@@ -47,8 +47,9 @@ export function createCrowd(scene: THREE.Scene, players: FigureData[], light: nu
     busy = false
     settle?.done()
   }
+  let broken: Error | null = null
   worker.onerror = (event) => {
-    const cause = new Error(`the figures cannot be sorted: ${event.message}`)
+    const cause = broken = new Error(`the figures cannot be sorted: ${event.message}`)
     if (settle) settle.failed(cause)
     else console.error(cause)
   }
@@ -103,6 +104,7 @@ export function createCrowd(scene: THREE.Scene, players: FigureData[], light: nu
     /** update, and resolves when the visible figures have been sorted for it once. */
     first(t: number, camera: THREE.PerspectiveCamera): Promise<void> {
       return new Promise((resolve, reject) => {
+        if (broken) { reject(broken); return } // the worker can fail before anyone waits for it
         settle = { done: () => { settle = null; resolve() }, failed: reject }
         update(t, camera)
         if (!busy) settle.done()

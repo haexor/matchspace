@@ -1,6 +1,7 @@
 // The files of a photorealistic scene as tools/figures/ writes them (specs/034-photoreal-pipeline/contracts/figure-files.md, page-files.md).
 import type { CameraPathMeta } from '~/lib/scene/camera-path'
 import { readCameraPathMeta } from '~/lib/scene/camera-path'
+import { readFile } from '~/lib/scene/read-file'
 
 export const SCENE_FORMAT = 1
 /** Bones of a figure, each a 3 x 4 matrix. */
@@ -99,26 +100,6 @@ export function readFigure(id: string, description: { levels: Array<{ n: number,
   })
   if (!levels.length) throw new Error(`${id}: the figure has no splats`)
   return { id, levels, frames, hip, bones: new Float32Array(bones) }
-}
-
-const TRIES = 4
-const PAUSE_MS = 400
-
-/**
- * Reads a file. A scene is some hundred megabytes in about eighty files, and a browser gives up every open request when the computer's
- * network changes (another Wi-Fi, a container that starts): what broke off is asked for again. An answer of the server is final.
- */
-export async function readFile<T>(url: string, read: (response: Response) => Promise<T>, fetchFn: typeof fetch = fetch): Promise<T> {
-  for (let attempt = 1; ; attempt++) {
-    try {
-      const response = await fetchFn(url, { cache: 'no-cache' })
-      if (!response.ok) throw new Error(`${url.split('/').pop()}: ${response.status} ${response.statusText}`)
-      return await read(response)
-    } catch (cause) {
-      if (!(cause instanceof TypeError) || attempt === TRIES) throw cause // fetch reports a broken connection as TypeError
-      await new Promise((resolve) => setTimeout(resolve, PAUSE_MS * attempt))
-    }
-  }
 }
 
 export async function loadPicture(url: string): Promise<HTMLImageElement> {

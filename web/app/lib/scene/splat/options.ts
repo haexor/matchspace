@@ -14,7 +14,7 @@ export interface PhotorealQuery {
   t: number
   player: string | null
   orbit: number
-  /** ui=0: no controls and texts (for pictures and videos). */
+  /** ui=0: no controls (for pictures and videos). The note about missing players stays: an unfinished scene must not look finished. */
   ui: boolean
   /** surroundings=0: only the pitch. */
   surroundings: boolean

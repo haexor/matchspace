@@ -16,7 +16,7 @@ import type { PhotorealState, PhotorealView } from '~/lib/scene/splat/photoreal-
 import { SceneLoadError, sceneBase } from '~/lib/scene/track'
 
 /** A scene with photorealistic figures (tools/figures/build.py): the players, the ball and the surroundings from the video, freely to walk
- *  around in. ui=0 leaves only the scene. The scene itself is imperative (lib/scene/splat/photoreal-scene.ts). */
+ *  around in. ui=0 leaves only the scene and the note about missing players. The scene itself is imperative (lib/scene/splat/photoreal-scene.ts). */
 const { t, n } = useI18n({ useScope: 'global' })
 const q = parsePhotorealQuery(useRoute().query)
 useHead({ title: () => t('photoreal.title') })

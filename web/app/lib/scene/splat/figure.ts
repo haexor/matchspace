@@ -54,7 +54,7 @@ export type Figure = ReturnType<typeof createFigure>
 export function createFigure(data: FigureData, viewport: THREE.Vector2, light: number) {
   const pose = new Float32Array(FRAME_VALUES)
   const poseTexture = dataTexture(pose, 3, BONES, THREE.RGBAFormat, THREE.FloatType, 'RGBA32F')
-  const most = data.levels[0]!.n
+  const most = Math.max(...data.levels.map((level) => level.n)) // a coarser level can keep more splats than the finest
   const geometry = new THREE.InstancedBufferGeometry()
   geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 1, -1, 1, 1, -1, 1]), 2))
   geometry.setIndex([0, 1, 2, 0, 2, 3])
