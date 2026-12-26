@@ -21,7 +21,7 @@ Checked before research and after design against `.specify/memory/constitution.m
 
 - **I, II** All input comes from the video through the project's own tracking. A number nobody read stays empty.
 - **III** A player who is out of sight is filled with movement seen in the scene. The ball keeps the path of the scene where
-  no better explanation exists. A scene with a player without a figure counts as incomplete and is not published to the page.
+  no better explanation exists. A scene with a player without a figure counts as incomplete. The page shows it with a notice that names the players.
 - **IV** The motion solver limits knees, elbows and neck and keeps every body part above the grass. The check reports the rest.
 - **V** `tools/player_spacing.py` leaves out forearms, hands and feet, so grips stay possible. It is used unchanged.
 - **VI** Panorama scenes of home matches only. The broadcast path is not moved.
@@ -79,7 +79,7 @@ tools/figures/
   spacing.py  check.py                                                   story 3, movement
   ball_rays.py  ball_flight.py  ball_ground.py  ball_path.py             story 3, ball
   cut_out.py  photo_pose.py  colours.py  avatar.py  fit_figure.py  export_figure.py  story 4
-  page_scene.py  surroundings.py  scene_light.py                         story 5
+  page_scene.py  surroundings.py  ground_picture.py  ball_look.py                         story 5
 web/app/pages/photoreal.vue  web/app/lib/scene/splat/                    story 5
 tests/test_figures_*.py
 docs/photoreal-models.md      models, versions, licences, setup

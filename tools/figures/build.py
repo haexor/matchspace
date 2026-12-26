@@ -21,6 +21,7 @@ Steps in order:
     check         one line per player with what a viewer would notice
     figure        the figure fitted to the pictures
     export        figures and movement for the browser
+    page          ground, surroundings and ball for the page, and who has no figure yet
 
 A step whose files exist is skipped. To repeat it, move its files away. A failure is noted in failed.json with the end of its log, and the build stops there. When only
 single players fail, it goes on with the others. Exit code 1 when anything failed. Tests: tests/test_figures_build.py.
@@ -57,7 +58,7 @@ class Runner:
         self.failures: dict[str, str] = json.loads((out / "failed.json").read_text()) if (out / "failed.json").exists() else {}
         self.failed_now = False
 
-    def _note(self, name: str, problem: str | None) -> None:
+    def note(self, name: str, problem: str | None) -> None:
         self.failures.pop(name, None)
         if problem is not None:
             self.failures[name] = problem
@@ -82,7 +83,7 @@ class Runner:
         absent = [str(path) for path in outputs if not path.exists()]
         good = code == 0 and not absent
         problem = None if good else log.read_text(errors="replace")[-LOG_END:] + (f"\nnot written: {', '.join(absent)}" if absent else "")
-        self._note(name, problem)
+        self.note(name, problem)
         if good and not outputs:
             marker.touch()
         print(f"{time.strftime('%H:%M:%S')} {name} {'ok' if good else 'FAILED'} {time.time() - start:.0f} s", flush=True)
@@ -243,25 +244,37 @@ class Build:
         print((self.config.out / "logs/check.log").read_text(), end="")
         return good
 
+    # The page also shows a scene without figures and names who is missing: when figure or export fail, that is noted and the page is still written.
+
     def figure(self) -> bool:
-        return self._solved("figure", "fit_figure.py", "shape.npy", "figure.npz", model=LHM_HOME)
+        self._solved("figure", "fit_figure.py", "shape.npy", "figure.npz", model=LHM_HOME)
+        return True
 
     def export(self) -> bool:
         """The script itself knows whose files are out of date, so it is asked every time."""
         players = [player for player in self._have("figure.npz") if player in self._have("motion.npz")]
         if not players:
-            print("no player has both a figure and a movement")
-            return False
+            self.runner.note("export", "no player has both a figure and a movement")
+            print("export FAILED: no player has both a figure and a movement")
+            return True
         self.runner.run("export", [*self._script("export_figure.py"), "--players", ",".join(players)],
                         [self.config.out / "web" / f"{player}.json" for player in players], again=True)
-        return any((self.config.out / "web" / f"{player}.json").exists() for player in players)
+        return True
+
+    def page(self) -> bool:
+        """Written anew every time: figures and the ball may have changed. --players does not limit it, the page tells who is missing."""
+        web = self.config.out / "web"
+        good = self.runner.run("page", [*self._script("page_scene.py"), "--players", ",".join(self.everybody())], [web / "scene.json"], again=True)
+        if good:
+            print("\n".join((self.config.out / "logs/page.log").read_text().splitlines()[-2:]))
+        return good
 
 
 STEPS: dict[str, Callable[[Build], bool]] = {
     "scene": Build.scene, "views": Build.views, "bodies": Build.bodies, "observations": Build.observations, "who": Build.who,
     "cut": Build.cut, "photo-pose": Build.photo_pose, "colours": Build.colours, "shape": Build.shape,
     "learned": Build.learned, "motion": Build.motion, "fill": Build.fill, "spacing": Build.spacing, "ball": Build.ball, "check": Build.check,
-    "figure": Build.figure, "export": Build.export,
+    "figure": Build.figure, "export": Build.export, "page": Build.page,
 }
 
 

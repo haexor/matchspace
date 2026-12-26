@@ -4,6 +4,7 @@ A scene file is JSON (specs/034-photoreal-pipeline/contracts/build.md). Its path
 data/work/figures/NAME/. The source scene is only read. The steps work on the copy in the output folder. Tests: tests/test_figures_scene_file.py.
 """
 import json
+import math
 import re
 import sys
 import traceback
@@ -20,6 +21,7 @@ import track_file  # noqa: E402
 OUTPUT = Path("data/work/figures")
 INPUTS = ("source", "camera", "video", "detections", "teams")     # paths that must exist
 REQUIRED = (*INPUTS, "match")
+RAIL = ("y", "height", "post", "first")                           # m: place and height of a railing, distance of its posts, x of one of them
 
 
 class SceneFileError(ValueError):
@@ -37,6 +39,7 @@ class SceneFile:
     detections: Path
     teams: Path          # kit descriptions for the image AI (tools/team_detect.py)
     match: str           # scenes with the same name show the same players
+    rail: dict | None = None     # railing in front of the camera side, for the page
 
     @property
     def name(self) -> str:
@@ -69,16 +72,19 @@ def load(path) -> SceneFile:
         raise SceneFileError(f"{path} is not valid JSON: {error}") from error
     if not isinstance(content, dict):
         raise SceneFileError(f"{path} must hold a JSON object")
-    missing, unknown = sorted(set(REQUIRED) - set(content)), sorted(set(content) - set(REQUIRED))
+    missing, unknown = sorted(set(REQUIRED) - set(content)), sorted(set(content) - {*REQUIRED, "rail"})
     if missing or unknown:
         raise SceneFileError(f"{path}: " + "; ".join(f"{what} keys: {', '.join(keys)}" for what, keys in (("missing", missing), ("unknown", unknown)) if keys))
     if not isinstance(content["match"], str) or not re.fullmatch(r"[\w.-]+", content["match"]):
         raise SceneFileError(f"{path}: match must be a name of letters, digits, dots, dashes and underscores")
+    rail = content.get("rail")
+    if rail is not None and not (isinstance(rail, dict) and set(rail) == set(RAIL) and all(isinstance(v, (int, float)) and math.isfinite(v) for v in rail.values()) and rail["post"] > 0):
+        raise SceneFileError(f"{path}: rail needs the numbers {', '.join(RAIL)}, and post must be above 0")
     inputs = {key: Path(content[key]) for key in INPUTS}
     absent = [f"{key} ({value})" for key, value in inputs.items() if not value.exists()]
     if absent:
         raise SceneFileError(f"{path}: not found: {', '.join(absent)}")
-    config = SceneFile(path, **inputs, match=content["match"])
+    config = SceneFile(path, **inputs, match=content["match"], rail=rail)
     if config.source.resolve() == config.scene.resolve():
         raise SceneFileError(f"{path}: source is the output folder {config.scene}, which the steps change")
     return config

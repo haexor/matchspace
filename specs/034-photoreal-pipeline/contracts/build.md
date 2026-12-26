@@ -14,8 +14,9 @@ The scene file is JSON. Paths are relative to the folder the command runs in, no
 | `detections` | yes | detections of the clip. The files of the ball search and the number reader lie beside it |
 | `teams` | yes | kit descriptions of both teams (`tools/team_detect.py`); by hand also `own-gk`, `opponent-gk` and `referee`, without which goalkeepers and referees get no new pictures |
 | `match` | yes | name of the match. Scenes with the same name show the same players |
+| `rail` | no | railing in front of the camera side, for the page: `y`, `height`, `post` (distance of the posts) and `first` (x of one of them) in metres. `y` and `first` are pitch coordinates from the centre spot: `y` is negative towards the camera, such as -30.5, and `first` negative left of the centre as the camera sees it |
 
-Keys of later stories are added with them. An unknown or missing key is an error that names the key.
+An unknown or missing key is an error that names the key.
 
 Exit code 0: every requested step finished. Exit code 1: at least one failed. `failed.json` holds the end of the log per failure, `logs/` the full
 logs. A step whose files exist is skipped. To repeat a step, move its files away.

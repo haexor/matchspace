@@ -38,6 +38,14 @@ class LoadTest(unittest.TestCase):
         with self.assertRaisesRegex(scene_file.SceneFileError, "missing keys: camera; unknown keys: vidoe"):
             scene_file.load(self.write(self.content))
 
+    def test_a_railing_is_optional_and_complete(self):
+        rail = {"y": -30.5, "height": 1, "post": 2.4, "first": -8}
+        self.assertIsNone(scene_file.load(self.write(self.content)).rail)
+        self.assertEqual(scene_file.load(self.write({**self.content, "rail": rail})).rail, rail)
+        for wrong in ({**rail, "post": 0}, {"y": -30.5}, {**rail, "y": "far"}, {**rail, "y": float("inf")}, {**rail, "first": float("nan")}):
+            with self.subTest(wrong), self.assertRaisesRegex(scene_file.SceneFileError, "rail"):
+                scene_file.load(self.write({**self.content, "rail": wrong}))
+
     def test_names_an_input_that_does_not_exist(self):
         self.content["video"] = str(self.folder / "gone.mp4")
         with self.assertRaisesRegex(scene_file.SceneFileError, "not found: video"):
