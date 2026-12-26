@@ -4,7 +4,7 @@
 
 **Created** 2026-12-26
 
-**Status** Draft
+**Status** implemented and verified
 
 **Input** Bring the local prototype that turned three scenes of the club panorama into photoreal figures into the
 repository: readable, tested, in small parts, without footage, pictures or finished figures.

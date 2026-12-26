@@ -22,3 +22,8 @@ video AI (about 5 USD per clip).
 
 **Licences.** LHM++ weights are CC BY-NC 4.0, GVHMR and SMPL-X are for non-commercial research. Use by paying clubs needs
 licences or replacements. The steps are separate processes with files between them, so one model can be replaced alone.
+
+**Comparison with the prototype (FR-006).** All three local scenes were built anew, 19 figures each. Figures, movement, ball and page look like the
+prototype's. The values of the check agree except for one player: the check reports sliding feet for one of the 11 frames in which they run. Their
+movement differs from the prototype's by 6 mm on average. A figure looks like its pictures: when the pictures show another kit than the video,
+the figure wears it too, so goalkeepers need pictures in their own kit.
