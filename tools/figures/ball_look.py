@@ -1,7 +1,7 @@
 """The colours of the ball, read from the video where it lies or flies free of the players.
 
 The recording resolves the ball with about ten pixels. That is enough for its light colour, its second colour and how much of it that is, not for the
-pattern. Without enough free views the page shows an ordinary ball. Tests: tests/test_figures_ball_look.py.
+pattern. Without enough free views the page shows an ordinary ball. Tests: tests/test_figures_page.py.
 """
 import numpy as np
 
@@ -15,6 +15,8 @@ SHARE = 0.15, 0.5               # limits for the share of the second colour
 
 def ball_pixels(picture: np.ndarray, u: float, v: float, radius: float) -> np.ndarray | None:
     """The pixels (n, 3) RGB of the ball that is expected at u, v. None when it is not found there. picture: BGR."""
+    if not (radius <= u <= picture.shape[1] - radius and radius <= v <= picture.shape[0] - radius):       # a high ball leaves the picture
+        return None
     top, left = max(0, int(v - 2 * radius)), max(0, int(u - 2 * radius))
     part = picture[top:int(v + 2 * radius) + 1, left:int(u + 2 * radius) + 1, ::-1].astype(float)
     light = part.min(2) > LIGHT if part.size else np.zeros((0, 0), bool)
@@ -40,7 +42,7 @@ def colours(pixels: list[np.ndarray]) -> dict | None:
         second = found[strongest]
     else:
         second = found = values[dark]
-    if not len(found):
+    if not len(found) or not light.any():
         return None
     share = float(np.clip(len(found) / (len(found) + light.sum()), *SHARE))
     return {"light": np.percentile(values[light], 60, axis=0).round().tolist(), "second": np.median(second, 0).round().tolist(), "share": round(share, 2)}

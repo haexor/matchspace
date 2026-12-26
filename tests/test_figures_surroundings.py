@@ -30,6 +30,12 @@ class NearGroundTest(unittest.TestCase):
         out = surroundings.near_ground(crowded, 20, iter([ground()]))
         self.assertLess(np.ptp(out[metres(3)].mean(1)), 5)
 
+    def test_a_row_that_is_hardly_seen_does_not_spoil_the_choice(self):
+        crowded = ground([(0, 10)])
+        crowded.seen[metres(5.5)] = False
+        part = surroundings.cleanest(crowded, 0, metres(6))
+        np.testing.assert_allclose(part[metres(3)], np.tile(PAVING, (len(part[0]), 1)), atol=2)
+
     def test_other_scenes_are_not_asked_without_need(self):
         def fail():
             raise AssertionError("asked")

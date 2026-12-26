@@ -73,6 +73,15 @@ class PicturesTest(unittest.TestCase):
             self.assertTrue(cut_out.forget_old_pictures(folder, cut_out.checksums(folder)))
             self.assertEqual(sorted(p.name for p in folder.iterdir()), ["back.png", "body.npz", "front.png", "pictures.json"])
 
+    def test_another_shape_deletes_movement_figure_and_ball(self):
+        with tempfile.TemporaryDirectory() as folder:
+            player = Path(folder) / "a"
+            player.mkdir()
+            for path in (*(player / name for name in cut_out.MADE_FROM_SHAPE), player / "learned.npz", player.parent / "ball.npy"):
+                path.touch()
+            cut_out.forget_old_shape(player)
+            self.assertEqual([p.name for p in player.parent.rglob("*") if p.is_file()], ["learned.npz"])
+
     def test_the_box_of_the_person_has_a_margin(self):
         self.assertEqual(photo_pose.person_box(picture()[1] * 255), [20, -10, 99, 209])
 

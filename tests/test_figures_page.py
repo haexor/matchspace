@@ -38,6 +38,14 @@ class BallTest(unittest.TestCase):
     def test_a_ball_at_a_foot_is_not_read(self):
         self.assertIsNone(self.read([[0.5, 11]]))
 
+    def test_a_ball_outside_the_picture_is_not_read(self):
+        for u, v in ((60, -30), (-30, 50), (60, 130), (150, 50)):
+            self.assertIsNone(ball_look.ball_pixels(ball_picture(), u, v, RADIUS))
+
+
+    def test_a_ball_without_a_light_pixel_has_no_colours(self):
+        self.assertIsNone(ball_look.colours([np.full((50, 3), 30.0)] * ball_look.FEWEST))
+
 
 class DescriptionTest(unittest.TestCase):
     def test_positions_are_those_of_the_viewer(self):

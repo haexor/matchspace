@@ -103,8 +103,8 @@ class FilesTest(unittest.TestCase):
         np.savez(self.folder / "motion.npz", **movement())
         self.measured = {"skin": 1.0, "white": 1.0, "players": {}}
 
-    def export(self, shift=((1.0, 0.0),)) -> str:
-        return ef.export(self.folder, self.folder, "a", 25, np.array(shift), self.measured)
+    def export(self, shift=((1.0, 0.0),), fps: float = 25) -> str:
+        return ef.export(self.folder, self.folder, "a", fps, np.array(shift), self.measured)
 
     def test_the_files_hold_what_the_browser_reads(self):
         self.export()
@@ -126,6 +126,15 @@ class FilesTest(unittest.TestCase):
         self.assertIn("splats", self.export(((2.0, 0.0),)))
         self.measured["skin"] = 0.9
         self.assertIn("splats", self.export(((2.0, 0.0),)))
+
+    def test_another_frame_rate_or_a_missing_file_writes_again(self):
+        self.export()
+        self.assertIn("splats", self.export(fps=30))
+        self.assertEqual(json.loads((self.folder / "a.json").read_text())["fps"], 30)
+        for name in ("a.bin", "a.bones"):
+            (self.folder / name).unlink()
+            self.assertIn("splats", self.export(fps=30))
+            self.assertTrue((self.folder / name).exists())
 
 
 if __name__ == "__main__":

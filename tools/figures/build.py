@@ -58,7 +58,7 @@ class Runner:
         self.failures: dict[str, str] = json.loads((out / "failed.json").read_text()) if (out / "failed.json").exists() else {}
         self.failed_now = False
 
-    def _note(self, name: str, problem: str | None) -> None:
+    def note(self, name: str, problem: str | None) -> None:
         self.failures.pop(name, None)
         if problem is not None:
             self.failures[name] = problem
@@ -83,7 +83,7 @@ class Runner:
         absent = [str(path) for path in outputs if not path.exists()]
         good = code == 0 and not absent
         problem = None if good else log.read_text(errors="replace")[-LOG_END:] + (f"\nnot written: {', '.join(absent)}" if absent else "")
-        self._note(name, problem)
+        self.note(name, problem)
         if good and not outputs:
             marker.touch()
         print(f"{time.strftime('%H:%M:%S')} {name} {'ok' if good else 'FAILED'} {time.time() - start:.0f} s", flush=True)
@@ -148,6 +148,8 @@ class Build:
 
     def scene(self) -> bool:
         config = self.config
+        if not (config.scene / "meta.json").exists():      # a new copy knows no goalkeepers yet, whatever the marker of an older one says
+            (config.out / "logs/goalkeepers.done").unlink(missing_ok=True)
         if not self.runner.run("scene", self._script("join_tracks.py"), [config.scene / "meta.json"]):
             return False
         if has_goalkeepers(config):
@@ -242,18 +244,22 @@ class Build:
         print((self.config.out / "logs/check.log").read_text(), end="")
         return good
 
+    # The page also shows a scene without figures and names who is missing: when figure or export fail, that is noted and the page is still written.
+
     def figure(self) -> bool:
-        return self._solved("figure", "fit_figure.py", "shape.npy", "figure.npz", model=LHM_HOME)
+        self._solved("figure", "fit_figure.py", "shape.npy", "figure.npz", model=LHM_HOME)
+        return True
 
     def export(self) -> bool:
         """The script itself knows whose files are out of date, so it is asked every time."""
         players = [player for player in self._have("figure.npz") if player in self._have("motion.npz")]
         if not players:
-            print("no player has both a figure and a movement")
-            return False
+            self.runner.note("export", "no player has both a figure and a movement")
+            print("export FAILED: no player has both a figure and a movement")
+            return True
         self.runner.run("export", [*self._script("export_figure.py"), "--players", ",".join(players)],
                         [self.config.out / "web" / f"{player}.json" for player in players], again=True)
-        return any((self.config.out / "web" / f"{player}.json").exists() for player in players)
+        return True
 
     def page(self) -> bool:
         """Written anew every time: figures and the ball may have changed. --players does not limit it, the page tells who is missing."""
@@ -286,16 +292,20 @@ def main(argv=None) -> int:
     parser.add_argument("--only", type=step_names, default=list(STEPS))
     parser.add_argument("--players", type=lambda text: text.split(","))
     args = parser.parse_args(argv)
+    stopped = None
     try:
         build = Build(scene_file.load(args.scene), args.scene, args.players)
         for name, step in STEPS.items():
             if name in args.only and not step(build):
+                stopped = name
                 break
     except (scene_file.SceneFileError, FileNotFoundError) as error:
         print(error, file=sys.stderr)
         return 1
     print("failed:", ", ".join(build.runner.failures) or "none")
-    return int(build.runner.failed_now)
+    if stopped:
+        print("stopped at:", stopped)         # also when the step found nobody to work on, which is no entry in failed.json
+    return int(build.runner.failed_now or stopped is not None)
 
 
 if __name__ == "__main__":

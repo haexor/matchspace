@@ -4,6 +4,7 @@ A scene file is JSON (specs/034-photoreal-pipeline/contracts/build.md). Its path
 data/work/figures/NAME/. The source scene is only read. The steps work on the copy in the output folder. Tests: tests/test_figures_scene_file.py.
 """
 import json
+import math
 import re
 import sys
 import traceback
@@ -77,7 +78,7 @@ def load(path) -> SceneFile:
     if not isinstance(content["match"], str) or not re.fullmatch(r"[\w.-]+", content["match"]):
         raise SceneFileError(f"{path}: match must be a name of letters, digits, dots, dashes and underscores")
     rail = content.get("rail")
-    if rail is not None and not (isinstance(rail, dict) and set(rail) == set(RAIL) and all(isinstance(v, (int, float)) for v in rail.values()) and rail["post"] > 0):
+    if rail is not None and not (isinstance(rail, dict) and set(rail) == set(RAIL) and all(isinstance(v, (int, float)) and math.isfinite(v) for v in rail.values()) and rail["post"] > 0):
         raise SceneFileError(f"{path}: rail needs the numbers {', '.join(RAIL)}, and post must be above 0")
     inputs = {key: Path(content[key]) for key in INPUTS}
     absent = [f"{key} ({value})" for key, value in inputs.items() if not value.exists()]
