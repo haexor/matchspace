@@ -1,5 +1,5 @@
 // Moving over the pitch as over a map: W A S D, dragging with the right button or one finger, zooming towards the pointer,
-// turning and tilting with the left button, and two fingers to zoom, turn and tilt.
+// turning and tilting with the left button (while walking also without a button), and two fingers to zoom, turn and tilt.
 import * as THREE from 'three'
 import type { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import type { CameraMode } from '~/lib/query'
@@ -132,6 +132,8 @@ export function createPitchNavigation(camera: THREE.PerspectiveCamera, controls:
   const from = new THREE.Vector3()
   const to = new THREE.Vector3()
   const ndc = new THREE.Vector2()
+  /** The mouse without a button: where it was, and how far it moved since the last frame (pixels). */
+  const hover = { last: null as THREE.Vector2 | null, moved: new THREE.Vector2() }
   /** The view's centre after the last update in the free camera; null: another mode placed it since. */
   let settled: THREE.Vector3 | null = null
   let dragging = false
@@ -144,6 +146,13 @@ export function createPitchNavigation(camera: THREE.PerspectiveCamera, controls:
   /** What a zoom or turn at `at` keeps in place: the followed player, else the ground there. */
   const anchor = (at: THREE.Vector2) => (options.mode() === 'follow' ? from.copy(controls.target) : ground(at, from))
   const zoom = (at: THREE.Vector2, scale: number) => zoomAbout(view, anchor(at), scale, { min: controls.minDistance, max: controls.maxDistance })
+  /** Turns and tilts by a mouse movement in pixels: the canvas height is a full turn. */
+  const turnBy = (x: number, y: number) => {
+    const perPixel = (2 * Math.PI) / canvas.clientHeight
+    controls.rotateLeft(x * perPixel)
+    controls.rotateUp(y * perPixel)
+  }
+  const isWalking = () => [...keys].some((code) => !code.startsWith('Shift'))
   const toFree = () => { if (options.mode() !== 'free') options.release() }
 
   const onDown = (e: PointerEvent) => {
@@ -153,7 +162,13 @@ export function createPitchNavigation(camera: THREE.PerspectiveCamera, controls:
     pointers.set(e.pointerId, { at, before: at.clone(), turns: e.pointerType !== 'touch' && e.button !== 2 })
     dragging = false
   }
-  const onMove = (e: PointerEvent) => { pointers.get(e.pointerId)?.at.set(e.clientX, e.clientY) }
+  const onMove = (e: PointerEvent) => {
+    pointers.get(e.pointerId)?.at.set(e.clientX, e.clientY)
+    if (e.pointerType === 'touch') return
+    // with a button held the movement belongs to a drag, here or in the page (the timeline)
+    if (hover.last && e.buttons === 0 && isWalking()) hover.moved.add(ndc.set(e.clientX, e.clientY).sub(hover.last))
+    hover.last = (hover.last ?? new THREE.Vector2()).set(e.clientX, e.clientY)
+  }
   const onUp = (e: PointerEvent) => {
     if (!pointers.has(e.pointerId)) return
     onMove(e)
@@ -215,9 +230,7 @@ export function createPitchNavigation(camera: THREE.PerspectiveCamera, controls:
         if (!first.turns || options.mode() !== 'follow') toFree()
       }
       if (first.turns) {
-        const perPixel = (2 * Math.PI) / canvas.clientHeight
-        controls.rotateLeft((first.at.x - first.before.x) * perPixel)
-        controls.rotateUp((first.at.y - first.before.y) * perPixel)
+        turnBy(first.at.x - first.before.x, first.at.y - first.before.y)
       } else {
         ground(first.before, from).sub(ground(first.at, to))
         shift(view, from.x, from.z)
@@ -240,10 +253,12 @@ export function createPitchNavigation(camera: THREE.PerspectiveCamera, controls:
     /** Applies the input since the last frame; call it before the controls are updated. */
     update(dt: number): void {
       applyPointers()
-      if ([...keys].some((code) => !code.startsWith('Shift'))) {
+      if (isWalking()) {
         toFree()
         walk(view, camera, keys, dt)
+        turnBy(hover.moved.x, hover.moved.y)
       }
+      hover.moved.set(0, 0)
       if (options.mode() !== 'free') {
         settled = null
         return
