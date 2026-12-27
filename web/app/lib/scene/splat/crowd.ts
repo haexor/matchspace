@@ -2,15 +2,18 @@
 import * as THREE from 'three'
 import { createFigure } from './figure'
 import type { Figure } from './figure'
-import type { FigureData } from './files'
-import { chooseLevel } from './order'
-import type { SortAnswer, SortFigure, SortRequest } from './sort-worker'
+import type { FigureData, Level } from './files'
+import { chooseLevel, presentLevel } from './order'
+import type { SortAnswer, SortFigure, SortLevel, SortRequest } from './sort-worker'
 
 const FIGURE_HEIGHT = 1.85
 const FIGURE_REACH = 1.3
 const SHADOW_SIZE = 1.1
 /** Figures are drawn after the ground (negative), the furthest first. */
 const FIRST_ORDER = 1000
+/** Finer levels fetched at the same time: they are megabytes each and must leave room for the movement. */
+const FETCHES = 2
+const RETRY_MS = 2000
 export const SHADOW_ORDER = -5
 
 function shadowTexture(): THREE.CanvasTexture {
@@ -37,9 +40,28 @@ export function createCrowd(scene: THREE.Scene, players: FigureData[], light: nu
 
   const worker = new Worker(new URL('./sort-worker.ts', import.meta.url), { type: 'module' })
   const send = (request: SortRequest, transfer: Transferable[] = []) => worker.postMessage(request, transfer)
-  send({ levels: figures.map((figure) => figure.levels.map((level) => ({
+  const forSorting = (level: Level): SortLevel => ({
     n: level.n, position: level.position.slice(), bone: Uint8Array.from({ length: level.n }, (_, i) => level.bone[i * 4]!), // the strongest comes first
-  }))) })
+  })
+  send({ levels: players.map((data) => data.levels.map((level) => level && forSorting(level))) })
+  let fetches = 0
+  const asked = new Set<string>()
+  function fetchLevel(index: number, level: number): void {
+    const key = `${index}/${level}`
+    if (fetches >= FETCHES || asked.has(key)) return
+    asked.add(key)
+    fetches++
+    const data = players[index]!
+    data.fetchLevel(level).then(() => {
+      fetches--
+      asked.delete(key)
+      send({ figure: index, level, data: forSorting(data.levels[level]!) })
+    }, (cause) => {
+      fetches--
+      console.error(cause)
+      setTimeout(() => asked.delete(key), RETRY_MS)
+    })
+  }
   let busy = false
   let settle: { done: () => void, failed: (cause: Error) => void } | null = null
   worker.onmessage = ({ data }: MessageEvent<SortAnswer>) => {
@@ -72,8 +94,11 @@ export function createCrowd(scene: THREE.Scene, players: FigureData[], light: nu
       figure.mesh.visible = depth > -FIGURE_REACH && frustum.intersectsSphere(ball)
       if (!figure.mesh.visible || busy || !figure.spare) return
       const pixels = (FIGURE_HEIGHT * viewport.y) / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * Math.max(0.1, depth))
+      const { levels } = figure.data
+      const level = chooseLevel(pixels, figure.level, levels.length)
+      if (!levels[level]) fetchLevel(index, level)
       wanted.push({
-        figure: index, level: chooseLevel(pixels, figure.level, figure.levels.length), bones: figure.pose.slice(),
+        figure: index, level: presentLevel(level, levels), bones: figure.pose.slice(),
         hip: figure.hip.toArray(), order: figure.spare,
       })
     })
@@ -101,6 +126,8 @@ export function createCrowd(scene: THREE.Scene, players: FigureData[], light: nu
     figures: figures as readonly Figure[],
     setViewport: (width: number, height: number) => viewport.set(width, height),
     update,
+    /** Whether the movement of every figure at the frame t is there; asks for it. */
+    ready: (t: number) => figures.map((figure) => figure.ready(t)).every(Boolean),
     /** update, and resolves when the visible figures have been sorted for it once. */
     first(t: number, camera: THREE.PerspectiveCamera): Promise<void> {
       return new Promise((resolve, reject) => {

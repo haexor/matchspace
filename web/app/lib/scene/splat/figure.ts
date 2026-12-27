@@ -54,7 +54,7 @@ export type Figure = ReturnType<typeof createFigure>
 export function createFigure(data: FigureData, viewport: THREE.Vector2, light: number) {
   const pose = new Float32Array(FRAME_VALUES)
   const poseTexture = dataTexture(pose, 3, BONES, THREE.RGBAFormat, THREE.FloatType, 'RGBA32F')
-  const most = Math.max(...data.levels.map((level) => level.n)) // a coarser level can keep more splats than the finest
+  const most = Math.max(...data.counts) // a coarser level can keep more splats than the finest
   const geometry = new THREE.InstancedBufferGeometry()
   geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 1, -1, 1, 1, -1, 1]), 2))
   geometry.setIndex([0, 1, 2, 0, 2, 3])
@@ -72,7 +72,7 @@ export function createFigure(data: FigureData, viewport: THREE.Vector2, light: n
   return {
     id: data.id,
     mesh,
-    levels: data.levels,
+    data,
     /** Hip of the current pose, at the height of 1 m. */
     hip,
     pose,
@@ -81,12 +81,23 @@ export function createFigure(data: FigureData, viewport: THREE.Vector2, light: n
     /** A second list of indices: the worker fills one while the other is drawn. */
     spare: new Uint32Array(most) as Uint32Array<ArrayBuffer> | null,
 
-    /** Pose of the (fractional) frame t. */
+    /** Whether the movement around the (fractional) frame t is there; asks for it. */
+    ready(t: number): boolean {
+      const a = Math.min(data.frames - 1, Math.max(0, Math.floor(t)))
+      const b = Math.min(data.frames - 1, a + 1)
+      data.movement.want(a).catch(() => {}) // reported where it is fetched
+      if (b !== a) data.movement.want(b).catch(() => {})
+      return data.movement.at(a) !== null && data.movement.at(b) !== null
+    },
+
+    /** Pose of the (fractional) frame t. While its movement is still on the way the figure stays as it is. */
     setTime(t: number): void {
+      if (!this.ready(t)) return
       const a = Math.min(data.frames - 1, Math.max(0, Math.floor(t)))
       const b = Math.min(data.frames - 1, a + 1)
       const s = Math.min(1, Math.max(0, t - a))
-      for (let i = 0; i < FRAME_VALUES; i++) pose[i] = data.bones[a * FRAME_VALUES + i]! * (1 - s) + data.bones[b * FRAME_VALUES + i]! * s
+      const [before, after] = [data.movement.at(a)!, data.movement.at(b)!]
+      for (let i = 0; i < FRAME_VALUES; i++) pose[i] = before[i]! * (1 - s) + after[i]! * s
       poseTexture.needsUpdate = true
       const [from, to] = [data.hip[a]!, data.hip[b]!]
       hip.set(from[0] * (1 - s) + to[0] * s, 1, from[1] * (1 - s) + to[1] * s)
@@ -96,7 +107,7 @@ export function createFigure(data: FigureData, viewport: THREE.Vector2, light: n
     show(level: number, indices: Uint32Array<ArrayBuffer>): void {
       this.spare = order.array as Uint32Array<ArrayBuffer>
       order.array = indices
-      const { n } = data.levels[level]!
+      const n = data.counts[level]!
       order.clearUpdateRanges()
       order.addUpdateRange(0, n)
       order.needsUpdate = true
