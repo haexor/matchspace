@@ -19,8 +19,8 @@ function setup(start: CameraMode) {
   const navigation = createPitchNavigation(camera, controls, canvas as unknown as HTMLElement, {
     bounds: { x: 50, z: 40 }, mode: () => state.mode, release: () => { state.mode = 'free' },
   })
-  const pointer = (type: string, x: number, y: number, init: { button?: number, pointerType?: string, pointerId?: number } = {}) => {
-    const event = Object.assign(new Event(type), { pointerId: 1, pointerType: 'mouse', button: 0, clientX: x, clientY: y, ...init })
+  const pointer = (type: string, x: number, y: number, init: { button?: number, buttons?: number, pointerType?: string, pointerId?: number } = {}) => {
+    const event = Object.assign(new Event(type), { pointerId: 1, pointerType: 'mouse', button: 0, buttons: 0, clientX: x, clientY: y, ...init })
     ;(type === 'pointerdown' ? canvas : window).dispatchEvent(event)
   }
   const key = (type: string, code: string) => window.dispatchEvent(Object.assign(new Event(type), { code }))
@@ -61,6 +61,68 @@ describe('mouse', () => {
     s.navigation.update(0.016)
     expect(s.state.mode).toBe('free')
     expect(s.azimuth()).toBeCloseTo(0)
+  })
+})
+
+describe('keys and mouse together', () => {
+  it('turns with a mouse without a button while walking', () => {
+    const s = setup('free')
+    s.pointer('pointermove', 400, 300)
+    s.key('keydown', 'KeyW')
+    s.pointer('pointermove', 500, 300)
+    s.navigation.update(0.016)
+    s.controls.update()
+    expect(s.azimuth()).toBeLessThan(-0.5)
+    expect(s.controls.target.length()).toBeGreaterThan(0.05)
+  })
+
+  it('leaves the view alone when nobody walks, also with Shift', () => {
+    const s = setup('free')
+    s.pointer('pointermove', 400, 300)
+    s.key('keydown', 'ShiftLeft')
+    s.pointer('pointermove', 500, 300)
+    s.key('keydown', 'KeyW')
+    s.navigation.update(0.016)
+    s.controls.update()
+    expect(s.azimuth()).toBeCloseTo(0)
+  })
+
+  it('does not turn while a button is held elsewhere on the page, nor jump afterwards', () => {
+    const s = setup('free')
+    s.pointer('pointermove', 400, 300)
+    s.key('keydown', 'KeyW')
+    s.pointer('pointermove', 600, 300, { buttons: 1 })
+    s.pointer('pointermove', 600, 300)
+    s.navigation.update(0.016)
+    s.controls.update()
+    expect(s.azimuth()).toBeCloseTo(0)
+  })
+
+  for (const gone of ['pointerout', 'blur']) {
+    it(`does not jump when the mouse comes back elsewhere after ${gone}`, () => {
+      const s = setup('free')
+      s.pointer('pointermove', 100, 300)
+      window.dispatchEvent(new Event(gone))
+      s.key('keydown', 'KeyW')
+      s.pointer('pointermove', 400, 300)
+      s.navigation.update(0.016)
+      s.controls.update()
+      expect(s.azimuth()).toBeCloseTo(0)
+    })
+  }
+
+  it('turns only once with a drag while walking', () => {
+    const turn = (walking: boolean) => {
+      const s = setup('free')
+      if (walking) s.key('keydown', 'KeyW')
+      s.pointer('pointermove', 400, 300)
+      s.pointer('pointerdown', 400, 300, { buttons: 1 })
+      s.pointer('pointermove', 500, 300, { buttons: 1 })
+      s.navigation.update(0.016)
+      s.controls.update()
+      return s.azimuth()
+    }
+    expect(turn(true)).toBeCloseTo(turn(false))
   })
 })
 
