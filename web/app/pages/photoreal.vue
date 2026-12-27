@@ -26,6 +26,7 @@ const description = shallowRef<PhotorealScene | null>(null)
 const view = shallowRef<PhotorealView | null>(null)
 const loaded = ref(0)
 const frame = ref(0)
+const waiting = ref(false)
 const surroundings = ref(q.surroundings)
 const state = reactive<PhotorealState>({ playing: q.ui, mode: q.mode, selected: -1, speed: 1 })
 const hasCameraPath = ref(false)
@@ -43,7 +44,7 @@ const { status } = useThreeStage(host, async (stage) => {
     hasCameraPath.value = path !== null
     const created = await createPhotorealScene(stage, base, scene, figures, path,
       { ...state, selected: scene.players.findIndex(({ id }) => id === q.player), frame: q.t * scene.fps, orbit: q.orbit, surroundings: surroundings.value },
-      { onFrame: (value) => { frame.value = value }, onChange: (next) => Object.assign(state, next) })
+      { onFrame: (value) => { frame.value = value }, onChange: (next) => Object.assign(state, next), onWaiting: (value) => { waiting.value = value } })
     view.value = created
     return (dt) => created.update(dt)
   } catch (cause) {
@@ -93,6 +94,9 @@ useEventListener(window, 'keydown', (e: KeyboardEvent) => {
     <div ref="host" class="absolute inset-0 touch-none [&_canvas]:block" />
     <StageBar v-if="missing.length" role="status">
       {{ t('photoreal.incomplete', { count: missing.length, names: missing.join(', ') }) }}
+    </StageBar>
+    <StageBar v-else-if="waiting" role="status">
+      {{ t('photoreal.waiting') }}
     </StageBar>
     <template v-if="q.ui && view && description">
       <div class="absolute inset-x-0 bottom-0">

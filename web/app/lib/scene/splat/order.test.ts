@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { BONES, BONE_VALUES } from './files'
-import { backToFront, chooseLevel } from './order'
+import { backToFront, chooseLevel, presentLevel } from './order'
 
 describe('chooseLevel', () => {
   it('draws large figures with more splats', () => {
@@ -32,5 +32,12 @@ describe('backToFront', () => {
     const order = new Uint32Array(4)
     backToFront(position, Uint8Array.of(0, 0, 1, 0), 4, moved, [0, 0, -1], [0, 1, 0], order)
     expect(order[0]).toBe(2)
+  })
+})
+
+describe('presentLevel', () => {
+  it('falls back to a coarser level that is there, else a finer one', () => {
+    expect(presentLevel(0, [null, null, 1, 1])).toBe(2)
+    expect(presentLevel(3, [1, null, null, null])).toBe(0)
   })
 })

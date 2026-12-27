@@ -43,8 +43,8 @@ describe('parsePhotorealQuery', () => {
   })
 })
 
-it('keeps room for the largest level, also when a coarser one has more splats', () => {
+it('keeps room for the largest level, also when a coarser one has more splats', async () => {
   const description = { levels: [{ n: 1, offset: 0 }, { n: 3, offset: 36 }], frames: 1, hip: [[0, 0]] as Array<[number, number]> }
-  const data = readFigure('a', description, new ArrayBuffer(4 * 36), new Float32Array(FRAME_VALUES).buffer)
+  const data = await readFigure('a', description, async (from, to) => new ArrayBuffer(to - from), async () => new Float32Array(FRAME_VALUES).buffer)
   expect(createFigure(data, new THREE.Vector2(1, 1), 1).spare).toHaveLength(3)
 })

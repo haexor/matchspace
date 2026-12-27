@@ -37,7 +37,7 @@ export interface PhotorealOptions extends PhotorealState {
 
 export async function createPhotorealScene(
   { scene, camera, renderer, onDispose, onResize }: Stage, base: string, description: PhotorealScene, players: FigureData[], path: CameraPath | null,
-  options: PhotorealOptions, events: { onFrame: (frame: number) => void, onChange: (state: PhotorealState) => void },
+  options: PhotorealOptions, events: { onFrame: (frame: number) => void, onChange: (state: PhotorealState) => void, onWaiting: (waiting: boolean) => void },
 ) {
   const state: PhotorealState = { playing: options.playing, mode: options.mode, selected: Math.min(options.selected, players.length - 1), speed: options.speed }
   const last = description.frames - 1
@@ -133,6 +133,7 @@ export async function createPhotorealScene(
   if (state.mode === 'broadcast' && !path) state.mode = 'free'
   if (state.mode === 'follow' && !players.length) state.mode = 'free' // nobody has a figure yet
   if (state.mode === 'follow' && state.selected < 0) state.selected = 0
+  await Promise.all(players.map((player) => player.movement.want(Math.floor(time))))
   for (const figure of crowd.figures) figure.setTime(time)
   placeCamera()
   ball.setTime(time)
@@ -166,10 +167,14 @@ export async function createPhotorealScene(
       camera.position.set(0, TOP_VIEW_HEIGHT, 0.01)
     },
     update(dt: number): void {
-      if (state.playing) { // a scene is short: it starts again at its end
+      let waiting = !crowd.ready(time) // after a jump the figures keep their pose until the movement is there
+      if (state.playing && !waiting) { // a scene is short: it starts again at its end
         const next = time + Math.min(dt, LONGEST_STEP) * description.fps * state.speed
-        setTime(next > last ? 0 : next)
+        const to = next > last ? 0 : next
+        if (crowd.ready(to)) setTime(to)
+        else waiting = true
       }
+      events.onWaiting(waiting)
       navigation.update(dt)
       ball.setTime(time)
       for (const figure of crowd.figures) figure.setTime(time)

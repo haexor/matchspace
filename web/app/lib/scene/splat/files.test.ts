@@ -32,12 +32,13 @@ function splats(n: number): ArrayBuffer {
   new Uint8Array(buffer, n * 32, n * 4).fill(255)
   return buffer
 }
-const bones = (frames: number) => new Float32Array(frames * FRAME_VALUES).buffer
+const part = (buffer: ArrayBuffer) => async (from: number, to: number) => buffer.slice(from, to)
+const bones = (frames: number) => part(new Float32Array(frames * FRAME_VALUES).buffer)
 
 describe('readFigure', () => {
   const description = { levels: [{ n: 3, offset: 0 }], frames: 2, hip: [[0, 0], [1, 1]] as Array<[number, number]> }
-  it('cuts the file into levels that packLevel puts on textures', () => {
-    const { levels } = readFigure('a', description, splats(3), bones(2))
+  it('cuts the file into levels that packLevel puts on textures', async () => {
+    const { levels } = await readFigure('a', description, part(splats(3)), bones(2))
     const packed = packLevel(levels[0]!)
     expect(packed.rows).toBe(1)
     expect(packed.placeAndColour).toHaveLength(ROW * 4)
@@ -46,8 +47,20 @@ describe('readFigure', () => {
     expect([...packed.covariance.slice(8, 15)]).toEqual([106, 107, 108, 0, 109, 110, 111])
     expect(packed.boneAndWeight[3]).toBe(0xffffffff)
   })
-  it('refuses files that do not belong together', () => {
-    expect(() => readFigure('a', description, splats(2), bones(2))).toThrow('shorter')
-    expect(() => readFigure('a', description, splats(3), bones(1))).toThrow('movement')
+  it('starts with the coarse levels and fetches a finer one when asked', async () => {
+    const levels = [0, 1, 2, 3].map((i) => ({ n: 1, offset: i * 36 }))
+    const read: number[][] = []
+    const data = await readFigure('a', { ...description, levels }, async (from, to) => {
+      read.push([from, to])
+      return new ArrayBuffer(to - from)
+    }, bones(2))
+    expect(data.levels.map(Boolean)).toEqual([false, false, true, true])
+    await data.fetchLevel(0)
+    expect(data.levels.map(Boolean)).toEqual([true, false, true, true])
+    expect(read).toEqual([[72, 144], [0, 36]])
+  })
+  it('refuses files that do not belong together', async () => {
+    await expect(readFigure('a', description, part(splats(2)), bones(2))).rejects.toThrow('shorter')
+    await expect(readFigure('a', { ...description, hip: [] }, part(splats(3)), bones(2))).rejects.toThrow('movement')
   })
 })

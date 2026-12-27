@@ -16,6 +16,13 @@ export function chooseLevel(pixels: number, current: number | null, levels: numb
   return Math.min(level, levels - 1)
 }
 
+/** The level to draw while `wanted` may still be on the way: the next coarser one that is there, else the next finer one. */
+export function presentLevel(wanted: number, levels: ReadonlyArray<unknown>): number {
+  for (let i = wanted; i < levels.length; i++) if (levels[i]) return i
+  for (let i = wanted - 1; i >= 0; i--) if (levels[i]) return i
+  throw new Error('a figure has no level at all')
+}
+
 const STEPS = 65536
 /** The sorted depth range reaches this far (metres) around the hip. */
 const REACH = 1.5
