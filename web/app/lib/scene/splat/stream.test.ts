@@ -17,6 +17,19 @@ describe('partReader', () => {
     expect(new Uint8Array(await read(6, 8))).toEqual(new Uint8Array([6, 7]))
     expect(fetchFn).toHaveBeenCalledTimes(1)
   })
+  it('fetches the whole file once also for reads that start together', async () => {
+    const fetchFn = vi.fn(async () => answer(200, file))
+    const read = partReader('a.bin', fetchFn)
+    const [a, b] = await Promise.all([read(0, 2), read(4, 6)])
+    expect([...new Uint8Array(a), ...new Uint8Array(b)]).toEqual([0, 1, 4, 5])
+    expect(fetchFn).toHaveBeenCalledTimes(1)
+  })
+  it('asks again after a failed first request', async () => {
+    const fetchFn = vi.fn(async () => answer(206, file.slice(0, 2))).mockResolvedValueOnce(answer(500, file))
+    const read = partReader('a.bin', fetchFn)
+    await expect(read(0, 2)).rejects.toThrow('500')
+    expect((await read(0, 2)).byteLength).toBe(2)
+  })
 })
 
 describe('createMovement', () => {
@@ -36,6 +49,18 @@ describe('createMovement', () => {
     await movement.want(3 * BLOCK_FRAMES)
     await new Promise((resolve) => setTimeout(resolve))
     expect(movement.at(0)).toBeNull()
+    expect(movement.at(3 * BLOCK_FRAMES)).not.toBeNull()
+  })
+  it('keeps what is wanted now when an earlier answer comes late', async () => {
+    const late: Array<() => void> = []
+    const movement = createMovement(frames, 1, (from, to) => (from === 0 ? new Promise((resolve) => late.push(() => resolve(numbers(from, to)))) : Promise.resolve(numbers(from, to))))
+    const first = movement.want(0)
+    await movement.want(3 * BLOCK_FRAMES)
+    await movement.want(2 * BLOCK_FRAMES)
+    late[0]!()
+    await first
+    expect(movement.at(0)).toBeNull()
+    expect(movement.at(2 * BLOCK_FRAMES)).not.toBeNull()
     expect(movement.at(3 * BLOCK_FRAMES)).not.toBeNull()
   })
   it('wants the first block after the last one', async () => {

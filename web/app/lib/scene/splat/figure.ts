@@ -78,6 +78,8 @@ export function createFigure(data: FigureData, viewport: THREE.Vector2, light: n
     pose,
     /** Drawn level, null before the first sorting. */
     level: null as number | null,
+    /** The level wanted for its size, which may still be on the way: the choice sticks to this, not to what is drawn meanwhile. */
+    wanted: null as number | null,
     /** A second list of indices: the worker fills one while the other is drawn. */
     spare: new Uint32Array(most) as Uint32Array<ArrayBuffer> | null,
 

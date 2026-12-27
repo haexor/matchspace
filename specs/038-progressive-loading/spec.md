@@ -2,7 +2,7 @@
 
 **Feature Branch**: `038-progressive-loading` | **Created**: 2026-12-27 | **Status**: Accepted
 
-**Input**: The browser must never load a whole recording of a scene before it plays; data is streamed. First stage of
+**Input**: With a server that answers range requests, the browser must not load a whole recording of a scene before it plays; data is streamed. First stage of
 Matchspace as a module in vereinsfunk (its spec 007).
 
 ## User story: watch a scene soon after opening it (P1)
@@ -19,8 +19,8 @@ figures become sharp while it runs.
 ## Requirements
 
 - **FR-001**: The files of a scene MUST stay as `tools/figures/` writes them; parts are fetched with HTTP range requests.
-- **FR-002**: A server that answers a range request with the whole file MUST still work, without fetching the file again per part.
-- **FR-003**: Memory and transfer for movement MUST NOT grow with the length of the recording beyond a bounded window.
+- **FR-002**: A server that answers a range request with the whole file MUST still work, without fetching the file again per part. Such a file is then kept in memory whole.
+- **FR-003**: Memory and transfer for movement MUST NOT grow with the length of the recording beyond a bounded window, provided the server answers range requests (see FR-002 for one that does not).
 - **FR-004**: A detail level MUST only be fetched when a figure is wanted that large.
 
 ## Success criteria

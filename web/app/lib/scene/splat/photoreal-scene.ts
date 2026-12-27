@@ -133,7 +133,8 @@ export async function createPhotorealScene(
   if (state.mode === 'broadcast' && !path) state.mode = 'free'
   if (state.mode === 'follow' && !players.length) state.mode = 'free' // nobody has a figure yet
   if (state.mode === 'follow' && state.selected < 0) state.selected = 0
-  await Promise.all(players.map((player) => player.movement.want(Math.floor(time))))
+  // a pose lies between two frames, which may belong to two blocks
+  await Promise.all(players.flatMap((player) => [Math.floor(time), Math.floor(time) + 1].map((frame) => player.movement.want(Math.min(player.frames - 1, frame)))))
   for (const figure of crowd.figures) figure.setTime(time)
   placeCamera()
   ball.setTime(time)

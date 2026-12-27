@@ -8,13 +8,26 @@ export type ReadPart = (from: number, to: number) => Promise<ArrayBuffer>
 export function partReader(url: string, fetchFn: typeof fetch = fetch): ReadPart {
   /** A server without range requests sends the whole file: it is kept, so that it is not fetched again for every part. */
   let whole: ArrayBuffer | null = null
-  return async (from, to) => {
-    if (whole) return whole.slice(from, to)
+  /** The first request shows which kind of server this is; reads that come meanwhile wait for it. */
+  let first: Promise<unknown> | null = null
+
+  async function request(from: number, to: number): Promise<ArrayBuffer> {
     const { partial, buffer } = await readFile(url, async (response) => ({ partial: response.status === 206, buffer: await response.arrayBuffer() }),
       fetchFn, { Range: `bytes=${from}-${to - 1}` })
     if (partial) return buffer
     whole = buffer
     return whole.slice(from, to)
+  }
+
+  return async (from, to) => {
+    if (first) await first.catch(() => {}) // the read that asked reports it
+    if (whole) return whole.slice(from, to)
+    const own = request(from, to)
+    if (!first) {
+      first = own
+      own.catch(() => { first = null })
+    }
+    return own
   }
 }
 
@@ -33,7 +46,10 @@ export interface Movement {
 
 export function createMovement(frames: number, values: number, read: ReadPart, onError: (cause: unknown) => void = console.error): Movement {
   const count = Math.ceil(frames / BLOCK_FRAMES)
-  const blocks = new Map<number, Float32Array>() // the order of the keys is the order of use
+  const blocks = new Map<number, Float32Array>()
+  /** When each block was last asked for: an answer that comes late must not push out what is wanted now. */
+  const asked = new Map<number, number>()
+  let asks = 0
   const pending = new Map<number, Promise<void>>()
   const failed = new Map<number, number>()
 
@@ -43,16 +59,12 @@ export function createMovement(frames: number, values: number, read: ReadPart, o
     const buffer = await read(first * values * 4, (first * values + length) * 4)
     if (buffer.byteLength !== length * 4) throw new Error(`the movement does not have ${frames} frames`)
     blocks.set(block, new Float32Array(buffer))
-    while (blocks.size > KEPT) blocks.delete(blocks.keys().next().value!)
+    while (blocks.size > KEPT) blocks.delete([...blocks.keys()].reduce((a, b) => (asked.get(a)! < asked.get(b)! ? a : b)))
   }
 
   function load(block: number): Promise<void> {
-    const held = blocks.get(block)
-    if (held) {
-      blocks.delete(block)
-      blocks.set(block, held)
-      return Promise.resolve()
-    }
+    asked.set(block, ++asks)
+    if (blocks.has(block)) return Promise.resolve()
     let running = pending.get(block)
     if (!running) {
       if (Date.now() - (failed.get(block) ?? -RETRY_MS) < RETRY_MS) return Promise.resolve()
