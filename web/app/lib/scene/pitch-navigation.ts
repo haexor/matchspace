@@ -195,7 +195,13 @@ export function createPitchNavigation(camera: THREE.PerspectiveCamera, controls:
     keys.add(e.code)
   }
   const onKeyUp = (e: KeyboardEvent) => { keys.delete(e.code) }
-  const onBlur = () => keys.clear() // a key released in another window never reports back
+  /** The mouse was elsewhere meanwhile: its next position is not a movement. */
+  const forgetMouse = () => { hover.last = null }
+  const onPointerOut = (e: PointerEvent) => { if (!e.relatedTarget) forgetMouse() } // left the window
+  const onBlur = () => {
+    keys.clear() // a key released in another window never reports back
+    forgetMouse()
+  }
 
   function applyPointers(): void {
     const [first, second, ...others] = [...pointers.values()]
@@ -244,6 +250,7 @@ export function createPitchNavigation(camera: THREE.PerspectiveCamera, controls:
   window.addEventListener('pointermove', onMove)
   window.addEventListener('pointerup', onUp)
   window.addEventListener('pointercancel', onCancel)
+  window.addEventListener('pointerout', onPointerOut)
   canvas.addEventListener('wheel', onWheel, { passive: false })
   window.addEventListener('keydown', onKeyDown)
   window.addEventListener('keyup', onKeyUp)
@@ -272,6 +279,7 @@ export function createPitchNavigation(camera: THREE.PerspectiveCamera, controls:
       window.removeEventListener('pointermove', onMove)
       window.removeEventListener('pointerup', onUp)
       window.removeEventListener('pointercancel', onCancel)
+      window.removeEventListener('pointerout', onPointerOut)
       canvas.removeEventListener('wheel', onWheel)
       window.removeEventListener('keydown', onKeyDown)
       window.removeEventListener('keyup', onKeyUp)

@@ -98,6 +98,19 @@ describe('keys and mouse together', () => {
     expect(s.azimuth()).toBeCloseTo(0)
   })
 
+  for (const gone of ['pointerout', 'blur']) {
+    it(`does not jump when the mouse comes back elsewhere after ${gone}`, () => {
+      const s = setup('free')
+      s.pointer('pointermove', 100, 300)
+      window.dispatchEvent(new Event(gone))
+      s.key('keydown', 'KeyW')
+      s.pointer('pointermove', 400, 300)
+      s.navigation.update(0.016)
+      s.controls.update()
+      expect(s.azimuth()).toBeCloseTo(0)
+    })
+  }
+
   it('turns only once with a drag while walking', () => {
     const turn = (walking: boolean) => {
       const s = setup('free')
