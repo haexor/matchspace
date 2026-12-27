@@ -36,8 +36,9 @@ describe('backToFront', () => {
 })
 
 describe('presentLevel', () => {
-  it('falls back to a coarser level that is there, else a finer one', () => {
+  it('draws the wanted level, else the finest one that is there', () => {
+    expect(presentLevel(3, [1, null, 1, 1])).toBe(3)
+    expect(presentLevel(1, [1, null, 1, 1])).toBe(0)
     expect(presentLevel(0, [null, null, 1, 1])).toBe(2)
-    expect(presentLevel(3, [1, null, null, null])).toBe(0)
   })
 })

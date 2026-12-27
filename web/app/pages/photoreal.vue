@@ -92,11 +92,9 @@ useEventListener(window, 'keydown', (e: KeyboardEvent) => {
 <template>
   <StageLayout>
     <div ref="host" class="absolute inset-0 touch-none [&_canvas]:block" />
-    <StageBar v-if="missing.length" role="status">
-      {{ t('photoreal.incomplete', { count: missing.length, names: missing.join(', ') }) }}
-    </StageBar>
-    <StageBar v-else-if="waiting" role="status">
-      {{ t('photoreal.waiting') }}
+    <StageBar v-if="missing.length || waiting" role="status">
+      <p v-if="missing.length">{{ t('photoreal.incomplete', { count: missing.length, names: missing.join(', ') }) }}</p>
+      <p v-if="waiting">{{ t('photoreal.waiting') }}</p>
     </StageBar>
     <template v-if="q.ui && view && description">
       <div class="absolute inset-x-0 bottom-0">

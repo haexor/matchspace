@@ -95,7 +95,7 @@ export function createCrowd(scene: THREE.Scene, players: FigureData[], light: nu
       if (!figure.mesh.visible || busy || !figure.spare) return
       const pixels = (FIGURE_HEIGHT * viewport.y) / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * Math.max(0.1, depth))
       const { levels } = figure.data
-      const level = chooseLevel(pixels, figure.level, levels.length)
+      const level = figure.wanted = chooseLevel(pixels, figure.wanted, levels.length)
       if (!levels[level]) fetchLevel(index, level)
       wanted.push({
         figure: index, level: presentLevel(level, levels), bones: figure.pose.slice(),
