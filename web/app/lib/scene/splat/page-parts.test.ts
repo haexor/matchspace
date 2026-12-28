@@ -37,9 +37,10 @@ describe('parsePhotorealQuery', () => {
   it('starts with the camera of the recording', () => {
     expect(parsePhotorealQuery({ match: 'a' })).toMatchObject({ match: 'a', mode: 'broadcast', t: 0, ui: true, surroundings: true })
   })
-  it('leaves out the view through the eyes of a player', () => {
-    expect(parsePhotorealQuery({ mode: 'fp' }).mode).toBe('broadcast')
-    expect(parsePhotorealQuery({ mode: 'follow', surroundings: '0' })).toMatchObject({ mode: 'follow', surroundings: false })
+  it('takes the cameras and the switches of the address', () => {
+    expect(parsePhotorealQuery({ mode: 'fp' }).mode).toBe('fp')
+    expect(parsePhotorealQuery({ mode: 'follow', surroundings: '0' })).toMatchObject({ mode: 'follow', surroundings: false, labels: false, trail: true })
+    expect(parsePhotorealQuery({ labels: '1', trail: '0' })).toMatchObject({ labels: true, trail: false })
   })
 })
 

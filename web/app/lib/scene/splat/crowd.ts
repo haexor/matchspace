@@ -91,7 +91,7 @@ export function createCrowd(scene: THREE.Scene, players: FigureData[], light: nu
       const depth = ball.center.copy(figure.hip).sub(camera.position).dot(forward)
       ball.center.copy(figure.hip)
       figure.mesh.renderOrder = FIRST_ORDER - depth
-      figure.mesh.visible = depth > -FIGURE_REACH && frustum.intersectsSphere(ball)
+      figure.mesh.visible = index !== hidden && depth > -FIGURE_REACH && frustum.intersectsSphere(ball)
       if (!figure.mesh.visible || busy || !figure.spare) return
       const pixels = (FIGURE_HEIGHT * viewport.y) / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * Math.max(0.1, depth))
       const { levels } = figure.data
@@ -122,8 +122,11 @@ export function createCrowd(scene: THREE.Scene, players: FigureData[], light: nu
     send({ figures: wanted, forward: forward.toArray() }, wanted.map((w) => w.order.buffer))
   }
 
+  /** The figure that is not drawn: the one whose eyes are looked through. */
+  let hidden = -1
   return {
     figures: figures as readonly Figure[],
+    hide(index: number): void { hidden = index },
     setViewport: (width: number, height: number) => viewport.set(width, height),
     update,
     /** Whether the movement of every figure at the frame t is there; asks for it. */

@@ -21,6 +21,9 @@ export interface Wall { file: string, from: Point2, to: Point2, height: number }
 export interface Rail { y: number, height: number, post: number, first: number }
 export interface BallLook { light: Point3, second: Point3, share: number }
 
+/** The shirt number at the end of a player's name ("Wir 18"), null when nobody read it. */
+export const shirtNumber = (name: string): string | null => / (\d+)$/.exec(name)?.[1] ?? null
+
 /** scene.json. Positions are metres of the viewer: x along the pitch, y up, z towards the camera side; points on the ground are x, z. */
 export interface PhotorealScene {
   players: ScenePlayer[]

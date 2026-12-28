@@ -204,6 +204,8 @@
     "incomplete": "Unvollständige Szene: Für {count} Spieler auf dem Feld gibt es noch keine Figur ({names}).",
     "error": "Die Szene {scene} konnte nicht geladen werden: {message}",
     "surroundings": "Umgebung",
+    "labels": "Namen",
+    "trail": "Ballspur",
     "clock": "{time} s"
   },
   "review": {

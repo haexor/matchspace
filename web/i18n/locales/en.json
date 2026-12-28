@@ -204,6 +204,8 @@
     "incomplete": "Incomplete scene: {count} players on the pitch have no figure yet ({names}).",
     "error": "The scene {scene} could not be loaded: {message}",
     "surroundings": "Surroundings",
+    "labels": "Names",
+    "trail": "Ball trail",
     "clock": "{time} s"
   },
   "review": {

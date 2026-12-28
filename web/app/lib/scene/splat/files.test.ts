@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { FRAME_VALUES, readFigure, readScene } from './files'
+import { FRAME_VALUES, readFigure, readScene, shirtNumber } from './files'
 import { packLevel } from './figure'
 import { ROW } from './material'
 
@@ -8,6 +8,10 @@ const scene = {
   pitch: { length: 100, width: 60, ground: { file: 'ground.jpg', margin: { left: 3, right: 3, far: 2, near: 2 } } },
   surroundings: { walls: [], sky: '#ffffff', near: null, rail: null },
 }
+
+it('takes the shirt number from a name, and none where nobody read it', () => {
+  expect([shirtNumber('Wir 18'), shirtNumber('Gegner ? (opponent-1003)')]).toEqual(['18', null])
+})
 
 describe('readScene', () => {
   it('takes a complete description', () => {
