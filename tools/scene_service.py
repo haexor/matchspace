@@ -25,6 +25,7 @@ import os
 import re
 import sys
 import time
+from datetime import date
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -76,9 +77,11 @@ def games_of(data: Path, team: str) -> dict[str, dict]:
         try:
             game = json.loads(file.read_text())
             if game["teamId"] == team:
+                if date.fromisoformat(game["playedOn"]).isoformat() != game["playedOn"]:  # the list is sorted by this text
+                    raise ValueError("playedOn is not YYYY-MM-DD")
                 games[file.stem] = {"opponentName": game["opponentName"], "playedOn": game["playedOn"], "scenes": [
                     {"id": scene["id"], "matchMinute": scene["matchMinute"], "title": scene.get("title")} for scene in game["scenes"]]}
-        except (OSError, ValueError, KeyError, TypeError) as cause:
+        except (OSError, ValueError, KeyError, TypeError, RecursionError) as cause:
             print(f"{file.name} cannot be read: {cause!r}", file=sys.stderr)
     return games
 
@@ -114,7 +117,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Access-Control-Allow-Origin", self.server.origin)
         self.send_header("Vary", "Origin")
         self.send_header("Cache-Control", "private, no-cache")
-        self.send_header("Content-Length", str(length))
+        if status != 204:
+            self.send_header("Content-Length", str(length))
 
     def answer(self, status: int, content=None, headers=()) -> None:
         body = b"" if content is None else json.dumps(content).encode()
@@ -132,7 +136,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         kind, _, token = self.headers.get("Authorization", "").partition(" ")
-        team = team_of(token, self.server.secret, time.time()) if kind == "Bearer" else None
+        team = team_of(token.strip(" "), self.server.secret, time.time()) if kind.lower() == "bearer" else None
         if team is None:
             return self.answer(401, headers=[("WWW-Authenticate", "Bearer")])
         parts = self.path.split("?")[0].strip("/").split("/")
@@ -152,6 +156,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def send_file(self, path: Path) -> None:
         try:
+            if not path.resolve().is_relative_to(path.parent.resolve()):  # a link out of the scene's folder
+                return self.answer(404)
             file = path.open("rb")
         except OSError:
             return self.answer(404)
@@ -173,6 +179,8 @@ class Handler(BaseHTTPRequestHandler):
             while left > 0 and (block := file.read(min(left, BLOCK))):
                 self.wfile.write(block)
                 left -= len(block)
+            if left:  # the file shrank: the client must not read the next answer as the rest of this one
+                self.close_connection = True
 
 
 def main() -> None:
