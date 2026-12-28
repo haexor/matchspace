@@ -2,8 +2,8 @@
 // turning and tilting with the left button (while walking also without a button), and two fingers to zoom, turn and tilt.
 import * as THREE from 'three'
 import type { OrbitControls } from 'three/addons/controls/OrbitControls.js'
-import type { CameraMode } from '~/lib/query'
-import { ignoresKeys, readControls } from '~/lib/play/keys'
+import type { CameraMode } from '../query'
+import { ignoresKeys, readControls } from '../play/keys'
 
 /** Camera position and the point it turns around; every move shifts both, so that the viewing direction only changes on purpose. */
 export interface View {

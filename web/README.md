@@ -12,6 +12,13 @@ nix develop --command pnpm -C web dev         # http://127.0.0.1:8765, serves /d
 nix develop --command pnpm -C web lint | typecheck | test | generate
 ```
 
+## The viewer as a package
+
+`app/lib` is also the package `@matchspace/viewer` (`app/lib/package.json`, entry `viewer.ts`): the photorealistic viewer without Vue,
+taken by vereinsfunk as `github:haexor/matchspace#<commit>&path:/web/app/lib`. Whatever `viewer.ts` reaches imports by relative path;
+`viewer.test.ts` fails otherwise. The application that takes it lists it in Vite's `optimizeDeps.exclude` (it starts a worker) and
+in Nuxt's `build.transpile`.
+
 ## Conventions
 
 - Code, identifiers and comments are English. Every user-visible string is a catalogue key (`i18n/locales/{de,en}.json`);

@@ -51,7 +51,7 @@ function withGrain(picture: HTMLImageElement, width: number, height: number, mos
   return canvas
 }
 
-export async function createSurroundings(scene: THREE.Scene, base: string, description: PhotorealScene, renderer: THREE.WebGLRenderer): Promise<Surroundings> {
+export async function createSurroundings(scene: THREE.Scene, base: string, description: PhotorealScene, renderer: THREE.WebGLRenderer, fetchFn: typeof fetch = fetch): Promise<Surroundings> {
   const { pitch, surroundings } = description
   const trash: Array<{ dispose: () => void }> = []
   const beyond = new THREE.Group()
@@ -72,7 +72,7 @@ export async function createSurroundings(scene: THREE.Scene, base: string, descr
     return keep(texture)
   }
   const picture = async (file: string) => {
-    const texture = new THREE.Texture(await loadPicture(base + file))
+    const texture = new THREE.Texture(await loadPicture(base + file, fetchFn))
     texture.needsUpdate = true
     return shown(texture)
   }
@@ -80,7 +80,7 @@ export async function createSurroundings(scene: THREE.Scene, base: string, descr
 
   const { margin, file } = pitch.ground
   const [width, depth] = [pitch.length + margin.left + margin.right, pitch.width + margin.far + margin.near]
-  const image = await loadPicture(base + file)
+  const image = await loadPicture(base + file, fetchFn)
   const ground = shown(new THREE.CanvasTexture(withGrain(image, width, depth, renderer.capabilities.maxTextureSize)))
   add(scene, flat(width, depth), plain({ map: ground }), ORDER.ground).position.set((margin.right - margin.left) / 2, 0, (margin.near - margin.far) / 2)
 

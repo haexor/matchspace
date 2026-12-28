@@ -5,15 +5,14 @@ import StageBar from '~/components/layout/StageBar.vue'
 import StageLayout from '~/components/layout/StageLayout.vue'
 import ThemeSwitch from '~/components/ThemeSwitch.vue'
 import TransportBar from '~/components/viewer/TransportBar.vue'
-import { loadCameraPath } from '~/lib/scene/camera-path'
+import { createFrameMeter } from '~/lib/scene/frame-meter'
+import { gpuName } from '~/lib/scene/gpu-name'
 import { keyAction } from '~/lib/scene/match-keys'
 import { parseSpeed } from '~/lib/scene/match-options'
-import { loadFigure, loadScene } from '~/lib/scene/splat/files'
-import type { FigureData, PhotorealScene } from '~/lib/scene/splat/files'
-import { PHOTOREAL_MODES, isPhotorealMode, parsePhotorealQuery } from '~/lib/scene/splat/options'
-import { createPhotorealScene } from '~/lib/scene/splat/photoreal-scene'
-import type { PhotorealState, PhotorealView } from '~/lib/scene/splat/photoreal-scene'
-import { SceneLoadError, sceneBase } from '~/lib/scene/track'
+import { parsePhotorealQuery } from '~/lib/scene/splat/options'
+import { sceneBase } from '~/lib/scene/track'
+import { PHOTOREAL_MODES, isPhotorealMode, openPhotorealScene } from '~/lib/viewer'
+import type { PhotorealScene, PhotorealState, PhotorealView } from '~/lib/viewer'
 
 /** A scene with photorealistic figures (tools/figures/build.py): the players, the ball and the surroundings from the video, freely to walk
  *  around in. ui=0 leaves only the scene and the note about missing players. The scene itself is imperative (lib/scene/splat/photoreal-scene.ts). */
@@ -33,28 +32,47 @@ const trail = ref(q.trail)
 const state = reactive<PhotorealState>({ playing: q.ui, mode: q.mode, selected: -1, speed: 1 })
 const hasCameraPath = ref(false)
 
-const { status } = useThreeStage(host, async (stage) => {
+/** `<html data-viewer-state>`, data-frame-ms and data-gpu are what tools/viewer_shot.py waits for and reads. */
+const status = ref<'loading' | 'ready' | 'error'>('loading')
+useHead({ htmlAttrs: { 'data-viewer-state': status } })
+const leaving = new AbortController()
+let close = () => {}
+
+onMounted(async () => {
   try {
-    const base = sceneBase(useRuntimeConfig().app.baseURL, q.match)
-    const scene = await loadScene(base)
-    description.value = scene
-    const [path, ...figures] = await Promise.all([loadCameraPath(base, scene.camera), ...scene.players.map(async ({ id }): Promise<FigureData> => {
-      const figure = await loadFigure(base, id)
-      loaded.value++
-      return figure
-    })])
-    hasCameraPath.value = path !== null
-    const created = await createPhotorealScene(stage, base, scene, figures, path,
-      { ...state, selected: scene.players.findIndex(({ id }) => id === q.player), frame: q.t * scene.fps, orbit: q.orbit, surroundings: surroundings.value, labels: labels.value, trail: trail.value },
-      { onFrame: (value) => { frame.value = value }, onChange: (next) => Object.assign(state, next), onWaiting: (value) => { waiting.value = value } })
-    view.value = created
-    return (dt) => created.update(dt)
+    const meter = createFrameMeter()
+    const viewer = await openPhotorealScene(host.value!, { base: sceneBase(useRuntimeConfig().app.baseURL, q.match) },
+      { playing: q.ui, mode: q.mode, player: q.player, t: q.t, orbit: q.orbit, surroundings: surroundings.value, labels: labels.value, trail: trail.value, signal: leaving.signal },
+      {
+        onScene: (scene) => { description.value = scene },
+        onFigure: (count) => { loaded.value = count },
+        onFrame: (value) => { frame.value = value },
+        onChange: (next) => Object.assign(state, next),
+        onWaiting: (value) => { waiting.value = value },
+        onRender: (now) => {
+          const mean = meter.tick(now)
+          if (mean !== null) document.documentElement.dataset.frameMs = mean.toFixed(1)
+        },
+      })
+    close = viewer.dispose
+    document.documentElement.dataset.gpu = gpuName(viewer.renderer.getContext())
+    hasCameraPath.value = viewer.hasCameraPath
+    view.value = viewer.view
+    status.value = 'ready'
   } catch (cause) {
+    if (leaving.signal.aborted) return
+    status.value = 'error'
     console.error('the photorealistic scene could not be loaded', cause)
-    toast.error(t('photoreal.error', { scene: q.match, message: cause instanceof Error ? cause.message : String(cause) }), { id: 'photoreal-load', duration: Infinity })
-    throw cause instanceof SceneLoadError ? cause : new SceneLoadError('notFound', { path: q.match }) // reported above
+    const message = cause instanceof Error ? cause.message : String(cause)
+    toast.error(t('photoreal.error', { scene: q.match, message }), { id: 'photoreal-load', duration: Infinity })
   }
-}, { antialias: false, camera: { fov: 30, near: 0.1, far: 600 } })
+})
+onBeforeUnmount(() => {
+  leaving.abort()
+  close()
+  delete document.documentElement.dataset.frameMs
+  delete document.documentElement.dataset.gpu
+})
 watch(surroundings, (on) => view.value?.setSurroundings(on))
 watch(labels, (on) => view.value?.setLabels(on))
 watch(trail, (on) => view.value?.setTrail(on))

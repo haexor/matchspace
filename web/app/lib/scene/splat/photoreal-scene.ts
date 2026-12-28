@@ -1,12 +1,12 @@
 // The photorealistic scene: figures of splats, ball and surroundings, its time and its cameras. The page only draws the controls.
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
-import type { CameraPath } from '~/lib/scene/camera-path'
-import { followOffset } from '~/lib/scene/match-camera'
-import { createPitchNavigation, releaseDistance } from '~/lib/scene/pitch-navigation'
-import { createBallTrail } from '~/lib/scene/ball-trail'
-import { numberSprite } from '~/lib/scene/props'
-import type { Stage } from '~/composables/useThreeStage'
+import type { CameraPath } from '../camera-path'
+import { followOffset } from '../match-camera'
+import { createPitchNavigation, releaseDistance } from '../pitch-navigation'
+import { createBallTrail } from '../ball-trail'
+import { numberSprite } from '../props'
+import type { SceneStage } from './stage'
 import type { PhotorealMode } from './options'
 import { ballAt, createBall } from './ball'
 import { eyes, headCentre } from './eyes'
@@ -55,8 +55,9 @@ export interface PhotorealOptions extends PhotorealState {
 }
 
 export async function createPhotorealScene(
-  { scene, camera, renderer, onDispose, onResize }: Stage, base: string, description: PhotorealScene, players: FigureData[], path: CameraPath | null,
+  { scene, camera, renderer, onDispose, onResize }: SceneStage, base: string, description: PhotorealScene, players: FigureData[], path: CameraPath | null,
   options: PhotorealOptions, events: { onFrame: (frame: number) => void, onChange: (state: PhotorealState) => void, onWaiting: (waiting: boolean) => void },
+  fetchFn: typeof fetch = fetch,
 ) {
   const state: PhotorealState = { playing: options.playing, mode: options.mode, selected: Math.min(options.selected, players.length - 1), speed: options.speed }
   const last = description.frames - 1
@@ -67,7 +68,7 @@ export async function createPhotorealScene(
   onDispose(crowd.dispose)
   const ball = createBall(scene, description.ball, description.ballLook)
   onDispose(ball.dispose)
-  const around = await createSurroundings(scene, base, description, renderer)
+  const around = await createSurroundings(scene, base, description, renderer, fetchFn)
   onDispose(around.dispose)
   around.setVisible(options.surroundings)
 
