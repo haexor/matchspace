@@ -28,6 +28,8 @@ const loaded = ref(0)
 const frame = ref(0)
 const waiting = ref(false)
 const surroundings = ref(q.surroundings)
+const labels = ref(q.labels)
+const trail = ref(q.trail)
 const state = reactive<PhotorealState>({ playing: q.ui, mode: q.mode, selected: -1, speed: 1 })
 const hasCameraPath = ref(false)
 
@@ -43,7 +45,7 @@ const { status } = useThreeStage(host, async (stage) => {
     })])
     hasCameraPath.value = path !== null
     const created = await createPhotorealScene(stage, base, scene, figures, path,
-      { ...state, selected: scene.players.findIndex(({ id }) => id === q.player), frame: q.t * scene.fps, orbit: q.orbit, surroundings: surroundings.value },
+      { ...state, selected: scene.players.findIndex(({ id }) => id === q.player), frame: q.t * scene.fps, orbit: q.orbit, surroundings: surroundings.value, labels: labels.value, trail: trail.value },
       { onFrame: (value) => { frame.value = value }, onChange: (next) => Object.assign(state, next), onWaiting: (value) => { waiting.value = value } })
     view.value = created
     return (dt) => created.update(dt)
@@ -54,6 +56,8 @@ const { status } = useThreeStage(host, async (stage) => {
   }
 }, { antialias: false, camera: { fov: 30, near: 0.1, far: 600 } })
 watch(surroundings, (on) => view.value?.setSurroundings(on))
+watch(labels, (on) => view.value?.setLabels(on))
+watch(trail, (on) => view.value?.setTrail(on))
 
 const players = computed(() => description.value?.players.map(({ name }, index) => ({ value: String(index), label: name })) ?? [])
 const missing = computed(() => description.value?.missing.map(({ name }) => name) ?? [])
@@ -62,7 +66,7 @@ const clock = computed(() => t('photoreal.clock', { time: n(frame.value / (descr
 function onPlayer(value: string): void {
   const index = Number(value)
   view.value?.select(index)
-  if (index >= 0) view.value?.setMode('follow')
+  if (index >= 0 && state.mode !== 'fp') view.value?.setMode('follow')
 }
 
 function onMode(value: string): void {
@@ -120,6 +124,14 @@ useEventListener(window, 'keydown', (e: KeyboardEvent) => {
           @toggle-play="view.togglePlay()"
           @top-view="view.topView()"
         >
+          <ShadcnLabel for="labels" class="flex items-center gap-2">
+            <ShadcnSwitch id="labels" v-model="labels" />
+            {{ t('photoreal.labels') }}
+          </ShadcnLabel>
+          <ShadcnLabel for="trail" class="flex items-center gap-2">
+            <ShadcnSwitch id="trail" v-model="trail" />
+            {{ t('photoreal.trail') }}
+          </ShadcnLabel>
           <ShadcnLabel for="surroundings" class="flex items-center gap-2">
             <ShadcnSwitch id="surroundings" v-model="surroundings" />
             {{ t('photoreal.surroundings') }}

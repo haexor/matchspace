@@ -2,8 +2,8 @@
 import type { CameraMode, RawQuery } from '~/lib/query'
 import { parseMatchQuery } from '~/lib/query'
 
-/** Through a player's eyes is left out: their own head would be in the picture. */
-export const PHOTOREAL_MODES = ['broadcast', 'free', 'follow'] as const satisfies readonly CameraMode[]
+/** Through a player's eyes their own figure is not drawn. */
+export const PHOTOREAL_MODES = ['broadcast', 'free', 'follow', 'fp'] as const satisfies readonly CameraMode[]
 export type PhotorealMode = (typeof PHOTOREAL_MODES)[number]
 export const isPhotorealMode = (value: string): value is PhotorealMode => PHOTOREAL_MODES.some((mode) => mode === value)
 
@@ -18,11 +18,18 @@ export interface PhotorealQuery {
   ui: boolean
   /** surroundings=0: only the pitch. */
   surroundings: boolean
+  /** labels=1: the names above the figures. */
+  labels: boolean
+  /** trail=0: no trail behind the ball. */
+  trail: boolean
 }
 
 /** The addresses mean what they mean in the match viewer; without a mode the scene opens as the recording shows it. */
 export function parsePhotorealQuery(q: RawQuery): PhotorealQuery {
-  const { match, mode, t, player, orbit, ui } = parseMatchQuery(q)
-  const own = q.surroundings
-  return { match, mode: q.mode !== undefined && isPhotorealMode(mode) ? mode : 'broadcast', t: t ?? 0, player, orbit, ui, surroundings: (Array.isArray(own) ? own[0] : own) !== '0' }
+  const { match, mode, t, player, orbit, ui, trail } = parseMatchQuery(q)
+  const first = (value: RawQuery[string]) => (Array.isArray(value) ? value[0] : value)
+  return {
+    match, mode: q.mode !== undefined && isPhotorealMode(mode) ? mode : 'broadcast', t: t ?? 0, player, orbit, ui, trail,
+    surroundings: first(q.surroundings) !== '0', labels: first(q.labels) === '1',
+  }
 }
