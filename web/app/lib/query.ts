@@ -185,7 +185,7 @@ export interface CameraShot {
 function cameraShot(q: RawQuery): CameraShot | null {
   const parts = (text(q, 'cam') ?? '').split(',').map(Number)
   if ((parts.length !== 3 && parts.length !== 4) || !parts.every(Number.isFinite)) return null
-  const [height, distance, turn, aside = 0] = parts
+  const [height, distance, turn, aside = 0] = parts as [number, number, number, number?]
   return { height, distance, turn, aside }
 }
 

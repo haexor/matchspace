@@ -1,0 +1,7 @@
+{
+  "compilerOptions": {
+    "strict": true, "noUncheckedIndexedAccess": true, "target": "esnext", "module": "esnext", "moduleResolution": "bundler",
+    "lib": ["esnext", "dom", "dom.iterable"], "noEmit": true, "skipLibCheck": true
+  },
+  "files": ["app/lib/viewer.ts"]
+}

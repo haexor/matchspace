@@ -219,8 +219,8 @@ export async function loadTrack(base: string, fetchFn: Fetcher, options: TrackOp
     const i1 = f1 * stride + entity * 3
     if (data[i0] === missing) return false
     const a = data[i1] === missing ? 0 : t - f0
-    const x = data[i0] + (data[i1] - data[i0]) * a
-    const y = data[i0 + 1] + (data[i1 + 1] - data[i0 + 1]) * a
+    const x = data[i0]! + (data[i1]! - data[i0]!) * a
+    const y = data[i0 + 1]! + (data[i1 + 1]! - data[i0 + 1]!) * a
     const z = height(i0 + 2) + (height(i1 + 2) - height(i0 + 2)) * a
     out.set(x * scale, z * scale, -y * scale) // pitch: x length, y width, z up
     return true
@@ -246,16 +246,16 @@ export async function loadTrack(base: string, fetchFn: Fetcher, options: TrackOp
     for (let j = 0; j < jointCount; j++) {
       const i0 = o0 + j * 3
       const i1 = o1 + j * 3
-      const x = c0[i0] + (c1[i1] - c0[i0]) * a
-      const y = c0[i0 + 1] + (c1[i1 + 1] - c0[i0 + 1]) * a
-      const z = c0[i0 + 2] + (c1[i1 + 2] - c0[i0 + 2]) * a
-      out[j].set(root.x + x * k, z * k, root.z - y * k)
+      const x = c0[i0]! + (c1[i1]! - c0[i0]!) * a
+      const y = c0[i0 + 1]! + (c1[i1 + 1]! - c0[i0 + 1]!) * a
+      const z = c0[i0 + 2]! + (c1[i1 + 2]! - c0[i0 + 2]!) * a
+      out[j]!.set(root.x + x * k, z * k, root.z - y * k)
     }
     return true
   }
 
   function clockParts(frame: number): ClockParts {
-    const p = meta.periods.findLast((q) => frame >= q.startFrame) ?? meta.periods[0]
+    const p = meta.periods.findLast((q) => frame >= q.startFrame) ?? meta.periods[0]!
     const sec = Math.floor((frame - p.startFrame) / meta.fps) + (p.clockStartS ?? (p.id - 1) * 45 * 60)
     const mm = String(Math.floor(sec / 60)).padStart(2, '0')
     return { period: p.id, time: `${mm}:${String(sec % 60).padStart(2, '0')}` }
