@@ -40,6 +40,9 @@ class Requests(unittest.TestCase):
             (data / "scenes" / scene).mkdir(parents=True)
             (data / "scenes" / scene / "a.bin").write_bytes(bytes(range(10)))
         (data / "games" / "broken.json").write_text("{")
+        (data / "games" / "nested.json").write_text("[" * 100000)
+        (data / "games" / "undated.json").write_text(json.dumps({"teamId": "team-a", "opponentName": "Guests", "playedOn": None, "scenes": []}))
+        (data / "scenes" / "s1" / "link.bin").symlink_to(data / "scenes" / "s3" / "a.bin")
         (data / "secret.txt").write_text("not a scene")
         self.server = service.Service(("127.0.0.1", 0), data, SECRET, "https://app.example")
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
@@ -69,13 +72,18 @@ class Requests(unittest.TestCase):
         self.assertEqual(self.ask("/scenes/s1/a.bin", Range="bytes=10-12")[0], 416)
 
     def test_hides_what_is_not_the_teams(self):
-        for path in ("/games/g3", "/scenes/s3/a.bin", "/games/none", "/scenes/s1/none", "/scenes/s1/..", "/scenes/s1/../../secret.txt", "/secret.txt"):
+        for path in ("/games/g3", "/scenes/s3/a.bin", "/games/none", "/scenes/s1/none", "/scenes/s1/link.bin", "/scenes/s1/..", "/scenes/s1/../../secret.txt", "/secret.txt"):
             self.assertEqual(self.ask(path)[0], 404, path)
 
     def test_refuses_without_a_token_but_answers_the_browsers_question(self):
         self.assertEqual(self.ask("/games", team=None)[0], 401)
         status, headers, _ = self.ask("/games", team=None, method="OPTIONS")
         self.assertEqual((status, headers["Access-Control-Allow-Headers"]), (204, "Authorization, Range"))
+        self.assertNotIn("Content-Length", headers)
+
+    def test_reads_the_scheme_in_any_case(self):
+        token = service.sign("team-a", int(time.time()) + 60, SECRET)
+        self.assertEqual(self.ask("/games", team=None, Authorization=f"bearer  {token}")[0], 200)
 
     def test_needs_a_long_secret(self):
         with self.assertRaises(ValueError):
