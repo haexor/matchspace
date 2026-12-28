@@ -1,7 +1,7 @@
 // Camera rigs of the match viewer besides the free orbit: follow a player and see through their eyes.
 import * as THREE from 'three'
 import type { OrbitControls } from 'three/addons/controls/OrbitControls.js'
-import type { CameraMode } from '~/lib/query'
+import type { CameraMode } from '../query'
 import type { Track } from './track'
 
 /** Field of view (degrees) of each camera mode; null: the broadcast camera brings its own per frame (camera-path.ts). */

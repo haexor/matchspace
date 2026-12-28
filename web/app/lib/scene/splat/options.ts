@@ -1,6 +1,6 @@
 // The choices of the page for photorealistic scenes: its address and its cameras.
-import type { CameraMode, RawQuery } from '~/lib/query'
-import { parseMatchQuery } from '~/lib/query'
+import type { CameraMode, RawQuery } from '../../query'
+import { parseMatchQuery } from '../../query'
 
 /** Through a player's eyes their own figure is not drawn. */
 export const PHOTOREAL_MODES = ['broadcast', 'free', 'follow', 'fp'] as const satisfies readonly CameraMode[]

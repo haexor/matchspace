@@ -2,7 +2,7 @@
 // viewer's world, so the scene can be seen as the broadcast showed it (camera mode `broadcast`). The broadcast picture is 16:9; on a canvas
 // of another shape the whole 16:9 picture stays visible and the rest of the canvas shows more of the scene around it.
 import * as THREE from 'three'
-import { readFile } from '~/lib/scene/read-file'
+import { readFile } from './read-file'
 
 export const CAMERA_PATH_FORMAT = 'pos3-quat4-fovy1-f32'
 /** Aspect of the broadcast picture. */

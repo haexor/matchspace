@@ -1,7 +1,7 @@
 // The files of a photorealistic scene as tools/figures/ writes them (specs/034-photoreal-pipeline/contracts/figure-files.md, page-files.md).
-import type { CameraPathMeta } from '~/lib/scene/camera-path'
-import { readCameraPathMeta } from '~/lib/scene/camera-path'
-import { readFile } from '~/lib/scene/read-file'
+import type { CameraPathMeta } from '../camera-path'
+import { readCameraPathMeta } from '../camera-path'
+import { readFile } from '../read-file'
 import { createMovement, partReader } from './stream'
 import type { Movement, ReadPart } from './stream'
 
@@ -133,8 +133,8 @@ export async function readFigure(id: string, description: FigureDescription, spl
   }
 }
 
-export async function loadPicture(url: string): Promise<HTMLImageElement> {
-  const address = URL.createObjectURL(await readFile(url, (response) => response.blob()))
+export async function loadPicture(url: string, fetchFn: typeof fetch = fetch): Promise<HTMLImageElement> {
+  const address = URL.createObjectURL(await readFile(url, (response) => response.blob(), fetchFn))
   try {
     const picture = new Image()
     picture.src = address

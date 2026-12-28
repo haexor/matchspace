@@ -1,6 +1,6 @@
 // Parts of the files of a scene: byte ranges, and the movement in blocks of frames, so that memory and transfer do not grow with the length
 // of a recording.
-import { readFile } from '~/lib/scene/read-file'
+import { readFile } from '../read-file'
 
 /** The bytes from `from` up to, not including, `to`. */
 export type ReadPart = (from: number, to: number) => Promise<ArrayBuffer>

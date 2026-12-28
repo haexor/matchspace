@@ -1,0 +1,11 @@
+{
+  "name": "@matchspace/viewer",
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    ".": "./viewer.ts"
+  },
+  "peerDependencies": {
+    "three": "0.187.0"
+  }
+}
