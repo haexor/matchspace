@@ -508,3 +508,9 @@ the viewer shows the simple figure.
 
 Not yet included: uncertainty per measurement, ball height from real data, freely
 definable field markings, joint rotations for textured avatars.
+
+## Scene service
+
+`tools/scene_service.py` delivers finished scenes to another application, today vereinsfunk, over byte ranges and only with a short-lived
+signed token of that application. It needs the Python standard library alone and no graphics card; run it behind a reverse proxy that
+speaks HTTPS. Settings, data folder and requests are described at the top of the file.
