@@ -62,7 +62,7 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
     scene = args.folder.absolute().name  # not resolved: web/data/SCENE links to a folder called "web"
     if scene == "web" or not scene_service.NAME.fullmatch(scene) or not (args.folder / "scene.json").is_file():
-        parser.error(f"{args.folder}: not a finished scene (web/data/SCENE: scene.json and a name of its own, not the build folder "web")")
+        parser.error(f"{args.folder}: not a finished scene (web/data/SCENE: scene.json and a name of its own, not the build folder 'web')")
     game = args.game or f"{args.date}-{args.team[:8]}-{plain(args.opponent)}"
     target = args.to.rstrip("/")
     with tempfile.TemporaryDirectory() as folder:
