@@ -1,0 +1,37 @@
+name: Image
+
+on:
+  push:
+    branches: [main]
+    paths: [Dockerfile, .dockerignore, tools/scene_service.py, .github/workflows/image.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+# `latest` is pulled into production on its own: an older run must not overtake a newer one.
+concurrency:
+  group: image-${{ github.ref }}
+
+jobs:
+  scene-service:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      # no RUN in the Dockerfile, so both architectures build without emulation
+      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: .
+          push: true
+          platforms: linux/amd64,linux/arm64
+          tags: |
+            ghcr.io/${{ github.repository_owner }}/matchspace-scene-service:latest
+            ghcr.io/${{ github.repository_owner }}/matchspace-scene-service:sha-${{ github.sha }}
