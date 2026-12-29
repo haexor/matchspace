@@ -45,7 +45,8 @@ def plain(text: str) -> str:
 
 
 def rsync(*args: str) -> None:
-    subprocess.run(["rsync", "--chmod=D755,F644", *args], check=True)
+    # -p makes --chmod hold whatever the server's umask is; the service reads as another user
+    subprocess.run(["rsync", "-p", "--chmod=D755,F644", *args], check=True)
 
 
 def main(argv=None) -> int:
@@ -60,21 +61,25 @@ def main(argv=None) -> int:
     parser.add_argument("--to", required=True)
     args = parser.parse_args(argv)
     scene = args.folder.absolute().name  # not resolved: web/data/SCENE links to a folder called "web"
-    if not scene_service.NAME.fullmatch(scene) or not (args.folder / "scene.json").is_file():
-        parser.error(f"{args.folder}: not a finished scene (a folder with scene.json and a plain name)")
+    if scene == "web" or not scene_service.NAME.fullmatch(scene) or not (args.folder / "scene.json").is_file():
+        parser.error(f"{args.folder}: not a finished scene (web/data/SCENE: scene.json and a name of its own, not the build folder "web")")
     game = args.game or f"{args.date}-{args.team[:8]}-{plain(args.opponent)}"
     target = args.to.rstrip("/")
     with tempfile.TemporaryDirectory() as folder:
         file = Path(folder) / f"{game}.json"
-        rsync("--ignore-missing-args", f"{target}/games/{file.name}", folder)
+        rsync("-rL", "--include=*.json", "--exclude=*", f"{target}/games/", folder)
+        for other in Path(folder).glob("*.json"):  # one folder per scene name on the server, for all games and teams
+            if other != file and any(one["id"] == scene for one in json.loads(other.read_text())["scenes"]):
+                parser.error(f"the server already has a scene {scene} in game {other.stem}: give the folder another name")
         content = json.loads(file.read_text()) if file.exists() else {"scenes": []}
         if content.get("teamId", args.team) != args.team:
             parser.error(f"game {game} belongs to another team")
         others = [entry for entry in content["scenes"] if entry["id"] != scene]
-        entry = {"id": scene, "matchMinute": args.minute, **({"title": args.title} if args.title else {})}
+        title = args.title or next((one.get("title") for one in content["scenes"] if one["id"] == scene), None)
+        entry = {"id": scene, "matchMinute": args.minute, **({"title": title} if title else {})}
         content = {"teamId": args.team, "opponentName": args.opponent, "playedOn": args.date,
                    "scenes": sorted([*others, entry], key=lambda one: (one["matchMinute"], one["id"]))}
-        rsync("-rtL", "--delete", "--exclude=*/", "--progress", f"{args.folder}/", f"{target}/scenes/{scene}/")
+        rsync("-rtL", "--delay-updates", "--delete-delay", "--exclude=*/", "--exclude=.*", "--progress", f"{args.folder}/", f"{target}/scenes/{scene}/")
         file.write_text(json.dumps(content, ensure_ascii=False, indent=2))
         rsync(str(file), f"{target}/games/{file.name}")  # last: the game names the scene only once its files are there
     print(f"{scene} is part of game {game}")

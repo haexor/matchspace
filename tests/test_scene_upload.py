@@ -1,4 +1,5 @@
 import json
+import os
 import shutil
 import tempfile
 import unittest
@@ -63,6 +64,38 @@ class Upload(unittest.TestCase):
         with self.assertRaises(SystemExit):
             self.send("--game", "g1", team="99999999-2222-3333-4444-555555555555")
         self.assertEqual((self.data / "games" / "g1.json").read_text(), before)
+
+    def test_a_scene_of_another_game_or_team_is_never_overwritten(self):
+        self.send()
+        (self.built / "p2.bin").write_bytes(b"theirs")
+        for extra in ({"team": "99999999-2222-3333-4444-555555555555"}, {"opponent": "Others"}):
+            with self.assertRaises(SystemExit, msg=extra):
+                self.send(**extra)
+        self.assertFalse((self.data / "scenes" / "nah-1466" / "p2.bin").exists())
+
+    def test_the_name_of_the_build_folder_is_not_a_scene_name(self):
+        with self.assertRaises(SystemExit):
+            self.send(scene=self.built)
+        self.assertEqual(list((self.data / "scenes").iterdir()), [])
+
+    def test_hidden_files_stay_and_the_copy_is_readable_whatever_the_server_would_set(self):
+        (self.built / ".p1.tmp").write_bytes(b"left over")
+        (self.built / "scene.json").chmod(0o600)
+        before = os.umask(0o077)
+        try:
+            self.send()
+        finally:
+            os.umask(before)
+        copied = self.data / "scenes" / "nah-1466"
+        self.assertFalse((copied / ".p1.tmp").exists())
+        for path, mode in ((copied, 0o755), (copied / "scene.json", 0o644), (next((self.data / "games").iterdir()), 0o644)):
+            self.assertEqual(path.stat().st_mode & 0o777, mode, path)
+
+    def test_a_title_stays_when_a_scene_is_sent_again_without_one(self):
+        self.send("--title", "Das 1:0")
+        self.send()
+        (game,) = self.games().values()
+        self.assertEqual(game["scenes"][0]["title"], "Das 1:0")
 
     def test_what_the_service_could_not_show_is_refused_before_anything_is_copied(self):
         for extra in (["--date", "1.11.2026"], ["--team", "herren"], ["--game", "../x"]):
