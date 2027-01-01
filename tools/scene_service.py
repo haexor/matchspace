@@ -15,6 +15,9 @@ Requests carry "Authorization: Bearer TOKEN":
     GET /games/GAME             one game with its scenes
     GET /scenes/SCENE/FILE      a file of a scene, whole or one byte range
 
+MATCHSPACE_ORIGIN names the addresses whose pages may read the answers, separated by commas. An installed app of the other
+application has its own, for a Tauri app "tauri://localhost" (Linux, macOS, iOS) and "http://tauri.localhost" (Windows, Android).
+
 Tests: tests/test_scene_service.py.
 """
 import base64
@@ -105,7 +108,10 @@ class Service(ThreadingHTTPServer):
         if len(secret) < SECRET_BYTES:
             raise ValueError(f"the secret needs at least {SECRET_BYTES} bytes")
         super().__init__(address, Handler)
-        self.data, self.secret, self.origin = data, secret, origin
+        self.data, self.secret = data, secret
+        self.origins = [entry.strip() for entry in origin.split(",") if entry.strip()]
+        if not self.origins:
+            raise ValueError("no origin may read the answers")
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -114,7 +120,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def common(self, status: int, length: int) -> None:
         self.send_response(status)
-        self.send_header("Access-Control-Allow-Origin", self.server.origin)
+        asked = self.headers.get("Origin")  # the header takes one address, so it answers with the one that asked
+        self.send_header("Access-Control-Allow-Origin", asked if asked in self.server.origins else self.server.origins[0])
         self.send_header("Vary", "Origin")
         self.send_header("Cache-Control", "private, no-cache")
         if status != 204:

@@ -516,7 +516,8 @@ signed token of that application. It needs the Python standard library alone and
 speaks HTTPS. Settings, data folder and requests are described at the top of the file.
 
 On a server it runs from the image `ghcr.io/haexor/matchspace-scene-service` (port 8770, data folder mounted at `/data`, with
-`MATCHSPACE_SECRET` and `MATCHSPACE_ORIGIN`). A finished scene gets there from the computer that built it:
+`MATCHSPACE_SECRET` and `MATCHSPACE_ORIGIN`,
+the latter a comma-separated list of the addresses that may read, including those of an installed app). A finished scene gets there from the computer that built it:
 
 ```bash
 python tools/scene_upload.py web/data/SCENE --team TEAM_ID --opponent "SV Gäste" --date 2026-11-01 --minute 14 --to USER@HOST:/path/to/data

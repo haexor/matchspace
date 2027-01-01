@@ -81,6 +81,18 @@ class Requests(unittest.TestCase):
         self.assertEqual((status, headers["Access-Control-Allow-Headers"]), (204, "Authorization, Range"))
         self.assertNotIn("Content-Length", headers)
 
+    def test_answers_each_listed_origin_with_itself(self):
+        with service.Service(("127.0.0.1", 0), Path("."), SECRET, "https://app.example, tauri://localhost") as listed:
+            self.server.origins = listed.origins
+        for origin, allowed in (("tauri://localhost", "tauri://localhost"), ("https://app.example", "https://app.example"), ("https://evil.example", "https://app.example")):
+            for method in ("GET", "OPTIONS"):
+                self.assertEqual(self.ask("/games", method=method, Origin=origin)[1]["Access-Control-Allow-Origin"], allowed, (method, origin))
+        self.assertEqual(self.ask("/scenes/s1/a.bin", Origin="tauri://localhost", Range="bytes=0-1")[1]["Access-Control-Allow-Origin"], "tauri://localhost")
+
+    def test_needs_an_origin(self):
+        with self.assertRaises(ValueError):
+            service.Service(("127.0.0.1", 0), Path("."), SECRET, " , ")
+
     def test_reads_the_scheme_in_any_case(self):
         token = service.sign("team-a", int(time.time()) + 60, SECRET)
         self.assertEqual(self.ask("/games", team=None, Authorization=f"bearer  {token}")[0], 200)
