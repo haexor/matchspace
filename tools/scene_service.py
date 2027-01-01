@@ -107,11 +107,11 @@ class Service(ThreadingHTTPServer):
     def __init__(self, address, data: Path, secret: bytes, origin: str):
         if len(secret) < SECRET_BYTES:
             raise ValueError(f"the secret needs at least {SECRET_BYTES} bytes")
-        super().__init__(address, Handler)
-        self.data, self.secret = data, secret
-        self.origins = [entry.strip() for entry in origin.split(",") if entry.strip()]
-        if not self.origins:
+        origins = [entry.strip() for entry in origin.split(",") if entry.strip()]
+        if not origins:
             raise ValueError("no origin may read the answers")
+        super().__init__(address, Handler)
+        self.data, self.secret, self.origins = data, secret, origins
 
 
 class Handler(BaseHTTPRequestHandler):
