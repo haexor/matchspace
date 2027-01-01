@@ -44,7 +44,7 @@ class Requests(unittest.TestCase):
         (data / "games" / "undated.json").write_text(json.dumps({"teamId": "team-a", "opponentName": "Guests", "playedOn": None, "scenes": []}))
         (data / "scenes" / "s1" / "link.bin").symlink_to(data / "scenes" / "s3" / "a.bin")
         (data / "secret.txt").write_text("not a scene")
-        self.server = service.Service(("127.0.0.1", 0), data, SECRET, "https://app.example")
+        self.server = service.Service(("127.0.0.1", 0), data, SECRET, "https://app.example, tauri://localhost")
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
         self.addCleanup(self.server.server_close)
         self.addCleanup(self.server.shutdown)
@@ -82,8 +82,6 @@ class Requests(unittest.TestCase):
         self.assertNotIn("Content-Length", headers)
 
     def test_answers_each_listed_origin_with_itself(self):
-        with service.Service(("127.0.0.1", 0), Path("."), SECRET, "https://app.example, tauri://localhost") as listed:
-            self.server.origins = listed.origins
         for origin, allowed in (("tauri://localhost", "tauri://localhost"), ("https://app.example", "https://app.example"), ("https://evil.example", "https://app.example")):
             for method in ("GET", "OPTIONS"):
                 self.assertEqual(self.ask("/games", method=method, Origin=origin)[1]["Access-Control-Allow-Origin"], allowed, (method, origin))
